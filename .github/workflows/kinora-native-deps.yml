@@ -1,0 +1,85 @@
+# Kinora: mirrors the prebuilt native files the Android build downloads from
+# other repositories' GitHub releases (libmpv AAR, libdovi, FFmpeg headers) to
+# this fork's rolling "native-deps" pre-release.
+#
+# Builds on GitHub's runners download them directly; the mirror is for build
+# environments that can reach this fork but not those repositories. The
+# Android build still checks every file against the sha256 pinned upstream, so
+# a mirrored copy is only usable if it is byte-identical.
+#
+# Runs on demand from the Actions tab, and whenever an upstream merge into main
+# changes the pinned versions.
+name: Kinora native deps mirror
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - mpv-build.lock.json
+      - android/app/build.gradle.kts
+      - .github/workflows/kinora-native-deps.yml
+
+concurrency:
+  group: kinora-native-deps
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: Mirror native deps
+    if: github.repository == 'martinpvz/plezy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: native-deps
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download pinned native files
+        run: |
+          set -euo pipefail
+          mkdir -p mirror
+          gradle_file=android/app/build.gradle.kts
+
+          # libmpv AAR, from the release named in mpv-build.lock.json.
+          asset_base=$(jq -r '.artifacts.android.assetBase' mpv-build.lock.json)
+          aar=$(jq -r '.artifacts.android.aar.asset' mpv-build.lock.json)
+          curl -fsSL --retry 3 "$asset_base/$aar" -o "mirror/$aar"
+
+          # FFmpeg source tarball (headers only are used).
+          ffmpeg_version=$(sed -n 's/^val mpvFfmpegVersion = "\(.*\)"$/\1/p' "$gradle_file")
+          test -n "$ffmpeg_version"
+          curl -fsSL --retry 3 "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n$ffmpeg_version.tar.gz" \
+            -o "mirror/FFmpeg-n$ffmpeg_version.tar.gz"
+
+          # libdovi static libraries, one archive per Android ABI.
+          dovi_version=$(sed -n 's/^val doviVersion = "\(.*\)"$/\1/p' "$gradle_file")
+          test -n "$dovi_version"
+          triples=$(grep -oE '"[a-z0-9_]+-linux-android(eabi)?"' "$gradle_file" | tr -d '"' | sort -u)
+          test -n "$triples"
+          for triple in $triples; do
+            curl -fsSL --retry 3 \
+              "https://github.com/edde746/libdovi-builds/releases/download/v$dovi_version/libdovi-$triple.tar.gz" \
+              -o "mirror/libdovi-v$dovi_version-$triple.tar.gz"
+          done
+
+          (cd mirror && sha256sum * | tee SHA256SUMS)
+
+      - name: Publish to the native-deps pre-release
+        run: |
+          set -euo pipefail
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+              --title "Native build dependencies (mirror)" \
+              --notes "Byte-identical copies of the prebuilt native files the Android build downloads. Not an app release. Updated by .github/workflows/kinora-native-deps.yml."
+          fi
+          gh release upload "$RELEASE_TAG" mirror/* --repo "$GITHUB_REPOSITORY" --clobber
