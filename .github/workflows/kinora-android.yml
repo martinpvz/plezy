@@ -1,0 +1,116 @@
+# Kinora: builds installable Android APKs for this fork.
+#
+# Upstream's build.yml only runs from main and expects Plezy's signing secrets,
+# so the fork builds with this workflow instead. It only runs on demand (Actions
+# tab -> Kinora Android -> Run workflow, choosing the branch to build) so Actions
+# minutes are spent once per batch of changes, not on every push.
+#
+# Signing: with the KINORA_KEYSTORE_BASE64, KINORA_STORE_PASSWORD,
+# KINORA_KEY_PASSWORD and KINORA_KEY_ALIAS secrets set, APKs are signed with
+# Kinora's key and install over one another. Without them they are signed with
+# the runner's throwaway debug key, so each build has to be uninstalled before
+# the next one is installed.
+name: Kinora Android
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: kinora-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build APKs
+    if: github.repository == 'martinpvz/plezy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Follow upstream's Flutter pin so upstream merges never need this file edited.
+      - name: Read Flutter version from upstream build.yml
+        id: flutter
+        run: |
+          version=$(sed -n 's/^  FLUTTER_VERSION: "\(.*\)"$/\1/p' .github/workflows/build.yml)
+          test -n "$version" || { echo "FLUTTER_VERSION not found in build.yml" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Java
+        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: "stable"
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          cache: true
+          pub-cache: false
+
+      - name: Cache Pub dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.pub-cache
+          key: kinora-${{ runner.os }}-pub-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
+
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: kinora-${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile --no-example
+
+      - name: Configure Kinora signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KINORA_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KINORA_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KINORA_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KINORA_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::notice::No Kinora signing secrets: APKs are signed with a throwaway debug key."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/kinora-release.jks
+          {
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=kinora-release.jks"
+          } > android/key.properties
+
+      - name: Build APKs
+        run: flutter build apk --release --split-per-abi --dart-define=GIT_COMMIT=${{ github.sha }}
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f android/app/kinora-release.jks android/key.properties
+
+      - name: Rename APKs
+        run: |
+          mkdir -p dist
+          for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
+            abi=$(basename "$apk" | sed 's/^app-\(.*\)-release\.apk$/\1/')
+            cp "$apk" "dist/kinora-$abi.apk"
+          done
+          ls -l dist
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: kinora-android-${{ github.sha }}
+          path: dist/*.apk
+          retention-days: 14
+          if-no-files-found: error
