@@ -7,19 +7,12 @@
 # Android build still checks every file against the sha256 pinned upstream, so
 # a mirrored copy is only usable if it is byte-identical.
 #
-# Runs on demand from the Actions tab, and whenever an upstream merge into main
-# changes the pinned versions.
+# Runs on demand from the Actions tab: once now, and again after an upstream
+# merge changes mpv-build.lock.json or the versions in android/app/build.gradle.kts.
 name: Kinora native deps mirror
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - mpv-build.lock.json
-      - android/app/build.gradle.kts
-      - .github/workflows/kinora-native-deps.yml
 
 concurrency:
   group: kinora-native-deps

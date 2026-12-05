@@ -51,13 +51,22 @@ git push -u origin HEAD          # y abrir el pull request hacia main
 - No usar servicios de Plezy (`ice.plezy.app`, `bugs.plezy.app`, sus registros de Trakt, AniList, etc.). Ver
   [`TRADEMARKS.md`](TRADEMARKS.md).
 
-## Compilar
+## Compilar (y cuidar los minutos de Actions)
 
-- **GitHub Actions** (`Kinora Android`): corre en cada pull request y en cada push a `main`, y a mano desde la pestaña
-  Actions. Los APK quedan como artefacto del run (`kinora-arm64-v8a.apk` es el de casi todos los celulares y teles
-  modernos; `kinora-armeabi-v7a.apk`, el de Fire TV y equipos de 32 bits).
+Nada compila solo: los flujos de Kinora se lanzan a mano, una vez por tanda de cambios.
+
+- **Juntar cambios**: varios cambios relacionados van en una misma rama y un solo pull request. Se compila una vez,
+  al final, no en cada commit.
+- **`Kinora Android`**: pestaña Actions → *Kinora Android* → *Run workflow*, eligiendo la rama a compilar. Los APK
+  quedan como artefacto del run (`kinora-arm64-v8a.apk` es el de casi todos los celulares y teles modernos;
+  `kinora-armeabi-v7a.apk`, el de Fire TV y equipos de 32 bits).
+- **`Kinora native deps mirror`**: también a mano. Copia a la pre-release `native-deps` de este repo los archivos
+  nativos que el build descarga de otros repos (libmpv, libdovi, FFmpeg), para compilar en entornos que no llegan a
+  ellos. Correrlo una vez, y otra cuando una sincronización con Plezy cambie esas versiones.
+- **CI de Plezy** (`CI`, `Build`, `Update packages`): son los flujos del proyecto original y gastan muchos minutos
+  (iOS, macOS, Windows…). Se mantienen **desactivados** en este fork desde la pestaña Actions (… → *Disable
+  workflow*), sin tocar sus archivos para no generar conflictos al sincronizar. Las pruebas se corren antes, fuera de
+  Actions.
 - **Firma**: con los secretos `KINORA_KEYSTORE_BASE64`, `KINORA_STORE_PASSWORD`, `KINORA_KEY_PASSWORD` y
   `KINORA_KEY_ALIAS` los APK se firman con la llave de Kinora y se actualizan uno sobre otro. Sin ellos se firman con
   una llave de prueba distinta en cada build, y hay que desinstalar antes de instalar el siguiente.
-- **Dependencias nativas** (`Kinora native deps mirror`): copia a la pre-release `native-deps` de este repo los
-  archivos nativos que el build descarga de otros repos (libmpv, libdovi, FFmpeg), para entornos que no llegan a ellos.

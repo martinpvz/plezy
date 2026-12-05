@@ -1,8 +1,9 @@
 # Kinora: builds installable Android APKs for this fork.
 #
 # Upstream's build.yml only runs from main and expects Plezy's signing secrets,
-# so the fork builds with this workflow instead. It runs on every pull request
-# to main, on every push to main, and on demand from the Actions tab.
+# so the fork builds with this workflow instead. It only runs on demand (Actions
+# tab -> Kinora Android -> Run workflow, choosing the branch to build) so Actions
+# minutes are spent once per batch of changes, not on every push.
 #
 # Signing: with the KINORA_KEYSTORE_BASE64, KINORA_STORE_PASSWORD,
 # KINORA_KEY_PASSWORD and KINORA_KEY_ALIAS secrets set, APKs are signed with
@@ -12,12 +13,6 @@
 name: Kinora Android
 
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 concurrency:
