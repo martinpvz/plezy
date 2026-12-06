@@ -1,3 +1,4 @@
+import '../kinora/detail_page_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -34,7 +35,9 @@ NavigatorState _contentNavigatorOf(BuildContext context) {
 
 /// Push the artist detail screen for [artist] on the profile navigator.
 Future<void> navigateToArtist(BuildContext context, MediaItem artist) async {
-  await _contentNavigatorOf(context).push(MaterialPageRoute(builder: (context) => ArtistDetailScreen(artist: artist)));
+  await _contentNavigatorOf(context).push(
+    kinoraDetailPageRoute<void>(builder: (context) => ArtistDetailScreen(artist: artist)),
+  );
 }
 
 /// Fetch the artist [artistId] with [client], then push its detail screen on

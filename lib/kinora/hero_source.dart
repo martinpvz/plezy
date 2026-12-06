@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -70,6 +71,7 @@ class KHeroRegistry {
 
 class _KHeroSourceState extends State<KHeroSource> {
   bool _hidden = false;
+  Offset? _downAt;
 
   @override
   void initState() {
@@ -108,11 +110,24 @@ class _KHeroSourceState extends State<KHeroSource> {
   Widget build(BuildContext context) {
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) {
+      onPointerDown: (event) {
         final r = _globalRect();
         if (r == null) return;
+        _downAt = event.position;
         KHeroRegistry._pending = KHeroSnapshot(id: widget.id, rect: r, borderRadius: widget.borderRadius, image: widget.image);
         KHeroRegistry._pendingAt = DateTime.now();
+      },
+      // A touch that turns into a scroll is not a tap on this card: forget
+      // it, or the next page opened from elsewhere would grow out of it.
+      onPointerMove: (event) {
+        final down = _downAt;
+        if (down == null || (event.position - down).distance <= kTouchSlop) return;
+        _downAt = null;
+        if (KHeroRegistry._pending?.id == widget.id) KHeroRegistry._pending = null;
+      },
+      onPointerCancel: (_) {
+        _downAt = null;
+        if (KHeroRegistry._pending?.id == widget.id) KHeroRegistry._pending = null;
       },
       child: Opacity(opacity: _hidden ? 0 : 1, child: widget.child),
     );

@@ -1,3 +1,4 @@
+import '../kinora/detail_page_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../i18n/strings.g.dart';
@@ -254,7 +255,7 @@ Future<MediaNavigationResult> navigateToMediaItem(
     case MediaKind.collection:
       final result = await Navigator.push<bool>(
         context,
-        MaterialPageRoute(
+        kinoraDetailPageRoute(
           builder: (context) => CollectionDetailScreen(collection: mi, isOffline: isOffline),
         ),
       );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../kinora/detail_page_route.dart';
 import '../models/catalog/catalog_item.dart';
 import '../screens/catalog_item_detail_screen.dart';
 
@@ -10,5 +11,5 @@ import '../screens/catalog_item_detail_screen.dart';
 /// availability itself and lists the matching libraries in place ("In these
 /// libraries"), rather than redirecting matched items to a different screen.
 Future<void> navigateToCatalogItem(BuildContext context, CatalogItem item) async {
-  await Navigator.push(context, MaterialPageRoute(builder: (_) => CatalogItemDetailScreen(item: item)));
+  await Navigator.push(context, kinoraDetailPageRoute<void>(builder: (_) => CatalogItemDetailScreen(item: item)));
 }
