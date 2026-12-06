@@ -1,0 +1,83 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/onboarding/plex_link_code.dart';
+import 'package:plezy/services/plex_auth_service.dart';
+import 'package:plezy/utils/media_server_http_client.dart';
+
+/// Hands out short plex.tv/link PINs and resolves each claim from the test.
+class _LinkPlexAuthService extends PlexAuthService {
+  _LinkPlexAuthService()
+    : super.forTesting(http: MediaServerHttpClient(client: MockClient((_) async => http.Response('{}', 200))));
+
+  final strongFlags = <bool>[];
+  final claims = <Completer<String?>>[];
+
+  @override
+  Future<Map<String, dynamic>> createPin({bool strong = true}) async {
+    strongFlags.add(strong);
+    return <String, dynamic>{'id': strongFlags.length, 'code': 'k7${strongFlags.length}q'};
+  }
+
+  @override
+  Future<String?> pollPinUntilClaimed(
+    int pinId, {
+    Duration timeout = const Duration(minutes: 2),
+    bool Function()? shouldCancel,
+    Duration initialBackoff = const Duration(seconds: 1),
+    Duration maxBackoff = const Duration(seconds: 5),
+  }) {
+    final claim = Completer<String?>();
+    claims.add(claim);
+    return claim.future;
+  }
+}
+
+void main() {
+  setUp(() => LocaleSettings.setLocaleSync(AppLocale.en));
+
+  testWidgets('shows a short link code, refreshes it on expiry and hands over the token', (tester) async {
+    final service = _LinkPlexAuthService();
+    final tokens = <String>[];
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: KPlexLinkCode(
+                serviceFactory: () async => service,
+                onTokenReceived: (token) async => tokens.add(token),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(service.strongFlags, [false], reason: 'plex.tv/link takes the short 4-character code');
+    for (final char in ['K', '7', '1', 'Q']) {
+      expect(find.text(char), findsOneWidget);
+    }
+    expect(find.text(t.welcome.openPlexLink), findsOneWidget);
+    expect(find.text(t.welcome.copyCode), findsOneWidget);
+
+    // An unclaimed code that expires is replaced instead of left dead.
+    service.claims.single.complete(null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(service.strongFlags, [false, false]);
+    expect(find.text('2'), findsOneWidget);
+
+    service.claims.last.complete('TOKEN');
+    await tester.pump();
+    expect(tokens, ['TOKEN']);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

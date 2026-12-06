@@ -8,6 +8,8 @@ import '../../connection/connection_registry.dart';
 import '../../connection/plex_account_setup.dart';
 import '../../focus/focusable_button.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/onboarding/plex_link_code.dart';
+import '../../kinora/settings/settings_style.dart';
 import '../../profiles/active_profile_binder.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../profiles/plex_home_service.dart';
@@ -134,6 +136,27 @@ class _AddPlexAccountScreenState extends State<AddPlexAccountScreen> with AsyncF
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (useKinoraSettings(context)) {
+      // Phone: the same plex.tv/link code card as first-run onboarding.
+      return KinoraSettingsScaffold(
+        title: Text(t.addServer.addPlexTitle),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: .stretch,
+                children: [
+                  KPlexLinkCode(onTokenReceived: _onTokenReceived),
+                  ...buildInlineError(theme, gap: 16, center: true),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return FocusedScrollScaffold(
       title: Text(t.addServer.addPlexTitle),
       slivers: [

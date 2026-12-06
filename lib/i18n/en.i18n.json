@@ -1108,7 +1108,14 @@
     "pinExplain": "4-digit PIN required to switch profiles.",
     "continueButton": "Continue",
     "pinsDontMatch": "PINs don't match",
-    "tokenIdentityMismatch": "The Plex profile token resolved to an unexpected server"
+    "tokenIdentityMismatch": "The Plex profile token resolved to an unexpected server",
+    "kinoraLocalProfile": "Local profile",
+    "whoIsWatching": "Who's watching?",
+    "profilesOnServer": "Profiles on your server ${name}",
+    "profilesOnDevice": "Profiles on this device",
+    "addProfile": "Add profile",
+    "editProfiles": "Edit profiles",
+    "doneEditing": "Done"
   },
   "connections": {
     "sectionTitle": "Connections",
@@ -2621,5 +2628,29 @@
     "openAsProfile": "Open as ${name}",
     "copy": "Copy",
     "copied": "Link copied"
+  },
+  "welcome": {
+    "tagline": "Your movies and shows,\nlike at the cinema.",
+    "subtitle": "Connect your server and enjoy your library anywhere.",
+    "getStarted": "Get started",
+    "worksWith": "Works with",
+    "connectTitle": "Connect your server",
+    "connectSubtitle": "Choose where your movies and shows live.",
+    "plexCodeInstructions": "Open plex.tv/link on your phone or computer and enter this code:",
+    "waitingConfirmation": "Waiting for confirmation…",
+    "openPlexLink": "Open plex.tv/link",
+    "copyCode": "Copy code",
+    "codeCopied": "Code copied",
+    "signInInBrowser": "Sign in with the browser instead",
+    "mediaBrowserInstructions": "Enter your server address, username and password.",
+    "chooseServerTitle": "Your servers",
+    "chooseServerSubtitle": "We found these servers on your account.",
+    "continueButton": "Continue",
+    "addMoreLater": "You can add more servers later in Settings.",
+    "owned": "Owned",
+    "shared": "Shared",
+    "privacyNote": "Kinora connects straight to your server. Your data never passes through us.",
+    "jellyfinCardTitle": "Jellyfin or Emby",
+    "jellyfinInstructions": "Sign in with your server address, username and password, or approve with Quick Connect."
   }
 }

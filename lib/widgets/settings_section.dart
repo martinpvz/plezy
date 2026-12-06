@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../kinora/settings/settings_style.dart';
 import '../theme/mono_tokens.dart';
 import '../utils/platform_detector.dart';
 import 'app_icon.dart';
@@ -13,7 +14,7 @@ import 'expressive_button_group.dart';
 /// draws a dense [ListTile] title at 13. Match that so a settings page reads
 /// as one family instead of one size per row type.
 TextStyle? settingsOptionTitleStyle(BuildContext context) =>
-    Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 13);
+    useKinoraSettings(context) ? KSettings.title : Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 13);
 
 class SettingsSectionHeader extends StatelessWidget {
   final String title;
@@ -22,6 +23,7 @@ class SettingsSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (useKinoraSettings(context)) return KSettingsHeader(title);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
       child: Text(
@@ -63,6 +65,7 @@ class SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (useKinoraSettings(context)) return _buildKinora(context);
     final t = tokens(context);
     return Column(
       crossAxisAlignment: .start,
@@ -90,6 +93,43 @@ class SettingsGroup extends StatelessWidget {
       ],
     );
   }
+
+  /// Phone: iOS inset group. Plain [ListTile]s placed directly in a group
+  /// (rather than through the setting tiles) pick up the row colours,
+  /// geometry and the white-track switch from the themes below.
+  Widget _buildKinora(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        if (title != null) KSettingsHeader(title!) else const SizedBox(height: 20),
+        Theme(
+          data: theme.copyWith(
+            switchTheme: SwitchThemeData(
+              thumbColor: WidgetStateProperty.resolveWith(
+                (s) => s.contains(WidgetState.selected) ? KSettings.groupFill : const Color(0xFFFFFFFF),
+              ),
+              trackColor: WidgetStateProperty.resolveWith(
+                (s) => s.contains(WidgetState.selected) ? const Color(0xFFF2F2F7) : const Color(0x5C787880),
+              ),
+              trackOutlineColor: const WidgetStatePropertyAll(Color(0x00000000)),
+              thumbIcon: const WidgetStatePropertyAll(Icon(null)),
+            ),
+            listTileTheme: theme.listTileTheme.copyWith(
+              textColor: KSettings.title.color,
+              iconColor: KSettings.title.color,
+              subtitleTextStyle: KSettings.subtitle,
+              minLeadingWidth: KSettings.iconBox,
+              horizontalTitleGap: KSettings.iconGap,
+              contentPadding: const EdgeInsets.symmetric(horizontal: KSettings.rowPaddingH),
+              minTileHeight: KSettings.rowMinHeight,
+            ),
+          ),
+          child: KSettingsGroupBox(margin: margin, children: children),
+        ),
+      ],
+    );
+  }
 }
 
 /// A setting with a label + icon row and a full-width button group below.
@@ -112,6 +152,36 @@ class SegmentedSetting<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (useKinoraSettings(context)) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(KSettings.rowPaddingH, 12, KSettings.rowPaddingH, 14),
+        child: Column(
+          crossAxisAlignment: .stretch,
+          children: [
+            Row(
+              children: [
+                SettingsIconBadge(icon: icon),
+                const SizedBox(width: KSettings.iconGap),
+                Expanded(child: Text(title, style: KSettings.title)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            KSegmentedControl<T>(
+              segments: [
+                for (final s in segments)
+                  KSegment<T>(
+                    value: s.value,
+                    label: s.label ?? const SizedBox.shrink(),
+                    icon: s.label == null ? s.icon : null,
+                  ),
+              ],
+              selected: selected,
+              onChanged: onChanged,
+            ),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(

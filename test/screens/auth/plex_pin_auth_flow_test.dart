@@ -21,7 +21,7 @@ class _StalledPlexAuthService extends PlexAuthService {
     : super.forTesting(http: MediaServerHttpClient(client: MockClient((_) async => http.Response('{}', 200))));
 
   @override
-  Future<Map<String, dynamic>> createPin() async => <String, dynamic>{'id': 1, 'code': 'ABCD'};
+  Future<Map<String, dynamic>> createPin({bool strong = true}) async => <String, dynamic>{'id': 1, 'code': 'ABCD'};
 
   @override
   String getAuthUrl(String pinCode) => 'https://app.plex.tv/auth#?code=$pinCode';

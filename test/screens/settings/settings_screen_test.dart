@@ -120,7 +120,9 @@ void main() {
   });
 
   testWidgets('migrated rows retain the shared compact row geometry and activation', (tester) async {
-    final harness = await _pumpSettingsScreen(tester);
+    // The compact M3E row is the TV/desktop layout; phones render the iOS
+    // inset-group rows (see setting_tile_test.dart).
+    final harness = await _pumpSettingsScreen(tester, platform: TargetPlatform.linux);
     addTearDown(() => harness.dispose(tester));
 
     final rows = <_MigratedRow>[
@@ -209,7 +211,9 @@ void main() {
   });
 
   testWidgets('special download and generic update rows keep rich content on the shared compact row', (tester) async {
-    final harness = await _pumpSettingsScreen(tester);
+    // The compact M3E row is the TV/desktop layout; phones render the iOS
+    // inset-group rows (see setting_tile_test.dart).
+    final harness = await _pumpSettingsScreen(tester, platform: TargetPlatform.linux);
     addTearDown(() => harness.dispose(tester));
 
     if (Platform.isIOS) {
@@ -680,6 +684,7 @@ Future<_SettingsHarness> _pumpSettingsScreen(
   bool pushSettingsRoute = false,
   List<MediaLibrary> initialLibraries = const [],
   Future<bool> Function(RequireWiFi requirement)? requireWiFiOverride,
+  TargetPlatform platform = TargetPlatform.android,
 }) async {
   tester.view.physicalSize = const Size(1800, 3200);
   tester.view.devicePixelRatio = 1;
@@ -777,7 +782,7 @@ Future<_SettingsHarness> _pumpSettingsScreen(
           ChangeNotifierProvider<AccountPreferencesController>.value(value: accountPreferences),
         ],
         child: MaterialApp(
-          theme: monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.android),
+          theme: monoTheme(MonoPalette.dark).copyWith(platform: platform),
           home: pushSettingsRoute
               ? Builder(
                   builder: (context) => Scaffold(

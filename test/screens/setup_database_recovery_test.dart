@@ -69,7 +69,15 @@ void main() {
   });
 
   testWidgets('fresh AuthScreen has normal actions without recovery notice', (tester) async {
-    await tester.pumpWidget(TranslationProvider(child: const MaterialApp(home: AuthScreen(initializeServices: false))));
+    // TV/desktop layout; phones get the Kinora onboarding below.
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.linux),
+          home: const AuthScreen(initializeServices: false),
+        ),
+      ),
+    );
     await tester.pump();
 
     expect(find.text(t.auth.localDataRecoveryRequired), findsNothing);
@@ -77,4 +85,34 @@ void main() {
     expect(find.text(t.auth.connectToMediaBrowser(product: 'Jellyfin')), findsOneWidget);
     expect(find.text(t.auth.connectToMediaBrowser(product: 'Emby')), findsOneWidget);
   });
+
+  testWidgets('phone AuthScreen walks from welcome to the Plex and Jellyfin connect cards', (tester) async {
+    // The poster wall drifts and the code card spins forever: bounded pumps only.
+    await tester.pumpWidget(TranslationProvider(child: const MaterialApp(home: AuthScreen(initializeServices: false))));
+    await tester.pump();
+
+    expect(find.text(t.welcome.getStarted), findsOneWidget);
+    expect(find.text(t.welcome.worksWith), findsOneWidget);
+
+    await tester.tap(find.text(t.welcome.getStarted));
+    await _pumpTransition(tester);
+    expect(find.text(t.welcome.connectTitle), findsOneWidget);
+    expect(find.text(t.welcome.openPlexLink), findsOneWidget);
+    expect(find.text(t.welcome.copyCode), findsOneWidget);
+
+    await tester.tap(find.text('Jellyfin').last);
+    await _pumpTransition(tester);
+    expect(find.text(t.auth.connectToMediaBrowser(product: 'Jellyfin')), findsOneWidget);
+    expect(find.text(t.auth.connectToMediaBrowser(product: 'Emby')), findsOneWidget);
+
+    // System back returns to the welcome page instead of leaving the app.
+    await tester.binding.handlePopRoute();
+    await _pumpTransition(tester);
+    expect(find.text(t.welcome.getStarted), findsOneWidget);
+  });
+}
+
+Future<void> _pumpTransition(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
 }

@@ -142,14 +142,14 @@ void main() {
 
     await pumpSection(tester, repository: repository, targets: const [jellyfinTarget]);
 
-    expect(find.text('Library'), findsOneWidget);
+    expect(_header('Library'), findsOneWidget);
     expect(find.text('Show missing episodes'), findsOneWidget);
     expect(find.text('Hide watched items in Latest'), findsOneWidget);
     expect(find.text('Show the Collections view'), findsOneWidget);
 
     expect(find.text('SDH subtitles'), findsNothing);
     expect(find.text('Forced subtitles'), findsNothing);
-    expect(find.text('Personal media'), findsNothing);
+    expect(_header('Personal media'), findsNothing);
     expect(find.text('Watched indicators'), findsNothing);
   });
 
@@ -162,11 +162,11 @@ void main() {
 
     expect(find.text('SDH subtitles'), findsOneWidget);
     expect(find.text('Forced subtitles'), findsOneWidget);
-    expect(find.text('Personal media'), findsOneWidget);
+    expect(_header('Personal media'), findsOneWidget);
     expect(find.text('Watched indicators'), findsOneWidget);
     expect(find.text('Ratings & reviews'), findsOneWidget);
 
-    expect(find.text('Library'), findsNothing);
+    expect(_header('Library'), findsNothing);
     expect(find.text('Show missing episodes'), findsNothing);
     expect(find.text('Hide watched items in Latest'), findsNothing);
   });
@@ -388,3 +388,7 @@ class _WriteRejected implements Exception {
   @override
   String toString() => '_WriteRejected';
 }
+
+/// A section header; phones render headers in iOS uppercase.
+Finder _header(String title) =>
+    find.byWidgetPredicate((w) => w is Text && w.data?.toLowerCase() == title.toLowerCase());

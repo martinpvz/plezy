@@ -100,9 +100,10 @@ void main() {
     );
 
     // Switch it on, then off: the off write is the one whose effect declines.
-    await tester.tap(find.byType(Switch));
+    // The whole row toggles in both the phone and the TV/desktop layouts.
+    await tester.tap(find.text('Companion Remote Server'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.text('Companion Remote Server'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);

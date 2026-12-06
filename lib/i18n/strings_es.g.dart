@@ -95,6 +95,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$seerr$es seerr = _Translations$seerr$es._(_root);
 	@override late final _Translations$services$es services = _Translations$services$es._(_root);
 	@override late final _Translations$addServer$es addServer = _Translations$addServer$es._(_root);
+	@override late final _Translations$welcome$es welcome = _Translations$welcome$es._(_root);
 }
 
 // Path: app
@@ -1261,6 +1262,13 @@ class _Translations$profiles$es extends Translations$profiles$en {
 	@override String get continueButton => 'Continuar';
 	@override String get pinsDontMatch => 'Los PIN no coinciden';
 	@override String get tokenIdentityMismatch => 'El token del perfil de Plex correspondía a un servidor inesperado';
+	@override String get kinoraLocalProfile => 'Perfil local';
+	@override String get whoIsWatching => '¿Quién está viendo?';
+	@override String profilesOnServer({required Object name}) => 'Perfiles de tu servidor ${name}';
+	@override String get profilesOnDevice => 'Perfiles de este dispositivo';
+	@override String get addProfile => 'Agregar perfil';
+	@override String get editProfiles => 'Editar perfiles';
+	@override String get doneEditing => 'Listo';
 }
 
 // Path: connections
@@ -2525,6 +2533,37 @@ class _Translations$addServer$es extends Translations$addServer$en {
 	@override String redirectDifferentHost({required Object product}) => 'El servidor redirigió a un host diferente. Introduce directamente la URL final de ${product}.';
 	@override String get redirectInsecure => 'El servidor redirigió de HTTPS a una URL no segura';
 	@override String redirectUnsupportedEnterFinal({required Object product}) => 'El servidor redirigió a una URL no compatible. Introduce directamente la URL final de ${product}.';
+}
+
+// Path: welcome
+class _Translations$welcome$es extends Translations$welcome$en {
+	_Translations$welcome$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get tagline => 'Tus películas y series,\ncomo en el cine.';
+	@override String get subtitle => 'Conecta tu servidor y disfruta tu biblioteca en cualquier lugar.';
+	@override String get getStarted => 'Comenzar';
+	@override String get worksWith => 'Funciona con';
+	@override String get connectTitle => 'Conecta tu servidor';
+	@override String get connectSubtitle => 'Elige dónde tienes tus películas y series.';
+	@override String get plexCodeInstructions => 'Abre plex.tv/link en tu celular o computadora y escribe este código:';
+	@override String get waitingConfirmation => 'Esperando confirmación…';
+	@override String get openPlexLink => 'Abrir plex.tv/link';
+	@override String get copyCode => 'Copiar código';
+	@override String get codeCopied => 'Código copiado';
+	@override String get signInInBrowser => 'Iniciar sesión con el navegador';
+	@override String get mediaBrowserInstructions => 'Escribe la dirección de tu servidor, tu usuario y tu contraseña.';
+	@override String get chooseServerTitle => 'Tus servidores';
+	@override String get chooseServerSubtitle => 'Encontramos estos servidores en tu cuenta.';
+	@override String get continueButton => 'Continuar';
+	@override String get addMoreLater => 'Puedes agregar más servidores después en Ajustes.';
+	@override String get owned => 'Propio';
+	@override String get shared => 'Compartido';
+	@override String get privacyNote => 'Kinora se conecta directo a tu servidor. Tus datos no pasan por nosotros.';
+	@override String get jellyfinCardTitle => 'Jellyfin o Emby';
+	@override String get jellyfinInstructions => 'Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect.';
 }
 
 // Path: appIcon.names
@@ -4500,6 +4539,13 @@ extension on TranslationsEs {
 			'profiles.continueButton' => 'Continuar',
 			'profiles.pinsDontMatch' => 'Los PIN no coinciden',
 			'profiles.tokenIdentityMismatch' => 'El token del perfil de Plex correspondía a un servidor inesperado',
+			'profiles.kinoraLocalProfile' => 'Perfil local',
+			'profiles.whoIsWatching' => '¿Quién está viendo?',
+			'profiles.profilesOnServer' => ({required Object name}) => 'Perfiles de tu servidor ${name}',
+			'profiles.profilesOnDevice' => 'Perfiles de este dispositivo',
+			'profiles.addProfile' => 'Agregar perfil',
+			'profiles.editProfiles' => 'Editar perfiles',
+			'profiles.doneEditing' => 'Listo',
 			'connections.sectionTitle' => 'Conexiones',
 			'connections.addConnection' => 'Añadir conexión',
 			'connections.addConnectionSubtitleNoProfile' => 'Inicia sesión con Plex o conecta un servidor de Jellyfin o Emby',
@@ -4999,6 +5045,8 @@ extension on TranslationsEs {
 			'liveTv.showAllChannels' => 'Mostrar todos los canales',
 			'liveTv.favoritesLoadFailed' => 'No se pudieron cargar los favoritos. Comprueba tu conexión e inténtalo de nuevo.',
 			'liveTv.favoritesUpdateFailed' => 'No se pudieron actualizar los favoritos. Comprueba tu conexión e inténtalo de nuevo.',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.joinSession' => 'Unirse a sesión en curso',
 			'liveTv.watchFromStart' => ({required Object minutes}) => 'Ver desde el inicio (hace ${minutes} min)',
 			'liveTv.watchLive' => 'Ver en vivo',
@@ -5006,8 +5054,6 @@ extension on TranslationsEs {
 			'liveTv.record' => 'Grabar',
 			'liveTv.recordEpisode' => 'Grabar episodio',
 			'liveTv.recordSeries' => 'Grabar serie',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.recordOptions' => 'Opciones de grabación',
 			'liveTv.saveTo' => 'Guardar en',
 			'liveTv.recordings' => 'Grabaciones',
@@ -5513,6 +5559,8 @@ extension on TranslationsEs {
 			'videoSettings.audioNormalization' => 'Normalizar volumen',
 			'videoSettings.audioNormalizationDisablesPassthrough' => 'Decodifica el audio a PCM; la transferencia directa está desactivada mientras esta opción esté activa',
 			'performanceOverlay.color' => 'Color',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.performance' => 'Rendimiento',
 			'performanceOverlay.buffer' => 'Búfer',
 			'performanceOverlay.app' => 'App',
@@ -5520,8 +5568,6 @@ extension on TranslationsEs {
 			'performanceOverlay.rawDecoder' => 'Decodificador sin procesar',
 			'performanceOverlay.tunneling' => 'Túnel',
 			'performanceOverlay.passthrough' => 'Transferencia directa',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.aspect' => 'Aspecto',
 			'performanceOverlay.rotation' => 'Rotación',
 			'performanceOverlay.dvSource' => 'Origen DV',
@@ -5819,6 +5865,28 @@ extension on TranslationsEs {
 			'addServer.redirectDifferentHost' => ({required Object product}) => 'El servidor redirigió a un host diferente. Introduce directamente la URL final de ${product}.',
 			'addServer.redirectInsecure' => 'El servidor redirigió de HTTPS a una URL no segura',
 			'addServer.redirectUnsupportedEnterFinal' => ({required Object product}) => 'El servidor redirigió a una URL no compatible. Introduce directamente la URL final de ${product}.',
+			'welcome.tagline' => 'Tus películas y series,\ncomo en el cine.',
+			'welcome.subtitle' => 'Conecta tu servidor y disfruta tu biblioteca en cualquier lugar.',
+			'welcome.getStarted' => 'Comenzar',
+			'welcome.worksWith' => 'Funciona con',
+			'welcome.connectTitle' => 'Conecta tu servidor',
+			'welcome.connectSubtitle' => 'Elige dónde tienes tus películas y series.',
+			'welcome.plexCodeInstructions' => 'Abre plex.tv/link en tu celular o computadora y escribe este código:',
+			'welcome.waitingConfirmation' => 'Esperando confirmación…',
+			'welcome.openPlexLink' => 'Abrir plex.tv/link',
+			'welcome.copyCode' => 'Copiar código',
+			'welcome.codeCopied' => 'Código copiado',
+			'welcome.signInInBrowser' => 'Iniciar sesión con el navegador',
+			'welcome.mediaBrowserInstructions' => 'Escribe la dirección de tu servidor, tu usuario y tu contraseña.',
+			'welcome.chooseServerTitle' => 'Tus servidores',
+			'welcome.chooseServerSubtitle' => 'Encontramos estos servidores en tu cuenta.',
+			'welcome.continueButton' => 'Continuar',
+			'welcome.addMoreLater' => 'Puedes agregar más servidores después en Ajustes.',
+			'welcome.owned' => 'Propio',
+			'welcome.shared' => 'Compartido',
+			'welcome.privacyNote' => 'Kinora se conecta directo a tu servidor. Tus datos no pasan por nosotros.',
+			'welcome.jellyfinCardTitle' => 'Jellyfin o Emby',
+			'welcome.jellyfinInstructions' => 'Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect.',
 			_ => null,
 		};
 	}

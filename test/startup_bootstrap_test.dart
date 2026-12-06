@@ -259,6 +259,9 @@ void main() {
     expect(find.byKey(startupBootstrapProgressKey), findsOneWidget);
 
     completion.complete(3);
+    // The phone loading frame is a static launch mark (no running spinner
+    // keeping a frame scheduled), so the commit lands on the next frame.
+    await tester.pump();
     await tester.pump();
     expect(find.text('ready 3'), findsOneWidget);
   });

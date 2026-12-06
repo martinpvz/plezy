@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../kinora/settings/settings_style.dart';
 import 'focused_scroll_scaffold.dart';
 
 /// Standard scaffold for settings pages made of ordinary list rows.
@@ -38,6 +39,15 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pageSlivers = slivers ?? [_buildListSliver()];
+    if (useKinoraSettings(context)) {
+      return KinoraSettingsScaffold(
+        title: title,
+        actions: actions,
+        showBackButton: automaticallyImplyLeading,
+        onBackPressed: onBackPressed,
+        slivers: pageSlivers,
+      );
+    }
     return FocusedScrollScaffold(
       title: title,
       actions: actions,

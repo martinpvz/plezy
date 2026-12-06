@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../focus/focusable_wrapper.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/settings/settings_style.dart';
+import '../../kinora/tokens.dart';
 import '../../media/media_backend.dart';
 import '../../media/media_browser_dialect.dart';
 import '../../theme/mono_tokens.dart';
@@ -71,6 +75,46 @@ class AddConnectionScreen extends StatelessWidget {
           builder: (_) => BorrowConnectionScreen(targetProfile: targetProfile!),
         ),
     ];
+    final title = scoped
+        ? t.addServer.addConnectionTitleScoped(name: targetProfile!.displayName)
+        : t.addServer.addConnectionTitle;
+    Future<void> open(_BackendOption option) async {
+      final added = await Navigator.push<bool>(context, MaterialPageRoute(builder: option.builder));
+      if (added == true && context.mounted) {
+        Navigator.of(context).pop(true);
+      }
+    }
+
+    if (useKinoraSettings(context)) {
+      // Phone: one inset grouped list, a brand mark per backend.
+      return KinoraSettingsScaffold(
+        title: Text(title),
+        slivers: [
+          SliverToBoxAdapter(
+            child: KSettingsGroupBox(
+              children: [
+                for (final option in options)
+                  KSettingsRow(
+                    leading: SizedBox.square(
+                      dimension: KSettings.iconBox,
+                      child: Center(
+                        child: option.backend != null
+                            ? BackendBadge(backend: option.backend!, size: 22, color: KColors.text)
+                            : const AppIcon(Symbols.share_rounded, fill: 1, size: 22, color: KColors.text),
+                      ),
+                    ),
+                    title: Text(option.title),
+                    subtitle: Text(option.subtitle),
+                    trailing: const SettingsChevron(),
+                    onTap: () => unawaited(open(option)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
     final tokensRef = tokens(context);
     return FocusedScrollScaffold(
       title: Text(

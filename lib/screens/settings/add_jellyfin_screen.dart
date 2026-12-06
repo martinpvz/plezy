@@ -14,6 +14,8 @@ import '../../focus/focusable_button.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../focus/focusable_wrapper.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/onboarding/form_theme.dart';
+import '../../kinora/settings/settings_style.dart';
 import '../../media/media_browser_dialect.dart';
 import '../../mixins/controller_disposer_mixin.dart';
 import '../../profiles/active_profile_binder.dart';
@@ -441,37 +443,51 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    if (useKinoraSettings(context)) {
+      // Phone: Kinora large-title page with the dark filled form look.
+      return KinoraFormTheme(
+        child: Builder(
+          builder: (context) => KinoraSettingsScaffold(
+            title: Text(t.addServer.addMediaBrowserTitle(product: widget.dialect.productName)),
+            slivers: _buildSlivers(context, Theme.of(context)),
+          ),
+        ),
+      );
+    }
     return FocusedScrollScaffold(
       title: Text(t.addServer.addMediaBrowserTitle(product: widget.dialect.productName)),
-      slivers: [
-        if (widget.dialect.supportsQuickConnect && quickConnectCode != null)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Padding(
-              padding: .fromLTRB(24, 24, 24, 24 + MediaQuery.paddingOf(context).bottom),
-              child: Center(
-                child: QuickConnectCodePanel(
-                  code: quickConnectCode!,
-                  cancelFocusNode: _cancelQuickConnectFocus,
-                  onCancel: cancelQuickConnect,
-                  errorText: errorText,
-                ),
-              ),
-            ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.all(16),
-            sliver: SliverToBoxAdapter(
-              child: Form(
-                key: _formKey,
-                child: Column(crossAxisAlignment: .stretch, children: _buildBodyChildren(theme)),
+      slivers: _buildSlivers(context, Theme.of(context)),
+    );
+  }
+
+  List<Widget> _buildSlivers(BuildContext context, ThemeData theme) {
+    return [
+      if (widget.dialect.supportsQuickConnect && quickConnectCode != null)
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Padding(
+            padding: .fromLTRB(24, 24, 24, 24 + MediaQuery.paddingOf(context).bottom),
+            child: Center(
+              child: QuickConnectCodePanel(
+                code: quickConnectCode!,
+                cancelFocusNode: _cancelQuickConnectFocus,
+                onCancel: cancelQuickConnect,
+                errorText: errorText,
               ),
             ),
           ),
-      ],
-    );
+        )
+      else
+        SliverPadding(
+          padding: const EdgeInsets.all(16),
+          sliver: SliverToBoxAdapter(
+            child: Form(
+              key: _formKey,
+              child: Column(crossAxisAlignment: .stretch, children: _buildBodyChildren(theme)),
+            ),
+          ),
+        ),
+    ];
   }
 
   List<Widget> _buildBodyChildren(ThemeData theme) {

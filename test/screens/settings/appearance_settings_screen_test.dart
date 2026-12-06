@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/providers/theme_provider.dart';
 import 'package:plezy/screens/settings/appearance_settings_screen.dart';
@@ -45,10 +46,19 @@ void main() {
       t.settings.homeScreen,
       t.settings.navigation,
     ]) {
-      expect(find.text(group), findsOneWidget, reason: 'group $group missing');
+      // Phones render section headers in iOS uppercase.
+      expect(
+        find.byWidgetPredicate((w) => w is Text && w.data?.toLowerCase() == group.toLowerCase()),
+        findsOneWidget,
+        reason: 'group $group missing',
+      );
     }
     final scrollable = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text(t.settings.liveTv), 500, scrollable: scrollable);
+    await tester.scrollUntilVisible(
+      find.byWidgetPredicate((w) => w is Text && w.data?.toLowerCase() == t.settings.liveTv.toLowerCase()),
+      500,
+      scrollable: scrollable,
+    );
     expect(find.text(t.settings.liveTvDefaultFavorites), findsOneWidget);
     // Moved away: profile prompt and performance overlay no longer live here.
     expect(find.text(t.settings.requireProfileSelectionOnOpen), findsNothing);
@@ -96,7 +106,8 @@ void main() {
     expect(screenTheme.scaffoldBackgroundColor, MonoPalette.plum.bg);
     expect(screenTheme.colorScheme.primary, MonoPalette.plum.accent);
 
-    await tester.pageBack();
+    // Phones show a glass back button rather than a Material BackButton.
+    await tester.tap(find.byType(KGlassBackButton).last);
     await tester.pumpAndSettle();
     // Back on Appearance, the entry's subtitle names the active preset.
     expect(
