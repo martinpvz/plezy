@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/kinora/sheet.dart';
 import 'package:plezy/focus/focusable_action_bar.dart';
 import 'package:plezy/focus/focusable_wrapper.dart';
 import 'package:plezy/i18n/strings.g.dart';
@@ -444,7 +445,8 @@ void main() {
       (widget) => widget is AppIcon && widget.icon == Symbols.play_arrow_rounded,
     );
     expect(playMenuIcon, findsOneWidget);
-    final menuSurface = find.ancestor(of: playMenuIcon, matching: find.byType(BottomSheet));
+    // Phones present it as a Kinora sheet (the hostless showAdaptive path).
+    final menuSurface = find.ancestor(of: playMenuIcon, matching: find.byType(KSheetSurface));
     expect(menuSurface, findsOneWidget);
     expect(tester.getCenter(menuSurface).dx, closeTo(cardRect.center.dx, 0.1));
 

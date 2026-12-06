@@ -1,0 +1,726 @@
+import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
+
+import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+
+import 'hero_source.dart';
+import 'motion.dart';
+import 'motion/directional_drag.dart';
+import 'tokens.dart';
+
+/// How the page leaves the screen once a pop has started.
+enum _KClose {
+  /// Spring into the card it came from (the card's *current* rect).
+  card,
+
+  /// Shrink toward the centre and fade (the card is gone or off screen).
+  fade,
+
+  /// iOS-style slide out to the trailing edge (no card, plain back).
+  slide,
+
+  /// Reduced motion: fade only.
+  plain,
+}
+
+/// Geometry of the detail page for one frame, in route coordinates.
+class _KGeom {
+  const _KGeom(this.frame, this.radius, this.pageOpacity, this.opacity, this.showImage);
+  final Rect frame;
+  final double radius;
+  final double pageOpacity; // the real page over the card artwork
+  final double opacity; // the whole frame
+  final bool showImage;
+}
+
+/// The signature card → detail transition (Movimiento board, demo 1).
+///
+/// * Open: if a [KHeroSnapshot] is given (see [KHeroRegistry.takePending]),
+///   the page grows out of the card with [KMotion.smooth]: a rounded frame
+///   springs from the card rect to full screen showing the card artwork, and
+///   the real page fades in over it during the second half. Without a
+///   snapshot the page slides in from the trailing edge. The page underneath
+///   scales to ~0.94 and dims (through [delegatedTransition]).
+/// * Interactive dismiss: drag toward the trailing edge from anywhere nothing
+///   horizontal is scrolling (edge swipes always win), or drag down while the
+///   page is scrolled to the top. The page follows the finger, shrinks toward
+///   0.7 and rounds its corners to 38. Released past [dismissDistance] or
+///   [dismissVelocity] it springs ([KMotion.bouncy]) into the card's current
+///   rect and cross-fades back to the card artwork; otherwise it springs back,
+///   keeping the release velocity. A drag can grab the page mid-animation.
+/// * `Navigator.pop(result)`, the back button and system back run the same
+///   shrink-into-card animation and still return the result.
+/// * [KMotion.reduced]: plain fades.
+///
+/// Only transforms, a clip and opacity are animated; the page itself is laid
+/// out once at full size and is never rebuilt per frame.
+class KDetailRoute<T> extends PageRoute<T> {
+  KDetailRoute({required this.builder, this.hero, super.settings});
+
+  /// Grows out of the card the user just touched, if any ([KHeroRegistry.takePending]).
+  factory KDetailRoute.fromPendingCard({required WidgetBuilder builder, RouteSettings? settings}) =>
+      KDetailRoute<T>(builder: builder, hero: KHeroRegistry.takePending(), settings: settings);
+
+  final WidgetBuilder builder;
+
+  /// The card this page grew out of, if any (usually [KHeroRegistry.takePending]).
+  final KHeroSnapshot? hero;
+
+  /// Result for pops that carry none: drag dismissals, system back and the
+  /// iOS-style swipe. Lets a page that reports "something changed" through its
+  /// pop result keep doing so however the user leaves. Set it through [of].
+  T? dismissResult;
+
+  /// The [KDetailRoute] hosting [context], if any.
+  static KDetailRoute<dynamic>? of(BuildContext context) {
+    final route = ModalRoute.of(context);
+    return route is KDetailRoute ? route : null;
+  }
+
+  /// Finger travel past which a release dismisses the page.
+  static const double dismissDistance = 110;
+
+  /// Release speed (px/s, away from the start) that dismisses regardless of distance.
+  static const double dismissVelocity = 800;
+
+  /// Width of the leading-edge strip where a back swipe beats inner scrollables.
+  static const double edgeWidth = 24;
+
+  static const double _minDragScale = 0.7;
+  static const double _scaleDistance = 340; // travel that reaches _minDragScale
+  static const double _dragRadius = 38;
+  static const double _underScale = 0.06; // page underneath: 1 → 0.94
+  static const double _underDim = 0.3;
+  static const Tolerance _tolerance = Tolerance(distance: 0.0005, velocity: 0.005);
+
+  // Drag: visual offset = _dragDelta * _dragK. While the finger is down
+  // _dragK is 1 and _dragDelta tracks the finger; the spring back animates
+  // _dragK to 0 so a new grab can pick up from wherever it is.
+  AnimationController? _dragK;
+  final ValueNotifier<Offset> _dragDelta = ValueNotifier<Offset>(Offset.zero);
+  Offset _dragOrigin = Offset.zero;
+  bool _dragActive = false;
+  Listenable? _visual;
+
+  // Close: the frame interpolates from [_anchor] (where it was when the pop
+  // started, drag included) toward the target as the route value goes from
+  // [_anchorT] to 0.
+  _KClose? _close;
+  Rect _anchor = Rect.zero;
+  double _anchorRadius = 0;
+  double _anchorT = 1;
+  double _closeVelocity = 0;
+  Rect? _closeTarget;
+
+  // From the last build.
+  Size? _size;
+  Offset _origin = Offset.zero;
+  bool _rtl = false;
+  bool _reduced = false;
+  Rect? _openFrom;
+  Widget? _art;
+
+  @override
+  bool get opaque => true;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 420);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 500);
+
+  @override
+  AnimationController createAnimationController() {
+    // Room below 0 so the bouncy landing can overshoot into the card slot.
+    return AnimationController(
+      value: 0,
+      lowerBound: -0.25,
+      upperBound: 1,
+      duration: transitionDuration,
+      reverseDuration: reverseTransitionDuration,
+      debugLabel: 'KDetailRoute',
+      vsync: navigator!,
+    );
+  }
+
+  @override
+  void install() {
+    super.install();
+    _dragK = AnimationController.unbounded(vsync: navigator!, debugLabel: 'KDetailRoute.drag');
+    _visual = Listenable.merge([controller!, _dragK!, _dragDelta]);
+    controller!.addStatusListener(_handleStatus);
+  }
+
+  @override
+  TickerFuture didPush() {
+    final nav = navigator;
+    if (nav != null) _reduced = KMotion.reduced(nav.context);
+    final hero = this.hero;
+    if (hero != null) {
+      // Read the card's rect now, between frames: during a build the tree
+      // above it may hold render objects that are not laid out yet.
+      _origin = _overlayOrigin();
+      _openFrom = (KHeroRegistry.rectFor(hero.id) ?? hero.rect).shift(-_origin);
+      if (!_reduced) KHeroRegistry.setHidden(hero.id, true);
+    }
+    return super.didPush();
+  }
+
+  @override
+  Simulation? createSimulation({required bool forward}) {
+    final c = controller!;
+    if (forward) return SpringSimulation(KMotion.smooth, c.value, 1, 0, snapToEnd: true, tolerance: _tolerance);
+    if (_close == null) _beginClose();
+    final spring = _close == _KClose.card ? KMotion.bouncy : KMotion.smooth;
+    return SpringSimulation(spring, c.value, 0, _closeVelocity, snapToEnd: true, tolerance: _tolerance);
+  }
+
+  @override
+  bool didPop(T? result) => super.didPop(result ?? dismissResult);
+
+  @override
+  void dispose() {
+    final hero = this.hero;
+    if (hero != null) {
+      // Disposal can land while the tree is locked; unhide after the frame.
+      SchedulerBinding.instance.addPostFrameCallback((_) => KHeroRegistry.setHidden(hero.id, false));
+      SchedulerBinding.instance.ensureVisualUpdate();
+    }
+    controller?.removeStatusListener(_handleStatus);
+    _dragK?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    return builder(context);
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return _KDetailFrame(route: this, child: child);
+  }
+
+  /// The page underneath scales to ~0.94 and dims while this page is up, and
+  /// comes back as the user drags this one away.
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition => _buildUnderneath;
+
+  Widget? _buildUnderneath(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    bool allowSnapshotting,
+    Widget? child,
+  ) {
+    if (child == null) return null;
+    return AnimatedBuilder(
+      animation: _visual ?? secondaryAnimation,
+      builder: (context, child) {
+        final e = _underExposure(secondaryAnimation.value);
+        final scale = _reduced ? 1.0 : 1 - _underScale * e;
+        return Transform.scale(
+          scale: scale,
+          alignment: const Alignment(0, -0.2),
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              child!,
+              Positioned.fill(
+                child: IgnorePointer(child: ColoredBox(color: Color.fromRGBO(0, 0, 0, _underDim * e))),
+              ),
+            ],
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+
+  double _underExposure(double t) {
+    final p = (_dragOffset.distance / _scaleDistance).clamp(0.0, 1.0);
+    return t.clamp(0.0, 1.0) * (1 - 0.6 * p);
+  }
+
+  Offset get _dragOffset => _dragDelta.value * (_dragK?.value ?? 0);
+
+  void _handleStatus(AnimationStatus status) {
+    final hero = this.hero;
+    switch (status) {
+      case AnimationStatus.completed:
+        if (_dragActive || _dragOffset != Offset.zero) {
+          // A drag is holding the page off full screen: keep the page below painted.
+          if (overlayEntries.isNotEmpty) overlayEntries.first.opaque = false;
+        } else if (hero != null) {
+          KHeroRegistry.setHidden(hero.id, false);
+        }
+      case AnimationStatus.dismissed:
+        if (hero != null) KHeroRegistry.setHidden(hero.id, false);
+      case AnimationStatus.forward:
+      case AnimationStatus.reverse:
+        break;
+    }
+  }
+
+  // ---------------------------------------------------------------- drag
+
+  bool get _canStartDrag {
+    final nav = navigator;
+    final c = controller;
+    if (nav == null || c == null || _dragActive || _close != null) return false;
+    if (!isCurrent || isFirst || willHandlePopInternally) return false;
+    // A PopScope saying no (an open sheet, keyboard/TV back handling) wins.
+    if (popDisposition == RoutePopDisposition.doNotPop) return false;
+    if (c.status == AnimationStatus.reverse || c.isDismissed) return false;
+    return !nav.userGestureInProgress;
+  }
+
+  void _handleDragStart(Offset globalPosition) {
+    if (_dragActive || _close != null) return;
+    _dragActive = true;
+    navigator?.didStartUserGesture();
+    final k = _dragK!;
+    if (k.isAnimating || k.value != 0) {
+      // Grabbed while springing back: continue from where it is.
+      _dragDelta.value = _dragDelta.value * k.value;
+    } else {
+      _origin = _overlayOrigin();
+      _dragDelta.value = Offset.zero;
+      _dragOrigin = globalPosition - _origin;
+    }
+    k.stop();
+    k.value = 1;
+    final c = controller!;
+    if (c.isAnimating) c.stop(); // grabbed mid-open
+    if (overlayEntries.isNotEmpty) overlayEntries.first.opaque = false;
+    final hero = this.hero;
+    if (hero != null && !_reduced) KHeroRegistry.setHidden(hero.id, true);
+  }
+
+  void _handleDragUpdate(Offset delta) {
+    if (!_dragActive) return;
+    _dragDelta.value += delta;
+  }
+
+  void _handleDragEnd(Offset velocity) {
+    if (!_dragActive) return;
+    _dragActive = false;
+    navigator?.didStopUserGesture();
+    final off = _dragOffset;
+    final dist = off.distance;
+    final away = dist > 0.5 ? (velocity.dx * off.dx + velocity.dy * off.dy) / dist : 0.0;
+    final dismiss = (dist > dismissDistance && away > -300) || away > dismissVelocity;
+    if (dismiss && isCurrent) {
+      _beginClose(velocity: velocity, fromDrag: true);
+      navigator?.pop();
+    } else {
+      _springBack(velocity);
+    }
+  }
+
+  void _springBack(Offset velocity) {
+    final k = _dragK!;
+    final d = _dragDelta.value;
+    final dk = d.distanceSquared > 1 ? (velocity.dx * d.dx + velocity.dy * d.dy) / d.distanceSquared : 0.0;
+    k
+        .animateWith(SpringSimulation(KMotion.smooth, k.value, 0, dk.clamp(-30.0, 30.0), tolerance: _tolerance))
+        .then((_) => _settleDrag());
+    final c = controller!;
+    if (c.value < 1 && !c.isAnimating) {
+      c.animateWith(SpringSimulation(KMotion.smooth, c.value, 1, 0, snapToEnd: true, tolerance: _tolerance));
+    }
+  }
+
+  void _settleDrag() {
+    if (_dragActive || _close != null) return;
+    _dragK!.value = 0;
+    _dragDelta.value = Offset.zero;
+    final c = controller!;
+    if (c.isCompleted && isActive) {
+      if (overlayEntries.isNotEmpty) overlayEntries.first.opaque = opaque;
+      final hero = this.hero;
+      if (hero != null) KHeroRegistry.setHidden(hero.id, false);
+    }
+  }
+
+  // ---------------------------------------------------------------- close
+
+  /// Freezes the current on-screen frame (drag included) as the start of the
+  /// exit and picks how to leave. Runs for drag dismissals and plain pops.
+  void _beginClose({Offset velocity = Offset.zero, bool fromDrag = false}) {
+    final nav = navigator;
+    if (nav != null) _reduced = KMotion.reduced(nav.context);
+    _origin = _overlayOrigin();
+    final size = _size ?? (nav != null ? MediaQuery.sizeOf(nav.context) : Size.zero);
+    final c = controller!;
+    final t = c.value;
+    final g = _geometry(size, t);
+    final dragged = fromDrag || _dragOffset != Offset.zero;
+    final hero = this.hero;
+    final card = hero != null ? _cardRectNow(size) : null;
+
+    final _KClose style;
+    if (_reduced) {
+      style = _KClose.plain;
+    } else if (hero != null) {
+      style = card != null ? _KClose.card : _KClose.fade;
+    } else {
+      style = dragged ? _KClose.fade : _KClose.slide;
+    }
+
+    _anchor = g.frame;
+    _anchorRadius = g.radius;
+    _anchorT = t;
+    _closeTarget = card;
+    _close = style;
+
+    // Carry the finger's speed into the exit spring (route units per second).
+    var du = 0.0;
+    if (velocity != Offset.zero) {
+      if (style == _KClose.card && card != null) {
+        final toCard = card.center - g.frame.center;
+        if (toCard.distanceSquared > 1) {
+          du = -(velocity.dx * toCard.dx + velocity.dy * toCard.dy) / toCard.distanceSquared;
+        }
+      } else {
+        du = -velocity.distance / 1000;
+      }
+    }
+    _closeVelocity = (du.clamp(-8.0, 0.0)) * t;
+
+    _dragK?.stop();
+    _dragK?.value = 0;
+    _dragDelta.value = Offset.zero;
+    if (_dragActive) {
+      _dragActive = false;
+      nav?.didStopUserGesture();
+    }
+    if (hero != null && !_reduced) KHeroRegistry.setHidden(hero.id, true);
+  }
+
+  Offset _overlayOrigin() {
+    final box = navigator?.overlay?.context.findRenderObject();
+    if (box is RenderBox && box.attached && box.hasSize) return box.localToGlobal(Offset.zero);
+    return _origin;
+  }
+
+  bool _refreshScheduled = false;
+
+  /// Tracks the card while flying back to it (it may move as the page under
+  /// it scales back up). Read after the frame, when everything is laid out,
+  /// and used by the next frame.
+  void _scheduleTargetRefresh() {
+    if (_refreshScheduled) return;
+    _refreshScheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _refreshScheduled = false;
+      final size = _size;
+      if (_close != _KClose.card || size == null) return;
+      final rect = _cardRectNow(size);
+      if (rect != null) _closeTarget = rect;
+    });
+  }
+
+  /// The card's rect now, in route coordinates, if it is mostly on screen.
+  /// Only call between frames (event handlers, post-frame callbacks).
+  Rect? _cardRectNow(Size size) {
+    final hero = this.hero;
+    if (hero == null) return null;
+    final global = KHeroRegistry.rectFor(hero.id);
+    if (global == null || global.isEmpty) return null;
+    final r = global.shift(-_origin);
+    final visible = r.intersect(Offset.zero & size);
+    if (visible.width <= 0 || visible.height <= 0) return null;
+    if (visible.width * visible.height < 0.4 * r.width * r.height) return null;
+    return r;
+  }
+
+  static double _pageFade(double t) => ((t - 0.5) / 0.5).clamp(0.0, 1.0);
+
+  _KGeom _geometry(Size size, double t) {
+    final full = Offset.zero & size;
+    final hero = this.hero;
+    final cardRadius = hero?.borderRadius.topLeft.x ?? KRadii.poster;
+    final sign = _rtl ? -1.0 : 1.0;
+    Rect frame;
+    double radius;
+    var pageOpacity = 1.0;
+    var opacity = 1.0;
+    var image = false;
+
+    final close = _close;
+    if (close == null) {
+      if (_reduced) {
+        frame = full;
+        radius = 0;
+        opacity = t.clamp(0.0, 1.0);
+      } else if (hero != null) {
+        final from = _openFrom ??= hero.rect.shift(-_origin);
+        frame = Rect.lerp(from, full, t)!;
+        radius = lerpDouble(cardRadius, 0, t)!;
+        pageOpacity = _pageFade(t);
+        image = pageOpacity < 1;
+      } else {
+        frame = full.shift(Offset(size.width * (1 - t) * sign, 0));
+        radius = 0;
+      }
+    } else {
+      final u = _anchorT <= 1e-3 ? 0.0 : t / _anchorT;
+      switch (close) {
+        case _KClose.card:
+          final target = _closeTarget ?? Rect.fromCenter(center: full.center, width: 1, height: 1);
+          _scheduleTargetRefresh();
+          frame = Rect.lerp(target, _anchor, u)!;
+          radius = lerpDouble(cardRadius, _anchorRadius, u)!;
+          if (hero != null) {
+            pageOpacity = _pageFade(t);
+            image = pageOpacity < 1;
+          }
+        case _KClose.fade:
+          final target = Rect.fromCenter(center: full.center, width: _anchor.width * 0.5, height: _anchor.height * 0.5);
+          frame = Rect.lerp(target, _anchor, u)!;
+          radius = lerpDouble(_dragRadius, _anchorRadius, u)!;
+          opacity = ((u - 0.1) / 0.9).clamp(0.0, 1.0);
+        case _KClose.slide:
+          frame = _anchor.shift(Offset(size.width * (1 - u) * sign, 0));
+          radius = _anchorRadius;
+        case _KClose.plain:
+          frame = _anchor;
+          radius = _anchorRadius;
+          opacity = t.clamp(0.0, 1.0);
+      }
+    }
+
+    final off = _dragOffset;
+    if (off != Offset.zero) {
+      final p = (off.distance / _scaleDistance).clamp(0.0, 1.0);
+      final s = 1 - (1 - _minDragScale) * p;
+      final o = _dragOrigin;
+      frame = Rect.fromLTRB(
+        o.dx + (frame.left - o.dx) * s + off.dx,
+        o.dy + (frame.top - o.dy) * s + off.dy,
+        o.dx + (frame.right - o.dx) * s + off.dx,
+        o.dy + (frame.bottom - o.dy) * s + off.dy,
+      );
+      radius = math.max(radius * s, _dragRadius * (off.distance / 60).clamp(0.0, 1.0));
+    }
+    return _KGeom(frame, math.max(0.0, radius), pageOpacity, opacity, image);
+  }
+
+  Widget _buildFrame(Size size, Widget page) {
+    final g = _geometry(size, controller!.value);
+    final w = size.width;
+    final h = size.height;
+    final f = g.frame;
+    // Cover-fit the full-size page into the frame, pinned to the page's top
+    // (its hero) so the top of the page is what fades in.
+    final s = (w <= 0 || h <= 0) ? 1.0 : math.max(f.width / w, f.height / h).clamp(1e-3, 100.0);
+    final vw = f.width / s;
+    final vh = f.height / s;
+    final visible = Rect.fromLTWH((w - vw) / 2, 0, vw, vh);
+    final matrix = Matrix4.diagonal3Values(s, s, 1)
+      ..setTranslationRaw(f.left - visible.left * s, f.top - visible.top * s, 0);
+    final needsClip = g.radius > 0.5 || vw < w - 0.5 || vh < h - 0.5;
+
+    final hero = this.hero;
+    final Widget art;
+    if (hero == null) {
+      art = const SizedBox.shrink();
+    } else {
+      art = Positioned.fromRect(
+        rect: visible,
+        child: g.showImage ? (_art ??= _buildHeroArt(hero)) : const SizedBox.shrink(),
+      );
+    }
+
+    return Opacity(
+      opacity: g.opacity,
+      child: Transform(
+        transform: matrix,
+        child: ClipRRect(
+          clipper: _RRectClipper(RRect.fromRectAndRadius(visible, Radius.circular(g.radius / s))),
+          clipBehavior: needsClip ? Clip.antiAlias : Clip.none,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              art,
+              Opacity(opacity: g.pageOpacity, child: page),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Widget _buildHeroArt(KHeroSnapshot hero) {
+    final image = hero.image;
+    if (image == null) return const ColoredBox(color: KColors.surface);
+    return ColoredBox(
+      color: KColors.surface,
+      child: Image(image: image, fit: BoxFit.cover, gaplessPlayback: true, filterQuality: FilterQuality.low),
+    );
+  }
+}
+
+class _RRectClipper extends CustomClipper<RRect> {
+  const _RRectClipper(this.rrect);
+  final RRect rrect;
+
+  @override
+  RRect getClip(Size size) => rrect;
+
+  @override
+  bool shouldReclip(_RRectClipper oldClipper) => oldClipper.rrect != rrect;
+}
+
+/// Hosts the gestures and paints the animated frame of a [KDetailRoute].
+class _KDetailFrame extends StatefulWidget {
+  const _KDetailFrame({required this.route, required this.child});
+
+  final KDetailRoute<dynamic> route;
+  final Widget child;
+
+  @override
+  State<_KDetailFrame> createState() => _KDetailFrameState();
+}
+
+class _KDetailFrameState extends State<_KDetailFrame> {
+  late final KDirectionalDragRecognizer _edge;
+  late final KDirectionalDragRecognizer _down;
+  late final KDirectionalDragRecognizer _anywhere;
+  KDirectionalDragRecognizer? _owner;
+  bool _atTop = true;
+  bool _rtl = false;
+
+  double get _sign => _rtl ? -1 : 1;
+
+  @override
+  void initState() {
+    super.initState();
+    // Edge: mostly toward the trailing side. Added before the page's own
+    // recognizers, so it beats horizontal rows under the finger.
+    _edge = _wire(KDirectionalDragRecognizer(accepts: (d) => d.dx * _sign > d.dy.abs() * 0.8, debugOwner: this));
+    // Pull down while the page is at the top. Added early too, so it beats
+    // the page's vertical scroll (which would only overscroll there).
+    _down = _wire(KDirectionalDragRecognizer(accepts: (d) => d.dy > d.dx.abs(), debugOwner: this));
+    // Anywhere else: added after the page's recognizers, so horizontal card
+    // rows keep winning and only "free" areas start a dismiss.
+    _anywhere = _wire(KDirectionalDragRecognizer(accepts: (d) => d.dx * _sign > d.dy.abs(), debugOwner: this));
+  }
+
+  KDirectionalDragRecognizer _wire(KDirectionalDragRecognizer r) {
+    return r
+      ..onStart = (details) {
+        if (_owner != null) return;
+        _owner = r;
+        widget.route._handleDragStart(details.globalPosition);
+      }
+      ..onUpdate = (details) {
+        if (_owner == r) widget.route._handleDragUpdate(details.delta);
+      }
+      ..onEnd = (details) {
+        if (_owner != r) return;
+        _owner = null;
+        widget.route._handleDragEnd(details.velocity.pixelsPerSecond);
+      }
+      ..onCancel = () {
+        if (_owner != r) return;
+        _owner = null;
+        widget.route._handleDragEnd(Offset.zero);
+      };
+  }
+
+  @override
+  void dispose() {
+    _edge.dispose();
+    _down.dispose();
+    _anywhere.dispose();
+    super.dispose();
+  }
+
+  bool _isEdge(Offset local) {
+    final width = widget.route._size?.width ?? 0;
+    return _rtl ? local.dx >= width - KDetailRoute.edgeWidth : local.dx <= KDetailRoute.edgeWidth;
+  }
+
+  void _handleEarlyPointerDown(PointerDownEvent event) {
+    if (!widget.route._canStartDrag) return;
+    if (_isEdge(event.localPosition)) _edge.addPointer(event);
+    if (_atTop) _down.addPointer(event);
+  }
+
+  void _handleLatePointerDown(PointerDownEvent event) {
+    if (!widget.route._canStartDrag || _isEdge(event.localPosition)) return;
+    _anywhere.addPointer(event);
+  }
+
+  void _track(ScrollMetrics metrics, int depth) {
+    // Only the page's own full-height vertical scroll decides "at the top";
+    // nested rows and sheet lists don't.
+    if (depth != 0 || metrics.axis != Axis.vertical) return;
+    final height = widget.route._size?.height ?? 0;
+    if (metrics.viewportDimension < height * 0.8) return;
+    _atTop = metrics.pixels <= metrics.minScrollExtent + 0.5;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final route = widget.route;
+    _rtl = Directionality.of(context) == TextDirection.rtl;
+    route._rtl = _rtl;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        route._size = size;
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _handleLatePointerDown,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              NotificationListener<ScrollMetricsNotification>(
+                onNotification: (n) {
+                  _track(n.metrics, n.depth);
+                  return false;
+                },
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (n) {
+                    _track(n.metrics, n.depth);
+                    return false;
+                  },
+                  child: RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: route._visual!,
+                      builder: (context, page) => route._buildFrame(size, page!),
+                      child: RepaintBoundary(child: widget.child),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: Listener(behavior: HitTestBehavior.translucent, onPointerDown: _handleEarlyPointerDown),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
