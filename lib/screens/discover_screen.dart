@@ -1310,7 +1310,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       entriesBuilder: (context) =>
           _userMenuItems(context, activeProfile: active, profiles: profiles, activeProvider: activeProvider),
       child: KPressScale(
-        child: KAvatarRing(
+        child: KGlassAvatarRing(
           child: active != null
               ? ProfileAvatar(
                   profile: active,

@@ -17,7 +17,7 @@ class KinoraHomeHeader extends StatelessWidget {
 
   final ScrollController scrollController;
 
-  /// The avatar control (already wrapped in [KAvatarRing] and its menu).
+  /// The avatar control (already wrapped in [KGlassAvatarRing] and its menu).
   final Widget avatar;
 
   /// Accessibility label for the logo.
@@ -79,9 +79,10 @@ class _Logo extends StatelessWidget {
       SvgPicture.asset('assets/kinora/logo.svg', height: 26, excludeFromSemantics: true);
 }
 
-/// The canvas `.ring`: a 52pt glass disc whose 7pt rim frames a 38pt avatar.
-class KAvatarRing extends StatelessWidget {
-  const KAvatarRing({super.key, required this.child, this.size = 52, this.avatarSize = 38});
+/// Real-glass variant of the settings `KAvatarRing` (one floating control, so
+/// a backdrop read is fine). The canvas `.ring`: a 52pt glass disc whose 7pt rim frames a 38pt avatar.
+class KGlassAvatarRing extends StatelessWidget {
+  const KGlassAvatarRing({super.key, required this.child, this.size = 52, this.avatarSize = 38});
 
   final Widget child;
   final double size;
