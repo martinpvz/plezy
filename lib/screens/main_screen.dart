@@ -64,6 +64,7 @@ import '../services/deep_links/deep_link_service.dart';
 import '../widgets/music/mini_player.dart';
 import '../widgets/mobile_navigation_rail.dart';
 import '../kinora/kinora.dart';
+import '../kinora/phone_layout.dart';
 import '../kinora/shell/kinora_shell.dart';
 import '../widgets/vertical_bar_shell.dart';
 import '../widgets/side_navigation_rail.dart';
@@ -2183,7 +2184,10 @@ class _MainScreenState extends State<MainScreen>
         key: ProfileNavigationScope.of(context).mainScaffoldMessengerKey,
         child: switch (IphoneDuo.verticalBarEdgeOf(context)) {
           final VerticalBarEdge edge => _buildVerticalBarShell(context, edge),
-          null when PlatformDetector.shouldUseLandscapeNavigationRail(context) => _buildLandscapeShell(context),
+          // Phones keep the Kinora shell when rotated (their tabs are Kinora
+          // layouts in both orientations); tablets and cars get the rail.
+          null when PlatformDetector.shouldUseLandscapeNavigationRail(context) && !kinoraPhoneLayout(context) =>
+            _buildLandscapeShell(context),
           null => _buildPortraitShell(context),
         },
       ),
@@ -2299,7 +2303,9 @@ class _MainScreenState extends State<MainScreen>
             if (i >= 0 && i < barTabs.length) _selectTab(barTabs[i].id);
           },
           showSearch: tabs.any((tab) => tab.id == NavigationTabId.search),
-          searchSelected: _currentTab == NavigationTabId.search,
+          // Only the phone Search screen draws the field beside the Home
+          // circle; elsewhere (tablet portrait) the bar stays whole.
+          searchSelected: _currentTab == NavigationTabId.search && kinoraPhoneLayout(context),
           searchLabel: t.common.search,
           onSearch: () => _selectTab(NavigationTabId.search),
           onHome: () {

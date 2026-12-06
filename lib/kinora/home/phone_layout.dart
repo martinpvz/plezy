@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../../utils/platform_detector.dart';
+import '../phone_layout.dart';
 
-/// Whether the Kinora phone design applies here: a touch handheld that is not
-/// a tablet. TV, desktop and tablets keep Plezy's layouts untouched.
-bool useKinoraPhoneLayout(BuildContext context) => PlatformDetector.isPhone(context);
+/// Whether the Kinora phone design applies here. See [kinoraPhoneLayout].
+bool useKinoraPhoneLayout(BuildContext context) => kinoraPhoneLayout(context);

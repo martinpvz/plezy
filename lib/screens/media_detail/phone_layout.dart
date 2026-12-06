@@ -1,12 +1,7 @@
 part of '../media_detail_screen.dart';
 
-/// Whether the detail page uses the Kinora phone layout (Apple TV style).
-/// Touch phones only — TV, desktop and tablets keep Plezy's layouts. Uses the
-/// shortest side so a phone keeps the same page when rotated.
-bool _usesKinoraPhoneLayout(BuildContext context) {
-  if (PlatformDetector.isTV() || !PlatformDetector.isMobile(context)) return false;
-  return MediaQuery.sizeOf(context).shortestSide < ScreenBreakpoints.mobile;
-}
+/// Whether the detail page uses the Kinora phone layout. See [kinoraPhoneLayout].
+bool _usesKinoraPhoneLayout(BuildContext context) => kinoraPhoneLayout(context);
 
 /// Hero height: 640 on a normal phone (the mockup), scaled down on short
 /// screens but never below what the hero content needs.
