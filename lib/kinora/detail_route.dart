@@ -204,7 +204,10 @@ class KDetailRoute<T> extends PageRoute<T> {
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
-    return builder(context);
+    // Own backdrop group: the page's glass must sample this page, not the
+    // backdrop the page underneath captured (it is painted during the
+    // transition and while dragging).
+    return BackdropGroup(child: builder(context));
   }
 
   @override

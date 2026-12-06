@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 /// Contract between cards and the card→detail route (see Movimiento board).
@@ -47,8 +48,11 @@ class KHeroRegistry {
     return p;
   }
 
-  /// Current on-screen rect of a mounted source for [id], or null.
+  /// Current on-screen rect of a mounted source for [id], or null. Also null
+  /// while a frame is being built/laid out (geometry is not readable then);
+  /// callers fall back to the rect captured on pointer-down.
   static Rect? rectFor(Object id) {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) return null;
     for (final s in _live[id] ?? const <_KHeroSourceState>{}) {
       final r = s._globalRect();
       if (r != null) return r;

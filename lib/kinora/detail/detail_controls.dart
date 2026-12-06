@@ -498,11 +498,15 @@ class _HeaderBackdrop extends StatelessWidget {
       child: SizedBox.expand(),
     );
     if (!reduced) {
-      glass = ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: mask.createShader,
-        child: ClipRect(
-          child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: glass),
+      // The mask is painted inside the backdrop layer (dstIn cuts the blurred
+      // copy); a ShaderMask around a BackdropFilter leaves it nothing to blur.
+      glass = ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: DecoratedBox(
+            decoration: BoxDecoration(gradient: mask, backgroundBlendMode: BlendMode.dstIn),
+            child: glass,
+          ),
         ),
       );
     }

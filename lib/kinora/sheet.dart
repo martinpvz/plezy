@@ -107,7 +107,9 @@ class KSheetSurface extends StatelessWidget {
     final solid = light ? _lightSolid : _solid;
     final shape = BorderRadius.vertical(top: Radius.circular(radius));
 
-    Widget body = Material(type: MaterialType.transparency, child: child);
+    // Own group: glass inside the sheet must sample the sheet, not the
+    // page-level backdrop captured before the sheet was painted.
+    Widget body = Material(type: MaterialType.transparency, child: BackdropGroup(child: child));
     if (grabber) {
       body = Stack(
         children: [

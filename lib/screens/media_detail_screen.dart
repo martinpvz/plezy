@@ -391,7 +391,17 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   RouteObserver<PageRoute<dynamic>>? _routeObserver;
   late final ScrollController _scrollController;
   final ScrollController _extrasScrollController = ScrollController();
-  bool _watchStateChanged = false;
+  bool _watchStateChangedValue = false;
+  bool get _watchStateChanged => _watchStateChangedValue;
+
+  /// Also hands the result to the Kinora detail route, so leaving by drag,
+  /// swipe or system back (pops that carry no result) still tells the caller
+  /// to refresh.
+  set _watchStateChanged(bool value) {
+    _watchStateChangedValue = value;
+    final route = _route;
+    if (value && route is KDetailRoute<bool>) route.dismissResult = true;
+  }
   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
 
   // Kinora phone layout: the compact glass header shows once the hero has

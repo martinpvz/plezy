@@ -39,21 +39,22 @@ class KinoraHomeHeader extends StatelessWidget {
             top: 0,
             height: top + contentHeight + 36,
             child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: scrollController,
-                builder: (context, child) {
-                  final offset = scrollController.hasClients ? scrollController.offset : 0.0;
-                  final t = (offset / 140).clamp(0.0, 1.0);
-                  return Opacity(opacity: t, child: child);
-                },
-                child: const RepaintBoundary(
-                  child: ProgressiveBlur(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    maxBlur: 16,
-                    bands: 2,
-                    tint: Color(0x99000000),
-                  ),
+              // Strength, not Opacity: a backdrop blur inside an opacity layer
+              // has nothing to blur. Only rebuilds over the first 140 px.
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: scrollController,
+                  builder: (context, _) {
+                    final offset = scrollController.hasClients ? scrollController.offset : 0.0;
+                    return ProgressiveBlur(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      maxBlur: 16,
+                      bands: 2,
+                      tint: const Color(0x99000000),
+                      strength: (offset / 140).clamp(0.0, 1.0),
+                    );
+                  },
                 ),
               ),
             ),
