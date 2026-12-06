@@ -1,0 +1,51 @@
+import 'package:flutter/widgets.dart';
+
+import 'motion.dart';
+
+/// Tap target that sinks slightly while pressed and springs back (iOS feel).
+/// Interruptible: each press/release starts a spring from the current value.
+class Pressable extends StatefulWidget {
+  const Pressable({super.key, required this.child, this.onTap, this.onLongPress, this.pressedScale = 0.96});
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final double pressedScale;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController.unbounded(vsync: this, value: 1);
+
+  void _to(double v) {
+    if (KMotion.reduced(context)) {
+      _c.value = 1;
+      return;
+    }
+    KMotion.animateTo(_c, v, spring: KMotion.snappy, velocity: _c.velocity);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _to(widget.pressedScale),
+      onTapUp: (_) => _to(1),
+      onTapCancel: () => _to(1),
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) => Transform.scale(scale: _c.value, child: child),
+        child: widget.child,
+      ),
+    );
+  }
+}

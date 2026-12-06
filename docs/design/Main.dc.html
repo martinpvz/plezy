@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Kinora · Inicio</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Bebas+Neue&amp;family=Cinzel:wght@600;700&amp;family=Playfair+Display:ital,wght@1,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.ring{width:52px;height:52px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(18,18,22,.35) 60%,rgba(255,255,255,.12) 100%);-webkit-backdrop-filter:blur(12px) saturate(180%);backdrop-filter:blur(12px) saturate(180%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 2px 3px 4px rgba(255,255,255,.35),inset -2px -3px 5px rgba(255,255,255,.16),0 6px 18px rgba(0,0,0,.4);cursor:pointer}
+.edge{position:absolute;left:0;right:0;top:0;height:132px;pointer-events:none;-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.3) 55%,rgba(0,0,0,0) 100%);-webkit-mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.85) 45%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.85) 45%,transparent 100%)}
+.k-scroll::-webkit-scrollbar,.k-row::-webkit-scrollbar{display:none}
+.g{background:rgba(34,34,38,.30);-webkit-backdrop-filter:blur(14px) saturate(210%);backdrop-filter:blur(14px) saturate(210%);border:1px solid rgba(255,255,255,.13);box-shadow:inset 1px 1.5px 0 rgba(255,255,255,.30),inset -1px -1px 0 rgba(255,255,255,.07),0 8px 26px rgba(0,0,0,.32)}
+.pb{position:absolute;left:0;right:0;bottom:0;-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);-webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,.7) 38%,#000 58%);mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,.7) 38%,#000 58%)}
+.pbs{position:absolute;left:0;right:0;bottom:0;pointer-events:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 45%);mask-image:linear-gradient(180deg,transparent 0%,#000 45%)}
+.gn{background:rgba(40,40,46,.16);-webkit-backdrop-filter:blur(7px) saturate(190%) brightness(1.08);backdrop-filter:blur(7px) saturate(190%) brightness(1.08);border:1px solid rgba(255,255,255,.16);box-shadow:inset 1.5px 2px 0 rgba(255,255,255,.34),inset -1px -1.5px 0 rgba(255,255,255,.12),inset 0 0 18px rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.35)}
+.edgeb{position:absolute;left:0;right:0;bottom:0;height:150px;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:linear-gradient(0deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.18) 60%,rgba(0,0,0,0) 100%);-webkit-mask-image:linear-gradient(0deg,#000 35%,transparent 100%);mask-image:linear-gradient(0deg,#000 35%,transparent 100%)}
+.cap{display:inline-block;padding:4px 10px;border-radius:9px;font-size:13px;font-weight:600;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.3)}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #000; color: #fff; font-family: -apple-system, 'SF Pro Display', Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+<div class="k-scroll" style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none">
+
+<!-- HERO -->
+<section style="position: relative; height: 620px; overflow: hidden">
+<img src="{{hero.img}}" alt="{{hero.alt}}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%">
+<div style="position: absolute; inset: 0 0 auto 0; height: 150px; background: linear-gradient(180deg, rgba(0,0,0,.5), rgba(0,0,0,0))"></div>
+<div class="pbs" style="height: 72%"></div>
+<div class="pb" style="height: 58%; background: {{hero.tint}}"></div>
+<div style="position: absolute; left: 20px; right: 20px; bottom: 22px; display: flex; flex-direction: column; align-items: center; text-align: center">
+<span class="cap">{{hero.kicker}}</span>
+<div style="{{hero.titleStyle}}; margin: 10px 0 8px; line-height: 0.95; text-shadow: 0 4px 24px rgba(0,0,0,.4)">{{hero.title}}</div>
+<div style="display: flex; align-items: center; gap: 7px; font-size: 15px; color: rgba(255,255,255,.9)">
+<span aria-label="En tu servidor Kinora" style="width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.2); display: inline-flex; align-items: center; justify-content: center"><svg viewBox="324 269 375 482" style="width: 8px; height: 10px" fill="#fff" fill-rule="evenodd" aria-hidden="true"><path d="M326.0 667.4 C326.0 587.8 326.1 584.4 328.1 574.7 C331.8 556.4 339.7 541.3 351.9 529.0 C359.9 520.9 366.9 516.0 417.0 483.5 C432.1 473.7 459.5 455.8 477.8 443.8 C496.2 431.8 511.4 422.0 511.6 422.0 C511.8 422.0 512.1 448.8 512.2 481.5 L512.5 541.0 L544.0 520.3 C561.3 509.0 601.1 482.8 632.5 462.2 C663.9 441.6 690.5 424.1 691.8 423.2 L694.0 421.8 L694.0 488.4 L694.0 555.0 L651.8 583.2 C628.5 598.7 591.3 623.5 569.0 638.3 C546.7 653.1 524.9 667.6 520.5 670.6 L512.5 676.1 L512.2 615.5 C512.1 582.2 511.7 555.0 511.4 555.0 C510.5 555.0 449.1 595.9 444.6 599.4 C439.0 603.9 433.2 612.5 431.0 619.8 C429.4 624.9 429.0 629.1 429.0 639.9 C429.0 665.2 426.2 679.8 418.5 695.5 C404.9 723.1 378.5 742.3 345.8 748.5 C341.4 749.3 335.1 750.0 331.9 750.0 L326.0 750.0 L326.0 667.4 Z M599.8 748.9 C593.2 747.4 583.9 742.0 579.1 737.0 C574.9 732.7 566.7 720.0 547.6 688.7 C544.0 682.7 541.0 677.5 541.0 677.1 C541.0 676.7 558.8 664.5 580.5 650.0 C614.4 627.4 620.3 623.8 621.4 625.1 C622.2 625.9 626.6 632.8 631.3 640.5 C635.9 648.2 646.8 666.0 655.5 680.0 C682.5 723.6 698.0 749.0 698.0 749.5 C698.0 750.4 603.6 749.8 599.8 748.9 Z M326.0 386.5 L326.0 270.7 L335.2 271.4 C360.1 273.3 380.1 281.2 397.3 295.8 C410.4 306.9 420.7 323.9 425.7 342.5 C428.4 352.4 428.4 352.8 428.5 386.5 C428.5 418.4 428.4 421.0 426.3 429.2 C423.3 441.0 419.8 448.9 413.4 458.8 C397.3 483.5 367.7 499.9 336.2 501.7 L326.0 502.3 L326.0 386.5 Z M589.0 423.0 C579.6 420.7 573.4 418.0 566.3 413.3 C543.9 398.4 530.9 375.0 530.8 349.0 C530.7 335.5 532.8 326.1 538.4 314.6 C550.8 289.2 575.0 273.0 603.0 271.3 C640.6 269.1 674.8 295.1 682.6 331.9 C684.7 341.8 684.4 357.1 682.0 366.6 C674.8 394.6 653.8 415.9 626.2 422.9 C615.8 425.6 599.7 425.6 589.0 423.0 Z"/></svg></span>
+<span>{{hero.genres}}</span>
+<span style="border: 1.2px solid rgba(255,255,255,.8); border-radius: 4px; padding: 0 3px; font-size: 10px; font-weight: 700">{{hero.rating}}</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; margin-top: 16px">
+<a href="{{hero.link}}" style="height: 46px; padding: 0 34px; border-radius: 23px; background: rgba(255,255,255,.96); color: #000; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="#000" aria-hidden="true"><polygon points="5,3 21,12 5,21"/></svg>{{hero.cta}}</a>
+<button type="button" class="g" aria-label="Agregar a Mi lista" style="width: 46px; height: 46px; border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 22px">
+<sc-for list="{{dots}}" as="d" hint-placeholder-count="6">
+<button type="button" aria-label="{{d.label}}" onClick="{{d.pick}}" style="{{d.style}}; border: 0; padding: 0; border-radius: 4px; cursor: pointer"></button>
+</sc-for>
+</div>
+</div>
+</section>
+
+<!-- SEGUIR VIENDO -->
+<section style="padding: 26px 0 0">
+<h2 style="margin: 0 20px 12px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; display: flex; align-items: center; gap: 3px">Seguir viendo<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></h2>
+<div class="k-row" style="display: flex; gap: 12px; overflow-x: auto; padding: 0 20px; scrollbar-width: none">
+<sc-for list="{{resume}}" as="r" hint-placeholder-count="3">
+<a href="{{r.link}}" style="flex: 0 0 244px; height: 168px; border-radius: 14px; overflow: hidden; position: relative">
+<img src="{{r.img}}" alt="{{r.alt}}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+<span style="{{r.font}}; position: absolute; left: 14px; right: 14px; top: 42px; line-height: 1; text-shadow: 0 2px 14px rgba(0,0,0,.5)">{{r.title}}</span>
+<div class="pb" style="height: 42%; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.32))"></div>
+<div style="position: absolute; left: 12px; right: 12px; bottom: 11px; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 16px; height: 16px; border-radius: 4px; background: rgba(255,255,255,.82); display: inline-flex; align-items: center; justify-content: center"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#3a3a3c" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
+<span style="width: 30px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden"><span style="display: block; width: {{r.pct}}; min-width: 4px; height: 100%; border-radius: 2px; background: #fff"></span></span>
+<span>{{r.meta}}</span><span style="margin-left: auto; font-size: 15px; letter-spacing: 1px">•••</span>
+</div>
+<div style="position: absolute; inset: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12)"></div>
+</a>
+</sc-for>
+</div>
+</section>
+
+<!-- TOP 10 SERIES -->
+<section style="padding: 30px 0 0">
+<h2 style="margin: 0 20px 12px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; display: flex; align-items: center; gap: 3px">Top 10: series en tu servidor<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></h2>
+<div class="k-row" style="display: flex; gap: 12px; overflow-x: auto; padding: 0 20px; scrollbar-width: none">
+<sc-for list="{{topSeries}}" as="t" hint-placeholder-count="4">
+<a href="Serie.dc.html" style="flex: 0 0 104px; height: 156px; border-radius: 12px; overflow: hidden; position: relative">
+<img src="{{t.img}}" alt="{{t.alt}}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+<span style="position: absolute; top: 4px; left: 8px; font-size: 30px; font-weight: 700; text-shadow: 0 1px 8px rgba(0,0,0,.45)">{{t.n}}</span>
+<div class="pb" style="height: 48%; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.55))"></div>
+<div style="position: absolute; left: 6px; right: 6px; bottom: 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center">
+<span style="{{t.font}}; line-height: 1">{{t.title}}</span>
+<span style="font-size: 11px; color: rgba(255,255,255,.65)">{{t.genre}}</span>
+</div>
+<div style="position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12)"></div>
+</a>
+</sc-for>
+</div>
+</section>
+
+<!-- COLECCIÓN DESTACADA (temporada: Navidad) -->
+<section aria-label="Colección destacada: Noches de Navidad" style="position: relative; margin-top: 34px; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 80px, #000 calc(100% - 80px), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 80px, #000 calc(100% - 80px), transparent 100%)">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(ellipse 80% 45% at 15% 18%, rgba(46,96,140,.75) 0%, rgba(46,96,140,0) 70%), radial-gradient(ellipse 70% 40% at 92% 12%, rgba(120,26,40,.7) 0%, rgba(120,26,40,0) 70%), radial-gradient(ellipse 120% 50% at 50% 100%, rgba(120,60,20,.6) 0%, rgba(120,60,20,0) 70%), linear-gradient(180deg, #0b1828 0%, #0c1522 55%, #1b120c 100%)"></div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(circle at 41% 64%, rgba(255,190,110,0.39) 0, rgba(255,190,110,0.23) 8px, rgba(255,190,110,0) 18px), radial-gradient(circle at 68% 61%, rgba(255,230,190,0.38) 0, rgba(255,230,190,0.23) 8px, rgba(255,230,190,0) 17px), radial-gradient(circle at 64% 68%, rgba(255,190,110,0.57) 0, rgba(255,190,110,0.34) 3px, rgba(255,190,110,0) 7px), radial-gradient(circle at 8% 70%, rgba(255,230,190,0.56) 0, rgba(255,230,190,0.34) 4px, rgba(255,230,190,0) 8px), radial-gradient(circle at 72% 62%, rgba(255,230,190,0.82) 0, rgba(255,230,190,0.49) 6px, rgba(255,230,190,0) 13px), radial-gradient(circle at 73% 92%, rgba(255,190,110,0.84) 0, rgba(255,190,110,0.50) 8px, rgba(255,190,110,0) 18px), radial-gradient(circle at 5% 90%, rgba(255,215,150,0.56) 0, rgba(255,215,150,0.34) 4px, rgba(255,215,150,0) 10px), radial-gradient(circle at 69% 62%, rgba(255,230,190,0.76) 0, rgba(255,230,190,0.45) 7px, rgba(255,230,190,0) 15px), radial-gradient(circle at 23% 61%, rgba(255,215,150,0.40) 0, rgba(255,215,150,0.24) 5px, rgba(255,215,150,0) 12px), radial-gradient(circle at 91% 59%, rgba(255,230,190,0.45) 0, rgba(255,230,190,0.27) 3px, rgba(255,230,190,0) 7px), radial-gradient(circle at 87% 89%, rgba(255,215,150,0.58) 0, rgba(255,215,150,0.35) 9px, rgba(255,215,150,0) 19px), radial-gradient(circle at 58% 78%, rgba(255,140,80,0.75) 0, rgba(255,140,80,0.45) 7px, rgba(255,140,80,0) 15px), radial-gradient(circle at 89% 70%, rgba(255,230,190,0.50) 0, rgba(255,230,190,0.30) 4px, rgba(255,230,190,0) 8px), radial-gradient(circle at 63% 76%, rgba(255,215,150,0.65) 0, rgba(255,215,150,0.39) 9px, rgba(255,215,150,0) 20px), radial-gradient(circle at 9% 62%, rgba(255,110,90,0.43) 0, rgba(255,110,90,0.26) 10px, rgba(255,110,90,0) 22px), radial-gradient(circle at 43% 64%, rgba(255,110,90,0.37) 0, rgba(255,110,90,0.22) 9px, rgba(255,110,90,0) 21px), radial-gradient(circle at 85% 59%, rgba(255,215,150,0.70) 0, rgba(255,215,150,0.42) 7px, rgba(255,215,150,0) 16px), radial-gradient(circle at 76% 86%, rgba(255,190,110,0.77) 0, rgba(255,190,110,0.46) 9px, rgba(255,190,110,0) 20px), radial-gradient(circle at 34% 85%, rgba(255,190,110,0.72) 0, rgba(255,190,110,0.43) 4px, rgba(255,190,110,0) 8px), radial-gradient(circle at 39% 96%, rgba(255,215,150,0.71) 0, rgba(255,215,150,0.42) 9px, rgba(255,215,150,0) 20px), radial-gradient(circle at 85% 77%, rgba(255,110,90,0.53) 0, rgba(255,110,90,0.32) 3px, rgba(255,110,90,0) 6px), radial-gradient(circle at 78% 62%, rgba(255,190,110,0.46) 0, rgba(255,190,110,0.28) 9px, rgba(255,190,110,0) 21px), radial-gradient(circle at 36% 63%, rgba(255,110,90,0.55) 0, rgba(255,110,90,0.33) 6px, rgba(255,110,90,0) 13px), radial-gradient(circle at 63% 60%, rgba(255,110,90,0.55) 0, rgba(255,110,90,0.33) 5px, rgba(255,110,90,0) 11px), radial-gradient(circle at 35% 63%, rgba(255,230,190,0.49) 0, rgba(255,230,190,0.29) 9px, rgba(255,230,190,0) 19px), radial-gradient(circle at 53% 77%, rgba(255,140,80,0.43) 0, rgba(255,140,80,0.26) 8px, rgba(255,140,80,0) 18px); filter: blur(5px)"></div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(circle at 22% 19%, rgba(255,255,255,0.55) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 1% 62%, rgba(255,255,255,0.37) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 0% 18%, rgba(255,255,255,0.49) 0, rgba(255,255,255,0) 2.8px), radial-gradient(circle at 78% 72%, rgba(255,255,255,0.68) 0, rgba(255,255,255,0) 2.3px), radial-gradient(circle at 88% 65%, rgba(255,255,255,0.46) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 99% 71%, rgba(255,255,255,0.43) 0, rgba(255,255,255,0) 2.8px), radial-gradient(circle at 50% 13%, rgba(255,255,255,0.54) 0, rgba(255,255,255,0) 2.8px), radial-gradient(circle at 7% 24%, rgba(255,255,255,0.69) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 56% 20%, rgba(255,255,255,0.40) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 6% 13%, rgba(255,255,255,0.51) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 68% 12%, rgba(255,255,255,0.53) 0, rgba(255,255,255,0) 2.3px), radial-gradient(circle at 9% 26%, rgba(255,255,255,0.32) 0, rgba(255,255,255,0) 2.8px), radial-gradient(circle at 32% 44%, rgba(255,255,255,0.46) 0, rgba(255,255,255,0) 2.3px), radial-gradient(circle at 14% 62%, rgba(255,255,255,0.47) 0, rgba(255,255,255,0) 2.8px), radial-gradient(circle at 39% 10%, rgba(255,255,255,0.30) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 43% 33%, rgba(255,255,255,0.62) 0, rgba(255,255,255,0) 2.8px), radial-gradient(circle at 20% 66%, rgba(255,255,255,0.34) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 67% 46%, rgba(255,255,255,0.56) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 3% 67%, rgba(255,255,255,0.69) 0, rgba(255,255,255,0) 2.3px), radial-gradient(circle at 11% 33%, rgba(255,255,255,0.66) 0, rgba(255,255,255,0) 2.3px), radial-gradient(circle at 45% 28%, rgba(255,255,255,0.54) 0, rgba(255,255,255,0) 2.3px), radial-gradient(circle at 78% 24%, rgba(255,255,255,0.62) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 94% 29%, rgba(255,255,255,0.48) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 45% 3%, rgba(255,255,255,0.61) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 60% 33%, rgba(255,255,255,0.56) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 44% 57%, rgba(255,255,255,0.68) 0, rgba(255,255,255,0) 2.3px), radial-gradient(circle at 46% 10%, rgba(255,255,255,0.30) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 60% 25%, rgba(255,255,255,0.34) 0, rgba(255,255,255,0) 2.3px), radial-gradient(circle at 79% 78%, rgba(255,255,255,0.47) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 83% 44%, rgba(255,255,255,0.63) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 15% 49%, rgba(255,255,255,0.47) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 22% 55%, rgba(255,255,255,0.29) 0, rgba(255,255,255,0) 2.3px), radial-gradient(circle at 92% 50%, rgba(255,255,255,0.43) 0, rgba(255,255,255,0) 2.8px), radial-gradient(circle at 10% 20%, rgba(255,255,255,0.70) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 3% 19%, rgba(255,255,255,0.61) 0, rgba(255,255,255,0) 2.8px), radial-gradient(circle at 18% 78%, rgba(255,255,255,0.55) 0, rgba(255,255,255,0) 2.8px), radial-gradient(circle at 44% 19%, rgba(255,255,255,0.26) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 92% 13%, rgba(255,255,255,0.45) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 24% 27%, rgba(255,255,255,0.36) 0, rgba(255,255,255,0) 1.8px), radial-gradient(circle at 37% 64%, rgba(255,255,255,0.59) 0, rgba(255,255,255,0) 1.8px)"></div>
+<div aria-hidden="true" style="position: absolute; top: 70px; right: 26px; width: 34px; height: 34px; opacity: .45"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3 10.2l3.4.9-.9 3.4M21 13.8l-3.4-.9.9-3.4M3 13.8l3.4-.9-.9-3.4M21 10.2l-3.4.9.9 3.4"/></svg></div>
+<div aria-hidden="true" style="position: absolute; top: 150px; right: 92px; width: 18px; height: 18px; opacity: .3"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3 10.2l3.4.9-.9 3.4M21 13.8l-3.4-.9.9-3.4M3 13.8l3.4-.9-.9-3.4M21 10.2l-3.4.9.9 3.4"/></svg></div>
+<div aria-hidden="true" style="position: absolute; top: 46px; left: 58%; width: 14px; height: 14px; opacity: .3"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3 10.2l3.4.9-.9 3.4M21 13.8l-3.4-.9.9-3.4M3 13.8l3.4-.9-.9-3.4M21 10.2l-3.4.9.9 3.4"/></svg></div>
+<div style="position: relative; padding: 84px 0 92px">
+<div style="padding: 0 20px">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: .22em; color: rgba(255,255,255,.72)">COLECCIÓN DESTACADA</span>
+<div style="font-family: 'Playfair Display', serif; font-style: italic; font-weight: 600; font-size: 42px; line-height: 1.02; margin: 8px 0 6px; text-shadow: 0 0 32px rgba(255,190,120,.35)">Noches de<br>Navidad</div>
+<p style="margin: 0; font-size: 15px; color: rgba(255,255,255,.7)">24 películas y especiales de tu servidor.</p>
+</div>
+<div class="k-row" style="display: flex; gap: 12px; overflow-x: auto; padding: 18px 20px 0; scrollbar-width: none">
+<sc-for list="{{xmas}}" as="x" hint-placeholder-count="4">
+<a href="Pelicula.dc.html" style="flex: 0 0 132px; height: 198px; border-radius: 14px; overflow: hidden; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,.45)">
+<img src="{{x.img}}" alt="{{x.alt}}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+<div class="pb" style="height: 50%; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.3))"></div>
+<span style="{{x.font}}; position: absolute; left: 8px; right: 8px; bottom: {{x.titleBottom}}; text-align: center; line-height: 1">{{x.title}}</span>
+<span class="g" style="display: {{x.capShow}}; position: absolute; left: 50%; bottom: 9px; transform: translateX(-50%); white-space: nowrap; padding: 3px 9px; border-radius: 10px; font-size: 11px; font-weight: 600">Recién agregado</span>
+<div style="position: absolute; inset: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16)"></div>
+</a>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: center; margin-top: 22px">
+<a href="Main.dc.html" style="height: 44px; padding: 0 28px; border-radius: 22px; background: rgba(255,255,255,.96); color: #000; display: flex; align-items: center; font-size: 16px; font-weight: 600">Explorar todo</a>
+</div>
+</div>
+</section>
+
+<!-- RECIÉN AGREGADO (tarjeta grande) -->
+<section style="padding: 30px 20px 0">
+<h2 style="margin: 0 0 12px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px">Recién agregado</h2>
+<a href="Serie.dc.html" style="display: block; height: 410px; border-radius: 20px; overflow: hidden; position: relative">
+<img src="/_blob/2e2282299eed2c97e3111958f33f5274" alt="Jinete con armadura frente a un dragón entre montañas" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+<div class="pb" style="height: 46%; background: linear-gradient(180deg, rgba(20,24,32,0), rgba(20,24,32,.6))"></div>
+<div style="position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px">
+<span class="cap">Nueva temporada · 4K</span>
+<span style="font-family: 'Playfair Display', serif; font-style: italic; font-weight: 600; font-size: 40px; line-height: 1">Reino de Ceniza</span>
+<span style="font-size: 15px; color: rgba(255,255,255,.85)">Serie · Fantasía · Aventura</span>
+</div>
+<div style="position: absolute; inset: 0; border-radius: 20px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12)"></div>
+</a>
+</section>
+
+<!-- COLECCIONES POR SERVICIO -->
+<section style="padding: 30px 0 0">
+<h2 style="margin: 0 20px 2px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; display: flex; align-items: center; gap: 3px">Colecciones<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></h2>
+<p style="margin: 0 20px 12px; font-size: 15px; color: rgba(255,255,255,.55)">Tu servidor, ordenado por servicio de origen.</p>
+<div class="k-row" style="display: flex; gap: 12px; overflow-x: auto; padding: 0 20px; scrollbar-width: none">
+<sc-for list="{{colls}}" as="c" hint-placeholder-count="5">
+<a href="Main.dc.html" aria-label="Colección {{c.name}}" style="flex: 0 0 120px; height: 168px; border-radius: 14px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: {{c.bg}}">
+<img src="{{c.img}}" alt="" style="width: 100%; height: 104px; object-fit: cover">
+<div style="flex: 1; display: flex; align-items: center; justify-content: center; color: {{c.fg}}">
+<svg viewBox="{{c.vb}}" style="width: {{c.w}}; height: {{c.h}}" fill="currentColor" aria-hidden="true"><path d="{{c.d}}"/></svg>
+</div>
+<div style="position: absolute; inset: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12)"></div>
+</a>
+</sc-for>
+</div>
+</section>
+
+<!-- GÉNERO: ACCIÓN (ejemplo de lo que viene de tu servidor) -->
+<section style="padding: 30px 0 0">
+<h2 style="margin: 0 20px 2px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; display: flex; align-items: center; gap: 3px">Acción<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></h2>
+<p style="margin: 0 20px 12px; font-size: 15px; color: rgba(255,255,255,.55)">De tu biblioteca de Películas · 214 títulos</p>
+<div class="k-row" style="display: flex; gap: 12px; overflow-x: auto; padding: 0 20px; scrollbar-width: none">
+<sc-for list="{{accion}}" as="g" hint-placeholder-count="4">
+<a href="{{g.link}}" style="flex: 0 0 104px; height: 156px; border-radius: 12px; overflow: hidden; position: relative">
+<img src="{{g.img}}" alt="{{g.alt}}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+<div class="pb" style="height: 44%; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.32))"></div>
+<span style="{{g.font}}; position: absolute; left: 6px; right: 6px; bottom: 26px; text-align: center; line-height: 1">{{g.title}}</span>
+<span style="position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 12px; color: rgba(255,255,255,.7)">{{g.meta}}</span>
+<div style="position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14)"></div>
+</a>
+</sc-for>
+</div>
+</section>
+
+<!-- GÉNERO: DRAMA (ejemplo de lo que viene de tu servidor) -->
+<section style="padding: 30px 0 0">
+<h2 style="margin: 0 20px 2px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; display: flex; align-items: center; gap: 3px">Drama<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></h2>
+<p style="margin: 0 20px 12px; font-size: 15px; color: rgba(255,255,255,.55)">Películas y series · 389 títulos</p>
+<div class="k-row" style="display: flex; gap: 12px; overflow-x: auto; padding: 0 20px; scrollbar-width: none">
+<sc-for list="{{drama}}" as="g" hint-placeholder-count="4">
+<a href="{{g.link}}" style="flex: 0 0 104px; height: 156px; border-radius: 12px; overflow: hidden; position: relative">
+<img src="{{g.img}}" alt="{{g.alt}}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+<div class="pb" style="height: 44%; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.32))"></div>
+<span style="{{g.font}}; position: absolute; left: 6px; right: 6px; bottom: 26px; text-align: center; line-height: 1">{{g.title}}</span>
+<span style="position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 12px; color: rgba(255,255,255,.7)">{{g.meta}}</span>
+<div style="position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14)"></div>
+</a>
+</sc-for>
+</div>
+</section>
+
+<!-- GÉNERO: COMEDIA (ejemplo de lo que viene de tu servidor) -->
+<section style="padding: 30px 0 0">
+<h2 style="margin: 0 20px 2px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; display: flex; align-items: center; gap: 3px">Comedia<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></h2>
+<p style="margin: 0 20px 12px; font-size: 15px; color: rgba(255,255,255,.55)">De tu biblioteca de Películas · 176 títulos</p>
+<div class="k-row" style="display: flex; gap: 12px; overflow-x: auto; padding: 0 20px; scrollbar-width: none">
+<sc-for list="{{comedia}}" as="g" hint-placeholder-count="4">
+<a href="{{g.link}}" style="flex: 0 0 104px; height: 156px; border-radius: 12px; overflow: hidden; position: relative">
+<img src="{{g.img}}" alt="{{g.alt}}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+<div class="pb" style="height: 44%; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.32))"></div>
+<span style="{{g.font}}; position: absolute; left: 6px; right: 6px; bottom: 26px; text-align: center; line-height: 1">{{g.title}}</span>
+<span style="position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 12px; color: rgba(255,255,255,.7)">{{g.meta}}</span>
+<div style="position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14)"></div>
+</a>
+</sc-for>
+</div>
+</section>
+
+
+<!-- MI LISTA -->
+<section style="padding: 30px 0 130px">
+<h2 style="margin: 0 20px 2px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; display: flex; align-items: center; gap: 3px">Mi lista<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></h2>
+<p style="margin: 0 20px 12px; font-size: 15px; color: rgba(255,255,255,.55)">Películas y series que agregaste.</p>
+<div class="k-row" style="display: flex; gap: 12px; overflow-x: auto; padding: 0 20px; scrollbar-width: none">
+<sc-for list="{{mylist}}" as="m" hint-placeholder-count="3">
+<a href="Pelicula.dc.html" style="flex: 0 0 104px; height: 156px; border-radius: 12px; overflow: hidden; position: relative">
+<img src="{{m.img}}" alt="{{m.alt}}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+<div class="pb" style="height: 42%; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.32))"></div>
+<span style="{{m.font}}; position: absolute; left: 6px; right: 6px; bottom: 12px; text-align: center; line-height: 1">{{m.title}}</span>
+<div style="position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12)"></div>
+</a>
+</sc-for>
+</div>
+</section>
+</div>
+
+<!-- DESVANECIDO SUPERIOR AL DESPLAZAR -->
+<div class="edge" aria-hidden="true"></div>
+<a href="Main.dc.html" aria-label="Kinora, inicio" style="position: absolute; top: 58px; left: 22px; color: #fff; filter: drop-shadow(0 2px 8px rgba(0,0,0,.45))"><svg viewBox="324 269 375 482" style="width: 28px; height: 36px; display: block" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M326.0 667.4 C326.0 587.8 326.1 584.4 328.1 574.7 C331.8 556.4 339.7 541.3 351.9 529.0 C359.9 520.9 366.9 516.0 417.0 483.5 C432.1 473.7 459.5 455.8 477.8 443.8 C496.2 431.8 511.4 422.0 511.6 422.0 C511.8 422.0 512.1 448.8 512.2 481.5 L512.5 541.0 L544.0 520.3 C561.3 509.0 601.1 482.8 632.5 462.2 C663.9 441.6 690.5 424.1 691.8 423.2 L694.0 421.8 L694.0 488.4 L694.0 555.0 L651.8 583.2 C628.5 598.7 591.3 623.5 569.0 638.3 C546.7 653.1 524.9 667.6 520.5 670.6 L512.5 676.1 L512.2 615.5 C512.1 582.2 511.7 555.0 511.4 555.0 C510.5 555.0 449.1 595.9 444.6 599.4 C439.0 603.9 433.2 612.5 431.0 619.8 C429.4 624.9 429.0 629.1 429.0 639.9 C429.0 665.2 426.2 679.8 418.5 695.5 C404.9 723.1 378.5 742.3 345.8 748.5 C341.4 749.3 335.1 750.0 331.9 750.0 L326.0 750.0 L326.0 667.4 Z M599.8 748.9 C593.2 747.4 583.9 742.0 579.1 737.0 C574.9 732.7 566.7 720.0 547.6 688.7 C544.0 682.7 541.0 677.5 541.0 677.1 C541.0 676.7 558.8 664.5 580.5 650.0 C614.4 627.4 620.3 623.8 621.4 625.1 C622.2 625.9 626.6 632.8 631.3 640.5 C635.9 648.2 646.8 666.0 655.5 680.0 C682.5 723.6 698.0 749.0 698.0 749.5 C698.0 750.4 603.6 749.8 599.8 748.9 Z M326.0 386.5 L326.0 270.7 L335.2 271.4 C360.1 273.3 380.1 281.2 397.3 295.8 C410.4 306.9 420.7 323.9 425.7 342.5 C428.4 352.4 428.4 352.8 428.5 386.5 C428.5 418.4 428.4 421.0 426.3 429.2 C423.3 441.0 419.8 448.9 413.4 458.8 C397.3 483.5 367.7 499.9 336.2 501.7 L326.0 502.3 L326.0 386.5 Z M589.0 423.0 C579.6 420.7 573.4 418.0 566.3 413.3 C543.9 398.4 530.9 375.0 530.8 349.0 C530.7 335.5 532.8 326.1 538.4 314.6 C550.8 289.2 575.0 273.0 603.0 271.3 C640.6 269.1 674.8 295.1 682.6 331.9 C684.7 341.8 684.4 357.1 682.0 366.6 C674.8 394.6 653.8 415.9 626.2 422.9 C615.8 425.6 599.7 425.6 589.0 423.0 Z"/></svg></a>
+<a href="Ajustes.dc.html" class="ring" aria-label="Perfil y ajustes" style="position: absolute; top: 50px; right: 18px"><img src="/_blob/93bbc9d77b8144c7560fc6aec3645aec" alt="" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; object-position: center 22%; box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 1px 4px rgba(0,0,0,.45)"></a>
+
+<div class="edgeb" aria-hidden="true"></div>
+<!-- BARRA LIQUID GLASS -->
+<nav aria-label="Navegación principal" style="position: absolute; left: 18px; right: 18px; bottom: 22px; display: flex; align-items: center; gap: 12px">
+<div class="gn" style="flex: 1; height: 60px; border-radius: 30px; padding: 0 4px; display: flex; align-items: center; justify-content: space-between">
+<a href="Main.dc.html" aria-current="page" style="width: 80px; height: 52px; border-radius: 26px; background: rgba(255,255,255,.13); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.07); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{accent}}; font-size: 10.5px; font-weight: 600">
+<svg width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 2.6 11.1a1 1 0 0 0 1.3 1.5l.6-.5V19a2 2 0 0 0 2 2h3.3v-5.2a1 1 0 0 1 1-1h2.4a1 1 0 0 1 1 1V21h3.3a2 2 0 0 0 2-2v-6.9l.6.5a1 1 0 0 0 1.3-1.5L12 3.2z" fill="currentColor"/></svg>Inicio</a>
+<a href="Pelicula.dc.html" style="width: 64px; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10.5px; font-weight: 600">
+<svg width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="#fff"/><polygon points="10,9 15.5,12 10,15" fill="#2a2a2e"/></svg>Películas</a>
+<a href="Serie.dc.html" style="width: 64px; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10.5px; font-weight: 600">
+<svg width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="12.5" rx="2.5" fill="#fff"/><rect x="8" y="19.2" width="8" height="1.8" rx=".9" fill="#fff"/></svg>Series</a>
+<a href="TV.dc.html" style="width: 64px; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10.5px; font-weight: 600">
+<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.6" fill="#fff" stroke="none"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg>TV en vivo</a>
+</div>
+<a href="Buscar.dc.html" class="gn" aria-label="Buscar" style="width: 60px; height: 60px; border-radius: 50%; flex: 0 0 60px; color: #fff; display: flex; align-items: center; justify-content: center">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="20.5" y2="20.5"/></svg></a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#D2602C","options":["#D2602C","#0A84FF","#FFB340","#BF5AF2"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { slide: 0 }; }
+  renderVals() {
+    const accent = this.props.accent ?? '#D2602C';
+    const bebas = (s) => "font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.03em; font-size: " + s + "px";
+    const cinzel = (s) => "font-family: Cinzel, serif; font-weight: 700; letter-spacing: 0.1em; font-size: " + s + "px";
+    const play = (s) => "font-family: 'Playfair Display', serif; font-style: italic; font-weight: 600; font-size: " + s + "px";
+    const slides = [
+      { img: '/_blob/73185f410cbd44acd0b00ef75e4d4b6c', alt: 'Mujer en un valle nevado mirando al cielo', kicker: 'Agregado hoy a tu biblioteca', title: 'NORTE', titleStyle: cinzel(60), genres: 'Película · Drama · Aventura', rating: '13+', cta: 'Reproducir', link: 'Pelicula.dc.html', tint: 'linear-gradient(180deg, rgba(18,26,38,0) 0%, rgba(18,26,38,.35) 42%, rgba(10,14,20,.62) 100%)', label: 'Norte' },
+      { img: '/_blob/7ef6a2d807813d1fb1f1a3c2b43389aa', alt: 'Figura caminando en un bosque nocturno violeta', kicker: 'Nuevos episodios: viernes', title: 'NOCHE CERRADA', titleStyle: bebas(64), genres: 'Serie · Suspenso · Misterio', rating: '16+', cta: 'Reanudar', link: 'Serie.dc.html', tint: 'linear-gradient(180deg, rgba(30,18,46,0) 0%, rgba(30,18,46,.35) 42%, rgba(16,10,26,.62) 100%)', label: 'Noche Cerrada' },
+      { img: '/_blob/10e513b852ffd7832be6f59dd3a1697b', alt: 'Viajero con túnica en un desierto al atardecer', kicker: 'Continúa donde te quedaste', title: 'El Último Oasis', titleStyle: play(46), genres: 'Película · Aventura', rating: '16+', cta: 'Reanudar', link: 'Pelicula.dc.html', tint: 'linear-gradient(180deg, rgba(60,34,14,0) 0%, rgba(60,34,14,.35) 42%, rgba(30,16,6,.62) 100%)', label: 'El Último Oasis' }
+    ];
+    const s = this.state.slide;
+    const dots = slides.map((x, i) => ({ label: 'Ver ' + x.label, pick: () => this.setState({ slide: i }), style: i === s ? 'width: 36px; height: 8px; background: rgba(255,255,255,.9)' : 'width: 8px; height: 8px; background: rgba(255,255,255,.4)' }))
+      .concat([{ label: 'Más destacados', pick: () => {}, style: 'width: 8px; height: 8px; background: rgba(255,255,255,.4)' }, { label: 'Más destacados', pick: () => {}, style: 'width: 6px; height: 6px; background: rgba(255,255,255,.3)' }, { label: 'Más destacados', pick: () => {}, style: 'width: 4px; height: 4px; background: rgba(255,255,255,.25)' }]);
+    const resume = [
+      { img: '/_blob/ae55069a419dff695a36dff2aeb7b811', alt: 'Casa iluminada de noche junto a un lago', title: 'NOCHE CERRADA', font: bebas(38), meta: 'T1, E3 · 21 min', pct: '58%', link: 'Serie.dc.html' },
+      { img: '/_blob/0f07e32a90f967b88a41fc458a258161', alt: 'Calle con faroles ámbar al atardecer', title: 'Calle Ámbar', font: play(32), meta: '1 h 12 min', pct: '35%', link: 'Pelicula.dc.html' },
+      { img: '/_blob/a36ae17f21167a73bea9a4f8599e1e3a', alt: 'Caminante en una duna al amanecer', title: 'LAS DUNAS', font: cinzel(26), meta: 'T2, E1 · 38 min', pct: '12%', link: 'Serie.dc.html' }
+    ];
+    const topSeries = [
+      { n: '1', img: '/_blob/54a47ddaed4d031005d3f368ab50bae5', alt: 'Póster de Noche Cerrada', title: 'NOCHE CERRADA', font: bebas(19), genre: 'Suspenso' },
+      { n: '2', img: '/_blob/d889091e9b19738d952a8a4cd577051d', alt: 'Póster de Humo', title: 'HUMO', font: cinzel(17), genre: 'Crimen' },
+      { n: '3', img: '/_blob/0450107e326277c27aac700838a15b0b', alt: 'Póster de Daimio', title: 'DAIMIO', font: bebas(24), genre: 'Drama' },
+      { n: '4', img: '/_blob/74715633fc638644a146c361cacd5905', alt: 'Póster de Reino de Ceniza', title: 'Reino de Ceniza', font: play(15), genre: 'Fantasía' }
+    ];
+    const xmas = [
+      { img: '/_blob/785f89b6dcbea5946c498fbe55156077', alt: 'Póster de Invierno en Casa', title: 'Invierno en Casa', font: play(18), capShow: 'inline-block', titleBottom: '38px' },
+      { img: '/_blob/fb6c852de900a32d4f152e603c4f3ce1', alt: 'Póster de La Cabaña', title: 'LA CABAÑA', font: bebas(28), capShow: 'none', titleBottom: '16px' },
+      { img: '/_blob/0f07e32a90f967b88a41fc458a258161', alt: 'Calle con faroles ámbar', title: 'Calle de las Luces', font: play(17), capShow: 'inline-block', titleBottom: '38px' },
+      { img: '/_blob/ec6148e74ea5adb1248a526abc87ff16', alt: 'Caminante en un valle nevado', title: 'BAJO CERO', font: bebas(28), capShow: 'none', titleBottom: '16px' },
+      { img: '/_blob/73185f410cbd44acd0b00ef75e4d4b6c', alt: 'Mujer en un valle nevado', title: 'NORTE', font: cinzel(17), capShow: 'none', titleBottom: '16px' }
+    ];
+    const accion = [
+      { img: '/_blob/bb8d2829bf8876b6cf5ec627ace81b68', alt: 'Póster de Altamar', title: 'ALTAMAR', font: cinzel(14), meta: '2023', link: 'Pelicula.dc.html' },
+      { img: '/_blob/233e85cc3fa6c7964255ac93579a99ce', alt: 'Póster de Cumbre', title: 'CUMBRE', font: bebas(26), meta: '2024', link: 'Pelicula.dc.html' },
+      { img: '/_blob/f3c920bb5fc9d2b0597049c73bf90959', alt: 'Póster de Monolito', title: 'MONOLITO', font: bebas(24), meta: '2022', link: 'Pelicula.dc.html' },
+      { img: '/_blob/0450107e326277c27aac700838a15b0b', alt: 'Póster de Daimio', title: 'DAIMIO', font: cinzel(14), meta: '2021', link: 'Pelicula.dc.html' }
+    ];
+    const drama = [
+      { img: '/_blob/fa8c3f59d06fb9f59a72287fca2be519', alt: 'Póster de Ocaso', title: 'Ocaso', font: play(20), meta: '2024', link: 'Pelicula.dc.html' },
+      { img: '/_blob/7987462fb8328615dac7a6f2c9c51540', alt: 'Póster de La Ventana', title: 'La Ventana', font: play(18), meta: 'Serie', link: 'Serie.dc.html' },
+      { img: '/_blob/8a854fdbf0f58b3defda62308cb2b89f', alt: 'Póster de El Consejo', title: 'EL CONSEJO', font: bebas(22), meta: 'Serie', link: 'Serie.dc.html' },
+      { img: '/_blob/32c83d265b46dcdfa5b67026e304f4ad', alt: 'Póster de Viento del Sur', title: 'Viento del Sur', font: play(16), meta: '2023', link: 'Pelicula.dc.html' }
+    ];
+    const comedia = [
+      { img: '/_blob/fb6c852de900a32d4f152e603c4f3ce1', alt: 'Póster de La Cabaña', title: 'LA CABAÑA', font: bebas(24), meta: '2022', link: 'Pelicula.dc.html' },
+      { img: '/_blob/0f07e32a90f967b88a41fc458a258161', alt: 'Póster de Calle Ámbar', title: 'Calle Ámbar', font: play(17), meta: '2024', link: 'Pelicula.dc.html' },
+      { img: '/_blob/785f89b6dcbea5946c498fbe55156077', alt: 'Póster de Invierno', title: 'INVIERNO', font: bebas(26), meta: '2021', link: 'Pelicula.dc.html' },
+      { img: '/_blob/d889091e9b19738d952a8a4cd577051d', alt: 'Póster de Humo', title: 'HUMO', font: cinzel(16), meta: 'Serie', link: 'Serie.dc.html' }
+    ];
+    const colls = [
+      { name: 'Netflix', bg: '#000', fg: '#E50914', vb: '5.4 0 13.2 24', w: '20px', h: '36px', d: 'm5.398 0 8.348 23.602c2.346.059 4.856.398 4.856.398L10.113 0H5.398zm8.489 0v9.172l4.715 13.33V0h-4.715zM5.398 1.5V24c1.873-.225 2.81-.312 4.715-.398V14.83L5.398 1.5z', img: '/_blob/442258161e70da6cae241100303acb00' },
+      { name: 'HBO', bg: '#14141a', fg: '#fff', vb: '0 7.06 24 9.88', w: '66px', h: '27px', d: 'M7.042 16.896H4.414v-3.754H2.708v3.754H.01L0 7.22h2.708v3.6h1.706v-3.6h2.628zm12.043.046C21.795 16.94 24 14.689 24 11.978a4.89 4.89 0 0 0-4.915-4.92c-2.707-.002-4.09 1.991-4.432 2.795.003-1.207-1.187-2.632-2.58-2.634H7.59v9.674l4.181.001c1.686 0 2.886-1.46 2.888-2.713.385.788 1.72 2.762 4.427 2.76zm-7.665-3.936c.387 0 .692.382.692.817 0 .435-.305.817-.692.817h-1.33v-1.634zm.005-3.633c.387 0 .692.382.692.817 0 .436-.305.818-.692.818h-1.33V9.373zm1.77 2.607c.305-.039.813-.387.992-.61-.063.276-.068 1.074.006 1.35-.204-.314-.688-.701-.998-.74zm3.43 0a2.462 2.462 0 1 1 4.924 0 2.462 2.462 0 0 1-4.925 0zm2.462 1.936a1.936 1.936 0 1 0 0-3.872 1.936 1.936 0 0 0 0 3.872Z', img: '/_blob/2e2282299eed2c97e3111958f33f5274' },
+      { name: 'Apple TV', bg: '#F2F2F7', fg: '#000', vb: '0 6.12 24 11.75', w: '62px', h: '30px', d: 'M20.57 17.735h-1.815l-3.34-9.203h1.633l2.02 5.987c.075.231.273.9.586 2.012l.297-.997.33-1.006 2.094-6.004H24zm-5.344-.066a5.76 5.76 0 0 1-1.55.207c-1.23 0-1.84-.693-1.84-2.087V9.646h-1.063V8.532h1.121V7.081l1.476-.602v2.062h1.707v1.113H13.38v5.805c0 .446.074.75.214.932.14.182.396.264.75.264.207 0 .495-.041.883-.115zm-7.29-5.343c.017 1.764 1.55 2.358 1.567 2.366-.017.042-.248.842-.808 1.658-.487.71-.99 1.418-1.79 1.435-.783.016-1.03-.462-1.93-.462-.89 0-1.17.445-1.913.478-.758.025-1.344-.775-1.838-1.484-.998-1.451-1.765-4.098-.734-5.88.51-.89 1.426-1.451 2.416-1.46.75-.016 1.468.512 1.93.512.461 0 1.327-.627 2.234-.536.38.016 1.452.157 2.136 1.154-.058.033-1.278.743-1.27 2.219M6.468 7.988c.404-.495.685-1.18.61-1.864-.585.025-1.294.388-1.723.883-.38.437-.71 1.138-.619 1.806.652.05 1.328-.338 1.732-.825Z', img: '/_blob/bb8d2829bf8876b6cf5ec627ace81b68' },
+      { name: 'Paramount+', bg: '#0064FF', fg: '#fff', vb: '0 2.44 24 19.13', w: '50px', h: '40px', d: 'M16.347 21.373c.057-.084.151-.314-.025-.74l-.53-1.428c-.073-.182.084-.293.19-.173 0 0 1.004 1.157 1.264 1.64l.495.822c.425.028 1.6.06 2.732.06a3.26 3.26 0 0 1-.316-.364c-1.93-2.392-3.154-3.724-3.166-3.737-.391-.426-.572-.508-.87-.643a4.82 4.82 0 0 1-.138-.065v.364c0 .047-.057.073-.086.022l-2.846-5.001a1.598 1.598 0 0 0-.508-.587l-.277-.194-1.354 3.123c.212 0 .354.216.27.409l-1.25 2.893h1.147c.443 0 .883.087 1.294.255l.302.125s-.913 1.878-.913 2.867c0 .181.028.362.075.534h2.104l-.096-.595s1.266.294 2.502.413M12 2.437c-6.627 0-12 5.373-12 12 0 2.669.873 5.133 2.346 7.126.503-.218.783-.542.983-.791l2.234-2.858a.467.467 0 0 1 .179-.138l.336-.146 3.674-4.659.534-.417 1.094-1.524a.482.482 0 0 1 .101-.102l.478-.347a.34.34 0 0 1 .398-.004l.578.407c.308.216.557.504.726.84l2.322 4.077c.051.09.09.129.182.174.454.227.732.268 1.33.913.277.304 1.495 1.666 3.203 3.784.236.318.538.588.963.783A11.948 11.948 0 0 0 24 14.437c0-6.627-5.373-12-12-12M3.236 15.1l-.778-.253-.48.662v-.818l-.778-.253.778-.253v-.818l.48.662.778-.253-.48.662Zm-.185 2.676-.252.778-.253-.778h-.818l.661-.481-.253-.777.663.48.66-.48-.252.777.662.481Zm.156-6.195.253.778-.661-.48-.663.48.253-.778-.66-.48h.817l.253-.778.252.777h.818Zm1.314-1.76L4.04 9.16l-.778.253.48-.661-.48-.663.778.254.48-.662v.818l.778.253-.777.252Zm2.045-2.862-.253.777-.252-.777h-.818l.662-.48-.253-.778.661.48.661-.48-.252.777.662.48Zm2.577-1.313-.48.661V5.49l-.779-.254.778-.253v-.817l.48.66.78-.253-.481.663.48.66zm3.265-.75.253.778-.661-.48-.662.48.252-.777-.66-.481h.818L12 3.637l.252.778h.818zm2.93.595v.816l-.481-.661-.777.252.48-.662-.48-.662.777.253.48-.66v.817l.779.252zm5.426 8.285.778.253.48-.662v.818l.778.253-.778.253v.818l-.48-.662-.778.253.48-.662zm-3.077-6.04-.253-.777h-.818l.662-.48-.253-.778.662.48.662-.48-.254.778.662.48h-.818zm1.792 2.086v-.818l-.777-.252.777-.253V7.68l.481.662.777-.254-.48.663.48.66-.777-.252zm1.469 1.278.253-.777.254.777h.816l-.66.481.252.778-.662-.48-.661.48.253-.778-.662-.48zm.506 6.676-.253.778-.253-.778h-.817l.662-.481-.253-.777.66.48.663-.48-.253.777.661.481zm-12.08-.615.76-1.588c.024-.048-.032-.108-.067-.067l-.664.668c-.313.329-.847 1.25-.95 1.421l-.808 1.335a.109.109 0 0 1 .1.162l-.739 1.238c-.18.309.145.523.189.452 1.157-1.868 1.832-1.719 1.832-1.719l.387-.897c.022-.047-.001-.1-.05-.12-.12-.05-.316-.27.01-.885z', img: '/_blob/233e85cc3fa6c7964255ac93579a99ce' },
+      { name: 'Crunchyroll', bg: '#FF5E00', fg: '#fff', vb: '0 0 24 24', w: '34px', h: '34px', d: 'M2.909 13.436C2.914 7.61 7.642 2.893 13.468 2.898c5.576.005 10.137 4.339 10.51 9.819q.021-.351.022-.706C24.007 5.385 18.64.006 12.012 0S.007 5.36 0 11.988 5.36 23.994 11.988 24q.412 0 .815-.027c-5.526-.338-9.9-4.928-9.894-10.538Zm16.284.155a4.1 4.1 0 0 1-4.095-4.103 4.1 4.1 0 0 1 2.712-3.855 8.95 8.95 0 0 0-4.187-1.037 9.007 9.007 0 1 0 8.997 9.016q-.001-.847-.15-1.651a4.1 4.1 0 0 1-3.278 1.63Z', img: '/_blob/d9ce4d6373f0ccb2415555c5a800a969' }
+    ];
+    const mylist = [
+      { img: '/_blob/785f89b6dcbea5946c498fbe55156077', alt: 'Póster de Invierno', title: 'INVIERNO', font: bebas(26) },
+      { img: '/_blob/7987462fb8328615dac7a6f2c9c51540', alt: 'Póster de La Ventana', title: 'La Ventana', font: play(19) },
+      { img: '/_blob/8a854fdbf0f58b3defda62308cb2b89f', alt: 'Póster de El Consejo', title: 'EL CONSEJO', font: cinzel(14) }
+    ];
+    return { accent, hero: slides[s], dots, resume, topSeries, xmas, colls, accion, drama, comedia, mylist };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Kinora · Conecta tu servidor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Bebas+Neue&amp;family=Cinzel:wght@600;700&amp;family=Playfair+Display:ital,wght@1,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.ring{width:52px;height:52px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(18,18,22,.35) 60%,rgba(255,255,255,.12) 100%);-webkit-backdrop-filter:blur(12px) saturate(180%);backdrop-filter:blur(12px) saturate(180%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 2px 3px 4px rgba(255,255,255,.35),inset -2px -3px 5px rgba(255,255,255,.16),0 6px 18px rgba(0,0,0,.4);cursor:pointer}
+.edge{position:absolute;left:0;right:0;top:0;height:132px;pointer-events:none;-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.3) 55%,rgba(0,0,0,0) 100%);-webkit-mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.85) 45%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.85) 45%,transparent 100%)}
+@keyframes kup{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+@keyframes kdown{from{transform:translateY(-50%)}to{transform:translateY(0)}}
+@keyframes kspin{to{transform:rotate(360deg)}}
+.inp{width:100%;height:52px;border:0;outline:none;background:none;color:#fff;font:400 16px -apple-system,Inter,sans-serif;padding:0}
+.inp::placeholder{color:rgba(255,255,255,.35)}
+.fld{display:flex;flex-direction:column;justify-content:center;padding:6px 16px 0;position:relative}
+.fld+.fld:before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:rgba(255,255,255,.1)}
+.fld small{font-size:12px;color:rgba(255,255,255,.5);margin-bottom:-12px}
+.k-scroll::-webkit-scrollbar,.k-row::-webkit-scrollbar{display:none}
+.g{background:rgba(34,34,38,.30);-webkit-backdrop-filter:blur(14px) saturate(210%);backdrop-filter:blur(14px) saturate(210%);border:1px solid rgba(255,255,255,.13);box-shadow:inset 1px 1.5px 0 rgba(255,255,255,.30),inset -1px -1px 0 rgba(255,255,255,.07),0 8px 26px rgba(0,0,0,.32)}
+.pb{position:absolute;left:0;right:0;bottom:0;-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);-webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,.7) 38%,#000 58%);mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,.7) 38%,#000 58%)}
+.pbs{position:absolute;left:0;right:0;bottom:0;pointer-events:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 45%);mask-image:linear-gradient(180deg,transparent 0%,#000 45%)}
+.gn{background:rgba(40,40,46,.16);-webkit-backdrop-filter:blur(7px) saturate(190%) brightness(1.08);backdrop-filter:blur(7px) saturate(190%) brightness(1.08);border:1px solid rgba(255,255,255,.16);box-shadow:inset 1.5px 2px 0 rgba(255,255,255,.34),inset -1px -1.5px 0 rgba(255,255,255,.12),inset 0 0 18px rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.35)}
+.edgeb{position:absolute;left:0;right:0;bottom:0;height:150px;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:linear-gradient(0deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.18) 60%,rgba(0,0,0,0) 100%);-webkit-mask-image:linear-gradient(0deg,#000 35%,transparent 100%);mask-image:linear-gradient(0deg,#000 35%,transparent 100%)}
+.cap{display:inline-block;padding:4px 10px;border-radius:9px;font-size:13px;font-weight:600;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.3)}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #000; color: #fff; font-family: -apple-system, 'SF Pro Display', Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+<a href="Bienvenida.dc.html" class="g" aria-label="Volver" style="position: absolute; top: 54px; left: 18px; z-index: 5; width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></a>
+<div class="g" style="position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 5; height: 26px; padding: 0 10px; border-radius: 13px; display: flex; align-items: center; gap: 5px"><span style="width: 22px; height: 7px; border-radius: 4px; background: #fff"></span><span style="width: 7px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.3)"></span></div>
+<div class="k-scroll" style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none">
+<div style="padding: 128px 0 40px">
+<h1 style="margin: 0 20px; font-size: 32px; font-weight: 700; letter-spacing: -0.6px">Conecta tu servidor</h1>
+<p style="margin: 8px 20px 0; font-size: 16px; line-height: 1.35; color: rgba(255,255,255,.6)">Elige dónde tienes tus películas y series.</p>
+<div class="g" role="tablist" style="margin: 26px 20px 0; height: 44px; border-radius: 22px; padding: 4px; display: flex; box-sizing: border-box">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2">
+<button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="flex: 1; border: 0; border-radius: 18px; background: {{t.bg}}; color: {{t.fg}}; font: 600 15px -apple-system, Inter, sans-serif; display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer">{{t.label}}</button>
+</sc-for>
+</div>
+<div style="display: {{plexShow}}; flex-direction: column; padding: 0 20px">
+<div style="margin-top: 22px; padding: 22px 18px; border-radius: 24px; background: #1C1C1E; display: flex; flex-direction: column; align-items: center; text-align: center">
+<svg viewBox="0 6.41 24 11.18" style="height: 22px; width: 47px" fill="#EBAF00" role="img" aria-label="Plex"><path d="M3.987 8.409c-.96 0-1.587.28-2.12.933v-.72H0v8.88s.038.018.127.037c.138.03.821.187 1.331-.249.441-.377.542-.814.542-1.318v-1.283c.533.573 1.147.813 2 .813 1.84 0 3.253-1.493 3.253-3.48 0-2.12-1.36-3.613-3.266-3.613Zm16.748 5.595.406.591c.391.614.894.906 1.492.908.621-.012 1.064-.562 1.226-.755 0 0-.307-.27-.686-.72-.517-.614-1.214-1.755-1.24-1.803l-1.198 1.779Zm-3.205-1.955c0-2.08-1.52-3.64-3.52-3.64s-3.467 1.587-3.467 3.573a3.48 3.48 0 0 0 3.507 3.52c1.413 0 2.626-.84 3.253-2.293h-2.04l-.093.093c-.427.4-.72.533-1.227.533-.787 0-1.373-.506-1.453-1.266h4.986c.04-.214.054-.307.054-.52Zm-7.671-.219c0 .769.11 1.701.868 2.722l.056.069c-.306.526-.742.88-1.248.88-.399 0-.814-.211-1.138-.579a2.177 2.177 0 0 1-.538-1.441V6.409H9.86l-.001 5.421Zm9.283 3.46h-2.39l2.247-3.332-2.247-3.335h2.39l2.248 3.335-2.248 3.332Zm1.593-1.286Zm-17.162-.342c-.933 0-1.68-.773-1.68-1.72s.76-1.666 1.68-1.666c.92 0 1.68.733 1.68 1.68 0 .946-.733 1.706-1.68 1.706Zm18.361-1.974L24 8.622h-2.391l-.87 1.293 1.195 1.773Zm-9.404-.466c.16-.706.72-1.133 1.493-1.133.773 0 1.373.467 1.507 1.133h-3Z"/></svg>
+<p style="margin: 14px 0 0; font-size: 15px; line-height: 1.4; color: rgba(255,255,255,.7)">Abre <b style="color: #fff; font-weight: 600">plex.tv/link</b> en tu celular o computadora y escribe este código:</p>
+<div style="display: flex; gap: 10px; margin-top: 18px"><span class="g" style="width: 54px; height: 66px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums">K</span><span class="g" style="width: 54px; height: 66px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums">7</span><span class="g" style="width: 54px; height: 66px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums">4</span><span class="g" style="width: 54px; height: 66px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums">Q</span></div>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 18px; font-size: 13px; color: rgba(255,255,255,.55)"><span style="width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: #fff; animation: kspin 1s linear infinite"></span>Esperando confirmación…</div>
+</div>
+<a href="Servidor.dc.html" style="margin-top: 22px; height: 52px; border-radius: 26px; background: rgba(255,255,255,.96); color: #000; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600">Abrir plex.tv/link</a>
+<button type="button" class="g" style="margin-top: 12px; height: 46px; border-radius: 23px; color: #fff; font: 600 15px -apple-system, Inter, sans-serif; cursor: pointer">Copiar código</button>
+</div>
+<div style="display: {{jfShow}}; flex-direction: column; padding: 0 20px">
+<div style="margin-top: 22px; border-radius: 24px; background: #1C1C1E; overflow: hidden">
+<label class="fld"><small>Servidor</small><input class="inp" type="url" placeholder="https://mi-servidor:8096" value="http://192.168.1.20:8096"></label>
+<label class="fld"><small>Usuario</small><input class="inp" type="text" placeholder="Tu usuario" value="mario"></label>
+<label class="fld"><small>Contraseña</small><input class="inp" type="password" placeholder="Contraseña" value="••••••••"></label>
+</div>
+<button type="button" class="g" style="margin-top: 14px; align-self: center; height: 38px; padding: 0 16px; border-radius: 19px; color: #fff; font: 600 14px -apple-system, Inter, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0"/><circle cx="12" cy="19.5" r="1" fill="#fff"/></svg>Buscar servidores en mi red</button>
+<a href="Servidor.dc.html" style="margin-top: 22px; height: 52px; border-radius: 26px; background: rgba(255,255,255,.96); color: #000; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600">Conectar</a>
+</div>
+<p style="margin: 26px 32px 0; text-align: center; font-size: 12.5px; line-height: 1.4; color: rgba(255,255,255,.4)">Kinora se conecta directo a tu servidor. Tus datos no pasan por nosotros.</p>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#D2602C","options":["#D2602C","#0A84FF","#FFB340","#BF5AF2"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { svc: 'plex' }; }
+  renderVals() {
+    const svc = this.state.svc;
+    const tabs = [['plex', 'Plex'], ['jf', 'Jellyfin']].map(([k, label]) => ({
+      label, on: svc === k ? 'true' : 'false',
+      bg: svc === k ? 'rgba(255,255,255,.95)' : 'transparent',
+      fg: svc === k ? '#000' : '#fff',
+      pick: () => this.setState({ svc: k })
+    }));
+    return { accent: this.props.accent ?? '#D2602C', tabs, plexShow: svc === 'plex' ? 'flex' : 'none', jfShow: svc === 'jf' ? 'flex' : 'none' };
+  }
+}
+</script>
+</body>
+</html>

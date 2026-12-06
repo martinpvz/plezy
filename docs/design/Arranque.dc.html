@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Kinora · Arranque</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Bebas+Neue&amp;family=Cinzel:wght@600;700&amp;family=Playfair+Display:ital,wght@1,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.ring{width:52px;height:52px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(18,18,22,.35) 60%,rgba(255,255,255,.12) 100%);-webkit-backdrop-filter:blur(12px) saturate(180%);backdrop-filter:blur(12px) saturate(180%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 2px 3px 4px rgba(255,255,255,.35),inset -2px -3px 5px rgba(255,255,255,.16),0 6px 18px rgba(0,0,0,.4);cursor:pointer}
+.edge{position:absolute;left:0;right:0;top:0;height:132px;pointer-events:none;-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.3) 55%,rgba(0,0,0,0) 100%);-webkit-mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.85) 45%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.85) 45%,transparent 100%)}
+@keyframes kmask{0%,30%{animation-timing-function:cubic-bezier(.4,0,.6,1);-webkit-mask-position:155.0px 366.6px;mask-position:155.0px 366.6px;-webkit-mask-size:80px 103px;mask-size:80px 103px}
+38.00%{animation-timing-function:linear;-webkit-mask-position:161.0px 374.0px;mask-position:161.0px 374.0px;-webkit-mask-size:70px 90px;mask-size:70px 90px}
+39.33%{animation-timing-function:linear;-webkit-mask-position:140.8px 349.1px;mask-position:140.8px 349.1px;-webkit-mask-size:103px 132px;mask-size:103px 132px}
+40.67%{animation-timing-function:linear;-webkit-mask-position:111.4px 312.8px;mask-position:111.4px 312.8px;-webkit-mask-size:149px 192px;mask-size:149px 192px}
+42.00%{animation-timing-function:linear;-webkit-mask-position:68.5px 260.0px;mask-position:68.5px 260.0px;-webkit-mask-size:217px 279px;mask-size:217px 279px}
+43.33%{animation-timing-function:linear;-webkit-mask-position:6.1px 183.0px;mask-position:6.1px 183.0px;-webkit-mask-size:317px 407px;mask-size:317px 407px}
+44.67%{animation-timing-function:linear;-webkit-mask-position:-84.7px 71.0px;mask-position:-84.7px 71.0px;-webkit-mask-size:461px 592px;mask-size:461px 592px}
+46.00%{animation-timing-function:linear;-webkit-mask-position:-217.1px -92.2px;mask-position:-217.1px -92.2px;-webkit-mask-size:671px 863px;mask-size:671px 863px}
+47.33%{animation-timing-function:linear;-webkit-mask-position:-409.8px -329.8px;mask-position:-409.8px -329.8px;-webkit-mask-size:977px 1256px;mask-size:977px 1256px}
+48.67%{animation-timing-function:linear;-webkit-mask-position:-690.4px -675.9px;mask-position:-690.4px -675.9px;-webkit-mask-size:1423px 1829px;mask-size:1423px 1829px}
+50.00%{animation-timing-function:linear;-webkit-mask-position:-1099.0px -1179.7px;mask-position:-1099.0px -1179.7px;-webkit-mask-size:2073px 2664px;mask-size:2073px 2664px}
+51.33%{animation-timing-function:linear;-webkit-mask-position:-1694.1px -1913.4px;mask-position:-1694.1px -1913.4px;-webkit-mask-size:3018px 3879px;mask-size:3018px 3879px}
+52.67%{animation-timing-function:linear;-webkit-mask-position:-2560.6px -2981.9px;mask-position:-2560.6px -2981.9px;-webkit-mask-size:4395px 5649px;mask-size:4395px 5649px}
+54.00%,100%{animation-timing-function:linear;-webkit-mask-position:-3822.4px -4537.7px;mask-position:-3822.4px -4537.7px;-webkit-mask-size:6400px 8226px;mask-size:6400px 8226px}}
+@keyframes klogo{0%{opacity:0;transform:scale(.94)}
+8%{opacity:1;transform:scale(1)}
+30%{animation-timing-function:cubic-bezier(.4,0,.6,1);opacity:1;transform:scale(1)}
+38.00%{animation-timing-function:linear;opacity:1.00;transform:scale(0.880)}
+39.33%{animation-timing-function:linear;opacity:0.76;transform:scale(1.281)}
+40.67%{animation-timing-function:linear;opacity:0.52;transform:scale(1.866)}
+42.00%{animation-timing-function:linear;opacity:0.29;transform:scale(2.717)}
+43.33%{animation-timing-function:linear;opacity:0.05;transform:scale(3.957)}
+44.67%{animation-timing-function:linear;opacity:0.00;transform:scale(5.762)}
+46.00%{animation-timing-function:linear;opacity:0.00;transform:scale(8.390)}
+47.33%{animation-timing-function:linear;opacity:0.00;transform:scale(12.218)}
+48.67%{animation-timing-function:linear;opacity:0.00;transform:scale(17.792)}
+50.00%{animation-timing-function:linear;opacity:0.00;transform:scale(25.908)}
+51.33%{animation-timing-function:linear;opacity:0.00;transform:scale(37.727)}
+52.67%{animation-timing-function:linear;opacity:0.00;transform:scale(54.938)}
+54.00%,100%{animation-timing-function:linear;opacity:0.00;transform:scale(80.000)}}
+@keyframes kappin{0%,38%{transform:scale(1.1)}64%,100%{transform:scale(1)}}
+.splash-app{position:absolute;inset:0;-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22324%20269%20375%20482%22%3E%3Cpath%20fill%3D%22%23000%22%20fill-rule%3D%22evenodd%22%20d%3D%22M326.0%20667.4%20C326.0%20587.8%20326.1%20584.4%20328.1%20574.7%20C331.8%20556.4%20339.7%20541.3%20351.9%20529.0%20C359.9%20520.9%20366.9%20516.0%20417.0%20483.5%20C432.1%20473.7%20459.5%20455.8%20477.8%20443.8%20C496.2%20431.8%20511.4%20422.0%20511.6%20422.0%20C511.8%20422.0%20512.1%20448.8%20512.2%20481.5%20L512.5%20541.0%20L544.0%20520.3%20C561.3%20509.0%20601.1%20482.8%20632.5%20462.2%20C663.9%20441.6%20690.5%20424.1%20691.8%20423.2%20L694.0%20421.8%20L694.0%20488.4%20L694.0%20555.0%20L651.8%20583.2%20C628.5%20598.7%20591.3%20623.5%20569.0%20638.3%20C546.7%20653.1%20524.9%20667.6%20520.5%20670.6%20L512.5%20676.1%20L512.2%20615.5%20C512.1%20582.2%20511.7%20555.0%20511.4%20555.0%20C510.5%20555.0%20449.1%20595.9%20444.6%20599.4%20C439.0%20603.9%20433.2%20612.5%20431.0%20619.8%20C429.4%20624.9%20429.0%20629.1%20429.0%20639.9%20C429.0%20665.2%20426.2%20679.8%20418.5%20695.5%20C404.9%20723.1%20378.5%20742.3%20345.8%20748.5%20C341.4%20749.3%20335.1%20750.0%20331.9%20750.0%20L326.0%20750.0%20L326.0%20667.4%20Z%20M599.8%20748.9%20C593.2%20747.4%20583.9%20742.0%20579.1%20737.0%20C574.9%20732.7%20566.7%20720.0%20547.6%20688.7%20C544.0%20682.7%20541.0%20677.5%20541.0%20677.1%20C541.0%20676.7%20558.8%20664.5%20580.5%20650.0%20C614.4%20627.4%20620.3%20623.8%20621.4%20625.1%20C622.2%20625.9%20626.6%20632.8%20631.3%20640.5%20C635.9%20648.2%20646.8%20666.0%20655.5%20680.0%20C682.5%20723.6%20698.0%20749.0%20698.0%20749.5%20C698.0%20750.4%20603.6%20749.8%20599.8%20748.9%20Z%20M326.0%20386.5%20L326.0%20270.7%20L335.2%20271.4%20C360.1%20273.3%20380.1%20281.2%20397.3%20295.8%20C410.4%20306.9%20420.7%20323.9%20425.7%20342.5%20C428.4%20352.4%20428.4%20352.8%20428.5%20386.5%20C428.5%20418.4%20428.4%20421.0%20426.3%20429.2%20C423.3%20441.0%20419.8%20448.9%20413.4%20458.8%20C397.3%20483.5%20367.7%20499.9%20336.2%20501.7%20L326.0%20502.3%20L326.0%20386.5%20Z%20M589.0%20423.0%20C579.6%20420.7%20573.4%20418.0%20566.3%20413.3%20C543.9%20398.4%20530.9%20375.0%20530.8%20349.0%20C530.7%20335.5%20532.8%20326.1%20538.4%20314.6%20C550.8%20289.2%20575.0%20273.0%20603.0%20271.3%20C640.6%20269.1%20674.8%20295.1%20682.6%20331.9%20C684.7%20341.8%20684.4%20357.1%20682.0%20366.6%20C674.8%20394.6%20653.8%20415.9%20626.2%20422.9%20C615.8%20425.6%20599.7%20425.6%20589.0%20423.0%20Z%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22324%20269%20375%20482%22%3E%3Cpath%20fill%3D%22%23000%22%20fill-rule%3D%22evenodd%22%20d%3D%22M326.0%20667.4%20C326.0%20587.8%20326.1%20584.4%20328.1%20574.7%20C331.8%20556.4%20339.7%20541.3%20351.9%20529.0%20C359.9%20520.9%20366.9%20516.0%20417.0%20483.5%20C432.1%20473.7%20459.5%20455.8%20477.8%20443.8%20C496.2%20431.8%20511.4%20422.0%20511.6%20422.0%20C511.8%20422.0%20512.1%20448.8%20512.2%20481.5%20L512.5%20541.0%20L544.0%20520.3%20C561.3%20509.0%20601.1%20482.8%20632.5%20462.2%20C663.9%20441.6%20690.5%20424.1%20691.8%20423.2%20L694.0%20421.8%20L694.0%20488.4%20L694.0%20555.0%20L651.8%20583.2%20C628.5%20598.7%20591.3%20623.5%20569.0%20638.3%20C546.7%20653.1%20524.9%20667.6%20520.5%20670.6%20L512.5%20676.1%20L512.2%20615.5%20C512.1%20582.2%20511.7%20555.0%20511.4%20555.0%20C510.5%20555.0%20449.1%20595.9%20444.6%20599.4%20C439.0%20603.9%20433.2%20612.5%20431.0%20619.8%20C429.4%20624.9%20429.0%20629.1%20429.0%20639.9%20C429.0%20665.2%20426.2%20679.8%20418.5%20695.5%20C404.9%20723.1%20378.5%20742.3%20345.8%20748.5%20C341.4%20749.3%20335.1%20750.0%20331.9%20750.0%20L326.0%20750.0%20L326.0%20667.4%20Z%20M599.8%20748.9%20C593.2%20747.4%20583.9%20742.0%20579.1%20737.0%20C574.9%20732.7%20566.7%20720.0%20547.6%20688.7%20C544.0%20682.7%20541.0%20677.5%20541.0%20677.1%20C541.0%20676.7%20558.8%20664.5%20580.5%20650.0%20C614.4%20627.4%20620.3%20623.8%20621.4%20625.1%20C622.2%20625.9%20626.6%20632.8%20631.3%20640.5%20C635.9%20648.2%20646.8%20666.0%20655.5%20680.0%20C682.5%20723.6%20698.0%20749.0%20698.0%20749.5%20C698.0%20750.4%20603.6%20749.8%20599.8%20748.9%20Z%20M326.0%20386.5%20L326.0%20270.7%20L335.2%20271.4%20C360.1%20273.3%20380.1%20281.2%20397.3%20295.8%20C410.4%20306.9%20420.7%20323.9%20425.7%20342.5%20C428.4%20352.4%20428.4%20352.8%20428.5%20386.5%20C428.5%20418.4%20428.4%20421.0%20426.3%20429.2%20C423.3%20441.0%20419.8%20448.9%20413.4%20458.8%20C397.3%20483.5%20367.7%20499.9%20336.2%20501.7%20L326.0%20502.3%20L326.0%20386.5%20Z%20M589.0%20423.0%20C579.6%20420.7%20573.4%20418.0%20566.3%20413.3%20C543.9%20398.4%20530.9%20375.0%20530.8%20349.0%20C530.7%20335.5%20532.8%20326.1%20538.4%20314.6%20C550.8%20289.2%20575.0%20273.0%20603.0%20271.3%20C640.6%20269.1%20674.8%20295.1%20682.6%20331.9%20C684.7%20341.8%20684.4%20357.1%20682.0%20366.6%20C674.8%20394.6%20653.8%20415.9%20626.2%20422.9%20C615.8%20425.6%20599.7%20425.6%20589.0%20423.0%20Z%22/%3E%3C/svg%3E");-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:kmask 3.6s linear infinite}
+.splash-app .inner{position:absolute;inset:0;animation:kappin 3.6s cubic-bezier(.2,.7,.2,1) infinite}
+.splash-logo{position:absolute;left:155.0px;top:366.6px;width:80px;height:102.8px;transform-origin:62.9% 60.4%;animation:klogo 3.6s linear infinite}
+.g{background:rgba(34,34,38,.30);-webkit-backdrop-filter:blur(14px) saturate(210%);backdrop-filter:blur(14px) saturate(210%);border:1px solid rgba(255,255,255,.13);box-shadow:inset 1px 1.5px 0 rgba(255,255,255,.30),inset -1px -1px 0 rgba(255,255,255,.07),0 8px 26px rgba(0,0,0,.32)}
+.pb{position:absolute;left:0;right:0;bottom:0;-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);-webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,.7) 38%,#000 58%);mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,.7) 38%,#000 58%)}
+.pbs{position:absolute;left:0;right:0;bottom:0;pointer-events:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 45%);mask-image:linear-gradient(180deg,transparent 0%,#000 45%)}
+.gn{background:rgba(40,40,46,.16);-webkit-backdrop-filter:blur(7px) saturate(190%) brightness(1.08);backdrop-filter:blur(7px) saturate(190%) brightness(1.08);border:1px solid rgba(255,255,255,.16);box-shadow:inset 1.5px 2px 0 rgba(255,255,255,.34),inset -1px -1.5px 0 rgba(255,255,255,.12),inset 0 0 18px rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.35)}
+.edgeb{position:absolute;left:0;right:0;bottom:0;height:150px;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:linear-gradient(0deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.18) 60%,rgba(0,0,0,0) 100%);-webkit-mask-image:linear-gradient(0deg,#000 35%,transparent 100%);mask-image:linear-gradient(0deg,#000 35%,transparent 100%)}
+.cap{display:inline-block;padding:4px 10px;border-radius:9px;font-size:13px;font-weight:600;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.3)}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #000; color: #fff; font-family: -apple-system, 'SF Pro Display', Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+<!-- 1) La app ya cargada, vista a través de la K -->
+<div class="splash-app" aria-hidden="true"><div class="inner" style="background: #000">
+<section style="position: absolute; left: 0; right: 0; top: 0; height: 620px; overflow: hidden">
+<img src="/_blob/73185f410cbd44acd0b00ef75e4d4b6c" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%">
+<div style="position: absolute; inset: 0 0 auto 0; height: 150px; background: linear-gradient(180deg, rgba(0,0,0,.5), rgba(0,0,0,0))"></div>
+<div class="pbs" style="height: 72%"></div>
+<div class="pb" style="height: 58%; background: linear-gradient(180deg, rgba(18,26,38,0) 0%, rgba(18,26,38,.35) 42%, rgba(10,14,20,.62) 100%)"></div>
+<div style="position: absolute; left: 20px; right: 20px; bottom: 22px; display: flex; flex-direction: column; align-items: center; text-align: center">
+<span class="cap">Agregado hoy a tu biblioteca</span>
+<div style="font-family: Cinzel, serif; font-weight: 700; font-size: 60px; letter-spacing: .1em; line-height: .95; margin: 10px 0 8px">NORTE</div>
+<span style="font-size: 15px; color: rgba(255,255,255,.9)">Película · Drama · Aventura</span>
+<div style="display: flex; align-items: center; gap: 12px; margin-top: 16px">
+<span style="height: 46px; padding: 0 34px; border-radius: 23px; background: rgba(255,255,255,.96); color: #000; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600"><svg width="15" height="15" viewBox="0 0 24 24" fill="#000" aria-hidden="true"><polygon points="5,3 21,12 5,21"/></svg>Reproducir</span>
+<span class="g" style="width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+</div>
+</div>
+</section>
+<div style="position: absolute; left: 20px; top: 650px; font-size: 22px; font-weight: 700">Seguir viendo</div>
+<div style="position: absolute; left: 20px; top: 690px; display: flex; gap: 12px">
+<img src="/_blob/ae55069a419dff695a36dff2aeb7b811" alt="" style="width: 244px; height: 168px; border-radius: 14px; object-fit: cover">
+<img src="/_blob/0f07e32a90f967b88a41fc458a258161" alt="" style="width: 244px; height: 168px; border-radius: 14px; object-fit: cover">
+</div>
+<a href="Main.dc.html" aria-label="Kinora, inicio" style="position: absolute; top: 58px; left: 22px; color: #fff; filter: drop-shadow(0 2px 8px rgba(0,0,0,.45))"><svg viewBox="324 269 375 482" style="width: 28px; height: 36px; display: block" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M326.0 667.4 C326.0 587.8 326.1 584.4 328.1 574.7 C331.8 556.4 339.7 541.3 351.9 529.0 C359.9 520.9 366.9 516.0 417.0 483.5 C432.1 473.7 459.5 455.8 477.8 443.8 C496.2 431.8 511.4 422.0 511.6 422.0 C511.8 422.0 512.1 448.8 512.2 481.5 L512.5 541.0 L544.0 520.3 C561.3 509.0 601.1 482.8 632.5 462.2 C663.9 441.6 690.5 424.1 691.8 423.2 L694.0 421.8 L694.0 488.4 L694.0 555.0 L651.8 583.2 C628.5 598.7 591.3 623.5 569.0 638.3 C546.7 653.1 524.9 667.6 520.5 670.6 L512.5 676.1 L512.2 615.5 C512.1 582.2 511.7 555.0 511.4 555.0 C510.5 555.0 449.1 595.9 444.6 599.4 C439.0 603.9 433.2 612.5 431.0 619.8 C429.4 624.9 429.0 629.1 429.0 639.9 C429.0 665.2 426.2 679.8 418.5 695.5 C404.9 723.1 378.5 742.3 345.8 748.5 C341.4 749.3 335.1 750.0 331.9 750.0 L326.0 750.0 L326.0 667.4 Z M599.8 748.9 C593.2 747.4 583.9 742.0 579.1 737.0 C574.9 732.7 566.7 720.0 547.6 688.7 C544.0 682.7 541.0 677.5 541.0 677.1 C541.0 676.7 558.8 664.5 580.5 650.0 C614.4 627.4 620.3 623.8 621.4 625.1 C622.2 625.9 626.6 632.8 631.3 640.5 C635.9 648.2 646.8 666.0 655.5 680.0 C682.5 723.6 698.0 749.0 698.0 749.5 C698.0 750.4 603.6 749.8 599.8 748.9 Z M326.0 386.5 L326.0 270.7 L335.2 271.4 C360.1 273.3 380.1 281.2 397.3 295.8 C410.4 306.9 420.7 323.9 425.7 342.5 C428.4 352.4 428.4 352.8 428.5 386.5 C428.5 418.4 428.4 421.0 426.3 429.2 C423.3 441.0 419.8 448.9 413.4 458.8 C397.3 483.5 367.7 499.9 336.2 501.7 L326.0 502.3 L326.0 386.5 Z M589.0 423.0 C579.6 420.7 573.4 418.0 566.3 413.3 C543.9 398.4 530.9 375.0 530.8 349.0 C530.7 335.5 532.8 326.1 538.4 314.6 C550.8 289.2 575.0 273.0 603.0 271.3 C640.6 269.1 674.8 295.1 682.6 331.9 C684.7 341.8 684.4 357.1 682.0 366.6 C674.8 394.6 653.8 415.9 626.2 422.9 C615.8 425.6 599.7 425.6 589.0 423.0 Z"/></svg></a>
+<a href="Ajustes.dc.html" class="ring" aria-label="Perfil y ajustes" style="position: absolute; top: 50px; right: 18px"><img src="/_blob/93bbc9d77b8144c7560fc6aec3645aec" alt="" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; object-position: center 22%; box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 1px 4px rgba(0,0,0,.45)"></a>
+<div class="edgeb" aria-hidden="true"></div>
+<!-- BARRA LIQUID GLASS -->
+<nav aria-label="Navegación principal" style="position: absolute; left: 18px; right: 18px; bottom: 22px; display: flex; align-items: center; gap: 12px">
+<div class="gn" style="flex: 1; height: 60px; border-radius: 30px; padding: 0 4px; display: flex; align-items: center; justify-content: space-between">
+<a href="Main.dc.html" aria-current="page" style="width: 80px; height: 52px; border-radius: 26px; background: rgba(255,255,255,.13); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.07); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{accent}}; font-size: 10.5px; font-weight: 600">
+<svg width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 2.6 11.1a1 1 0 0 0 1.3 1.5l.6-.5V19a2 2 0 0 0 2 2h3.3v-5.2a1 1 0 0 1 1-1h2.4a1 1 0 0 1 1 1V21h3.3a2 2 0 0 0 2-2v-6.9l.6.5a1 1 0 0 0 1.3-1.5L12 3.2z" fill="currentColor"/></svg>Inicio</a>
+<a href="Pelicula.dc.html" style="width: 64px; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10.5px; font-weight: 600">
+<svg width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="#fff"/><polygon points="10,9 15.5,12 10,15" fill="#2a2a2e"/></svg>Películas</a>
+<a href="Serie.dc.html" style="width: 64px; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10.5px; font-weight: 600">
+<svg width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="12.5" rx="2.5" fill="#fff"/><rect x="8" y="19.2" width="8" height="1.8" rx=".9" fill="#fff"/></svg>Series</a>
+<a href="TV.dc.html" style="width: 64px; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10.5px; font-weight: 600">
+<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.6" fill="#fff" stroke="none"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg>TV en vivo</a>
+</div>
+<a href="Buscar.dc.html" class="gn" aria-label="Buscar" style="width: 60px; height: 60px; border-radius: 50%; flex: 0 0 60px; color: #fff; display: flex; align-items: center; justify-content: center">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="20.5" y2="20.5"/></svg></a>
+</nav>
+</div></div>
+<!-- 2) Logo blanco: respira, se encoge un poco y crece hasta desaparecer -->
+<div class="splash-logo"><svg viewBox="324 269 375 482" style="width: 100%; height: 100%; display: block" fill="#fff" fill-rule="evenodd" role="img" aria-label="Kinora"><path d="M326.0 667.4 C326.0 587.8 326.1 584.4 328.1 574.7 C331.8 556.4 339.7 541.3 351.9 529.0 C359.9 520.9 366.9 516.0 417.0 483.5 C432.1 473.7 459.5 455.8 477.8 443.8 C496.2 431.8 511.4 422.0 511.6 422.0 C511.8 422.0 512.1 448.8 512.2 481.5 L512.5 541.0 L544.0 520.3 C561.3 509.0 601.1 482.8 632.5 462.2 C663.9 441.6 690.5 424.1 691.8 423.2 L694.0 421.8 L694.0 488.4 L694.0 555.0 L651.8 583.2 C628.5 598.7 591.3 623.5 569.0 638.3 C546.7 653.1 524.9 667.6 520.5 670.6 L512.5 676.1 L512.2 615.5 C512.1 582.2 511.7 555.0 511.4 555.0 C510.5 555.0 449.1 595.9 444.6 599.4 C439.0 603.9 433.2 612.5 431.0 619.8 C429.4 624.9 429.0 629.1 429.0 639.9 C429.0 665.2 426.2 679.8 418.5 695.5 C404.9 723.1 378.5 742.3 345.8 748.5 C341.4 749.3 335.1 750.0 331.9 750.0 L326.0 750.0 L326.0 667.4 Z M599.8 748.9 C593.2 747.4 583.9 742.0 579.1 737.0 C574.9 732.7 566.7 720.0 547.6 688.7 C544.0 682.7 541.0 677.5 541.0 677.1 C541.0 676.7 558.8 664.5 580.5 650.0 C614.4 627.4 620.3 623.8 621.4 625.1 C622.2 625.9 626.6 632.8 631.3 640.5 C635.9 648.2 646.8 666.0 655.5 680.0 C682.5 723.6 698.0 749.0 698.0 749.5 C698.0 750.4 603.6 749.8 599.8 748.9 Z M326.0 386.5 L326.0 270.7 L335.2 271.4 C360.1 273.3 380.1 281.2 397.3 295.8 C410.4 306.9 420.7 323.9 425.7 342.5 C428.4 352.4 428.4 352.8 428.5 386.5 C428.5 418.4 428.4 421.0 426.3 429.2 C423.3 441.0 419.8 448.9 413.4 458.8 C397.3 483.5 367.7 499.9 336.2 501.7 L326.0 502.3 L326.0 386.5 Z M589.0 423.0 C579.6 420.7 573.4 418.0 566.3 413.3 C543.9 398.4 530.9 375.0 530.8 349.0 C530.7 335.5 532.8 326.1 538.4 314.6 C550.8 289.2 575.0 273.0 603.0 271.3 C640.6 269.1 674.8 295.1 682.6 331.9 C684.7 341.8 684.4 357.1 682.0 366.6 C674.8 394.6 653.8 415.9 626.2 422.9 C615.8 425.6 599.7 425.6 589.0 423.0 Z"/></svg></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#D2602C","options":["#D2602C","#0A84FF","#FFB340","#BF5AF2"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#D2602C' };
+  }
+}
+</script>
+</body>
+</html>

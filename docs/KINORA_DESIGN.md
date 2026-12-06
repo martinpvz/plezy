@@ -1,0 +1,56 @@
+# Kinora — guía de diseño para el código
+
+Las maquetas están en `docs/design/*.dc.html` (HTML; las imágenes `/_blob/...`
+no cargan, son de ejemplo). Léelas para medidas, textos y orden de secciones.
+
+| Maqueta | Pantalla en código |
+|---|---|
+| Arranque | animación de arranque (logo que crece y revela la app) |
+| Bienvenida, Conectar, Servidor | primera vez / agregar servidor (Plex o Jellyfin) |
+| Perfiles | `screens/profile/profile_switch_screen.dart` |
+| Main | Inicio (`screens/discover_screen.dart`) |
+| Pelicula, Serie | `screens/media_detail_screen.dart` |
+| TV | `screens/livetv/` |
+| Buscar | `screens/search_screen.dart` |
+| Ajustes | `screens/settings/settings_screen.dart` |
+| Reproductor | `widgets/video_controls/` |
+| Movimiento | reglas de animación (abajo) |
+
+## Sistema
+Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas nuevas.
+
+- Fondo negro puro. Texto blanco; secundario blanco 70 %, terciario 55 %.
+- **El único color es el naranja `KColors.accent` (#D2602C) y solo en la pestaña activa.**
+  Barras de progreso, interruptores encendidos y botón principal: blancos (texto negro).
+- Fuente Inter (incluida). Títulos bold con tracking negativo, como iOS.
+- Liquid Glass: `GlassSurface`, `GlassCircle`, `GlassCapsule`. Barra de pestañas: `GlassSurface.nav`.
+- Sobre fotos: `ProgressiveBlur` (desvanecido + desenfoque progresivo) detrás de títulos.
+- Contenido que pasa por debajo del encabezado y de la barra: `ScrollEdgeFade`.
+- Logos: `assets/kinora/logo.svg` (K blanca), `assets/kinora/brands/*.svg` (Dolby, Netflix, HBO,
+  Apple TV, Paramount+, Crunchyroll, DTS, Plex, Jellyfin, MUBI) — todos blancos y monocromos.
+- Insignias de calidad (4K, HDR, Dolby Vision, Atmos, CC, AD): todas de 13 px de alto, en una línea.
+
+## Movimiento (obligatorio)
+- Resortes de `KMotion` (`smooth`, `snappy`, `bouncy`), no tiempos fijos lineales.
+- Todo interrumpible: si el usuario toca a mitad, se sigue desde el valor y velocidad actuales.
+- Rebote iOS en todas las listas (ya global con `KinoraScrollBehavior`). No pongas
+  `ClampingScrollPhysics` ni `physics:` propias salvo motivo real.
+- Recargar jalando hacia abajo: `KinoraRefreshSliver` como primer sliver.
+- Tarjeta → ficha: envuelve el arte de cada tarjeta en `KHeroSource(id:, image:, borderRadius:)`.
+  La ruta de la ficha crece desde esa tarjeta y al deslizar a la derecha o hacia abajo se encoge de vuelta.
+- Botones/tarjetas tocables: `Pressable` (se hunden 4 % y regresan con resorte).
+- Hojas ("MÁS", audio, subtítulos): suben con resorte, se cierran arrastrando hacia abajo.
+- Imágenes: aparecen con fundido corto, nunca de golpe.
+- `KMotion.reduced(context)` → solo fundidos; el vidrio cae a un tinte sin desenfoque.
+
+## Fluidez (prioridad)
+- 60/120 fps en un Android de gama media. Nada de `BackdropFilter` dentro de cada tarjeta de una lista.
+- Vidrio solo en piezas flotantes (barra, botones, encabezado, hojas). Se comparte un `BackdropGroup` global.
+- `RepaintBoundary` alrededor de carruseles y de lo que se anima seguido.
+- Imágenes con tamaño de caché acorde (`cacheWidth`/`memCacheWidth`), como ya hace Plezy.
+- No reconstruyas pantallas completas en cada tick de animación: `AnimatedBuilder` con `child`.
+
+## Alcance
+Esto es la versión de **teléfono**. No rompas el modo TV/escritorio de Plezy: si una pantalla
+tiene ramas para TV (`PlatformDetector.isTV()`, `isDesktop(context)`), deja la rama de TV como está y aplica
+el diseño nuevo a la rama táctil/móvil.

@@ -1,0 +1,116 @@
+import 'package:flutter/widgets.dart';
+
+/// Contract between cards and the card→detail route (see Movimiento board).
+///
+/// Cards wrap their artwork in [KHeroSource]. On pointer-down the source
+/// records itself as the last touched source; `mediaDetailRoute` then reads
+/// [KHeroRegistry.takePending] to grow the detail page out of that card, and on
+/// dismiss asks [KHeroRegistry.rectFor] where the card is now (it may have
+/// scrolled) so the page can shrink back into it. If nothing matches, the
+/// route falls back to a plain iOS-style transition.
+///
+/// The route side is owned by lib/kinora/detail_route.dart.
+class KHeroSource extends StatefulWidget {
+  const KHeroSource({super.key, required this.id, required this.child, this.image, this.borderRadius = const BorderRadius.all(Radius.circular(10))});
+
+  /// Stable id of the item (e.g. the media item's id/ratingKey).
+  final Object id;
+
+  /// Artwork shown while the card flies (should be already in cache).
+  final ImageProvider? image;
+  final BorderRadius borderRadius;
+  final Widget child;
+
+  @override
+  State<KHeroSource> createState() => _KHeroSourceState();
+}
+
+class KHeroSnapshot {
+  const KHeroSnapshot({required this.id, required this.rect, required this.borderRadius, this.image});
+  final Object id;
+  final Rect rect; // global coordinates
+  final BorderRadius borderRadius;
+  final ImageProvider? image;
+}
+
+class KHeroRegistry {
+  KHeroRegistry._();
+  static final Map<Object, Set<_KHeroSourceState>> _live = {};
+  static KHeroSnapshot? _pending;
+  static DateTime _pendingAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// The source touched within the last 2 s, consumed once.
+  static KHeroSnapshot? takePending() {
+    final p = _pending;
+    _pending = null;
+    if (p == null || DateTime.now().difference(_pendingAt) > const Duration(seconds: 2)) return null;
+    return p;
+  }
+
+  /// Current on-screen rect of a mounted source for [id], or null.
+  static Rect? rectFor(Object id) {
+    for (final s in _live[id] ?? const <_KHeroSourceState>{}) {
+      final r = s._globalRect();
+      if (r != null) return r;
+    }
+    return null;
+  }
+
+  /// Hide/show the live card while its flying copy is on screen.
+  static void setHidden(Object id, bool hidden) {
+    for (final s in _live[id] ?? const <_KHeroSourceState>{}) {
+      s._setHidden(hidden);
+    }
+  }
+}
+
+class _KHeroSourceState extends State<KHeroSource> {
+  bool _hidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    KHeroRegistry._live.putIfAbsent(widget.id, () => {}).add(this);
+  }
+
+  @override
+  void didUpdateWidget(KHeroSource old) {
+    super.didUpdateWidget(old);
+    if (old.id != widget.id) {
+      KHeroRegistry._live[old.id]?.remove(this);
+      KHeroRegistry._live.putIfAbsent(widget.id, () => {}).add(this);
+    }
+  }
+
+  @override
+  void dispose() {
+    final set = KHeroRegistry._live[widget.id];
+    set?.remove(this);
+    if (set != null && set.isEmpty) KHeroRegistry._live.remove(widget.id);
+    super.dispose();
+  }
+
+  Rect? _globalRect() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  void _setHidden(bool v) {
+    if (mounted && v != _hidden) setState(() => _hidden = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) {
+        final r = _globalRect();
+        if (r == null) return;
+        KHeroRegistry._pending = KHeroSnapshot(id: widget.id, rect: r, borderRadius: widget.borderRadius, image: widget.image);
+        KHeroRegistry._pendingAt = DateTime.now();
+      },
+      child: Opacity(opacity: _hidden ? 0 : 1, child: widget.child),
+    );
+  }
+}

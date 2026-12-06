@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Kinora · Buscar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Bebas+Neue&amp;family=Cinzel:wght@600;700&amp;family=Playfair+Display:ital,wght@1,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.ring{width:52px;height:52px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(18,18,22,.35) 60%,rgba(255,255,255,.12) 100%);-webkit-backdrop-filter:blur(12px) saturate(180%);backdrop-filter:blur(12px) saturate(180%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 2px 3px 4px rgba(255,255,255,.35),inset -2px -3px 5px rgba(255,255,255,.16),0 6px 18px rgba(0,0,0,.4);cursor:pointer}
+.edge{position:absolute;left:0;right:0;top:0;height:132px;pointer-events:none;-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.3) 55%,rgba(0,0,0,0) 100%);-webkit-mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.85) 45%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.85) 45%,transparent 100%)}
+.tile{position:relative;height:166px;border-radius:14px;overflow:hidden;display:block;isolation:isolate;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.05) brightness(1.3)}
+.tile .tint{position:absolute;inset:0;mix-blend-mode:color}
+.tile .glow{position:absolute;inset:0;mix-blend-mode:soft-light}
+.tile .fade{position:absolute;left:0;right:0;bottom:0;height:45%;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.35))}
+.tile .lbl{position:absolute;left:12px;right:10px;bottom:11px;font-size:16px;font-weight:600;line-height:1.15;text-shadow:0 1px 10px rgba(0,0,0,.35)}
+@keyframes kfield{from{clip-path:inset(0 0 0 calc(100% - 60px) round 30px);opacity:.6}to{clip-path:inset(0 0 0 0 round 30px);opacity:1}}
+@keyframes kdock{from{transform:translateX(220px)}to{transform:none}}
+.sfield{animation:kfield .55s cubic-bezier(.2,.9,.25,1.05) both;transform-origin:right center}
+.sdock{animation:kdock .55s cubic-bezier(.2,.9,.25,1.05) both}
+.sfield input::placeholder{color:rgba(255,255,255,.55)}
+.k-scroll::-webkit-scrollbar,.k-row::-webkit-scrollbar{display:none}
+.g{background:rgba(34,34,38,.30);-webkit-backdrop-filter:blur(14px) saturate(210%);backdrop-filter:blur(14px) saturate(210%);border:1px solid rgba(255,255,255,.13);box-shadow:inset 1px 1.5px 0 rgba(255,255,255,.30),inset -1px -1px 0 rgba(255,255,255,.07),0 8px 26px rgba(0,0,0,.32)}
+.pb{position:absolute;left:0;right:0;bottom:0;-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);-webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,.7) 38%,#000 58%);mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,.7) 38%,#000 58%)}
+.pbs{position:absolute;left:0;right:0;bottom:0;pointer-events:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 45%);mask-image:linear-gradient(180deg,transparent 0%,#000 45%)}
+.gn{background:rgba(40,40,46,.16);-webkit-backdrop-filter:blur(7px) saturate(190%) brightness(1.08);backdrop-filter:blur(7px) saturate(190%) brightness(1.08);border:1px solid rgba(255,255,255,.16);box-shadow:inset 1.5px 2px 0 rgba(255,255,255,.34),inset -1px -1.5px 0 rgba(255,255,255,.12),inset 0 0 18px rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.35)}
+.edgeb{position:absolute;left:0;right:0;bottom:0;height:150px;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:linear-gradient(0deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.18) 60%,rgba(0,0,0,0) 100%);-webkit-mask-image:linear-gradient(0deg,#000 35%,transparent 100%);mask-image:linear-gradient(0deg,#000 35%,transparent 100%)}
+.cap{display:inline-block;padding:4px 10px;border-radius:9px;font-size:13px;font-weight:600;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.3)}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #000; color: #fff; font-family: -apple-system, 'SF Pro Display', Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+<div class="k-scroll" style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none">
+<div style="padding: 108px 18px 130px">
+<h2 style="margin: 0 2px 12px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px">Explorar tu servidor</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px">
+<a href="Main.dc.html" class="tile"><img src="/_blob/2e2282299eed2c97e3111958f33f5274" alt=""><span class="tint" style="background: linear-gradient(160deg, #7B5CFF 0%, #1B3A8C 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #7B5CFF 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Recién agregado</span></a>
+<a href="TV.dc.html" class="tile"><img src="/_blob/837c84981e70f9f115ed803660305e39" alt=""><span class="tint" style="background: linear-gradient(160deg, #F59E0B 0%, #C2410C 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #F59E0B 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">TV en vivo</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/233e85cc3fa6c7964255ac93579a99ce" alt=""><span class="tint" style="background: linear-gradient(160deg, #FDBA74 0%, #B45309 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #FDBA74 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Acción</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/fb6c852de900a32d4f152e603c4f3ce1" alt=""><span class="tint" style="background: linear-gradient(160deg, #5EEAD4 0%, #0F766E 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #5EEAD4 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Comedia</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/442258161e70da6cae241100303acb00" alt=""><span class="tint" style="background: linear-gradient(160deg, #38BDF8 0%, #0C3B66 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #38BDF8 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Drama</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/0f07e32a90f967b88a41fc458a258161" alt=""><span class="tint" style="background: linear-gradient(160deg, #FDBA74 0%, #BE185D 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #FDBA74 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Para toda la familia</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/ae55069a419dff695a36dff2aeb7b811" alt=""><span class="tint" style="background: linear-gradient(160deg, #F59E0B 0%, #7C2D12 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #F59E0B 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Terror</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/85782e093cc64dd7ea4d4e44c77736c3" alt=""><span class="tint" style="background: linear-gradient(160deg, #67E8F9 0%, #134E4A 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #67E8F9 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Ciencia ficción</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/d9ce4d6373f0ccb2415555c5a800a969" alt=""><span class="tint" style="background: linear-gradient(160deg, #E879F9 0%, #6B21A8 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #E879F9 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Animación</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/10e513b852ffd7832be6f59dd3a1697b" alt=""><span class="tint" style="background: linear-gradient(160deg, #22D3EE 0%, #1E3A8A 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #22D3EE 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Documental</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/7987462fb8328615dac7a6f2c9c51540" alt=""><span class="tint" style="background: linear-gradient(160deg, #FDA4AF 0%, #9F1239 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #FDA4AF 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Romance</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/00fa217b815196b44ee9bfc29789f96d" alt=""><span class="tint" style="background: linear-gradient(160deg, #F87171 0%, #7F1D1D 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #F87171 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Suspenso</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/74715633fc638644a146c361cacd5905" alt=""><span class="tint" style="background: linear-gradient(160deg, #FCD34D 0%, #78350F 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #FCD34D 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Fantasía</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/81f86f78c42736000240b3c74fa14b46" alt=""><span class="tint" style="background: linear-gradient(160deg, #A78BFA 0%, #4C1D95 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #A78BFA 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Música</span></a>
+<a href="Main.dc.html" class="tile"><img src="/_blob/785f89b6dcbea5946c498fbe55156077" alt=""><span class="tint" style="background: linear-gradient(160deg, #CBD5E1 0%, #334155 100%)"></span><span class="glow" style="background: linear-gradient(180deg, #CBD5E1 0%, rgba(0,0,0,0) 70%)"></span><span class="fade"></span><span class="lbl">Mi lista</span></a>
+</div>
+</div>
+</div>
+
+<div class="edge" aria-hidden="true"></div>
+<div class="edgeb" aria-hidden="true"></div>
+
+<!-- BARRA DE BÚSQUEDA: la barra se encoge a un círculo y aparece el campo -->
+<div style="position: absolute; left: 18px; right: 18px; bottom: 22px; display: flex; align-items: center; gap: 10px">
+<a href="Main.dc.html" class="gn sdock" aria-label="Volver a Inicio" style="flex: 0 0 60px; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: {{accent}}">
+<svg width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 2.6 11.1a1 1 0 0 0 1.3 1.5l.6-.5V19a2 2 0 0 0 2 2h3.3v-5.2a1 1 0 0 1 1-1h2.4a1 1 0 0 1 1 1V21h3.3a2 2 0 0 0 2-2v-6.9l.6.5a1 1 0 0 0 1.3-1.5L12 3.2z" fill="currentColor"/></svg></a>
+<label class="gn sfield" style="flex: 1 1 0; min-width: 0; height: 60px; border-radius: 30px; display: flex; align-items: center; gap: 10px; padding: 0 18px; box-sizing: border-box">
+<svg width="21" height="21" viewBox="0 0 24 24" style="flex: 0 0 auto" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="20.5" y2="20.5"/></svg>
+<input type="search" aria-label="Buscar en Kinora" placeholder="Buscar en Kinora" size="1" style="flex: 1 1 0; width: 0; min-width: 0; -webkit-appearance: none; appearance: none; padding: 0; height: 100%; border: 0; outline: none; background: none; color: #fff; font: 400 17px -apple-system, Inter, sans-serif">
+<svg width="18" height="20" viewBox="0 0 18 22" style="flex: 0 0 auto" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="2" stroke-linecap="round" aria-label="Dictado"><rect x="5" y="1.5" width="8" height="12" rx="4"/><path d="M1.5 10a7.5 7.5 0 0 0 15 0M9 17.5v3"/></svg>
+</label>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#D2602C","options":["#D2602C","#0A84FF","#FFB340","#BF5AF2"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#D2602C' };
+  }
+}
+</script>
+</body>
+</html>
