@@ -1,34 +1,59 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:provider/provider.dart';
 
-import '../../media/media_item.dart';
-import '../../mpv/mpv.dart';
-import '../../models/livetv_capture_buffer.dart';
-import '../../media/media_source_info.dart';
-import '../../services/scrub_preview_source.dart';
-import '../../utils/desktop_window_padding.dart';
-import '../../utils/platform_detector.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/kinora.dart';
+import '../../kinora/player/chrome_reveal.dart';
+import '../../kinora/player/info_sheet.dart';
+import '../../kinora/player/player_glass.dart';
+import '../../kinora/player/player_labels.dart';
+import '../../kinora/player/quality_label.dart';
+import '../../kinora/player/scrubber.dart';
+import '../../kinora/player/transport_buttons.dart';
+import '../../kinora/player/volume_capsule.dart';
+import '../../media/media_item.dart';
+import '../../media/media_kind.dart';
+import '../../media/media_source_info.dart';
+import '../../models/livetv_capture_buffer.dart';
+import '../../mpv/mpv.dart';
+import '../../services/scrub_preview_source.dart';
+import '../../services/sleep_timer_service.dart';
+import '../../utils/desktop_window_padding.dart';
+import '../../utils/formatters.dart';
+import '../../watch_together/providers/watch_together_provider.dart';
+import '../../watch_together/widgets/watch_together_overlay.dart';
+import '../app_icon.dart';
+import '../system_clock.dart';
+import '../overlay_sheet.dart';
+import 'models/track_controls_state.dart';
 import 'player_chrome_controller.dart';
-import 'widgets/circular_control_button.dart';
+import 'sheets/chapter_sheet.dart';
+import 'sheets/queue_sheet.dart';
+import 'sheets/track_sheet.dart';
+import 'sheets/video_settings_sheet.dart';
 import 'widgets/content_strip.dart';
 import 'widgets/content_strip_panel.dart';
 import 'widgets/first_frame_guard.dart';
-import 'widgets/play_pause_stream_builder.dart';
 import 'widgets/live_timeline_bar.dart';
-import 'widgets/video_controls_header.dart';
-import 'widgets/video_timeline_bar.dart';
+import 'widgets/play_pause_stream_builder.dart';
 
-/// Mobile video controls layout for Plex video player
+/// Touch (phone/tablet) player chrome — Kinora "Reproductor" design.
 ///
-/// Displays a full-screen overlay with:
-/// - Top bar: Back button, title, and track/chapter controls
-/// - Center: Large playback controls (seek backward, play/pause, seek forward)
-/// - Bottom bar: Timeline slider with chapter markers and timestamps
+/// * Top-left: glass close circle + glass capsule (PiP, aspect, rotation
+///   lock, screen lock). Top-right: Watch Together, a quality chip and the
+///   device-volume capsule.
+/// * Centre: glass −N / play-pause / +N circles.
+/// * Bottom: episode line + title, a glass capsule (subtitles, audio, speed,
+///   playback settings), the white scrubber and the pill row (Info, Episodes,
+///   Chapters, previous, next episode).
 ///
-/// When chapters or queue are available, the user can swipe up on the bottom
-/// area to slide a content strip into view. The playback controls and timeline
-/// fade out while the strip slides up — only the top bar stays fixed.
+/// Groups slide/scale in with the reveal spring of [PlayerChromeFade]. When
+/// chapters or a queue exist the user can still swipe up on the lower area to
+/// slide the content strip in; the transport fades out while it does.
 class MobileVideoControls extends StatefulWidget {
   final Player player;
   final MediaItem metadata;
@@ -36,7 +61,9 @@ class MobileVideoControls extends StatefulWidget {
   final bool chaptersLoaded;
   final bool showChapterMarkersOnTimeline;
   final int seekTimeSmall;
-  final Widget trackChapterControls;
+
+  /// Shared player-control state (tracks, sheets, PiP, aspect, locks…).
+  final TrackControlsState trackControlsState;
   final Function(Duration) onSeek;
   final Function(Duration) onSeekEnd;
   final VoidCallback? onScrubStart;
@@ -44,6 +71,8 @@ class MobileVideoControls extends StatefulWidget {
   final Future<void> Function(Duration position)? onSeekRequested;
   final Function(Duration)? onSeekCompleted;
   final VoidCallback onPlayPause;
+  final VoidCallback? onSeekBackward;
+  final VoidCallback? onSeekForward;
   final VoidCallback? onCancelAutoHide;
   final VoidCallback? onStartAutoHide;
   final VoidCallback? onBack;
@@ -95,12 +124,14 @@ class MobileVideoControls extends StatefulWidget {
     required this.chaptersLoaded,
     this.showChapterMarkersOnTimeline = true,
     required this.seekTimeSmall,
-    required this.trackChapterControls,
+    this.trackControlsState = const TrackControlsState(),
     required this.onSeek,
     required this.onSeekEnd,
     this.onScrubStart,
     this.onScrubEnd,
     required this.onPlayPause,
+    this.onSeekBackward,
+    this.onSeekForward,
     this.onSeekRequested,
     this.onSeekCompleted,
     this.onCancelAutoHide,
@@ -140,6 +171,8 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
 
   bool get _hasStripContent =>
       widget.chapters.isNotEmpty || (widget.showQueueTab && widget.onQueueItemSelected != null);
+
+  TrackControlsState get _state => widget.trackControlsState;
 
   @override
   void initState() {
@@ -221,16 +254,36 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Layout metrics
+
+  bool _isPortrait(BuildContext context) => MediaQuery.orientationOf(context) == Orientation.portrait;
+
+  /// Horizontal inset: clears the notch / rounded corners in landscape and
+  /// matches the mockup's 52 pt on a notched phone, 24 pt elsewhere.
+  double _sideInset(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    final side = math.max(pad.left, pad.right);
+    return side > 0 ? side + 6 : 24;
+  }
+
+  void _openSheet(WidgetBuilder builder) {
+    _state.onCancelAutoHide?.call();
+    unawaited(
+      OverlaySheetController.of(context).show(builder: builder).whenComplete(() => _state.onStartAutoHide?.call()),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
     if (!_hasStripContent) {
       return Column(
         children: [
           _buildTopBar(context),
-          const Spacer(),
-          _buildPlaybackControls(context),
-          const Spacer(),
-          _buildBottomBar(context),
+          Expanded(child: _buildCenter(context)),
+          _buildBottom(context),
         ],
       );
     }
@@ -259,49 +312,44 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
                         ignoring: t > 0.5,
                         child: Opacity(
                           opacity: (1 - t * 2).clamp(0.0, 1.0),
-                          child: Stack(
+                          child: Column(
                             children: [
-                              Column(
-                                children: [
-                                  const Spacer(),
-                                  _buildPlaybackControls(context),
-                                  const Spacer(),
-                                  _buildBottomBar(context),
-                                ],
-                              ),
-                              const ContentStripHint(Symbols.keyboard_arrow_up_rounded),
+                              Expanded(child: _buildCenter(context)),
+                              _buildBottom(context),
                             ],
                           ),
                         ),
                       ),
                     ),
-                    // Content strip — slides up from below the bottom edge
-                    Align(
-                      alignment: .bottomCenter,
-                      child: FractionalTranslation(
-                        translation: Offset(0, 1 - t),
-                        child: IgnorePointer(
-                          ignoring: t < 0.5,
-                          child: Opacity(
-                            opacity: (t * 2).clamp(0.0, 1.0),
-                            child: ContentStripPanel(
-                              padding: const EdgeInsets.only(top: 32),
-                              chevron: Symbols.keyboard_arrow_down_rounded,
-                              child: ContentStrip(
-                                player: widget.player,
-                                chapters: widget.chapters,
-                                canControl: widget.canControl,
-                                serverId: widget.serverId,
-                                showQueueTab: widget.showQueueTab,
-                                onQueueItemSelected: widget.onQueueItemSelected,
-                                onSeekRequested: widget.onSeekRequested,
-                                onSeekCompleted: widget.onSeekCompleted,
+                    // Content strip — slides up from below the bottom edge.
+                    // Removed from the tree while fully hidden.
+                    if (t > 0)
+                      Align(
+                        alignment: .bottomCenter,
+                        child: FractionalTranslation(
+                          translation: Offset(0, 1 - t),
+                          child: IgnorePointer(
+                            ignoring: t < 0.5,
+                            child: Opacity(
+                              opacity: (t * 2).clamp(0.0, 1.0),
+                              child: ContentStripPanel(
+                                padding: const EdgeInsets.only(top: 32),
+                                chevron: Symbols.keyboard_arrow_down_rounded,
+                                child: ContentStrip(
+                                  player: widget.player,
+                                  chapters: widget.chapters,
+                                  canControl: widget.canControl,
+                                  serverId: widget.serverId,
+                                  showQueueTab: widget.showQueueTab,
+                                  onQueueItemSelected: widget.onQueueItemSelected,
+                                  onSeekRequested: widget.onSeekRequested,
+                                  onSeekCompleted: widget.onSeekCompleted,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 );
               },
@@ -312,24 +360,94 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Top bar
+
   Widget _buildTopBar(BuildContext context) {
-    // A portrait phone header is too narrow for the clock beside the back button,
-    // title, and track/chapter controls.
-    final isPortraitPhone =
-        PlatformDetector.isPhone(context) && MediaQuery.orientationOf(context) == Orientation.portrait;
-    final topBar = _conditionalSafeArea(
-      context: context,
-      bottom: false, // Only respect top safe area when in portrait
+    final side = _sideInset(context);
+    final landscape = !_isPortrait(context);
+    final quality = playerQualityLabel(
+      widget.metadata,
+      versionIndex: _state.selectedMediaIndex,
+      isTranscoding: _state.isTranscoding,
+      preset: _state.selectedQualityPreset,
+    );
+
+    final topBar = SafeArea(
+      top: !landscape,
+      bottom: false,
+      left: false,
+      right: false,
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: VideoControlsHeader(
-          metadata: widget.metadata,
-          style: VideoHeaderStyle.multiLine,
-          onCancelAutoHide: widget.onCancelAutoHide,
-          onStartAutoHide: widget.onStartAutoHide,
-          trailing: widget.trackChapterControls,
-          onBack: widget.onBack,
-          showClock: !isPortraitPhone,
+        padding: EdgeInsets.fromLTRB(side, 20, side, 0),
+        child: PlayerRevealMotion(
+          offset: const Offset(0, -12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _buildCloseButton(context),
+              const SizedBox(width: 10),
+              ?_buildTopCapsule(),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      Selector<WatchTogetherProvider, bool>(
+                        selector: (_, p) => p.isInSession,
+                        builder: (context, inSession, _) {
+                          if (!inSession) return const SizedBox.shrink();
+                          return WatchTogetherSessionIndicator(
+                            onCancelAutoHide: widget.onCancelAutoHide,
+                            onStartAutoHide: widget.onStartAutoHide,
+                          );
+                        },
+                      ),
+                      // Wall clock (landscape only: a portrait row has no room).
+                      if (landscape)
+                        const SystemClock(
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            color: Color(0xCCFFFFFF),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                            shadows: [Shadow(color: Color(0x66000000), blurRadius: 8)],
+                          ),
+                        ),
+                      if (quality != null)
+                        PlayerGlassCapsule(
+                          height: 30,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            quality,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.24,
+                              color: Colors.white,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      if (landscape)
+                        PlayerVolumeCapsule(
+                          onInteractionStart: widget.onCancelAutoHide,
+                          onInteractionEnd: widget.onStartAutoHide,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -337,66 +455,283 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
     return DesktopAppBarHelper.wrapWithGestureDetector(topBar, opaque: true);
   }
 
-  Widget _buildPlaybackControls(BuildContext _) {
+  Widget _buildCloseButton(BuildContext context) {
+    void close() => (widget.onBack ?? () => Navigator.of(context).pop(true))();
+    return Tooltip(
+      message: t.common.close,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: t.common.close,
+        onTap: close,
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: close,
+          pressedScale: 0.9,
+          child: const PlayerGlassCircle(
+            size: 42,
+            child: AppIcon(Symbols.close_rounded, fill: 0, weight: 700, color: Colors.white, size: 20),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget? _buildTopCapsule() {
+    final s = _state;
+    final buttons = <Widget>[
+      if (s.onTogglePIPMode != null)
+        PlayerIconButton(
+          icon: Symbols.picture_in_picture_alt_rounded,
+          tooltip: t.videoControls.pipButton,
+          onPressed: s.onTogglePIPMode,
+        ),
+      if (s.onCycleBoxFitMode != null)
+        PlayerIconButton(
+          icon: switch (s.boxFitMode) {
+            1 => Symbols.aspect_ratio_rounded,
+            2 => Symbols.settings_overscan_rounded,
+            _ => Symbols.fit_screen_rounded,
+          },
+          tooltip: switch (s.boxFitMode) {
+            1 => t.videoControls.fillScreen,
+            2 => t.videoControls.stretch,
+            _ => t.videoControls.letterbox,
+          },
+          semanticLabel: t.videoControls.aspectRatioButton,
+          onPressed: s.onCycleBoxFitMode,
+        ),
+      if (s.onToggleRotationLock != null)
+        PlayerIconButton(
+          icon: s.isRotationLocked ? Symbols.screen_lock_rotation_rounded : Symbols.screen_rotation_rounded,
+          tooltip: s.isRotationLocked ? t.videoControls.unlockRotation : t.videoControls.lockRotation,
+          semanticLabel: t.videoControls.rotationLockButton,
+          checked: s.isRotationLocked,
+          active: s.isRotationLocked,
+          onPressed: s.onToggleRotationLock,
+        ),
+      if (s.onToggleScreenLock != null)
+        PlayerIconButton(
+          icon: Symbols.lock_rounded,
+          tooltip: t.videoControls.lockScreen,
+          semanticLabel: t.videoControls.screenLockButton,
+          onPressed: s.onToggleScreenLock,
+        ),
+    ];
+    if (buttons.isEmpty) return null;
+    return PlayerGlassCapsule(
+      child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Centre transport
+
+  Widget _buildCenter(BuildContext _) {
     // Hide all playback controls in host-only mode for non-host
-    if (!widget.canControl) {
-      return const SizedBox.shrink();
-    }
+    if (!widget.canControl) return const SizedBox.shrink();
 
-    return FirstFrameGuard(
-      hasFirstFrame: widget.hasFirstFrame,
-      builder: (context) => _buildPlaybackControlsContent(context),
+    return Center(
+      child: FirstFrameGuard(
+        hasFirstFrame: widget.hasFirstFrame,
+        builder: (context) => PlayerRevealMotion(
+          scale: 0.9,
+          child: PlayPauseStreamBuilder(
+            player: widget.player,
+            builder: (context, isPlaying) {
+              final playPause = PlayerPlayPauseButton(
+                isPlaying: isPlaying,
+                semanticLabel: isPlaying ? t.videoControls.pauseButton : t.videoControls.playButton,
+                onPressed: () {
+                  widget.onPlayPause();
+                  if (isPlaying) {
+                    widget.onCancelAutoHide?.call();
+                  } else {
+                    widget.onStartAutoHide?.call();
+                  }
+                },
+              );
+              if (widget.isLive) return playPause;
+              final seconds = widget.seekTimeSmall;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PlayerSeekButton(
+                    seconds: seconds,
+                    forward: false,
+                    semanticLabel: t.videoControls.seekBackwardButton(seconds: seconds),
+                    onPressed: widget.onSeekBackward,
+                  ),
+                  const SizedBox(width: 44),
+                  playPause,
+                  const SizedBox(width: 44),
+                  PlayerSeekButton(
+                    seconds: seconds,
+                    forward: true,
+                    semanticLabel: t.videoControls.seekForwardButton(seconds: seconds),
+                    onPressed: widget.onSeekForward,
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildPlaybackControlsContent(BuildContext _) {
-    return PlayPauseStreamBuilder(
-      player: widget.player,
-      builder: (context, isPlaying) {
-        return Row(
-          mainAxisAlignment: .center,
-          children: [
-            if (!widget.isLive) ...[
-              CircularControlButton(
-                semanticLabel: t.videoControls.previousButton,
-                icon: Symbols.skip_previous_rounded,
-                iconSize: 48,
-                onPressed: widget.onPrevious,
+  // ---------------------------------------------------------------------------
+  // Bottom: title + capsule, scrubber, pills
+
+  Widget _buildBottom(BuildContext context) {
+    final side = _sideInset(context);
+    return SafeArea(
+      top: false,
+      bottom: _isPortrait(context),
+      left: false,
+      right: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(side, 0, side, 14),
+        child: PlayerRevealMotion(
+          offset: const Offset(0, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(child: _buildTitle()),
+                  const SizedBox(width: 12),
+                  _buildTrackCapsule(),
+                ],
               ),
-              const SizedBox(width: 24),
+              const SizedBox(height: 2),
+              _buildTimeline(),
+              const SizedBox(height: 4),
+              _buildPills(),
             ],
-            CircularControlButton(
-              semanticLabel: isPlaying ? t.videoControls.pauseButton : t.videoControls.playButton,
-              icon: isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
-              iconSize: 72,
-              onPressed: () {
-                widget.onPlayPause();
-                if (isPlaying) {
-                  widget.onCancelAutoHide?.call();
-                } else {
-                  widget.onStartAutoHide?.call();
-                }
-              },
-            ),
-            if (!widget.isLive) ...[
-              const SizedBox(width: 24),
-              CircularControlButton(
-                semanticLabel: t.videoControls.nextButton,
-                icon: Symbols.skip_next_rounded,
-                iconSize: 48,
-                onPressed: widget.onNext,
-              ),
-            ],
-          ],
-        );
-      },
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildBottomBar(BuildContext _) {
+  Widget _buildTitle() {
+    final episodeLine = widget.isLive ? widget.liveChannelName : playerEpisodeLine(widget.metadata);
+    final title = widget.metadata.title ?? widget.liveChannelName ?? t.common.unknown;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (episodeLine != null)
+          Text(
+            episodeLine,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xB3FFFFFF), height: 1.3),
+          ),
+        const SizedBox(height: 2),
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+            color: Colors.white,
+            height: 1.2,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTrackCapsule() {
+    final s = _state;
+    final player = widget.player;
+    void openTracks() => _openSheet((_) => TrackSheet(player: player, trackControlsState: s));
+
+    final buttons = <Widget>[
+      StreamBuilder<TrackSelection>(
+        stream: player.streams.track,
+        initialData: player.state.track,
+        builder: (context, snapshot) {
+          final selected = (snapshot.data ?? player.state.track).subtitle;
+          final hasActive = selected != null && selected.id != SubtitleTrack.off.id;
+          final hidden = hasActive && !s.subtitlesVisible;
+          return PlayerIconButton(
+            icon: hidden || !hasActive ? Symbols.subtitles_off_rounded : Symbols.subtitles_rounded,
+            tooltip: t.videoControls.subtitlesLabel,
+            semanticLabel: t.videoControls.tracksButton,
+            onPressed: openTracks,
+          );
+        },
+      ),
+      PlayerIconButton(
+        icon: Symbols.graphic_eq_rounded,
+        tooltip: t.videoControls.audioLabel,
+        semanticLabel: t.videoControls.tracksButton,
+        onPressed: openTracks,
+      ),
+      if (s.canControl && !s.isLive)
+        StreamBuilder<double>(
+          stream: player.streams.rate,
+          initialData: player.state.rate,
+          builder: (context, snapshot) {
+            final rate = snapshot.data ?? 1.0;
+            return PlayerIconButton(
+              icon: Symbols.speed_rounded,
+              size: 44,
+              tooltip: t.videoSettings.playbackSpeed,
+              semanticValue: formatPlaybackRate(rate),
+              onPressed: () =>
+                  _openSheet((_) => VideoSettingsSheet(player: player, trackControlsState: s, startOnSpeed: true)),
+              child: Text(
+                formatPlaybackRate(rate).replaceFirst('x', '×'),
+                maxLines: 1,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            );
+          },
+        ),
+      ListenableBuilder(
+        listenable: SleepTimerService(),
+        builder: (context, _) {
+          final shader = s.shaderService;
+          final active =
+              SleepTimerService().isActive ||
+              s.audioSyncOffset != 0 ||
+              s.subtitleSyncOffset != 0 ||
+              (shader != null && shader.isSupported && shader.currentPreset.isEnabled) ||
+              (s.videoZoomScale - 1.0).abs() > 0.0001;
+          return PlayerIconButton(
+            icon: Symbols.tune_rounded,
+            tooltip: t.videoControls.settingsButton,
+            active: active,
+            checked: active,
+            onPressed: () => _openSheet((_) => VideoSettingsSheet(player: player, trackControlsState: s)),
+          );
+        },
+      ),
+    ];
+    return PlayerGlassCapsule(
+      child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
+    );
+  }
+
+  Widget _buildTimeline() {
     if (widget.isLive) {
       if (widget.captureBuffer != null) {
-        // Live TV with time-shift: show seekable timeline
+        // Live TV with time-shift: seekable timeline
         return FirstFrameGuard(
           hasFirstFrame: widget.hasFirstFrame,
           builder: (context) => LiveTimelineBar(
@@ -412,12 +747,15 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
       }
       // Fallback: static LIVE badge (no capture buffer)
       return Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: const BoxDecoration(color: Colors.red, borderRadius: BorderRadius.all(Radius.circular(4))),
+              decoration: const BoxDecoration(
+                color: Color(0xFFFF3B30),
+                borderRadius: BorderRadius.all(Radius.circular(6)),
+              ),
               child: Text(
                 t.liveTv.live,
                 style: const TextStyle(color: Colors.white, fontWeight: .bold, fontSize: 12),
@@ -427,44 +765,94 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
         ),
       );
     }
-    return FirstFrameGuard(hasFirstFrame: widget.hasFirstFrame, builder: (context) => _buildBottomBarContent(context));
-  }
 
-  Widget _buildBottomBarContent(BuildContext context) {
-    return _conditionalSafeArea(
-      context: context,
-      top: false, // Only respect bottom safe area when in portrait
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: VideoTimelineBar(
-          player: widget.player,
-          chapters: widget.chapters,
-          chaptersLoaded: widget.chaptersLoaded,
-          showChapterMarkersOnTimeline: widget.showChapterMarkersOnTimeline,
-          onSeek: widget.onSeek,
-          onSeekEnd: widget.onSeekEnd,
-          onScrubStart: widget.onScrubStart,
-          onScrubEnd: widget.onScrubEnd,
-          horizontalLayout: false,
-          enabled: widget.canControl,
-          showFinishTime: true,
-          thumbnailDataBuilder: widget.thumbnailDataBuilder,
+    return FirstFrameGuard(
+      hasFirstFrame: widget.hasFirstFrame,
+      placeholder: const SizedBox(height: 30),
+      builder: (context) => StreamBuilder<Duration>(
+        stream: widget.player.streams.position,
+        initialData: widget.player.state.position,
+        builder: (context, positionSnapshot) => StreamBuilder<Duration>(
+          stream: widget.player.streams.duration,
+          initialData: widget.player.state.duration,
+          builder: (context, durationSnapshot) => StreamBuilder<List<BufferRange>>(
+            stream: widget.player.streams.bufferRanges,
+            initialData: widget.player.state.bufferRanges,
+            builder: (context, bufferSnapshot) {
+              final duration = durationSnapshot.data ?? Duration.zero;
+              var position = positionSnapshot.data ?? Duration.zero;
+              if (position.isNegative) position = Duration.zero;
+              if (duration > Duration.zero && position > duration) position = duration;
+              return RepaintBoundary(
+                child: PlayerScrubber(
+                  position: position,
+                  duration: duration,
+                  bufferRanges: bufferSnapshot.data ?? const [],
+                  chapters: widget.chapters,
+                  showChapterGaps: widget.chaptersLoaded && widget.showChapterMarkersOnTimeline,
+                  onSeek: widget.onSeek,
+                  onSeekEnd: widget.onSeekEnd,
+                  onScrubStart: widget.onScrubStart,
+                  onScrubEnd: widget.onScrubEnd,
+                  enabled: widget.canControl,
+                  thumbnailDataBuilder: widget.thumbnailDataBuilder,
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
   }
 
-  /// Wraps [child] in a SafeArea: full insets in portrait, horizontal-only in
-  /// landscape. The landscape header and timeline must still clear the notch
-  /// and rounded corners; only the vertical insets are dropped so the
-  /// controls can hug the top/bottom edges over the full-bleed video surface.
-  Widget _conditionalSafeArea({
-    required BuildContext context,
-    required Widget child,
-    bool top = true,
-    bool bottom = true,
-  }) {
-    final isPortrait = MediaQuery.orientationOf(context) == Orientation.portrait;
-    return SafeArea(top: isPortrait && top, bottom: isPortrait && bottom, child: child);
+  Widget _buildPills() {
+    final s = _state;
+    final isEpisode = widget.metadata.kind == MediaKind.episode;
+    final hasQueue = widget.showQueueTab && widget.onQueueItemSelected != null;
+    final pills = <Widget>[
+      PlayerPill(
+        label: t.kinoraPlayer.info,
+        onPressed: () =>
+            _openSheet((_) => PlayerInfoSheet(metadata: widget.metadata, versionIndex: s.selectedMediaIndex)),
+      ),
+      if (hasQueue)
+        PlayerPill(
+          label: isEpisode ? t.kinoraPlayer.episodes : t.videoControls.queue,
+          onPressed: () => _openSheet((_) => QueueSheet(onItemSelected: widget.onQueueItemSelected!)),
+        ),
+      if (widget.chapters.isNotEmpty)
+        PlayerPill(
+          label: t.videoControls.chapters,
+          onPressed: () => _openSheet(
+            (_) => ChapterSheet(
+              player: widget.player,
+              chapters: widget.chapters,
+              chaptersLoaded: widget.chaptersLoaded,
+              canControl: s.canControl,
+              serverId: widget.serverId ?? s.serverId,
+              onSeekRequested: widget.onSeekRequested,
+              onSeekCompleted: widget.onSeekCompleted,
+            ),
+          ),
+        ),
+      if (!widget.isLive && widget.onPrevious != null)
+        PlayerPill(
+          label: '',
+          icon: Symbols.skip_previous_rounded,
+          semanticLabel: t.videoControls.previousButton,
+          onPressed: widget.onPrevious,
+        ),
+      if (!widget.isLive && widget.onNext != null)
+        PlayerPill(
+          label: isEpisode ? t.kinoraPlayer.nextEpisode : t.videoControls.playNext,
+          icon: Symbols.skip_next_rounded,
+          semanticLabel: t.videoControls.nextButton,
+          onPressed: widget.onNext,
+        ),
+    ];
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Wrap(spacing: 8, runSpacing: 8, children: pills),
+    );
   }
 }

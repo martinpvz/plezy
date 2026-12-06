@@ -19,7 +19,7 @@ import 'package:plezy/widgets/video_controls/models/track_controls_state.dart';
 import 'package:plezy/widgets/video_controls/player_chrome_controller.dart';
 import 'package:plezy/widgets/video_controls/video_controls.dart';
 import 'package:plezy/widgets/video_controls/widgets/player_toast_indicator.dart';
-import 'package:plezy/widgets/video_controls/widgets/track_chapter_controls.dart';
+import 'package:plezy/widgets/video_controls/mobile_video_controls.dart';
 
 import '../test_helpers/media_items.dart';
 import '../test_helpers/prefs.dart';
@@ -103,14 +103,14 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(TrackChapterControls), findsOneWidget);
+    expect(find.byType(MobileVideoControls), findsOneWidget);
   }
 
   /// The state the visible chrome feeds both the sheet rows (displayed value,
   /// highlight) and the sync slider seed ([TrackControlsState.audioSyncOffset]
   /// is what VideoSettingsSheet reads into its `initialOffset`).
   TrackControlsState displayedTrackState(WidgetTester tester) =>
-      tester.widget<TrackChapterControls>(find.byType(TrackChapterControls)).trackControlsState;
+      tester.widget<MobileVideoControls>(find.byType(MobileVideoControls)).trackControlsState;
 
   /// Disarm the auto-hide timer and unmount so the pending-timer check at the
   /// end of the test stays honest.

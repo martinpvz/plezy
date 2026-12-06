@@ -6,6 +6,7 @@ import '../../../focus/focus_theme.dart';
 import '../../../focus/focusable_wrapper.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_source_info.dart';
+import '../../../kinora/kinora.dart';
 import '../../../theme/mono_tokens.dart';
 import '../../app_icon.dart';
 
@@ -21,6 +22,10 @@ class SkipMarkerButton extends StatelessWidget {
   final VoidCallback onActivate;
   final VoidCallback onFocusDown;
 
+  /// Touch (phone/tablet) look: Kinora white pill that sinks on press, with
+  /// the auto-skip countdown filling it left to right.
+  final bool touchStyle;
+
   const SkipMarkerButton({
     super.key,
     required this.marker,
@@ -33,6 +38,7 @@ class SkipMarkerButton extends StatelessWidget {
     required this.focusNode,
     required this.onActivate,
     required this.onFocusDown,
+    this.touchStyle = false,
   });
 
   @override
@@ -59,6 +65,10 @@ class SkipMarkerButton extends StatelessWidget {
         ? '$baseButtonText ($remainingSeconds)'
         : baseButtonText;
     final buttonIcon = showNextEpisode ? Symbols.skip_next_rounded : Symbols.fast_forward_rounded;
+
+    if (touchStyle) {
+      return _buildTouchPill(buttonText, buttonIcon, showAutoSkipCountdown);
+    }
 
     return FocusableWrapper(
       focusNode: focusNode,
@@ -133,4 +143,73 @@ class SkipMarkerButton extends StatelessWidget {
   }
 
   void _activate() => onActivate();
+
+  Widget _buildTouchPill(String text, IconData icon, bool showCountdown) {
+    return FocusableWrapper(
+      focusNode: focusNode,
+      onSelect: _activate,
+      borderRadius: KRadii.capsule,
+      useBackgroundFocus: true,
+      focusColor: FocusTheme.onMediaFocusFill,
+      autoScroll: false,
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          onFocusDown();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Semantics(
+        button: true,
+        label: text,
+        onTap: _activate,
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: _activate,
+          child: Container(
+            height: 40,
+            clipBehavior: Clip.antiAlias,
+            decoration: const BoxDecoration(
+              color: Color(0xF2FFFFFF),
+              borderRadius: BorderRadius.all(Radius.circular(KRadii.capsule)),
+              boxShadow: [BoxShadow(color: Color(0x52000000), blurRadius: 22, offset: Offset(0, 8))],
+            ),
+            child: Stack(
+              children: [
+                if (showCountdown)
+                  Positioned.fill(
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: autoSkipProgress.clamp(0.0, 1.0),
+                      child: const ColoredBox(color: Color(0x1F000000)),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Row(
+                    mainAxisSize: .min,
+                    children: [
+                      Text(
+                        text,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          color: Colors.black,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          height: 1,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AppIcon(icon, fill: 1, color: Colors.black, size: 18),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

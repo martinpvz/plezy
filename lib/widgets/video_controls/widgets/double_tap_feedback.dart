@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../i18n/strings.g.dart';
+import '../../../kinora/player/seek_feedback.dart';
 import '../../../utils/formatters.dart';
 import '../../../utils/platform_detector.dart';
 import '../../app_icon.dart';
@@ -31,7 +32,17 @@ class DoubleTapFeedback extends StatefulWidget {
   final ValueListenable<int> seconds;
   final bool animate;
 
-  const DoubleTapFeedback({super.key, required this.isForward, required this.seconds, required this.animate});
+  /// Touch (phone/tablet) look: Kinora ripple + glass "−10 / +10" bubble.
+  /// TV and desktop keep the unbacked readout.
+  final bool touchStyle;
+
+  const DoubleTapFeedback({
+    super.key,
+    required this.isForward,
+    required this.seconds,
+    required this.animate,
+    this.touchStyle = false,
+  });
 
   /// Inset from the anchored edge. TVs overscan roughly 5% of each edge, so
   /// derive it from the viewport rather than assuming 1080p logical geometry — a
@@ -90,6 +101,10 @@ class _DoubleTapFeedbackState extends State<DoubleTapFeedback> with SingleTicker
   }
 
   void _syncDriftAnimation() {
+    if (widget.touchStyle) {
+      if (_drift.isAnimating) _drift.stop();
+      return;
+    }
     if (widget.animate == _drift.isAnimating) return;
     if (widget.animate) {
       _drift.repeat();
@@ -143,6 +158,16 @@ class _DoubleTapFeedbackState extends State<DoubleTapFeedback> with SingleTicker
   @override
   Widget build(BuildContext context) {
     final isForward = widget.isForward;
+    if (widget.touchStyle) {
+      return PlayerSeekFeedback(
+        isForward: isForward,
+        seconds: widget.seconds,
+        label: formatSkipFeedbackLabel,
+        semanticLabel: (seconds) => isForward
+            ? t.videoControls.seekForwardButton(seconds: seconds)
+            : t.videoControls.seekBackwardButton(seconds: seconds),
+      );
+    }
     final amountStyle = TextStyle(
       color: Colors.white,
       fontSize: DoubleTapFeedback._labelSize(context),

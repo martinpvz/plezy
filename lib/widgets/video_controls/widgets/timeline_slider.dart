@@ -278,7 +278,7 @@ class _TimelineSliderState extends State<TimelineSlider> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    _ScrubFrameView(frame: resolvedFrame),
+                    ScrubFrameView(frame: resolvedFrame),
                     Positioned(bottom: 4, left: 0, right: 0, child: Center(child: timeLabel)),
                   ],
                 ),
@@ -443,9 +443,11 @@ class _TimelineSliderState extends State<TimelineSlider> {
   }
 }
 
-class _ScrubFrameView extends StatelessWidget {
+/// Renders one scrub-preview frame (BIF bytes or a sprite-sheet tile) filling
+/// its box. Shared with the Kinora touch scrubber.
+class ScrubFrameView extends StatelessWidget {
   final ScrubFrame frame;
-  const _ScrubFrameView({required this.frame});
+  const ScrubFrameView({super.key, required this.frame});
 
   int? _cacheDimension(double logicalSize, double devicePixelRatio) {
     if (!logicalSize.isFinite || logicalSize <= 0) return null;

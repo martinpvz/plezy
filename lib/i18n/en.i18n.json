@@ -910,6 +910,13 @@
     "osdSubtitles": "Subtitles: ${track}",
     "osdAudio": "Audio: ${track}"
   },
+  "kinoraPlayer": {
+    "info": "Info",
+    "episodes": "Episodes",
+    "nextEpisode": "Next Episode",
+    "episodeLine": "S${season}, E${episode}",
+    "speed": "Speed"
+  },
   "userStatus": {},
   "messages": {
     "markedAsWatched": "Marked as watched",
