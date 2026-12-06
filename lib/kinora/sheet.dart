@@ -40,8 +40,9 @@ class KSheet {
 
   /// Spring that takes a sheet away, keeping the release velocity. Snappy: a
   /// dismissal should get out of the way (its small overshoot is off screen).
-  static Simulation close(double from, {double velocity = 0}) =>
-      SpringSimulation(KMotion.snappy, from, 0, math.min(0, velocity), snapToEnd: true, tolerance: _tolerance);
+  static Simulation close(double from, {double velocity = 0}) => _UntilGone(
+    SpringSimulation(KMotion.snappy, from, 0, math.min(0, velocity), snapToEnd: true, tolerance: _tolerance),
+  );
 
   /// iOS rubber band: the further past the limit, the less it moves.
   static double rubberBand(double overshoot, {double limit = overdrag}) {
@@ -63,6 +64,23 @@ class KSheet {
 
   /// Scrim colour for a sheet at [progress] (0 hidden, 1 at rest).
   static Color scrim(double progress) => Color.fromRGBO(0, 0, 0, scrimOpacity * progress.clamp(0.0, 1.0));
+}
+
+/// Ends a closing spring the moment the sheet is fully off screen (progress
+/// 0) instead of waiting out an overshoot nobody can see, so the scrim and
+/// the barrier go away as soon as the sheet has.
+class _UntilGone extends Simulation {
+  _UntilGone(this._inner) : super(tolerance: _inner.tolerance);
+  final Simulation _inner;
+
+  @override
+  double x(double time) => math.max(0, _inner.x(time));
+
+  @override
+  double dx(double time) => _inner.dx(time);
+
+  @override
+  bool isDone(double time) => _inner.x(time) <= 0 || _inner.isDone(time);
 }
 
 /// Dark Liquid Glass sheet surface: 38 px top corners, grabber, specular top
