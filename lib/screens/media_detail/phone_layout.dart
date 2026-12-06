@@ -1,0 +1,871 @@
+part of '../media_detail_screen.dart';
+
+/// Whether the detail page uses the Kinora phone layout (Apple TV style).
+/// Touch phones only — TV, desktop and tablets keep Plezy's layouts. Uses the
+/// shortest side so a phone keeps the same page when rotated.
+bool _usesKinoraPhoneLayout(BuildContext context) {
+  if (PlatformDetector.isTV() || !PlatformDetector.isMobile(context)) return false;
+  return MediaQuery.sizeOf(context).shortestSide < ScreenBreakpoints.mobile;
+}
+
+/// Hero height: 640 on a normal phone (the mockup), scaled down on short
+/// screens but never below what the hero content needs.
+double _kinoraHeroHeight(Size size) => math.min(640.0, math.max(size.height * 0.76, 500.0));
+
+extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
+  Widget _buildPhoneLoading(BuildContext context) {
+    final loading = Focus(
+      onKeyEvent: _handleMediaDetailBackKey,
+      child: Scaffold(
+        backgroundColor: KColors.bg,
+        body: Stack(
+          children: [
+            const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4)),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: KDetailTopBar(
+                revealed: _phoneHeaderRevealed,
+                title: widget.metadata.displayTitle,
+                onBack: _popMediaDetail,
+                backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                backFocusNode: _backButtonFocusNode,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!InputModeTracker.shouldBlockSystemBack(context)) return loading;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _handleMediaDetailSystemBack();
+      },
+      child: loading,
+    );
+  }
+
+  Widget _buildPhoneDetail(BuildContext context, MediaItem metadata) {
+    final size = MediaQuery.sizeOf(context);
+    final heroHeight = _kinoraHeroHeight(size);
+    _phoneHeroHeight = heroHeight;
+    final blockSystemBack = InputModeTracker.shouldBlockSystemBack(context);
+
+    return PrimaryScrollController(
+      controller: _scrollController,
+      child: OverlaySheetHost(
+        canPop: !blockSystemBack,
+        onSystemBack: _handleMediaDetailSystemBack,
+        child: Focus(
+          onKeyEvent: _handleMediaDetailBackKey,
+          child: Scaffold(
+            backgroundColor: KColors.bg,
+            body: Builder(
+              // Below the OverlaySheetHost: sheets ("MÁS", rating…) need it.
+              builder: (context) => Stack(
+                children: [
+                  CustomScrollView(
+                    primary: true,
+                    slivers: [
+                      SliverToBoxAdapter(child: _buildPhoneHero(context, metadata, size.width, heroHeight)),
+                      SliverList(
+                        delegate: SliverChildListDelegate(
+                          _buildPhoneSections(context, metadata),
+                          addAutomaticKeepAlives: false,
+                        ),
+                      ),
+                      SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 48)),
+                    ],
+                  ),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: KDetailTopBar(
+                      revealed: _phoneHeaderRevealed,
+                      title: metadata.displayTitle,
+                      onBack: _popMediaDetail,
+                      backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                      backFocusNode: _backButtonFocusNode,
+                      trailing: !widget.isOffline && canLinkItem(metadata)
+                          ? KGlassIconButton(
+                              icon: Symbols.ios_share_rounded,
+                              size: 42,
+                              iconSize: 20,
+                              tooltip: t.kinoraDetail.share,
+                              onTap: () => unawaited(showItemLinkDialog(context, metadata)),
+                            )
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- hero ---
+
+  Widget _buildPhoneHero(BuildContext context, MediaItem metadata, double width, double height) {
+    return KDetailHero(
+      height: height,
+      scrollController: _scrollController,
+      artwork: _buildPhoneHeroArtwork(context, metadata, width, height),
+      content: _buildPhoneHeroContent(context, metadata, width - 40),
+    );
+  }
+
+  Widget _buildPhoneHeroArtwork(BuildContext context, MediaItem metadata, double width, double height) {
+    final aspect = width / height;
+    var fallbacks = metadata.heroArtCandidates(containerAspectRatio: aspect);
+    var rotation = metadata.heroRotationPaths(containerAspectRatio: aspect);
+    if (fallbacks.isEmpty) {
+      // No backdrop at all: crop the poster (the show's for an episode).
+      final poster = metadata.isEpisode ? (metadata.grandparentThumbPath ?? metadata.thumbPath) : metadata.thumbPath;
+      if (poster == null || poster.isEmpty) return const ColoredBox(color: KColors.surface);
+      fallbacks = [poster];
+      rotation = [poster];
+    }
+    return blurArtwork(
+      CyclingMediaBackdrop(
+        mediaKey: metadata.globalKey,
+        imagePaths: rotation.isEmpty ? fallbacks : rotation,
+        fallbackImagePaths: fallbacks,
+        client: _getArtworkMediaClient(context),
+        localArtworkPathResolver: widget.isOffline ? (path) => _offlineArtworkCandidatePath(context, path) : null,
+        allowNetwork: !widget.isOffline,
+        width: width,
+        height: height,
+        alignment: const Alignment(0, -0.6),
+        fallbackColor: KColors.surface,
+      ),
+    );
+  }
+
+  String _phoneKindLabel(MediaItem metadata) {
+    final added = metadata.addedAt;
+    if (added != null && !metadata.isWatched && !metadata.hasActiveProgress) {
+      final ms = added < 100000000000 ? added * 1000 : added;
+      final age = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ms));
+      if (!age.isNegative && age.inDays < 14) return t.kinoraDetail.newBadge;
+    }
+    return switch (metadata.kind) {
+      MediaKind.show => t.common.mediaKind.show,
+      MediaKind.season => t.common.mediaKind.season,
+      MediaKind.episode => t.common.mediaKind.episode,
+      _ => t.common.mediaKind.movie,
+    };
+  }
+
+  Widget _buildPhoneHeroContent(BuildContext context, MediaItem metadata, double width) {
+    final genreLine = [
+      if (metadata.isEpisode && metadata.grandparentTitle != null) metadata.grandparentTitle!,
+      ...?metadata.genres?.take(2),
+      if (metadata.year != null) metadata.year.toString(),
+    ].join(' · ');
+
+    final synopsis = _phoneSynopsis(metadata);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(child: KHeroCapsule(_phoneKindLabel(metadata))),
+        const SizedBox(height: 10),
+        Center(
+          child: _buildDetailLogoOrTitle(
+            context,
+            metadata,
+            width: math.min(300, width),
+            height: 92,
+            availableWidth: width,
+            alignment: Alignment.center,
+            overDarkArtwork: true,
+            titleBuilder: (context, title) => FittingTitleText(
+              title,
+              textAlign: TextAlign.center,
+              alignment: Alignment.center,
+              style: KText.largeTitle.copyWith(
+                fontSize: 40,
+                fontWeight: FontWeight.w800,
+                shadows: const [Shadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4))],
+              ),
+            ),
+          ),
+        ),
+        if (genreLine.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            genreLine,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontFamily: 'Inter', fontSize: 15, color: Color(0xE6FFFFFF)),
+          ),
+        ],
+        const SizedBox(height: 16),
+        SizedBox(height: 48, child: _buildPhoneActionRow(context, metadata)),
+        if (synopsis != null) ...[
+          const SizedBox(height: 14),
+          KClampedSynopsis(
+            text: synopsis.text,
+            lead: synopsis.lead,
+            moreLabel: t.kinoraDetail.more,
+            onMore: () => _openPhoneInfoSheet(context, metadata),
+          ),
+        ],
+        const SizedBox(height: 10),
+        ValueListenableBuilder<int>(
+          valueListenable: _playbackStatusRevision,
+          builder: (context, _, _) {
+            final traits = KMediaTraits.of(_phoneMediaSource(context, metadata));
+            return KMetaLine(text: _phoneMetaText(metadata), badges: _phoneBadges(metadata, traits));
+          },
+        ),
+      ],
+    );
+  }
+
+  /// The synopsis the hero shows: for a show, the episode Play would start
+  /// (bold "T1, E3 · Title:" lead) unless spoilers are hidden; otherwise the
+  /// item's own summary.
+  ({String text, String? lead})? _phoneSynopsis(MediaItem metadata) {
+    if (metadata.isShow) {
+      final episode = _showPlayEpisode();
+      final summary = episode?.summary;
+      final hide = SettingsService.instance.read(SettingsService.hideSpoilers) && (episode?.shouldHideSpoiler ?? false);
+      if (episode != null && summary != null && summary.isNotEmpty && !hide) {
+        return (
+          text: summary,
+          lead: t.kinoraDetail.episodeLead(
+            season: (episode.parentIndex ?? 0).toString(),
+            episode: (episode.index ?? 0).toString(),
+            title: episode.title ?? '',
+          ),
+        );
+      }
+    }
+    final summary = metadata.summary;
+    if (summary == null || summary.isEmpty) return null;
+    return (text: summary, lead: null);
+  }
+
+  String? _phoneMetaText(MediaItem metadata) {
+    if (metadata.isShow) {
+      final count = _seasons.isNotEmpty ? _seasons.length : metadata.childCount;
+      return count == null || count == 0 ? null : t.kinoraDetail.seasonCount(n: count);
+    }
+    if (metadata.isSeason) {
+      final count = metadata.leafCount;
+      return count == null ? null : t.kinoraDetail.episodeCount(n: count);
+    }
+    final duration = metadata.durationMs;
+    return duration == null ? null : formatDurationTextual(duration);
+  }
+
+  List<Widget> _phoneBadges(MediaItem metadata, KMediaTraits traits) {
+    final rating = metadata.contentRating;
+    return kQualityBadges(
+      traits: traits,
+      contentRating: rating == null ? null : formatContentRating(rating),
+      ratings: _titleRatings(metadata),
+    );
+  }
+
+  /// The item whose file describes this page (Play's target), with the full
+  /// record a probe fetched when the listing carried no streams.
+  MediaItem? _phoneMediaSource(BuildContext context, MediaItem metadata) {
+    final target = _playbackTargetItem(metadata);
+    if (target == null) return null;
+    final probed = _probedPlaybackItems[target.globalKey] ?? _playbackSources[target.globalKey]?.item;
+    if (probed != null) return probed;
+    final hasStreams = target.mediaVersions?.any((v) => v.parts.any((part) => part.streams.isNotEmpty)) ?? false;
+    if (!hasStreams && !widget.isOffline) _scheduleTargetProbe(context, target);
+    return target;
+  }
+
+  // ------------------------------------------------------------- actions ---
+
+  Widget _buildPhoneActionRow(BuildContext context, MediaItem metadata) {
+    // Label, resume progress.
+    final MediaItem? episode = metadata.isShow ? _showPlayEpisode() : null;
+    final MediaItem progressItem = episode == null ? metadata : _fresh(episode);
+    final offset = progressItem.viewOffsetMs ?? 0;
+    final duration = progressItem.durationMs ?? 0;
+    final resume = offset > 0 && !(metadata.isSeason);
+    final progress = resume && duration > 0 ? offset / duration : null;
+    final String label;
+    if (metadata.isShow) {
+      final season = (episode?.parentIndex ?? defaultPlaybackSeason(_seasons)?.index ?? 1).toString();
+      final number = (episode?.index ?? 1).toString();
+      label = resume
+          ? t.kinoraDetail.resumeEpisode(season: season, episode: number)
+          : t.kinoraDetail.playEpisode(season: season, episode: number);
+    } else {
+      label = resume ? t.common.resume : t.common.play;
+    }
+    final showVersionSplit = _showsVersionSplit(context, metadata);
+
+    final buttons = <Widget>[];
+    void add(Widget w) {
+      buttons
+        ..add(const SizedBox(width: 12))
+        ..add(w);
+    }
+
+    // Watchlist (when a catalog source knows the item), else watched toggle.
+    final watchlistStates = [
+      for (final candidate in _watchlistCandidates) candidate.source.isOnWatchlist(metadata.kind, candidate.ids),
+    ];
+    if (_watchlistCandidates.isNotEmpty) {
+      final bool? onWatchlist = watchlistStates.contains(true)
+          ? true
+          : watchlistStates.contains(false)
+          ? false
+          : null;
+      add(
+        KeyedSubtree(
+          key: _watchlistButtonKey,
+          child: KGlassIconButton(
+            icon: (onWatchlist ?? false) ? Symbols.check_rounded : Symbols.add_rounded,
+            tooltip: (onWatchlist ?? false) ? t.explore.removeFromWatchlist : t.explore.addToWatchlist,
+            onTap: onWatchlist == null ? null : () => unawaited(_handleWatchlistTogglePressed(metadata)),
+          ),
+        ),
+      );
+    } else {
+      add(
+        KGlassIconButton(
+          icon: Symbols.check_circle_rounded,
+          fill: metadata.isWatched ? 1 : 0,
+          tooltip: metadata.isWatched ? t.tooltips.markAsUnwatched : t.tooltips.markAsWatched,
+          onTap: () => unawaited(_handleWatchedTogglePressed(metadata)),
+        ),
+      );
+    }
+
+    if (!widget.isOffline && !PlatformDetector.isAppleTV()) {
+      add(
+        Consumer<DownloadProvider>(
+          builder: (context, downloadProvider, _) {
+            final spec = _downloadButtonSpec(context, downloadProvider, metadata, iconSize: 22);
+            return KGlassIconButton(
+              icon: Symbols.download_rounded,
+              tooltip: spec.tooltip,
+              onTap: spec.interactive ? () => unawaited(_handleDownloadButtonPressed(context, metadata)) : null,
+              child: IconTheme(
+                data: const IconThemeData(color: Colors.white, size: 22),
+                child: spec.icon,
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    if (!widget.isOffline) {
+      final trailer = _getPrimaryTrailer();
+      add(
+        MediaContextMenu(
+          key: _contextMenuKey,
+          item: metadata,
+          onRefresh: (source) => unawaited(_refreshItemInPlace(source)),
+          onPlayTrailer: trailer == null
+              ? null
+              : () =>
+                    unawaited(navigateToVideoPlayer(context, metadata: trailer, isLaunchCurrent: () => _canUseDetail)),
+          child: Builder(
+            builder: (buttonContext) => KGlassIconButton(
+              icon: Symbols.more_horiz_rounded,
+              tooltip: t.common.options,
+              onTap: () {
+                if (!_canUseDetail) return;
+                final box = buttonContext.findRenderObject() as RenderBox?;
+                final position = box?.localToGlobal(box.size.center(Offset.zero));
+                _contextMenuKey.currentState?.showContextMenu(buttonContext, position: position);
+              },
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: KPlayPill(
+            label: label,
+            progress: progress,
+            focusNode: _playButtonFocusNode,
+            onTap: () => unawaited(_playPrimary(context, metadata)),
+            onTrailingTap: showVersionSplit ? () => unawaited(_playVersionPicker(context, metadata)) : null,
+            trailingTooltip: t.mediaMenu.playVersion,
+            onNavigateDown: _focusBelowActionRow,
+          ),
+        ),
+        ...buttons,
+      ],
+    );
+  }
+
+  // ------------------------------------------------------------ sections ---
+
+  List<Widget> _buildPhoneSections(BuildContext context, MediaItem metadata) {
+    final sections = <Widget>[];
+    void gap([double h = KSpace.sectionGap]) => sections.add(SizedBox(height: h));
+
+    // Seasons / episodes.
+    if (metadata.isShow && !_showEpisodesDirectly) {
+      gap(26);
+      if (_isLoadingSeasons) {
+        sections.add(_phoneLoadingRow());
+      } else if (_seasonsLoadFailed) {
+        sections.add(_phonePadded(_sectionError(t.messages.seasonsLoadFailed, () => unawaited(_loadSeasons()))));
+      } else if (_seasons.isEmpty) {
+        sections.add(_phonePadded(_sectionEmpty(context, t.messages.noSeasonsFound)));
+      } else {
+        sections.add(
+          KeyedSubtree(
+            key: _seasonsSectionKey,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(KSpace.screenH, 0, KSpace.screenH, 12),
+              child: Align(alignment: AlignmentDirectional.centerStart, child: _buildPhoneSeasonHeader(context)),
+            ),
+          ),
+        );
+        if (_isLoadingSeasonEpisodes) {
+          sections.add(_phoneLoadingRow());
+        } else if (_seasonEpisodesFirstPageError && _episodes.isEmpty) {
+          sections.add(
+            _phonePadded(
+              _sectionError(t.messages.episodesLoadFailed, () => unawaited(_fetchSeasonEpisodes(_selectedSeasonIndex))),
+            ),
+          );
+        } else if (_episodes.isNotEmpty) {
+          sections.add(_buildPhoneEpisodeRow(context));
+        } else {
+          sections.add(_phonePadded(_sectionEmpty(context, t.messages.noEpisodesFoundGeneral)));
+        }
+      }
+    } else if ((metadata.isShow && _showEpisodesDirectly) || metadata.isSeason) {
+      gap(26);
+      sections.add(KeyedSubtree(key: _seasonsSectionKey, child: KSectionTitle(t.libraries.groupings.episodes)));
+      if (_isLoadingSeasons || _isLoadingEpisodes) {
+        sections.add(_phoneLoadingRow());
+      } else if (_allEpisodesPageError && _episodes.isEmpty) {
+        sections.add(_phonePadded(_sectionError(t.messages.episodesLoadFailed, () => unawaited(_fetchAllEpisodes()))));
+      } else if (_episodes.isNotEmpty) {
+        sections.add(_buildPhoneEpisodeRow(context));
+      } else {
+        sections.add(_phonePadded(_sectionEmpty(context, t.messages.noEpisodesFoundGeneral)));
+      }
+    }
+
+    // Trailers & extras.
+    final extras = _extras;
+    if (!widget.isOffline && extras != null && extras.isNotEmpty) {
+      gap();
+      sections.add(KeyedSubtree(key: _extrasSectionKey, child: KSectionTitle(t.discover.extras)));
+      final client = _getMediaClientForMetadata(context);
+      sections.add(
+        SizedBox(
+          height: 300 * 0.62,
+          child: RepaintBoundary(
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+              itemCount: extras.length,
+              separatorBuilder: (_, _) => const SizedBox(width: KSpace.rowGap),
+              itemBuilder: (context, index) {
+                final extra = extras[index];
+                return KExtraCard(
+                  item: extra,
+                  client: client,
+                  onTap: () =>
+                      unawaited(navigateToVideoPlayer(context, metadata: extra, isLaunchCurrent: () => _canUseDetail)),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Related hubs ("Más como esto", collections, more from…).
+    for (var i = 0; i < _relatedHubs.length; i++) {
+      gap(i == 0 ? 20 : 4);
+      sections.add(
+        RepaintBoundary(
+          child: HubSection(
+            key: _relatedHubKeys[i],
+            hub: _relatedHubs[i],
+            focusMemory: _hubFocusMemory,
+            icon: _getRelatedHubIcon(_relatedHubs[i]),
+            inset: true,
+            onVerticalNavigation: (isUp) => _handleRelatedHubNavigation(i, isUp),
+          ),
+        ),
+      );
+    }
+
+    // Cast & crew.
+    final roles = metadata.roles;
+    if (roles != null && roles.isNotEmpty) {
+      gap();
+      sections.add(KeyedSubtree(key: _castSectionKey, child: KSectionTitle(t.kinoraDetail.castAndCrew)));
+      sections.add(
+        CastMemberStrip(
+          key: _castStripKey,
+          circular: true,
+          members: [for (final actor in roles) (name: actor.tag, secondary: actor.role, imagePath: actor.thumbPath)],
+          imageClient: getServerBoundMediaClient(context),
+          onNavigateUp: _focusSectionDirectlyAboveCast,
+          onNavigateDown: _focusSectionBelowCast,
+          onMemberTap: (index) => _navigateToActorMedia(roles[index]),
+        ),
+      );
+    }
+
+    // Information (Apple keeps the whole sheet at the bottom of the page too).
+    sections.add(
+      ValueListenableBuilder<int>(
+        valueListenable: _playbackStatusRevision,
+        builder: (context, _, _) => _buildPhoneInfoSection(context, metadata),
+      ),
+    );
+    return sections;
+  }
+
+  Widget _phonePadded(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+    child: child,
+  );
+
+  Widget _phoneLoadingRow() => const SizedBox(
+    height: 120,
+    child: Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4)),
+  );
+
+  Widget _buildPhoneSeasonHeader(BuildContext context) {
+    final index = _selectedSeasonIndex.clamp(0, _seasons.length - 1);
+    final season = _seasons[index];
+    final contextMenuKey = _seasonContextMenuKeys.putIfAbsent(index, () => GlobalKey<MediaContextMenuState>());
+    final label = season.title ?? t.common.seasonNumber(number: (season.index ?? index + 1).toString());
+    final count = season.leafCount;
+    return MediaContextMenu(
+      key: contextMenuKey,
+      item: season,
+      onRefresh: (source) {
+        _watchStateChanged = true;
+        unawaited(_refreshItemInPlace(source));
+      },
+      onListRefresh: () {
+        if (widget.isOffline) {
+          _loadSeasonsFromDownloads();
+        } else {
+          unawaited(_loadSeasons());
+        }
+      },
+      child: Builder(
+        builder: (headerContext) => KSeasonHeader(
+          label: label,
+          count: count == null ? null : t.kinoraDetail.episodeCount(n: count),
+          focusNode: _seasonTabFocusNodes.length > index ? _seasonTabFocusNodes[index] : null,
+          onLongPress: () => _showSeasonTabContextMenu(index),
+          onTap: _seasons.length < 2
+              ? null
+              : () async {
+                  final box = headerContext.findRenderObject() as RenderBox?;
+                  if (box == null) return;
+                  final picked = await showKSeasonMenu(
+                    headerContext,
+                    anchor: box.localToGlobal(Offset.zero) & box.size,
+                    labels: [
+                      for (final (i, s) in _seasons.indexed)
+                        s.title ?? t.common.seasonNumber(number: (s.index ?? i + 1).toString()),
+                    ],
+                    selected: index,
+                  );
+                  if (picked != null && picked != _selectedSeasonIndex && _canUseDetail) _selectSeason(picked);
+                },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhoneEpisodeRow(BuildContext context) {
+    final client = _getMediaClientForMetadata(context);
+    final hasPinnedLastEpisode = _hasPinnedLastEpisodeInList;
+    final hasTail = _episodeListHasMore || _episodeListLoadingMore || _episodeListPageError;
+    return SettingValueBuilder<bool>(
+      pref: SettingsService.hideSpoilers,
+      builder: (context, hideSpoilers, _) => SizedBox(
+        height: kEpisodeRowHeight(context),
+        child: NotificationListener<ScrollUpdateNotification>(
+          onNotification: (n) {
+            if (n.metrics.axis == Axis.horizontal &&
+                n.metrics.extentAfter < kEpisodeTileWidth * 2 &&
+                _episodeListHasMore &&
+                !_episodeListLoadingMore &&
+                !_episodeListPageError) {
+              unawaited(_loadMoreEpisodeList());
+            }
+            return false;
+          },
+          child: RepaintBoundary(
+            child: ListView.separated(
+              addAutomaticKeepAlives: false,
+              addSemanticIndexes: false,
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+              itemCount: _episodes.length + (hasTail ? 1 : 0),
+              separatorBuilder: (_, _) => const SizedBox(width: KSpace.rowGap),
+              itemBuilder: (context, index) {
+                if (index == _episodes.length) {
+                  return SizedBox(
+                    key: _episodeTailKey,
+                    width: 96,
+                    height: kEpisodeTileWidth * 9 / 16,
+                    child: Center(
+                      child: _episodeListPageError
+                          ? KGlassIconButton(
+                              icon: Symbols.refresh_rounded,
+                              tooltip: t.common.retry,
+                              onTap: () => unawaited(_loadMoreEpisodeList()),
+                            )
+                          : const CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4),
+                    ),
+                  );
+                }
+                final episode = _episodes[index];
+                String? localPosterPath;
+                if (widget.isOffline && episode.serverId != null) {
+                  final artworkRef = context.read<DownloadProvider>().getArtworkPaths(episode.globalKey);
+                  localPosterPath = artworkRef?.getLocalPath(
+                    DownloadStorageService.instance,
+                    ServerId(episode.serverId!),
+                  );
+                }
+                return KEpisodeTile(
+                  episode: episode,
+                  client: client,
+                  isOffline: widget.isOffline,
+                  localPosterPath: localPosterPath,
+                  hideSpoilers: hideSpoilers,
+                  focusNode: _episodeListFocusNode(
+                    episode: episode,
+                    index: index,
+                    hasPinnedLastEpisode: hasPinnedLastEpisode,
+                  ),
+                  onNavigateUp: () => _playButtonFocusNode.requestFocus(),
+                  onTap: () => unawaited(
+                    navigateToVideoPlayerWithRefresh(
+                      context,
+                      metadata: episode,
+                      isOffline: widget.isOffline,
+                      onRefresh: () => unawaited(_refreshItemInPlace(episode)),
+                      isLaunchCurrent: () => _canUseDetail,
+                    ),
+                  ),
+                  onRefresh: widget.isOffline ? null : _refreshItemInPlace,
+                  onListRefresh: widget.isOffline ? null : _refreshCurrentEpisodes,
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --------------------------------------------------------- information ---
+
+  KInfoGroup _phoneTechGroup(MediaItem metadata, {required bool withCopyright}) {
+    final released = metadata.originallyAvailableAt;
+    final rating = metadata.contentRating;
+    final countries = metadata.countries;
+    final directors = metadata.directors;
+    final writers = metadata.writers;
+    final duration = metadata.durationMs;
+    final seasonCount = metadata.isShow ? (_seasons.isNotEmpty ? _seasons.length : metadata.childCount) : null;
+    final studio = metadata.studio;
+    return KInfoGroup(
+      title: t.kinoraDetail.technicalSheet,
+      entries: [
+        if (studio != null && studio.isNotEmpty) (label: t.discover.studio, value: studio),
+        if (released != null && released.isNotEmpty)
+          (label: t.kinoraDetail.released, value: formatFullDate(released))
+        else if (metadata.year != null)
+          (label: t.kinoraDetail.released, value: metadata.year.toString()),
+        if (!metadata.isShow && !metadata.isSeason && duration != null)
+          (label: t.kinoraDetail.runtime, value: formatDurationTextual(duration)),
+        if (seasonCount != null && seasonCount > 0) (label: t.kinoraDetail.seasons, value: seasonCount.toString()),
+        if (rating != null && rating.isNotEmpty)
+          (label: t.kinoraDetail.contentRating, value: formatContentRating(rating)),
+        if (countries != null && countries.isNotEmpty)
+          (label: t.kinoraDetail.regionOfOrigin, value: countries.join(', ')),
+        if (directors != null && directors.isNotEmpty)
+          (label: directors.length > 1 ? t.discover.directors : t.discover.director, value: directors.join(', ')),
+        if (writers != null && writers.isNotEmpty) (label: t.kinoraDetail.writers, value: writers.join(', ')),
+      ],
+      footer: withCopyright && studio != null && studio.isNotEmpty && metadata.year != null
+          ? '© ${metadata.year} $studio'
+          : null,
+    );
+  }
+
+  KInfoGroup _phoneServerGroup(MediaItem metadata, MediaItem? source, KMediaTraits traits) {
+    final watched = metadata.viewedLeafCount;
+    final total = metadata.leafCount;
+    final serverName = (source ?? metadata).serverName;
+    return KInfoGroup(
+      title: t.kinoraDetail.onYourServer,
+      entries: [
+        if ((metadata.isShow || metadata.isSeason) && watched != null && total != null && total > 0)
+          (
+            label: t.kinoraDetail.progress,
+            value: t.kinoraDetail.watchedOf(watched: watched.toString(), total: total.toString()),
+          ),
+        if (traits.videoLabels.isNotEmpty) (label: t.kinoraDetail.version, value: traits.videoLabels.join(' · ')),
+        if (traits.sizeLabel != null) (label: t.kinoraDetail.size, value: traits.sizeLabel!),
+        if (serverName != null && serverName.isNotEmpty) (label: t.kinoraDetail.server, value: serverName),
+      ],
+    );
+  }
+
+  KInfoGroup _phoneLanguageGroup(KMediaTraits traits) => KInfoGroup(
+    title: t.kinoraDetail.languages,
+    entries: [
+      if (traits.audioTracks.isNotEmpty) (label: t.kinoraDetail.audio, value: traits.audioTracks.join(', ')),
+      if (traits.subtitleTracks.isNotEmpty) (label: t.kinoraDetail.subtitles, value: traits.subtitleTracks.join(', ')),
+    ],
+  );
+
+  void _openPhoneInfoSheet(BuildContext context, MediaItem metadata) {
+    final controller = OverlaySheetController.maybeOf(context);
+    if (controller == null) return;
+    final source = _phoneMediaSource(context, metadata);
+    final traits = KMediaTraits.of(source);
+    final synopsis = _phoneSynopsis(metadata);
+    final size = MediaQuery.sizeOf(context);
+    final top = MediaQuery.paddingOf(context).top;
+    unawaited(
+      controller.show<void>(
+        backgroundColor: kDetailSheetColor,
+        showDragHandle: true,
+        constraints: BoxConstraints(maxHeight: size.height - top - 12, maxWidth: size.width),
+        builder: (sheetContext) => KDetailInfoSheet(
+          title: metadata.displayTitle,
+          subtitle: metadata.genres?.isNotEmpty == true ? metadata.genres!.first : null,
+          synopsis: synopsis == null ? null : '${synopsis.lead ?? ''}${synopsis.text}',
+          metaLine: KMetaLine(text: _phoneMetaText(metadata), badges: _phoneBadges(metadata, traits)),
+          groups: [
+            _phoneTechGroup(metadata, withCopyright: false),
+            _phoneLanguageGroup(traits),
+            _phoneServerGroup(metadata, source, traits),
+          ],
+          closeLabel: t.common.close,
+          onClose: () => OverlaySheetController.maybeOf(sheetContext)?.close(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhoneInfoSection(BuildContext context, MediaItem metadata) {
+    final source = _phoneMediaSource(context, metadata);
+    final traits = KMediaTraits.of(source);
+    final genres = metadata.genres ?? const <String>[];
+
+    final cards = <KInfoCardData>[
+      KInfoCardData(
+        title: metadata.displayTitle,
+        caption: genres.isEmpty ? null : genres.take(3).join(', '),
+        body: metadata.tagline ?? metadata.summary,
+      ),
+    ];
+    if (metadata.isShow && _seasons.isNotEmpty) {
+      final season = _seasons[_selectedSeasonIndex.clamp(0, _seasons.length - 1)];
+      final count = season.leafCount;
+      final watched = season.viewedLeafCount;
+      cards.add(
+        KInfoCardData(
+          title: season.title ?? t.common.seasonNumber(number: (season.index ?? 1).toString()),
+          caption: [
+            if (count != null) t.kinoraDetail.episodeCount(n: count),
+            if (season.year != null) season.year.toString(),
+          ].join(' · '),
+          body: [
+            if (season.summary?.isNotEmpty == true) season.summary!,
+            if (count != null && watched != null && count > 0)
+              t.kinoraDetail.watchedOf(watched: watched.toString(), total: count.toString()),
+          ].join(' '),
+        ),
+      );
+    } else if (traits.videoLabels.isNotEmpty) {
+      final serverName = (source ?? metadata).serverName;
+      cards.add(
+        KInfoCardData(
+          title: [
+            ...traits.videoLabels.where((l) => !l.startsWith('DV')),
+            if (traits.dolbyVision) 'Dolby Vision',
+          ].join(' · '),
+          caption: t.kinoraDetail.onYourServer,
+          body: [?traits.sizeLabel, ?serverName].join(' · '),
+        ),
+      );
+    }
+
+    final tech = _phoneTechGroup(metadata, withCopyright: true);
+    final languages = _phoneLanguageGroup(traits);
+    final subtitles = traits.subtitleTracks.join(', ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 34),
+        KeyedSubtree(key: _infoRowsSectionKey, child: KSectionTitle(t.kinoraDetail.information)),
+        KInfoCardsRow(cards: cards),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!tech.isEmpty) KInfoGroupView(tech),
+              if (!languages.isEmpty) ...[
+                KInfoHeading(t.kinoraDetail.languages),
+                if (traits.audioTracks.isNotEmpty)
+                  KDefinition(label: t.kinoraDetail.audio, value: traits.audioTracks.join(', ')),
+                if (subtitles.isNotEmpty)
+                  KDefinition(
+                    label: t.kinoraDetail.subtitles,
+                    value: subtitles,
+                    valueWidget: KClampedValue(
+                      text: subtitles,
+                      moreLabel: t.kinoraDetail.more,
+                      onMore: () => _openPhoneInfoSheet(context, metadata),
+                    ),
+                  ),
+              ],
+              if (traits.hasAccessibility) ...[
+                KInfoHeading(t.kinoraDetail.accessibility),
+                if (traits.sdh)
+                  KAccessibilityNote(badge: 'SDH', description: t.kinoraDetail.sdhDescription, first: true),
+                if (traits.cc)
+                  KAccessibilityNote(badge: 'CC', description: t.kinoraDetail.ccDescription, first: !traits.sdh),
+                if (traits.ad)
+                  KAccessibilityNote(
+                    badge: 'AD',
+                    description: t.kinoraDetail.adDescription,
+                    first: !traits.sdh && !traits.cc,
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

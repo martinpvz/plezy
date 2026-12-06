@@ -65,6 +65,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$connections$es connections = _Translations$connections$es._(_root);
 	@override late final _Translations$accountPreferences$es accountPreferences = _Translations$accountPreferences$es._(_root);
 	@override late final _Translations$discover$es discover = _Translations$discover$es._(_root);
+	@override late final _Translations$kinoraDetail$es kinoraDetail = _Translations$kinoraDetail$es._(_root);
 	@override late final _Translations$errors$es errors = _Translations$errors$es._(_root);
 	@override late final _Translations$libraries$es libraries = _Translations$libraries$es._(_root);
 	@override late final _Translations$about$es about = _Translations$about$es._(_root);
@@ -1344,6 +1345,53 @@ class _Translations$discover$es extends Translations$discover$en {
 		other: '${n} títulos',
 	);
 	@override late final _Translations$discover$person$es person = _Translations$discover$person$es._(_root);
+}
+
+// Path: kinoraDetail
+class _Translations$kinoraDetail$es extends Translations$kinoraDetail$en {
+	_Translations$kinoraDetail$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get more => 'MÁS';
+	@override String get newBadge => 'Nuevo';
+	@override String get information => 'Información';
+	@override String get technicalSheet => 'Ficha técnica';
+	@override String get languages => 'Idiomas';
+	@override String get audio => 'Audio';
+	@override String get subtitles => 'Subtítulos';
+	@override String get accessibility => 'Accesibilidad';
+	@override String get released => 'Estreno';
+	@override String get runtime => 'Duración';
+	@override String get contentRating => 'Clasificación';
+	@override String get regionOfOrigin => 'Región de origen';
+	@override String get writers => 'Guion';
+	@override String get seasons => 'Temporadas';
+	@override String seasonCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n,
+		one: '${n} temporada',
+		other: '${n} temporadas',
+	);
+	@override String episodeCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n,
+		one: '${n} episodio',
+		other: '${n} episodios',
+	);
+	@override String episodeNumber({required Object number}) => 'Episodio ${number}';
+	@override String get onYourServer => 'Archivo en tu servidor';
+	@override String get version => 'Versión';
+	@override String get size => 'Tamaño';
+	@override String get server => 'Servidor';
+	@override String get progress => 'Progreso';
+	@override String watchedOf({required Object watched, required Object total}) => 'Visto ${watched} de ${total} episodios';
+	@override String get related => 'Títulos relacionados';
+	@override String get castAndCrew => 'Reparto y equipo';
+	@override String get share => 'Compartir';
+	@override String playEpisode({required Object season, required Object episode}) => 'Reproducir T${season} E${episode}';
+	@override String resumeEpisode({required Object season, required Object episode}) => 'Reanudar T${season} E${episode}';
+	@override String episodeLead({required Object season, required Object episode, required Object title}) => 'T${season}, E${episode} · ${title}: ';
+	@override String get sdhDescription => 'Los subtítulos para sordera y discapacidad auditiva (SDH) incluyen el diálogo y descripciones de sonidos que no son diálogo.';
+	@override String get ccDescription => 'Los subtítulos ocultos (CC) muestran el diálogo y los sonidos relevantes como texto para personas sordas o con discapacidad auditiva.';
+	@override String get adDescription => 'La audiodescripción (AD) es una pista de narración que describe lo que sucede en pantalla, para personas ciegas o con baja visión.';
 }
 
 // Path: errors
@@ -4523,6 +4571,38 @@ extension on TranslationsEs {
 			'discover.person.birthplace' => 'Lugar de nacimiento',
 			'discover.person.dateWithAge' => ({required Object date, required Object age}) => '${date} (${age} años)',
 			'discover.person.dateWithAgeAtDeath' => ({required Object date, required Object age}) => '${date} (a los ${age} años)',
+			'kinoraDetail.more' => 'MÁS',
+			'kinoraDetail.newBadge' => 'Nuevo',
+			'kinoraDetail.information' => 'Información',
+			'kinoraDetail.technicalSheet' => 'Ficha técnica',
+			'kinoraDetail.languages' => 'Idiomas',
+			'kinoraDetail.audio' => 'Audio',
+			'kinoraDetail.subtitles' => 'Subtítulos',
+			'kinoraDetail.accessibility' => 'Accesibilidad',
+			'kinoraDetail.released' => 'Estreno',
+			'kinoraDetail.runtime' => 'Duración',
+			'kinoraDetail.contentRating' => 'Clasificación',
+			'kinoraDetail.regionOfOrigin' => 'Región de origen',
+			'kinoraDetail.writers' => 'Guion',
+			'kinoraDetail.seasons' => 'Temporadas',
+			'kinoraDetail.seasonCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} temporada', other: '${n} temporadas', ), 
+			'kinoraDetail.episodeCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} episodio', other: '${n} episodios', ), 
+			'kinoraDetail.episodeNumber' => ({required Object number}) => 'Episodio ${number}',
+			'kinoraDetail.onYourServer' => 'Archivo en tu servidor',
+			'kinoraDetail.version' => 'Versión',
+			'kinoraDetail.size' => 'Tamaño',
+			'kinoraDetail.server' => 'Servidor',
+			'kinoraDetail.progress' => 'Progreso',
+			'kinoraDetail.watchedOf' => ({required Object watched, required Object total}) => 'Visto ${watched} de ${total} episodios',
+			'kinoraDetail.related' => 'Títulos relacionados',
+			'kinoraDetail.castAndCrew' => 'Reparto y equipo',
+			'kinoraDetail.share' => 'Compartir',
+			'kinoraDetail.playEpisode' => ({required Object season, required Object episode}) => 'Reproducir T${season} E${episode}',
+			'kinoraDetail.resumeEpisode' => ({required Object season, required Object episode}) => 'Reanudar T${season} E${episode}',
+			'kinoraDetail.episodeLead' => ({required Object season, required Object episode, required Object title}) => 'T${season}, E${episode} · ${title}: ',
+			'kinoraDetail.sdhDescription' => 'Los subtítulos para sordera y discapacidad auditiva (SDH) incluyen el diálogo y descripciones de sonidos que no son diálogo.',
+			'kinoraDetail.ccDescription' => 'Los subtítulos ocultos (CC) muestran el diálogo y los sonidos relevantes como texto para personas sordas o con discapacidad auditiva.',
+			'kinoraDetail.adDescription' => 'La audiodescripción (AD) es una pista de narración que describe lo que sucede en pantalla, para personas ciegas o con baja visión.',
 			'errors.searchFailed' => ({required Object error}) => 'Error en la búsqueda: ${error}',
 			'errors.searchUnavailable' => 'La búsqueda no pudo alcanzar ningún servidor de medios.',
 			'errors.connectionTimeout' => ({required Object context}) => 'Tiempo de conexión agotado al cargar ${context}',
@@ -4906,6 +4986,8 @@ extension on TranslationsEs {
 			'liveTv.recordingRules' => 'Reglas de grabación',
 			'liveTv.noScheduledRecordings' => 'No hay grabaciones programadas',
 			'liveTv.manageRecording' => 'Gestionar grabación',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.cancelRecording' => 'Cancelar grabación',
 			'liveTv.cancelRecordingTitle' => '¿Cancelar esta grabación?',
 			'liveTv.cancelRecordingMessage' => ({required Object title}) => '${title} ya no se grabará.',
@@ -4938,8 +5020,6 @@ extension on TranslationsEs {
 			'liveTv.recordSettings.anyTime' => 'Grabar a cualquier hora',
 			'liveTv.recordSettings.skipInLibrary' => 'Omitir episodios que ya están en la biblioteca',
 			'liveTv.recordSettings.keepUpTo' => 'Episodios que conservar',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.recordSettings.keepUpToHint' => '0 conserva todos los episodios',
 			'liveTv.startingInMinutes' => ({required Object minutes}) => 'Empieza en ${minutes} min',
 			'liveTv.dayAtTime' => ({required Object day, required Object time}) => '${day} a las ${time}',
@@ -5420,6 +5500,8 @@ extension on TranslationsEs {
 			'performanceOverlay.dvRouteBaseLayerHdr10' => 'Capa base HDR10',
 			'performanceOverlay.dvRouteBaseLayerHlg' => 'Capa base HLG',
 			'performanceOverlay.dvRouteBaseLayerSdr' => 'Capa base SDR',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.dvRouteReshaped' => 'Remodelado con RPU (gpu-next)',
 			'performanceOverlay.p7Conversion' => 'Conv. P7',
 			'performanceOverlay.sampleRate' => 'Frecuencia de muestreo',
@@ -5452,8 +5534,6 @@ extension on TranslationsEs {
 			'performanceOverlay.decoderMediatekHw' => 'HW de MediaTek',
 			'performanceOverlay.decoderExynosHw' => 'HW de Exynos',
 			'performanceOverlay.decoderSoftware' => 'Software',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.decoderHardware' => 'Hardware',
 			'performanceOverlay.tunnelingActive' => 'Activo',
 			'performanceOverlay.dvRpuFailed' => ({required Object converted, required Object failures}) => '${converted} (${failures} con error)',

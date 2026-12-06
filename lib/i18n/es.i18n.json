@@ -1223,6 +1223,46 @@
       "dateWithAgeAtDeath": "${date} (a los ${age} años)"
     }
   },
+  "kinoraDetail": {
+    "more": "MÁS",
+    "newBadge": "Nuevo",
+    "information": "Información",
+    "technicalSheet": "Ficha técnica",
+    "languages": "Idiomas",
+    "audio": "Audio",
+    "subtitles": "Subtítulos",
+    "accessibility": "Accesibilidad",
+    "released": "Estreno",
+    "runtime": "Duración",
+    "contentRating": "Clasificación",
+    "regionOfOrigin": "Región de origen",
+    "writers": "Guion",
+    "seasons": "Temporadas",
+    "seasonCount": {
+      "one": "${n} temporada",
+      "other": "${n} temporadas"
+    },
+    "episodeCount": {
+      "one": "${n} episodio",
+      "other": "${n} episodios"
+    },
+    "episodeNumber": "Episodio ${number}",
+    "onYourServer": "Archivo en tu servidor",
+    "version": "Versión",
+    "size": "Tamaño",
+    "server": "Servidor",
+    "progress": "Progreso",
+    "watchedOf": "Visto ${watched} de ${total} episodios",
+    "related": "Títulos relacionados",
+    "castAndCrew": "Reparto y equipo",
+    "share": "Compartir",
+    "playEpisode": "Reproducir T${season} E${episode}",
+    "resumeEpisode": "Reanudar T${season} E${episode}",
+    "episodeLead": "T${season}, E${episode} · ${title}: ",
+    "sdhDescription": "Los subtítulos para sordera y discapacidad auditiva (SDH) incluyen el diálogo y descripciones de sonidos que no son diálogo.",
+    "ccDescription": "Los subtítulos ocultos (CC) muestran el diálogo y los sonidos relevantes como texto para personas sordas o con discapacidad auditiva.",
+    "adDescription": "La audiodescripción (AD) es una pista de narración que describe lo que sucede en pantalla, para personas ciegas o con baja visión."
+  },
   "errors": {
     "searchFailed": "Error en la búsqueda: ${error}",
     "searchUnavailable": "La búsqueda no pudo alcanzar ningún servidor de medios.",

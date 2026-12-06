@@ -40,13 +40,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     // would offer versions that can't play; see #1440). Transcode-only
     // quality picking deliberately stays in the ⋮ menu: a chevron on every
     // item would stop signaling "multiple versions exist".
-    final itemServerId = serverIdOrNull(metadata.serverId);
-    final showVersionSplit =
-        !widget.isOffline &&
-        (metadata.isMovie || metadata.isEpisode) &&
-        (metadata.mediaVersions?.length ?? 0) > 1 &&
-        itemServerId != null &&
-        context.read<MultiServerProvider>().serverManager.isClientOnline(itemServerId);
+    final showVersionSplit = _showsVersionSplit(context, metadata);
     // M3E split-button geometry: stadium outer corners, small joined inner
     // corners, a hairline gap between the two segments, and a trailing
     // segment narrower than a full action so it reads as Play's appendix.
@@ -60,57 +54,9 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
           )
         : null;
 
-    Future<void> onPlayPressed() async {
-      if (!_canUseDetail) return;
-      // For TV shows, play the episode the hero describes (focused on TV,
-      // otherwise on-deck); with neither, the first episode of the first season.
-      if (metadata.isShow) {
-        final episode = _showPlayEpisode();
-        if (episode != null) {
-          appLogger.d('Playing episode: ${episode.title}');
-          await navigateToVideoPlayerWithRefresh(
-            context,
-            metadata: episode,
-            isOffline: widget.isOffline,
-            onRefresh: _refreshWatchState,
-            isLaunchCurrent: () => _canUseDetail,
-          );
-        } else {
-          await _playFirstEpisode();
-        }
-      } else if (metadata.isSeason) {
-        // For seasons, play the first episode
-        if (_episodes.isNotEmpty) {
-          await navigateToVideoPlayerWithRefresh(
-            context,
-            metadata: _episodes.first,
-            isOffline: widget.isOffline,
-            onRefresh: _refreshWatchState,
-            isLaunchCurrent: () => _canUseDetail,
-          );
-        } else {
-          await _playFirstEpisode();
-        }
-      } else {
-        appLogger.d('Playing: ${metadata.title}');
-        // For movies or episodes, play directly
-        await navigateToVideoPlayerWithRefresh(
-          context,
-          metadata: metadata,
-          isOffline: widget.isOffline,
-          onRefresh: _refreshWatchState,
-          isLaunchCurrent: () => _canUseDetail,
-        );
-      }
-    }
+    Future<void> onPlayPressed() => _playPrimary(context, metadata);
 
-    Future<void> onPlayVersionPressed() async {
-      if (!_canUseDetail) return;
-      final didNavigate = await promptAndPlayVersion(context, metadata);
-      // Same post-playback refresh plain Play gets from
-      // navigateToVideoPlayerWithRefresh; the split segment is online-only.
-      if (didNavigate && mounted) unawaited(_refreshWatchState());
-    }
+    Future<void> onPlayVersionPressed() => _playVersionPicker(context, metadata);
 
     final primaryTrailer = _getPrimaryTrailer();
 
@@ -454,6 +400,71 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         );
       },
     );
+  }
+
+  /// What Play does: for a show, the episode the hero describes (focused on
+  /// TV, otherwise on-deck) or the first episode; for a season, its first
+  /// episode; otherwise the item itself.
+  Future<void> _playPrimary(BuildContext context, MediaItem metadata) async {
+    if (!_canUseDetail) return;
+    if (metadata.isShow) {
+      final episode = _showPlayEpisode();
+      if (episode != null) {
+        appLogger.d('Playing episode: ${episode.title}');
+        await navigateToVideoPlayerWithRefresh(
+          context,
+          metadata: episode,
+          isOffline: widget.isOffline,
+          onRefresh: _refreshWatchState,
+          isLaunchCurrent: () => _canUseDetail,
+        );
+      } else {
+        await _playFirstEpisode();
+      }
+    } else if (metadata.isSeason) {
+      // For seasons, play the first episode
+      if (_episodes.isNotEmpty) {
+        await navigateToVideoPlayerWithRefresh(
+          context,
+          metadata: _episodes.first,
+          isOffline: widget.isOffline,
+          onRefresh: _refreshWatchState,
+          isLaunchCurrent: () => _canUseDetail,
+        );
+      } else {
+        await _playFirstEpisode();
+      }
+    } else {
+      appLogger.d('Playing: ${metadata.title}');
+      // For movies or episodes, play directly
+      await navigateToVideoPlayerWithRefresh(
+        context,
+        metadata: metadata,
+        isOffline: widget.isOffline,
+        onRefresh: _refreshWatchState,
+        isLaunchCurrent: () => _canUseDetail,
+      );
+    }
+  }
+
+  /// The split "Play Version" segment: pick a version, then play it.
+  Future<void> _playVersionPicker(BuildContext context, MediaItem metadata) async {
+    if (!_canUseDetail) return;
+    final didNavigate = await promptAndPlayVersion(context, metadata);
+    // Same post-playback refresh plain Play gets from
+    // navigateToVideoPlayerWithRefresh; the split segment is online-only.
+    if (didNavigate && mounted) unawaited(_refreshWatchState());
+  }
+
+  /// Whether the item carries a real version choice and its server is
+  /// reachable (#1881, #1440).
+  bool _showsVersionSplit(BuildContext context, MediaItem metadata) {
+    final itemServerId = serverIdOrNull(metadata.serverId);
+    return !widget.isOffline &&
+        (metadata.isMovie || metadata.isEpisode) &&
+        (metadata.mediaVersions?.length ?? 0) > 1 &&
+        itemServerId != null &&
+        context.read<MultiServerProvider>().serverManager.isClientOnline(itemServerId);
   }
 
   Future<void> _handleWatchlistTogglePressed(MediaItem metadata) async {

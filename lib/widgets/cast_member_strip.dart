@@ -37,6 +37,10 @@ class CastMemberStrip extends StatefulWidget {
   final VoidCallback? onNavigateDown;
   final String debugLabel;
 
+  /// Kinora phone style: 100px circular photos, centred name/role, 20px side
+  /// inset and 14px gaps (Apple TV "Cast & Crew" row).
+  final bool circular;
+
   const CastMemberStrip({
     super.key,
     required this.members,
@@ -45,7 +49,15 @@ class CastMemberStrip extends StatefulWidget {
     this.onNavigateUp,
     this.onNavigateDown,
     this.debugLabel = 'cast_row',
+    this.circular = false,
   });
+
+  static const double _circleSize = 100;
+  static const double _circleGap = 14;
+
+  /// Row height of the [circular] style at the given text scale.
+  static double circularHeight(BuildContext context) =>
+      _circleSize + 8 + MediaQuery.textScalerOf(context).scale(1) * 36 + 10;
 
   /// Card width matching the poster grids' cell width for the user's
   /// density setting.
@@ -112,7 +124,9 @@ class CastMemberStripState extends State<CastMemberStrip> {
     scrollListToIndex(
       _scrollController,
       _focusedIndex,
-      itemExtent: CastMemberStrip._itemExtentForCardWidth(CastMemberStrip.responsiveCardWidth(context)),
+      itemExtent: widget.circular
+          ? CastMemberStrip._circleSize + CastMemberStrip._circleGap
+          : CastMemberStrip._itemExtentForCardWidth(CastMemberStrip.responsiveCardWidth(context)),
       leadingPadding: 0,
     );
   }
@@ -162,8 +176,89 @@ class CastMemberStripState extends State<CastMemberStrip> {
     return KeyEventResult.ignored;
   }
 
+  Widget _buildCircular(BuildContext context) {
+    const nameStyle = TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white);
+    const roleStyle = TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0x80FFFFFF));
+    const size = CastMemberStrip._circleSize;
+    return Focus(
+      focusNode: _focusNode,
+      descendantsAreFocusable: false,
+      onKeyEvent: _handleKeyEvent,
+      child: SizedBox(
+        height: CastMemberStrip.circularHeight(context),
+        child: RepaintBoundary(
+          child: ListView.separated(
+            addAutomaticKeepAlives: false,
+            addSemanticIndexes: false,
+            controller: _scrollController,
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+            itemCount: widget.members.length,
+            separatorBuilder: (_, _) => const SizedBox(width: CastMemberStrip._circleGap),
+            itemBuilder: (context, index) {
+              final member = widget.members[index];
+              final focused = _focusNode.hasFocus && index == _focusedIndex;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onMemberTap == null ? null : () => _activateMember(index),
+                child: MergeSemantics(
+                  child: SizedBox(
+                    width: size,
+                    child: Column(
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          width: size,
+                          height: size,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: focused ? Border.all(color: Colors.white, width: 2) : null,
+                          ),
+                          child: ClipOval(
+                            child: OptimizedMediaImage(
+                              client: widget.imageClient,
+                              imagePath: member.imagePath,
+                              width: size,
+                              height: size,
+                              fit: BoxFit.cover,
+                              alignment: const Alignment(0, -0.5),
+                              imageType: ImageType.square,
+                              fallbackIcon: Symbols.person_rounded,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          member.name,
+                          style: nameStyle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                        ),
+                        if (member.secondary != null)
+                          Text(
+                            member.secondary!,
+                            style: roleStyle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.circular) return _buildCircular(context);
     final theme = Theme.of(context);
     final nameStyle = theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
     final secondaryStyle = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);

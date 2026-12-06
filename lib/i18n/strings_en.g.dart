@@ -66,6 +66,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$connections$en connections = Translations$connections$en.internal(_root);
 	late final Translations$accountPreferences$en accountPreferences = Translations$accountPreferences$en.internal(_root);
 	late final Translations$discover$en discover = Translations$discover$en.internal(_root);
+	late final Translations$kinoraDetail$en kinoraDetail = Translations$kinoraDetail$en.internal(_root);
 	late final Translations$errors$en errors = Translations$errors$en.internal(_root);
 	late final Translations$libraries$en libraries = Translations$libraries$en.internal(_root);
 	late final Translations$about$en about = Translations$about$en.internal(_root);
@@ -3350,6 +3351,117 @@ class Translations$discover$en {
 	);
 
 	late final Translations$discover$person$en person = Translations$discover$person$en.internal(_root);
+}
+
+// Path: kinoraDetail
+class Translations$kinoraDetail$en {
+	Translations$kinoraDetail$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'MORE'
+	String get more => 'MORE';
+
+	/// en: 'New'
+	String get newBadge => 'New';
+
+	/// en: 'Information'
+	String get information => 'Information';
+
+	/// en: 'Details'
+	String get technicalSheet => 'Details';
+
+	/// en: 'Languages'
+	String get languages => 'Languages';
+
+	/// en: 'Audio'
+	String get audio => 'Audio';
+
+	/// en: 'Subtitles'
+	String get subtitles => 'Subtitles';
+
+	/// en: 'Accessibility'
+	String get accessibility => 'Accessibility';
+
+	/// en: 'Released'
+	String get released => 'Released';
+
+	/// en: 'Runtime'
+	String get runtime => 'Runtime';
+
+	/// en: 'Rated'
+	String get contentRating => 'Rated';
+
+	/// en: 'Region of Origin'
+	String get regionOfOrigin => 'Region of Origin';
+
+	/// en: 'Writers'
+	String get writers => 'Writers';
+
+	/// en: 'Seasons'
+	String get seasons => 'Seasons';
+
+	/// en: '(one) {${n} season} (other) {${n} seasons}'
+	String seasonCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} season',
+		other: '${n} seasons',
+	);
+
+	/// en: '(one) {${n} episode} (other) {${n} episodes}'
+	String episodeCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} episode',
+		other: '${n} episodes',
+	);
+
+	/// en: 'Episode ${number}'
+	String episodeNumber({required Object number}) => 'Episode ${number}';
+
+	/// en: 'On your server'
+	String get onYourServer => 'On your server';
+
+	/// en: 'Version'
+	String get version => 'Version';
+
+	/// en: 'Size'
+	String get size => 'Size';
+
+	/// en: 'Server'
+	String get server => 'Server';
+
+	/// en: 'Progress'
+	String get progress => 'Progress';
+
+	/// en: 'Watched ${watched} of ${total} episodes'
+	String watchedOf({required Object watched, required Object total}) => 'Watched ${watched} of ${total} episodes';
+
+	/// en: 'Related'
+	String get related => 'Related';
+
+	/// en: 'Cast & Crew'
+	String get castAndCrew => 'Cast & Crew';
+
+	/// en: 'Share'
+	String get share => 'Share';
+
+	/// en: 'Play S${season} E${episode}'
+	String playEpisode({required Object season, required Object episode}) => 'Play S${season} E${episode}';
+
+	/// en: 'Resume S${season} E${episode}'
+	String resumeEpisode({required Object season, required Object episode}) => 'Resume S${season} E${episode}';
+
+	/// en: 'S${season}, E${episode} · ${title}: '
+	String episodeLead({required Object season, required Object episode, required Object title}) => 'S${season}, E${episode} · ${title}: ';
+
+	/// en: 'Subtitles for the deaf and hard of hearing (SDH) include the dialogue and descriptions of important non-dialogue sounds.'
+	String get sdhDescription => 'Subtitles for the deaf and hard of hearing (SDH) include the dialogue and descriptions of important non-dialogue sounds.';
+
+	/// en: 'Closed captions (CC) show the dialogue and relevant sounds as text for viewers who are deaf or hard of hearing.'
+	String get ccDescription => 'Closed captions (CC) show the dialogue and relevant sounds as text for viewers who are deaf or hard of hearing.';
+
+	/// en: 'Audio description (AD) is a narration track that describes what happens on screen for people who are blind or have low vision.'
+	String get adDescription => 'Audio description (AD) is a narration track that describes what happens on screen for people who are blind or have low vision.';
 }
 
 // Path: errors
@@ -9252,6 +9364,38 @@ extension on Translations {
 			'discover.person.birthplace' => 'Birthplace',
 			'discover.person.dateWithAge' => ({required Object date, required Object age}) => '${date} (age ${age})',
 			'discover.person.dateWithAgeAtDeath' => ({required Object date, required Object age}) => '${date} (aged ${age})',
+			'kinoraDetail.more' => 'MORE',
+			'kinoraDetail.newBadge' => 'New',
+			'kinoraDetail.information' => 'Information',
+			'kinoraDetail.technicalSheet' => 'Details',
+			'kinoraDetail.languages' => 'Languages',
+			'kinoraDetail.audio' => 'Audio',
+			'kinoraDetail.subtitles' => 'Subtitles',
+			'kinoraDetail.accessibility' => 'Accessibility',
+			'kinoraDetail.released' => 'Released',
+			'kinoraDetail.runtime' => 'Runtime',
+			'kinoraDetail.contentRating' => 'Rated',
+			'kinoraDetail.regionOfOrigin' => 'Region of Origin',
+			'kinoraDetail.writers' => 'Writers',
+			'kinoraDetail.seasons' => 'Seasons',
+			'kinoraDetail.seasonCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} season', other: '${n} seasons', ), 
+			'kinoraDetail.episodeCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} episode', other: '${n} episodes', ), 
+			'kinoraDetail.episodeNumber' => ({required Object number}) => 'Episode ${number}',
+			'kinoraDetail.onYourServer' => 'On your server',
+			'kinoraDetail.version' => 'Version',
+			'kinoraDetail.size' => 'Size',
+			'kinoraDetail.server' => 'Server',
+			'kinoraDetail.progress' => 'Progress',
+			'kinoraDetail.watchedOf' => ({required Object watched, required Object total}) => 'Watched ${watched} of ${total} episodes',
+			'kinoraDetail.related' => 'Related',
+			'kinoraDetail.castAndCrew' => 'Cast & Crew',
+			'kinoraDetail.share' => 'Share',
+			'kinoraDetail.playEpisode' => ({required Object season, required Object episode}) => 'Play S${season} E${episode}',
+			'kinoraDetail.resumeEpisode' => ({required Object season, required Object episode}) => 'Resume S${season} E${episode}',
+			'kinoraDetail.episodeLead' => ({required Object season, required Object episode, required Object title}) => 'S${season}, E${episode} · ${title}: ',
+			'kinoraDetail.sdhDescription' => 'Subtitles for the deaf and hard of hearing (SDH) include the dialogue and descriptions of important non-dialogue sounds.',
+			'kinoraDetail.ccDescription' => 'Closed captions (CC) show the dialogue and relevant sounds as text for viewers who are deaf or hard of hearing.',
+			'kinoraDetail.adDescription' => 'Audio description (AD) is a narration track that describes what happens on screen for people who are blind or have low vision.',
 			'errors.searchFailed' => ({required Object error}) => 'Search failed: ${error}',
 			'errors.searchUnavailable' => 'Search could not reach any media server.',
 			'errors.connectionTimeout' => ({required Object context}) => 'Connection timeout while loading ${context}',
@@ -9630,6 +9774,8 @@ extension on Translations {
 			'liveTv.watchLive' => 'Watch Live',
 			'liveTv.goToLive' => 'Go to Live',
 			'liveTv.record' => 'Record',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.recordEpisode' => 'Record Episode',
 			'liveTv.recordSeries' => 'Record Series',
 			'liveTv.recordOptions' => 'Record Options',
@@ -9662,8 +9808,6 @@ extension on Translations {
 			'liveTv.guideReloadRequested' => 'Guide refresh requested',
 			'liveTv.guideReloadFailed' => 'Couldn\'t refresh the guide',
 			'liveTv.rulesProcessRequested' => 'Rule re-evaluation requested',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.rulesProcessFailed' => 'Couldn\'t re-evaluate recording rules',
 			'liveTv.recordShow' => 'Record show',
 			'liveTv.recordSettings.startEarly' => 'Start early (seconds)',
@@ -10144,6 +10288,8 @@ extension on Translations {
 			'performanceOverlay.tunneling' => 'Tunneling',
 			'performanceOverlay.passthrough' => 'Passthrough',
 			'performanceOverlay.aspect' => 'Aspect',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.rotation' => 'Rotation',
 			'performanceOverlay.dvSource' => 'DV Source',
 			'performanceOverlay.dvPath' => 'DV Path',
@@ -10176,8 +10322,6 @@ extension on Translations {
 			'performanceOverlay.cacheLimit' => 'Cache Limit',
 			'performanceOverlay.speed' => 'Speed',
 			'performanceOverlay.player' => 'Player',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.playMethod' => 'Play Method',
 			'performanceOverlay.memory' => 'Memory',
 			'performanceOverlay.uiFps' => 'UI FPS',

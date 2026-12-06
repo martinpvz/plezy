@@ -1223,6 +1223,46 @@
       "dateWithAgeAtDeath": "${date} (aged ${age})"
     }
   },
+  "kinoraDetail": {
+    "more": "MORE",
+    "newBadge": "New",
+    "information": "Information",
+    "technicalSheet": "Details",
+    "languages": "Languages",
+    "audio": "Audio",
+    "subtitles": "Subtitles",
+    "accessibility": "Accessibility",
+    "released": "Released",
+    "runtime": "Runtime",
+    "contentRating": "Rated",
+    "regionOfOrigin": "Region of Origin",
+    "writers": "Writers",
+    "seasons": "Seasons",
+    "seasonCount": {
+      "one": "${n} season",
+      "other": "${n} seasons"
+    },
+    "episodeCount": {
+      "one": "${n} episode",
+      "other": "${n} episodes"
+    },
+    "episodeNumber": "Episode ${number}",
+    "onYourServer": "On your server",
+    "version": "Version",
+    "size": "Size",
+    "server": "Server",
+    "progress": "Progress",
+    "watchedOf": "Watched ${watched} of ${total} episodes",
+    "related": "Related",
+    "castAndCrew": "Cast & Crew",
+    "share": "Share",
+    "playEpisode": "Play S${season} E${episode}",
+    "resumeEpisode": "Resume S${season} E${episode}",
+    "episodeLead": "S${season}, E${episode} · ${title}: ",
+    "sdhDescription": "Subtitles for the deaf and hard of hearing (SDH) include the dialogue and descriptions of important non-dialogue sounds.",
+    "ccDescription": "Closed captions (CC) show the dialogue and relevant sounds as text for viewers who are deaf or hard of hearing.",
+    "adDescription": "Audio description (AD) is a narration track that describes what happens on screen for people who are blind or have low vision."
+  },
   "errors": {
     "searchFailed": "Search failed: ${error}",
     "searchUnavailable": "Search could not reach any media server.",

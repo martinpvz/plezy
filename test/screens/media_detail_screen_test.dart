@@ -19,6 +19,9 @@ import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_rating.dart';
 import 'package:plezy/media/media_version.dart';
+import 'package:plezy/media/media_part.dart';
+import 'package:plezy/media/media_stream.dart';
+import 'package:plezy/kinora/detail/detail.dart';
 import 'package:plezy/media/media_source_info.dart';
 import 'package:plezy/media/media_server_client.dart';
 import 'package:plezy/media/server_capabilities.dart';
@@ -63,6 +66,10 @@ import '../test_helpers/prefs.dart';
 import '../test_helpers/profile_navigation.dart';
 import '../test_helpers/media_items.dart';
 import '../test_helpers/multi_server_fixtures.dart';
+
+/// A desktop-OS theme: [PlatformDetector.isMobile] reads the theme platform,
+/// so narrow-window layouts can be exercised without the phone layout.
+ThemeData _desktopTheme() => monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.macOS);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -2216,7 +2223,9 @@ void main() {
           );
       final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
 
-      await pumpPhoneDetail(tester, client, movie);
+      // Narrow windows on a desktop OS keep this hero; touch phones get the
+      // Kinora layout (covered by its own tests below).
+      await pumpPhoneDetail(tester, client, movie, theme: _desktopTheme());
 
       Future<void> resizeTo(double width) async {
         tester.view.physicalSize = Size(width, 2400);
@@ -2294,7 +2303,9 @@ void main() {
       );
       final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
 
-      await pumpPhoneDetail(tester, client, movie);
+      // Narrow windows on a desktop OS keep this hero; touch phones get the
+      // Kinora layout (covered by its own tests below).
+      await pumpPhoneDetail(tester, client, movie, theme: _desktopTheme());
 
       final rate = t.mediaMenu.rate;
       Finder strip() => find.ancestor(of: find.text(rate), matching: find.byType(Wrap)).first;
@@ -2357,6 +2368,137 @@ void main() {
       )..layout(maxWidth: paragraph.constraints.maxWidth);
       expect(painter.didExceedMaxLines, isFalse);
       painter.dispose();
+    });
+
+    Future<void> toPhone(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('touch phone gets the Kinora layout: white play pill, hero badges, info at the bottom', (tester) async {
+      final movie = testMediaItem(
+        id: 'kinora_movie',
+        backend: MediaBackend.jellyfin,
+        kind: MediaKind.movie,
+        title: 'Norte',
+        summary: 'A mountain guide crosses the valley to find her brother before winter closes the passes.',
+        year: 2024,
+        studio: 'Ventisca Films',
+        contentRating: 'PG-13',
+        durationMs: 7560000,
+        genres: const ['Drama', 'Adventure'],
+        countries: const ['Mexico'],
+        mediaVersions: const [
+          MediaVersion(
+            id: 'v1',
+            videoResolution: '4k',
+            parts: [
+              MediaPart(
+                id: 'p1',
+                streams: [
+                  MediaStream(id: 's1', kind: MediaStreamKind.video, codec: 'hevc', dolbyVision: true),
+                  MediaStream(
+                    id: 's2',
+                    kind: MediaStreamKind.audio,
+                    codec: 'truehd',
+                    language: 'English',
+                    title: 'TrueHD Atmos 7.1',
+                    channels: 8,
+                  ),
+                  MediaStream(id: 's3', kind: MediaStreamKind.subtitle, language: 'English', title: 'SDH'),
+                ],
+              ),
+            ],
+          ),
+        ],
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+      final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+
+      await pumpPhoneDetail(tester, client, movie);
+      await toPhone(tester);
+
+      expect(find.byType(KDetailHero), findsOneWidget);
+      expect(find.byType(KDetailTopBar), findsOneWidget);
+      // The wide hero's chip strip and M3 action bar are gone.
+      expect(find.byType(FocusableActionBar), findsNothing);
+      final pill = tester.widget<KPlayPill>(find.byType(KPlayPill));
+      expect(pill.label, t.common.play);
+
+      // Badges are derived from the stream info, all 13px tall on one line.
+      for (final type in [KSolidBadge, KDolbyBadge]) {
+        expect(find.byType(type), findsWidgets);
+      }
+      expect(find.text('SDH'), findsWidgets);
+      for (final element in find.byType(KOutlineBadge).evaluate()) {
+        expect(element.size!.height, kBadgeHeight);
+      }
+
+      // Bottom information section, reachable by scrolling.
+      await tester.scrollUntilVisible(
+        find.text(t.kinoraDetail.information),
+        400,
+        scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first,
+      );
+      expect(find.text('Ventisca Films'), findsWidgets);
+      expect(find.text('© 2024 Ventisca Films'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Kinora phone layout: "MÁS" opens the full information sheet', (tester) async {
+      const summary =
+          'A deliberately long synopsis that keeps going well past two lines on a phone so the hero has to clamp it '
+          'and fade its last line into the glass capsule, which then opens the complete sheet with every detail.';
+      final movie = testMediaItem(
+        id: 'kinora_more',
+        backend: MediaBackend.jellyfin,
+        kind: MediaKind.movie,
+        title: 'Clamp',
+        summary: summary,
+        year: 2024,
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+      final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+
+      await pumpPhoneDetail(tester, client, movie);
+      await toPhone(tester);
+
+      expect(find.byType(KLastLineFade), findsOneWidget, reason: 'the overflowing synopsis fades its last line');
+      await tester.tap(find.text(t.kinoraDetail.more).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(KDetailInfoSheet), findsOneWidget);
+      expect(find.descendant(of: find.byType(KDetailInfoSheet), matching: find.text(summary)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Kinora phone layout shows episodes as horizontal cards under the season header', (tester) async {
+      final show = buildShow(summary: 'A show.');
+      final season1 = buildSeason(show, 1);
+      final season2 = buildSeason(show, 2);
+      final client = _FakeMediaServerClient(
+        show: show,
+        childrenByParent: {
+          show.id: [season1, season2],
+          season1.id: [buildEpisode(show, season1, 1), buildEpisode(show, season1, 2)],
+          season2.id: [buildEpisode(show, season2, 1)],
+        },
+      );
+
+      await pumpPhoneDetail(tester, client, show);
+      await toPhone(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(KSeasonHeader), findsOneWidget);
+      expect(find.text('Season 1'), findsWidgets);
+      expect(find.byType(KEpisodeTile), findsNWidgets(2));
+      expect(find.byType(EpisodeCard), findsNothing);
+      final pill = tester.widget<KPlayPill>(find.byType(KPlayPill));
+      expect(pill.label, t.kinoraDetail.playEpisode(season: '1', episode: '1'));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('portrait phone hero shows square art instead of the cropped backdrop', (tester) async {
