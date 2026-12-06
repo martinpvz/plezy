@@ -573,7 +573,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
     _startIndicatorProgress();
     _autoScrollTimer = Timer.periodic(_heroAutoScrollDuration, (timer) {
-      if (_onDeck.isEmpty || !_heroController.hasClients || _isAutoScrollPaused) {
+      if (_onDeck.isEmpty || !_heroController.hasClients || _isAutoScrollPaused || _heroOutOfSight) {
         return;
       }
 
@@ -595,6 +595,16 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     });
   }
 
+  /// The hero is not visible: another route covers Home (detail page, the
+  /// player) or the page has scrolled past it.
+  bool get _heroOutOfSight {
+    if (!mounted) return true;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return true;
+    if (!_scrollController.hasClients || _scrollController.positions.length != 1) return false;
+    final position = _scrollController.position;
+    return position.hasPixels && position.hasViewportDimension && position.pixels > position.viewportDimension;
+  }
+
   void _startIndicatorProgress() {
     if (!mounted) return;
     _indicatorTimer?.cancel();
@@ -606,6 +616,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         timer.cancel();
         return;
       }
+      // Nobody can see the hero: hold the progress so the app stops
+      // producing frames (the fill animates on every tick).
+      if (_heroOutOfSight) return;
       step++;
       _indicatorProgress.value = (step / totalSteps).clamp(0.0, 1.0);
       if (step >= totalSteps) {

@@ -153,13 +153,14 @@ class _KinoraLaunchRevealState extends State<KinoraLaunchReveal> with SingleTick
       children: [
         IgnorePointer(
           ignoring: revealing,
-          child: controller == null
-              ? widget.child
-              : AnimatedBuilder(
-                  animation: controller,
-                  builder: (context, child) => Transform.scale(scale: _appScale(), child: child),
-                  child: widget.child,
-                ),
+          // Same widget shape before, during and after the reveal: swapping
+          // the wrapper in when the controller appears would remount the
+          // whole app under it at the moment it is revealed.
+          child: AnimatedBuilder(
+            animation: controller ?? kAlwaysCompleteAnimation,
+            builder: (context, child) => Transform.scale(scale: _appScale(), child: child),
+            child: widget.child,
+          ),
         ),
         if (revealing)
           Positioned.fill(

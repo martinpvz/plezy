@@ -57,7 +57,7 @@ class KDetailHero extends StatelessWidget {
             right: 0,
             bottom: 0,
             height: height * 0.66,
-            child: RepaintBoundary(child: ProgressiveBlur(maxBlur: 22, bands: 3, tint: tint)),
+            child: RepaintBoundary(child: ProgressiveBlur(maxBlur: 22, tint: tint)),
           ),
           // Bottom seam: fade into the page's black so the hero has no edge.
           const Positioned(

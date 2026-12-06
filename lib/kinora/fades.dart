@@ -3,10 +3,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'motion.dart';
+import 'tokens.dart';
 
 /// Progressive blur: blur that ramps from 0 to [maxBlur] along [begin]→[end],
-/// approximated with a few stacked, gradient-masked blur bands (cheap; a true
-/// variable blur needs a shader per frame). Place it over artwork, e.g. the
+/// approximated with a few stacked, gradient-masked blur bands (a true
+/// variable blur needs a shader per frame). Every band is a full backdrop
+/// blur pass on each frame the scene changes: keep [bands] at 2 unless the
+/// area is small. Place it over artwork, e.g. the
 /// bottom of a hero image behind its title. [tint] darkens toward [end].
 class ProgressiveBlur extends StatelessWidget {
   const ProgressiveBlur({
@@ -14,7 +17,7 @@ class ProgressiveBlur extends StatelessWidget {
     this.begin = Alignment.topCenter,
     this.end = Alignment.bottomCenter,
     this.maxBlur = 24,
-    this.bands = 3,
+    this.bands = 2,
     this.tint = const Color(0xB3000000),
     this.strength = 1,
   });
@@ -108,28 +111,57 @@ class _BandClipper extends CustomClipper<Rect> {
 }
 
 /// Fades scroll content out at the top/bottom edges (canvas `.edge`/`.edgeb`)
-/// so it dissolves under the glass header and tab bar. Uses a single
-/// ShaderMask on the scroll view (one layer, no backdrop sampling).
+/// so it dissolves under the glass header and tab bar.
+///
+/// Pages are solid [color] (black), so "fade to transparent" is painted as a
+/// gradient of the page colour over the content: identical on screen, but
+/// with no saveLayer. (A ShaderMask here costs a full-screen offscreen pass on
+/// every scroll frame.)
 class ScrollEdgeFade extends StatelessWidget {
-  const ScrollEdgeFade({super.key, required this.child, this.top = 90, this.bottom = 110});
+  const ScrollEdgeFade({super.key, required this.child, this.top = 90, this.bottom = 110, this.color = KColors.bg});
   final Widget child;
   final double top;
   final double bottom;
 
+  /// The colour of the page behind [child].
+  final Color color;
+
   @override
   Widget build(BuildContext context) {
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (r) {
-        final h = r.height <= 0 ? 1.0 : r.height;
-        return LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: const [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
-          stops: [0, (top / h).clamp(0.0, 0.5), (1 - bottom / h).clamp(0.5, 1.0), 1],
-        ).createShader(r);
-      },
-      child: child,
+    final clear = color.withValues(alpha: 0);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        if (top > 0)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color, clear]),
+                ),
+              ),
+            ),
+          ),
+        if (bottom > 0)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: bottom,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [color, clear]),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
