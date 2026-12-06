@@ -38,6 +38,40 @@ void main() {
     LocaleSettings.setLocaleSync(AppLocale.en);
   });
 
+  testWidgets('phones show the avatar grid with lock badges and edit-mode actions', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pumpPicker(
+      tester,
+      phone: true,
+      profiles: [
+        Profile.local(id: 'local-owner', displayName: 'Owner', createdAt: DateTime(2026, 1, 1)),
+        Profile.local(id: 'local-kids', displayName: 'Kids', pinHash: 'hash', createdAt: DateTime(2026, 1, 2)),
+      ],
+      connections: const [],
+    );
+
+    expect(find.text(t.profiles.whoIsWatching), findsOneWidget);
+    expect(find.text(t.profiles.profilesOnDevice), findsOneWidget);
+    expect(find.text('Owner'), findsOneWidget);
+    expect(find.text('Kids'), findsOneWidget);
+    // The badge's label merges into its avatar tile's label.
+    expect(
+      find.bySemanticsLabel(RegExp(RegExp.escape(t.profiles.pinProtectionLabel))),
+      findsOneWidget,
+      reason: 'only Kids has a PIN',
+    );
+    expect(find.text(t.profiles.addProfile), findsOneWidget);
+
+    await tester.tap(find.text(t.profiles.editProfiles));
+    await tester.pumpAndSettle();
+    expect(find.text(t.profiles.doneEditing), findsOneWidget);
+    await tester.tap(find.text('Owner'));
+    await tester.pumpAndSettle();
+    expect(find.text(t.profiles.manage), findsOneWidget);
+    expect(find.text(t.profiles.delete), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('D-pad can focus profile actions and open the manage menu', (tester) async {
     await _pumpPicker(
       tester,
@@ -230,7 +264,11 @@ void main() {
               Provider<PlexHomeService>.value(value: plexHome),
               ChangeNotifierProvider<ActiveProfileProvider>.value(value: activeProfile),
             ],
-            child: MaterialApp(theme: monoTheme(MonoPalette.dark), home: const ProfileSwitchScreen()),
+            // D-pad list layout (TV/desktop); phones render the avatar grid.
+            child: MaterialApp(
+              theme: monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.linux),
+              home: const ProfileSwitchScreen(),
+            ),
           ),
         ),
       ),
@@ -425,8 +463,10 @@ void main() {
   });
 
   testWidgets('Manage on a PIN-protected non-active local profile requires its PIN', (tester) async {
+    // The PIN prompt's text field is the phone dialog, so drive the phone picker.
     await _pumpPicker(
       tester,
+      phone: true,
       profiles: [
         Profile.local(id: 'local-owner', displayName: 'Owner', createdAt: DateTime(2026, 1, 1)),
         Profile.local(
@@ -442,7 +482,7 @@ void main() {
 
     // Bounded pumps whenever the PIN dialog is open: its autofocused field's
     // cursor blink keeps scheduling frames, so pumpAndSettle never settles.
-    await _openTileMenu(tester, 'Kids');
+    await _openTileMenu(tester, 'Kids', phone: true);
     await tester.tap(find.text(t.profiles.manage));
     await _pumpBounded(tester);
 
@@ -467,7 +507,7 @@ void main() {
     // The right PIN proceeds to the detail screen. Bounded pumps only from
     // here: the mounted detail screen never settles (indeterminate chrome),
     // so pumpAndSettle would run into the test timeout.
-    await _openTileMenu(tester, 'Kids');
+    await _openTileMenu(tester, 'Kids', phone: true);
     await tester.tap(find.text(t.profiles.manage));
     await _pumpBounded(tester);
     await tester.enterText(find.byType(TextField), '1234');
@@ -489,8 +529,10 @@ void main() {
   });
 
   testWidgets('Delete on a PIN-protected non-active local profile requires its PIN', (tester) async {
+    // The PIN prompt's text field is the phone dialog, so drive the phone picker.
     await _pumpPicker(
       tester,
+      phone: true,
       profiles: [
         Profile.local(id: 'local-owner', displayName: 'Owner', createdAt: DateTime(2026, 1, 1)),
         Profile.local(
@@ -505,7 +547,7 @@ void main() {
     );
 
     // Bounded pumps while the PIN dialog is open — see the manage test.
-    await _openTileMenu(tester, 'Kids');
+    await _openTileMenu(tester, 'Kids', phone: true);
     await tester.tap(find.text(t.profiles.delete));
     await _pumpBounded(tester);
 
@@ -520,7 +562,7 @@ void main() {
     expect(find.text(t.profiles.deleteThisProfileTitle), findsNothing);
 
     // The right PIN reaches the confirmation; close it without deleting.
-    await _openTileMenu(tester, 'Kids');
+    await _openTileMenu(tester, 'Kids', phone: true);
     await tester.tap(find.text(t.profiles.delete));
     await _pumpBounded(tester);
     await tester.enterText(find.byType(TextField), '1234');
@@ -584,6 +626,7 @@ Future<void> _pumpPicker(
   String? activeProfileId,
   Map<String, DateTime> lastUsedAt = const {},
   bool settle = true,
+  bool phone = false,
 }) async {
   final db = AppDatabase.forTesting(NativeDatabase.memory());
   final profileRegistry = _FakeProfileRegistry(db, profiles);
@@ -633,7 +676,11 @@ Future<void> _pumpPicker(
           Provider<PlexHomeService>.value(value: plexHome),
           ChangeNotifierProvider<ActiveProfileProvider>.value(value: activeProfile),
         ],
-        child: MaterialApp(theme: monoTheme(MonoPalette.dark), home: const ProfileSwitchScreen()),
+        // D-pad list layout (TV/desktop) unless [phone]; phones render the avatar grid.
+        child: MaterialApp(
+          theme: monoTheme(MonoPalette.dark).copyWith(platform: phone ? TargetPlatform.android : TargetPlatform.linux),
+          home: const ProfileSwitchScreen(),
+        ),
       ),
     ),
   );
@@ -670,7 +717,18 @@ Finder _tileFor(String displayName) {
 }
 
 /// Opens the actions menu on the tile named [name] via its trailing button.
-Future<void> _openTileMenu(WidgetTester tester, String name) async {
+Future<void> _openTileMenu(WidgetTester tester, String name, {bool phone = false}) async {
+  if (phone) {
+    // Phone grid: actions live behind "Edit profiles", then a tap on the avatar.
+    final edit = find.text(t.profiles.editProfiles);
+    if (edit.evaluate().isNotEmpty) {
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text(name));
+    await tester.pumpAndSettle();
+    return;
+  }
   await tester.tap(find.descendant(of: _tileFor(name), matching: find.byTooltip(t.profiles.manage)));
   await tester.pumpAndSettle();
 }

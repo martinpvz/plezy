@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/widgets/focusable_list_tile.dart';
 import 'package:plezy/widgets/setting_tile.dart';
@@ -10,7 +11,8 @@ import 'package:plezy/widgets/settings_section.dart';
 /// — the app-wide reference row — rather than against a hard-coded size, so the
 /// assertions still hold if the app's row density is ever retuned.
 void main() {
-  for (final platform in [TargetPlatform.android, TargetPlatform.macOS]) {
+  // Phones (Android/iOS) render the Kinora inset-group rows instead, below.
+  for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {
     testWidgets('settings rows match the standard app row on $platform', (tester) async {
       await tester.pumpWidget(_harness(platform));
 
@@ -34,6 +36,19 @@ void main() {
       }
     });
   }
+
+  testWidgets('phone settings rows share the inset-group typography and height', (tester) async {
+    await tester.pumpWidget(_harness(TargetPlatform.android));
+
+    for (final title in ['View Logs', 'View Mode']) {
+      expect(_titleFontSize(tester, title), KSettings.title.fontSize, reason: '$title title size');
+    }
+    expect(
+      tester.getSize(find.byKey(const ValueKey('navigation'))).height,
+      greaterThanOrEqualTo(KSettings.rowMinHeight),
+    );
+    expect(find.byType(KSegmentedControl<String>), findsOneWidget);
+  });
 }
 
 double? _titleFontSize(WidgetTester tester, String text) {

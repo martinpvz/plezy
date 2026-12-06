@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../kinora/settings/settings_style.dart';
 import '../screens/settings/settings_utils.dart';
 import '../services/settings_service.dart';
 import '../services/settings_mutation_service.dart';
@@ -34,6 +35,10 @@ Future<void> _writeAndNotify<T>(
 /// Shared scaffold for the tiles that render a tappable settings row: same
 /// leading icon, title style and row density everywhere. [trailing] defaults
 /// to the chevron used by every row that opens a dialog.
+///
+/// On phones the row renders as an iOS inset-group row ([KSettingsRow]); a
+/// [value] then sits right-aligned before the chevron instead of under the
+/// title.
 class _SettingRow extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -42,6 +47,10 @@ class _SettingRow extends StatelessWidget {
   final VoidCallback onTap;
   final FocusNode? focusNode;
 
+  /// The setting's current value (phones show it right-aligned).
+  final String? value;
+  final IconData? trailingIcon;
+
   const _SettingRow({
     required this.icon,
     required this.title,
@@ -49,16 +58,30 @@ class _SettingRow extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.focusNode,
+    this.value,
+    this.trailingIcon,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (useKinoraSettings(context)) {
+      return KSettingsRow(
+        focusNode: focusNode,
+        icon: icon,
+        title: Text(title),
+        subtitle: subtitle,
+        value: value != null ? Text(value!) : null,
+        trailing: trailing ?? SettingsChevron(icon: trailingIcon),
+        onTap: onTap,
+      );
+    }
+    final valueText = value;
     return FocusableListTile(
       focusNode: focusNode,
       leading: AppIcon(icon, fill: 1),
       title: Text(title),
-      subtitle: subtitle,
-      trailing: trailing ?? const AppIcon(Symbols.chevron_right_rounded, fill: 1),
+      subtitle: subtitle ?? (valueText != null ? Text(valueText) : null),
+      trailing: trailing ?? AppIcon(trailingIcon ?? Symbols.chevron_right_rounded, fill: 1),
       onTap: onTap,
     );
   }
@@ -89,14 +112,27 @@ class SettingSwitchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: SettingsService.instance.listenable(pref),
-      builder: (_, value, _) => FocusableSwitchListTile(
-        focusNode: focusNode,
-        secondary: AppIcon(icon, fill: 1),
-        title: Text(title),
-        subtitle: subtitle != null ? Text(subtitle!) : null,
-        value: value,
-        onChanged: enabled ? (v) => _writeAndNotify(context, pref, v, onAfterWrite) : null,
-      ),
+      builder: (_, value, _) => useKinoraSettings(context)
+          ? KSettingsRow(
+              focusNode: focusNode,
+              icon: icon,
+              title: Text(title),
+              subtitle: subtitle != null ? Text(subtitle!) : null,
+              enabled: enabled,
+              onTap: () => _writeAndNotify(context, pref, !value, onAfterWrite),
+              trailing: KSettingsSwitch(
+                value: value,
+                onChanged: enabled ? (v) => _writeAndNotify(context, pref, v, onAfterWrite) : null,
+              ),
+            )
+          : FocusableSwitchListTile(
+              focusNode: focusNode,
+              secondary: AppIcon(icon, fill: 1),
+              title: Text(title),
+              subtitle: subtitle != null ? Text(subtitle!) : null,
+              value: value,
+              onChanged: enabled ? (v) => _writeAndNotify(context, pref, v, onAfterWrite) : null,
+            ),
     );
   }
 }
@@ -129,7 +165,7 @@ class SettingNavigationTile extends StatelessWidget {
       icon: icon,
       title: title,
       subtitle: subtitle != null ? Text(subtitle!) : null,
-      trailing: AppIcon(trailingIcon, fill: 1),
+      trailingIcon: trailingIcon,
       onTap: onTap ?? () => Navigator.push(context, MaterialPageRoute(builder: destinationBuilder!)),
     );
   }
@@ -165,7 +201,7 @@ class SettingNumberTile extends StatelessWidget {
       builder: (_, value, _) => _SettingRow(
         icon: icon,
         title: title,
-        subtitle: Text(subtitleBuilder(value)),
+        value: subtitleBuilder(value),
         onTap: () => showNumericInputDialog(
           context: context,
           title: title,
@@ -207,7 +243,7 @@ class SettingSelectionTile<T> extends StatelessWidget {
       builder: (_, value, _) => _SettingRow(
         icon: icon,
         title: title,
-        subtitle: Text(subtitleBuilder(value)),
+        value: subtitleBuilder(value),
         onTap: () async {
           final picked = await showSelectionDialog<T>(
             context: context,
@@ -391,6 +427,55 @@ class SettingColorTile extends StatelessWidget {
           onSave: (v) => _writeAndNotify(context, pref, v, onAfterWrite),
         ),
       ),
+    );
+  }
+}
+
+/// Generic action row for settings screens: an iOS inset-group row on phones,
+/// the usual [FocusableListTile] elsewhere. Use it instead of a bare
+/// [FocusableListTile] inside a [SettingsGroup] so phones get the badge icon,
+/// typography and chevron.
+class SettingsActionTile extends StatelessWidget {
+  final IconData icon;
+  final Color? iconColor;
+  final Widget title;
+  final Widget? subtitle;
+
+  /// Defaults to the chevron.
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final FocusNode? focusNode;
+
+  const SettingsActionTile({
+    super.key,
+    required this.icon,
+    this.iconColor,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.focusNode,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (useKinoraSettings(context)) {
+      return KSettingsRow(
+        focusNode: focusNode,
+        leading: SettingsIconBadge(icon: icon, color: iconColor),
+        title: title,
+        subtitle: subtitle,
+        trailing: trailing ?? const SettingsChevron(),
+        onTap: onTap,
+      );
+    }
+    return FocusableListTile(
+      focusNode: focusNode,
+      leading: AppIcon(icon, fill: 1, color: iconColor),
+      title: title,
+      subtitle: subtitle,
+      trailing: trailing ?? const AppIcon(Symbols.chevron_right_rounded, fill: 1),
+      onTap: onTap,
     );
   }
 }

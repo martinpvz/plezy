@@ -152,9 +152,11 @@ class PlexAuthService {
     return false;
   }
 
-  Future<Map<String, dynamic>> createPin() async {
+  /// [strong] PINs (the default) carry a long code for the auth-app URL; a
+  /// non-strong PIN has the short 4-character code users type at plex.tv/link.
+  Future<Map<String, dynamic>> createPin({bool strong = true}) async {
     final response = await _http.post(
-      '$_plexApiBase/pins?strong=true',
+      '$_plexApiBase/pins?strong=$strong',
       headers: _getCommonHeaders(),
       timeout: MediaServerTimeouts.plexTvReceive,
     );

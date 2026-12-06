@@ -25,7 +25,9 @@ import '../../widgets/focused_scroll_scaffold.dart';
 import '../../widgets/profile_switching_overlay.dart';
 import '../../widgets/deep_link_dialog.dart';
 import '../libraries/state_messages.dart';
+import '../../kinora/settings/settings_style.dart';
 import 'add_local_profile_screen.dart';
+import 'profile_picker_phone.dart';
 import 'pin_entry_dialog.dart';
 import 'profile_teardown.dart';
 import 'profile_detail_screen.dart';
@@ -51,6 +53,7 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
   final Map<String, FocusNode> _profileMenuFocusNodes = {};
   final Map<String, GlobalKey<AppMenuButtonState<_TileAction>>> _profileMenuKeys = {};
   bool _switching = false;
+  String? _switchingProfileId;
 
   @override
   void dispose() {
@@ -75,6 +78,7 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
     final profiles = activeProvider.profiles;
     _pruneProfileFocusResources(profiles.map((p) => p.id).toSet());
     final activeId = activeProvider.activeId;
+    if (useKinoraSettings(context)) return _buildPhone(activeProvider, loading);
     return PopScope(
       canPop: !widget.requireSelection || _allowPop,
       onPopInvokedWithResult: (didPop, _) {
@@ -122,6 +126,71 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
           ),
           if (_switching) const ProfileSwitchingOverlay(),
         ],
+      ),
+    );
+  }
+
+  /// Phone: "Who's watching?" avatar grid (docs/design/Perfiles.dc.html).
+  /// Same actions as the list: tap switches, edit mode / long-press opens
+  /// manage, link, delete and sign-out.
+  Widget _buildPhone(ActiveProfileProvider activeProvider, bool loading) {
+    void exitOrBack() =>
+        widget.requireSelection ? unawaited(AppExitService.requestExit()) : Navigator.of(context).maybePop();
+    return PopScope(
+      canPop: !widget.requireSelection || _allowPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && widget.requireSelection) {
+          unawaited(AppExitService.requestExit());
+        }
+      },
+      child: PhoneProfilePicker(
+        provider: activeProvider,
+        loading: loading,
+        switchingId: _switching ? (_switchingProfileId ?? '') : null,
+        canGoBack: !widget.requireSelection,
+        onBack: exitOrBack,
+        onSelect: (profile) {
+          if (profile.id == activeProvider.activeId && !widget.requireSelection) {
+            Navigator.of(context).maybePop();
+            return;
+          }
+          unawaited(_switchTo(profile));
+        },
+        onAdd: _addLocalProfile,
+        actionsFor: (profile) {
+          if (widget.requireSelection) return const [];
+          return [
+            ProfilePickerAction(
+              icon: Symbols.manage_accounts_rounded,
+              label: t.profiles.manage,
+              onSelected: () => unawaited(_manageProfile(profile)),
+            ),
+            ProfilePickerAction(
+              icon: Symbols.link_rounded,
+              label: t.deepLinks.showProfileLink,
+              onSelected: () => unawaited(_showProfileLink(profile)),
+            ),
+            if (profile.isLocal)
+              ProfilePickerAction(
+                icon: Symbols.delete_rounded,
+                label: t.profiles.delete,
+                destructive: true,
+                onSelected: () => unawaited(_deleteProfile(profile)),
+              ),
+            if (profile.isPlexHome && profile.parentConnectionId != null)
+              ProfilePickerAction(
+                icon: Symbols.logout_rounded,
+                label: t.profiles.signOut,
+                destructive: true,
+                onSelected: () => unawaited(_signOutPlexAccount(profile)),
+              ),
+          ];
+        },
+        emptyState: EmptyStateWidget(
+          message: t.messages.noProfilesAvailable,
+          subtitle: t.messages.contactAdminForProfiles,
+          icon: Symbols.person_off_rounded,
+        ),
       ),
     );
   }
@@ -407,7 +476,10 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
 
   Future<void> _switchTo(Profile profile) async {
     if (_switching) return;
-    setState(() => _switching = true);
+    setState(() {
+      _switching = true;
+      _switchingProfileId = profile.id;
+    });
     try {
       final route = ModalRoute.of(context);
       final navigator = Navigator.of(context, rootNavigator: true);
@@ -424,7 +496,10 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
         navigator.pop(true);
       }
     } finally {
-      setStateIfMounted(() => _switching = false);
+      setStateIfMounted(() {
+        _switching = false;
+        _switchingProfileId = null;
+      });
     }
   }
 }

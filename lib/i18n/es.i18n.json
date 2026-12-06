@@ -1099,7 +1099,14 @@
     "pinExplain": "Se requiere PIN de 4 dígitos para cambiar de perfil.",
     "continueButton": "Continuar",
     "pinsDontMatch": "Los PIN no coinciden",
-    "tokenIdentityMismatch": "El token del perfil de Plex correspondía a un servidor inesperado"
+    "tokenIdentityMismatch": "El token del perfil de Plex correspondía a un servidor inesperado",
+    "kinoraLocalProfile": "Perfil local",
+    "whoIsWatching": "¿Quién está viendo?",
+    "profilesOnServer": "Perfiles de tu servidor ${name}",
+    "profilesOnDevice": "Perfiles de este dispositivo",
+    "addProfile": "Agregar perfil",
+    "editProfiles": "Editar perfiles",
+    "doneEditing": "Listo"
   },
   "connections": {
     "sectionTitle": "Conexiones",
@@ -2569,5 +2576,29 @@
     "openAsProfile": "",
     "copy": "",
     "copied": ""
+  },
+  "welcome": {
+    "tagline": "Tus películas y series,\ncomo en el cine.",
+    "subtitle": "Conecta tu servidor y disfruta tu biblioteca en cualquier lugar.",
+    "getStarted": "Comenzar",
+    "worksWith": "Funciona con",
+    "connectTitle": "Conecta tu servidor",
+    "connectSubtitle": "Elige dónde tienes tus películas y series.",
+    "plexCodeInstructions": "Abre plex.tv/link en tu celular o computadora y escribe este código:",
+    "waitingConfirmation": "Esperando confirmación…",
+    "openPlexLink": "Abrir plex.tv/link",
+    "copyCode": "Copiar código",
+    "codeCopied": "Código copiado",
+    "signInInBrowser": "Iniciar sesión con el navegador",
+    "mediaBrowserInstructions": "Escribe la dirección de tu servidor, tu usuario y tu contraseña.",
+    "chooseServerTitle": "Tus servidores",
+    "chooseServerSubtitle": "Encontramos estos servidores en tu cuenta.",
+    "continueButton": "Continuar",
+    "addMoreLater": "Puedes agregar más servidores después en Ajustes.",
+    "owned": "Propio",
+    "shared": "Compartido",
+    "privacyNote": "Kinora se conecta directo a tu servidor. Tus datos no pasan por nosotros.",
+    "jellyfinCardTitle": "Jellyfin o Emby",
+    "jellyfinInstructions": "Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect."
   }
 }

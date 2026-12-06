@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/models/audio_channel_limit.dart';
 import 'package:plezy/models/audio_quality_preset.dart';
 import 'package:plezy/screens/settings/playback_settings_screen.dart';
@@ -31,7 +32,7 @@ void main() {
     final title = find.text('Music Quality');
     await tester.scrollUntilVisible(title, 500, scrollable: find.byType(Scrollable).first);
 
-    final tile = find.widgetWithText(ListTile, 'Music Quality');
+    final tile = _settingRow('Music Quality');
     expect(find.descendant(of: tile, matching: find.text('192 kbps')), findsOneWidget);
 
     await tester.tap(title);
@@ -59,7 +60,7 @@ void main() {
     await tester.ensureVisible(title);
     await tester.pumpAndSettle();
 
-    final tile = find.widgetWithText(ListTile, 'Shader Preset');
+    final tile = _settingRow('Shader Preset');
     expect(find.descendant(of: tile, matching: find.textContaining('Everywhere')), findsOneWidget);
 
     await tester.tap(title);
@@ -95,7 +96,7 @@ void main() {
 
     final settings = SettingsService.instance;
     expect(settings.read(SettingsService.playNextCountdown), 0);
-    final tile = find.widgetWithText(ListTile, 'Play Next Countdown');
+    final tile = _settingRow('Play Next Countdown');
     expect(find.descendant(of: tile, matching: find.text('Play immediately')), findsOneWidget);
   });
 
@@ -112,7 +113,7 @@ void main() {
     await tester.scrollUntilVisible(title, 500, scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(title);
     await tester.pumpAndSettle();
-    final tile = find.widgetWithText(ListTile, 'Deinterlacing');
+    final tile = _settingRow('Deinterlacing');
     expect(find.descendant(of: tile, matching: find.textContaining('Off · ')), findsOneWidget);
 
     await tester.tap(title);
@@ -279,3 +280,8 @@ void main() {
     expect(find.text('Gestures'), findsNothing);
   });
 }
+
+/// The row holding [title]: a [ListTile] on TV/desktop, a [KSettingsRow] on phones.
+Finder _settingRow(String title) => find
+    .ancestor(of: find.text(title), matching: find.byWidgetPredicate((w) => w is ListTile || w is KSettingsRow))
+    .first;

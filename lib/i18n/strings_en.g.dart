@@ -95,6 +95,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$services$en services = Translations$services$en.internal(_root);
 	late final Translations$addServer$en addServer = Translations$addServer$en.internal(_root);
 	late final Translations$deepLinks$en deepLinks = Translations$deepLinks$en.internal(_root);
+	late final Translations$welcome$en welcome = Translations$welcome$en.internal(_root);
 }
 
 // Path: app
@@ -3111,6 +3112,27 @@ class Translations$profiles$en {
 
 	/// en: 'The Plex profile token resolved to an unexpected server'
 	String get tokenIdentityMismatch => 'The Plex profile token resolved to an unexpected server';
+
+	/// en: 'Local profile'
+	String get kinoraLocalProfile => 'Local profile';
+
+	/// en: 'Who's watching?'
+	String get whoIsWatching => 'Who\'s watching?';
+
+	/// en: 'Profiles on your server ${name}'
+	String profilesOnServer({required Object name}) => 'Profiles on your server ${name}';
+
+	/// en: 'Profiles on this device'
+	String get profilesOnDevice => 'Profiles on this device';
+
+	/// en: 'Add profile'
+	String get addProfile => 'Add profile';
+
+	/// en: 'Edit profiles'
+	String get editProfiles => 'Edit profiles';
+
+	/// en: 'Done'
+	String get doneEditing => 'Done';
 }
 
 // Path: connections
@@ -6176,6 +6198,81 @@ class Translations$deepLinks$en {
 	String get copied => 'Link copied';
 }
 
+// Path: welcome
+class Translations$welcome$en {
+	Translations$welcome$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Your movies and shows, like at the cinema.'
+	String get tagline => 'Your movies and shows,\nlike at the cinema.';
+
+	/// en: 'Connect your server and enjoy your library anywhere.'
+	String get subtitle => 'Connect your server and enjoy your library anywhere.';
+
+	/// en: 'Get started'
+	String get getStarted => 'Get started';
+
+	/// en: 'Works with'
+	String get worksWith => 'Works with';
+
+	/// en: 'Connect your server'
+	String get connectTitle => 'Connect your server';
+
+	/// en: 'Choose where your movies and shows live.'
+	String get connectSubtitle => 'Choose where your movies and shows live.';
+
+	/// en: 'Open plex.tv/link on your phone or computer and enter this code:'
+	String get plexCodeInstructions => 'Open plex.tv/link on your phone or computer and enter this code:';
+
+	/// en: 'Waiting for confirmation…'
+	String get waitingConfirmation => 'Waiting for confirmation…';
+
+	/// en: 'Open plex.tv/link'
+	String get openPlexLink => 'Open plex.tv/link';
+
+	/// en: 'Copy code'
+	String get copyCode => 'Copy code';
+
+	/// en: 'Code copied'
+	String get codeCopied => 'Code copied';
+
+	/// en: 'Sign in with the browser instead'
+	String get signInInBrowser => 'Sign in with the browser instead';
+
+	/// en: 'Enter your server address, username and password.'
+	String get mediaBrowserInstructions => 'Enter your server address, username and password.';
+
+	/// en: 'Your servers'
+	String get chooseServerTitle => 'Your servers';
+
+	/// en: 'We found these servers on your account.'
+	String get chooseServerSubtitle => 'We found these servers on your account.';
+
+	/// en: 'Continue'
+	String get continueButton => 'Continue';
+
+	/// en: 'You can add more servers later in Settings.'
+	String get addMoreLater => 'You can add more servers later in Settings.';
+
+	/// en: 'Owned'
+	String get owned => 'Owned';
+
+	/// en: 'Shared'
+	String get shared => 'Shared';
+
+	/// en: 'Kinora connects straight to your server. Your data never passes through us.'
+	String get privacyNote => 'Kinora connects straight to your server. Your data never passes through us.';
+
+	/// en: 'Jellyfin or Emby'
+	String get jellyfinCardTitle => 'Jellyfin or Emby';
+
+	/// en: 'Sign in with your server address, username and password, or approve with Quick Connect.'
+	String get jellyfinInstructions => 'Sign in with your server address, username and password, or approve with Quick Connect.';
+}
+
 // Path: appIcon.names
 class Translations$appIcon$names$en {
 	Translations$appIcon$names$en.internal(this._root);
@@ -9153,6 +9250,13 @@ extension on Translations {
 			'profiles.continueButton' => 'Continue',
 			'profiles.pinsDontMatch' => 'PINs don\'t match',
 			'profiles.tokenIdentityMismatch' => 'The Plex profile token resolved to an unexpected server',
+			'profiles.kinoraLocalProfile' => 'Local profile',
+			'profiles.whoIsWatching' => 'Who\'s watching?',
+			'profiles.profilesOnServer' => ({required Object name}) => 'Profiles on your server ${name}',
+			'profiles.profilesOnDevice' => 'Profiles on this device',
+			'profiles.addProfile' => 'Add profile',
+			'profiles.editProfiles' => 'Edit profiles',
+			'profiles.doneEditing' => 'Done',
 			'connections.sectionTitle' => 'Connections',
 			'connections.addConnection' => 'Add connection',
 			'connections.addConnectionSubtitleNoProfile' => 'Sign in with Plex or connect a Jellyfin or Emby server',
@@ -9655,6 +9759,8 @@ extension on Translations {
 			'liveTv.recordingRuleDeleted' => 'Recording rule deleted',
 			'liveTv.processRecordingRules' => 'Re-evaluate rules',
 			'liveTv.recordingInProgress' => 'Recording now',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.recordingsCount' => ({required Object count}) => '${count} scheduled',
 			'liveTv.editRule' => 'Edit rule',
 			'liveTv.editRuleAction' => 'Edit',
@@ -9662,8 +9768,6 @@ extension on Translations {
 			'liveTv.guideReloadRequested' => 'Guide refresh requested',
 			'liveTv.guideReloadFailed' => 'Couldn\'t refresh the guide',
 			'liveTv.rulesProcessRequested' => 'Rule re-evaluation requested',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.rulesProcessFailed' => 'Couldn\'t re-evaluate recording rules',
 			'liveTv.recordShow' => 'Record show',
 			'liveTv.recordSettings.startEarly' => 'Start early (seconds)',
@@ -10169,6 +10273,8 @@ extension on Translations {
 			'performanceOverlay.dvRpuAverage' => 'DV RPU Avg',
 			'performanceOverlay.dvSampleAverage' => 'DV Sample Avg',
 			'performanceOverlay.maxLuma' => 'Max Luma',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.minLuma' => 'Min Luma',
 			'performanceOverlay.maxCll' => 'MaxCLL',
 			'performanceOverlay.maxFall' => 'MaxFALL',
@@ -10176,8 +10282,6 @@ extension on Translations {
 			'performanceOverlay.cacheLimit' => 'Cache Limit',
 			'performanceOverlay.speed' => 'Speed',
 			'performanceOverlay.player' => 'Player',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.playMethod' => 'Play Method',
 			'performanceOverlay.memory' => 'Memory',
 			'performanceOverlay.uiFps' => 'UI FPS',
@@ -10460,6 +10564,28 @@ extension on Translations {
 			'deepLinks.openAsProfile' => ({required Object name}) => 'Open as ${name}',
 			'deepLinks.copy' => 'Copy',
 			'deepLinks.copied' => 'Link copied',
+			'welcome.tagline' => 'Your movies and shows,\nlike at the cinema.',
+			'welcome.subtitle' => 'Connect your server and enjoy your library anywhere.',
+			'welcome.getStarted' => 'Get started',
+			'welcome.worksWith' => 'Works with',
+			'welcome.connectTitle' => 'Connect your server',
+			'welcome.connectSubtitle' => 'Choose where your movies and shows live.',
+			'welcome.plexCodeInstructions' => 'Open plex.tv/link on your phone or computer and enter this code:',
+			'welcome.waitingConfirmation' => 'Waiting for confirmation…',
+			'welcome.openPlexLink' => 'Open plex.tv/link',
+			'welcome.copyCode' => 'Copy code',
+			'welcome.codeCopied' => 'Code copied',
+			'welcome.signInInBrowser' => 'Sign in with the browser instead',
+			'welcome.mediaBrowserInstructions' => 'Enter your server address, username and password.',
+			'welcome.chooseServerTitle' => 'Your servers',
+			'welcome.chooseServerSubtitle' => 'We found these servers on your account.',
+			'welcome.continueButton' => 'Continue',
+			'welcome.addMoreLater' => 'You can add more servers later in Settings.',
+			'welcome.owned' => 'Owned',
+			'welcome.shared' => 'Shared',
+			'welcome.privacyNote' => 'Kinora connects straight to your server. Your data never passes through us.',
+			'welcome.jellyfinCardTitle' => 'Jellyfin or Emby',
+			'welcome.jellyfinInstructions' => 'Sign in with your server address, username and password, or approve with Quick Connect.',
 			_ => null,
 		};
 	}

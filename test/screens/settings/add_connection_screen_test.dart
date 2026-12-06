@@ -15,8 +15,8 @@ import 'package:plezy/widgets/backend_badge.dart';
 /// The "Add connection" picker is the only route to a new server, so a backend
 /// missing from this list is unreachable no matter how complete its client is.
 void main() {
-  Widget app(Widget home) => MaterialApp(
-    theme: monoTheme(MonoPalette.dark),
+  Widget app(Widget home, {TargetPlatform? platform}) => MaterialApp(
+    theme: monoTheme(MonoPalette.dark).copyWith(platform: platform),
     home: InputModeTracker(child: home),
   );
 
@@ -91,7 +91,8 @@ void main() {
   });
 
   testWidgets('the D-pad steps through all three backend cards', (tester) async {
-    await tester.pumpWidget(app(const AddConnectionScreen()));
+    // D-pad cards are the TV/desktop layout; phones use a grouped list.
+    await tester.pumpWidget(app(const AddConnectionScreen(), platform: TargetPlatform.linux));
     await tester.pumpAndSettle();
 
     // The cards share a debugLabel, so track focus-node identity instead.

@@ -173,7 +173,7 @@ void main() {
         await tester.tap(find.byType(SwitchListTile));
         await tester.pump();
         await tester.tap(find.byType(FilledButton));
-        await tester.pumpAndSettle();
+        await _pumpPastSignOut(tester);
         return signOut;
       }
 
@@ -215,7 +215,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
     await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
+    await _pumpPastSignOut(tester);
 
     expect(await signOut, isTrue);
     expect(await harness.connections.get(account.id), isNull);
@@ -435,4 +435,13 @@ Future<void> _linkAccount(
       userIdentifier: homeUserUuid,
     ),
   );
+}
+
+/// Settles a completed sign-out. The last account leaving lands on the phone
+/// welcome page, whose poster wall drifts forever, so pump a bounded stretch
+/// instead of [WidgetTester.pumpAndSettle].
+Future<void> _pumpPastSignOut(WidgetTester tester) async {
+  for (var i = 0; i < 30; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }

@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -41,12 +40,13 @@ import '../../utils/platform_detector.dart';
 import '../../utils/update_dialog.dart';
 import '../../widgets/desktop_app_bar.dart';
 import '../../widgets/dialog_action_button.dart';
-import '../../widgets/focusable_list_tile.dart';
 import '../../widgets/library_management_sheet.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../widgets/setting_tile.dart';
 import '../../widgets/settings_builder.dart';
 import '../../widgets/settings_section.dart';
+import '../../kinora/settings/settings_style.dart';
+import '../../kinora/settings/settings_profile_card.dart';
 import '../../widgets/system_bottom_inset.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../profiles/profile.dart';
@@ -196,6 +196,22 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   }
 
   Widget _buildContent(BuildContext sheetContext, {required bool hasLibraries}) {
+    if (useKinoraSettings(sheetContext)) {
+      // Phone: iOS inset-grouped list under a large title, the active
+      // profile first (docs/design/Ajustes.dc.html).
+      return KinoraSettingsScaffold(
+        title: Text(t.settings.title),
+        slivers: [
+          SliverList(
+            delegate: SliverChildListDelegate([
+              const KSettingsProfileCard(),
+              const SizedBox(height: 8),
+              ..._buildSections(sheetContext, hasLibraries: hasLibraries),
+            ]),
+          ),
+        ],
+      );
+    }
     return Scaffold(
       body: Focus(
         onKeyEvent: _handleKeyEvent,
@@ -211,48 +227,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
               SliverList(
                 delegate: SliverChildListDelegate([
                   const SizedBox(height: 8),
-                  SettingsGroup(
-                    children: [
-                      if (supporterBuildMode == SupporterMode.iap)
-                        SupporterSettingsTile(focusNode: _focusTracker.get(_kSupporter))
-                      else if (DonationService.isEnabled)
-                        _buildDonateTile(),
-                      _buildGeneralTile(),
-                      _buildAppearanceTile(),
-                      _buildPlaybackTile(),
-                      if (hasLibraries) _buildManageLibrariesTile(sheetContext),
-                      _buildServicesTile(),
-                    ],
-                  ),
-
-                  _buildConnectionsSection(sheetContext),
-
-                  if (!PlatformDetector.isAppleTV()) _buildDownloadsSection(),
-
-                  if (_keyboardShortcutsSupported || PlatformDetector.shouldActAsRemoteHost(sheetContext))
-                    _buildControlsSection(sheetContext),
-
-                  _buildAdvancedSection(),
-
-                  if (UpdateService.isUpdateCheckAvailable) ...[_buildUpdateSection()],
-
-                  // Hidden on Android TV / tvOS (no document picker); desktop in
-                  // force-TV mode keeps it — FilePickerService works there.
-                  if (!PlatformDetector.isTV() || PlatformDetector.isDesktopOS()) _buildBackupSection(),
-
-                  const SizedBox(height: 24),
-                  SettingsGroup(
-                    children: [
-                      SettingNavigationTile(
-                        focusNode: _focusTracker.get(_kAbout),
-                        icon: Symbols.info_rounded,
-                        title: t.settings.about,
-                        subtitle: t.settings.aboutDescription,
-                        destinationBuilder: (context) => const AboutScreen(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
+                  ..._buildSections(sheetContext, hasLibraries: hasLibraries),
                 ]),
               ),
               const SliverSystemBottomInset(),
@@ -261,6 +236,53 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
         ),
       ),
     );
+  }
+
+  List<Widget> _buildSections(BuildContext sheetContext, {required bool hasLibraries}) {
+    return [
+      SettingsGroup(
+        children: [
+          if (supporterBuildMode == SupporterMode.iap)
+            SupporterSettingsTile(focusNode: _focusTracker.get(_kSupporter))
+          else if (DonationService.isEnabled)
+            _buildDonateTile(),
+          _buildGeneralTile(),
+          _buildAppearanceTile(),
+          _buildPlaybackTile(),
+          if (hasLibraries) _buildManageLibrariesTile(sheetContext),
+          _buildServicesTile(),
+        ],
+      ),
+
+      _buildConnectionsSection(sheetContext),
+
+      if (!PlatformDetector.isAppleTV()) _buildDownloadsSection(),
+
+      if (_keyboardShortcutsSupported || PlatformDetector.shouldActAsRemoteHost(sheetContext))
+        _buildControlsSection(sheetContext),
+
+      _buildAdvancedSection(),
+
+      if (UpdateService.isUpdateCheckAvailable) ...[_buildUpdateSection()],
+
+      // Hidden on Android TV / tvOS (no document picker); desktop in
+      // force-TV mode keeps it — FilePickerService works there.
+      if (!PlatformDetector.isTV() || PlatformDetector.isDesktopOS()) _buildBackupSection(),
+
+      const SizedBox(height: 24),
+      SettingsGroup(
+        children: [
+          SettingNavigationTile(
+            focusNode: _focusTracker.get(_kAbout),
+            icon: Symbols.info_rounded,
+            title: t.settings.about,
+            subtitle: t.settings.aboutDescription,
+            destinationBuilder: (context) => const AboutScreen(),
+          ),
+        ],
+      ),
+      const SizedBox(height: 24),
+    ];
   }
 
   Widget _buildGeneralTile() {
@@ -430,12 +452,11 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
             future: storageService.getCurrentDownloadPathDisplay(),
             builder: (context, snapshot) {
               final currentPath = snapshot.data ?? '...';
-              return FocusableListTile(
+              return SettingsActionTile(
                 focusNode: _focusTracker.get(_kDownloadLocation),
-                leading: const AppIcon(Symbols.folder_rounded, fill: 1),
+                icon: Symbols.folder_rounded,
                 title: Text(isCustom ? t.settings.downloadLocationCustom : t.settings.downloadLocationDefault),
                 subtitle: Text(currentPath, maxLines: 2, overflow: .ellipsis),
-                trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
                 onTap: () => _showDownloadLocationDialog(),
               );
             },
@@ -484,12 +505,12 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
           ),
           _ => (Symbols.check_circle_rounded, null, t.downloads.backgroundWarning.statusOk),
         };
-        return FocusableListTile(
+        return SettingsActionTile(
           focusNode: _focusTracker.get(_kBackgroundDownloads),
-          leading: AppIcon(icon, fill: 1, color: color),
+          icon: icon,
+          iconColor: color,
           title: Text(t.downloads.backgroundWarning.statusTile),
           subtitle: Text(summary),
-          trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
           onTap: () async {
             await diagnostics.refresh();
             if (!context.mounted) return;
@@ -676,18 +697,13 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     return SettingsGroup(
       title: t.settings.updates,
       children: [
-        FocusableListTile(
+        SettingsActionTile(
           focusNode: _focusTracker.get(_kCheckForUpdates),
-          leading: AppIcon(
-            hasUpdate ? Symbols.system_update_rounded : Symbols.check_circle_rounded,
-            fill: 1,
-            color: hasUpdate ? Colors.orange : null,
-          ),
+          icon: hasUpdate ? Symbols.system_update_rounded : Symbols.check_circle_rounded,
+          iconColor: hasUpdate ? Colors.orange : null,
           title: Text(hasUpdate ? t.settings.updateAvailable : t.settings.checkForUpdates),
           subtitle: hasUpdate ? Text(t.update.versionAvailable(version: _updateInfo!['latestVersion'])) : null,
-          trailing: _isCheckingForUpdate
-              ? const LoadingIndicatorBox(size: 24)
-              : const AppIcon(Symbols.chevron_right_rounded, fill: 1),
+          trailing: _isCheckingForUpdate ? const LoadingIndicatorBox(size: 24) : null,
           onTap: _isCheckingForUpdate
               ? null
               : () {

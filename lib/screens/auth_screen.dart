@@ -18,6 +18,13 @@ import '../services/settings_service.dart';
 import '../services/storage_service.dart';
 import '../providers/account_preferences_controller.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/onboarding/connect_view.dart';
+import '../kinora/onboarding/plex_link_code.dart';
+import '../kinora/onboarding/servers_found_screen.dart';
+import '../kinora/motion.dart';
+import '../kinora/onboarding/welcome_view.dart';
+import '../kinora/settings/settings_style.dart';
+import '../kinora/tokens.dart';
 import '../utils/app_logger.dart';
 import '../utils/dialogs.dart';
 import '../utils/platform_detector.dart';
@@ -57,6 +64,12 @@ class _AuthScreenState extends State<AuthScreen> {
   PlexAuthService? _verifyOnlyService;
   Future<void>? _recoveryAcknowledgement;
   bool _recoveryAcknowledged = false;
+  // Phone onboarding: false shows the welcome page, true the connect page.
+  bool _phoneConnectStep = false;
+
+  /// Phones get the Kinora onboarding; TV, desktop, automotive and the tvOS
+  /// recovery notice keep the original layout.
+  bool _usePhoneOnboarding(BuildContext context) => useKinoraSettings(context) && !widget.databaseRecoveryRequired;
 
   @override
   void initState() {
@@ -180,6 +193,25 @@ class _AuthScreenState extends State<AuthScreen> {
       }
 
       if (!mounted) return;
+      if (_usePhoneOnboarding(context)) {
+        // Phone onboarding confirms the servers the account brought along.
+        await Navigator.of(context).push<bool>(
+          fadeRoute(
+            KServersFoundScreen(
+              servers: [
+                for (final server in accountConnection.servers)
+                  KFoundServer(
+                    name: server.name,
+                    backend: MediaBackend.plex,
+                    meta: server.owned ? t.welcome.owned : t.welcome.shared,
+                  ),
+              ],
+            ),
+          ),
+        );
+        if (!mounted) return;
+      }
+
       final activeProfiles = context.read<ActiveProfileProvider>();
       await _selectInitialProfile(plexHome, activeProfiles, accountConnection);
 
@@ -259,8 +291,79 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
+  Widget _buildPhone(BuildContext context) {
+    final error = _errorMessage;
+    final Widget body;
+    if (_isAuthenticating) {
+      body = Center(
+        key: const ValueKey('authenticating'),
+        child: Column(
+          mainAxisSize: .min,
+          children: [
+            const SizedBox.square(
+              dimension: 28,
+              child: CircularProgressIndicator(strokeWidth: 2.4, color: KColors.text),
+            ),
+            const SizedBox(height: 18),
+            Text(t.auth.waitingForAuth, textAlign: TextAlign.center, style: KText.callout),
+          ],
+        ),
+      );
+    } else if (!_phoneConnectStep) {
+      body = KWelcomeView(
+        key: const ValueKey('welcome'),
+        onStart: () => setState(() => _phoneConnectStep = true),
+        footer: error == null
+            ? null
+            : Text(
+                error,
+                textAlign: TextAlign.center,
+                style: KText.callout.copyWith(color: const Color(0xFFFF6961)),
+              ),
+      );
+    } else {
+      body = KConnectView(
+        key: const ValueKey('connect'),
+        onBack: () => setState(() => _phoneConnectStep = false),
+        plex: KPlexLinkCode(
+          onTokenReceived: _connectToAllServersAndNavigate,
+          initializeService: widget.initializeServices,
+        ),
+        onJellyfin: () => unawaited(_connectToMediaBrowser(MediaBrowserDialect.jellyfin)),
+        onEmby: () => unawaited(_connectToMediaBrowser(MediaBrowserDialect.emby)),
+        error: error,
+        extra: kDebugMode
+            ? Center(
+                child: TextButton(
+                  onPressed: _handleDebugTap,
+                  child: const Text('Debug: Enter Plex Token', style: TextStyle(fontSize: 12)),
+                ),
+              )
+            : null,
+      );
+    }
+    return PopScope(
+      canPop: !_phoneConnectStep && !_isAuthenticating,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _isAuthenticating) return;
+        setState(() => _phoneConnectStep = false);
+      },
+      child: Scaffold(
+        backgroundColor: KColors.bg,
+        body: AnimatedSwitcher(
+          duration: KMotion.d(context, KMotion.normal),
+          switchInCurve: KMotion.easeOut,
+          switchOutCurve: KMotion.easeOut,
+          child: body,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_usePhoneOnboarding(context)) return _buildPhone(context);
+
     // Use two-column layout on desktop, single column on mobile
     final isDesktop = MediaQuery.sizeOf(context).width > 700;
 
