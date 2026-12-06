@@ -8,6 +8,6 @@ import '../../utils/platform_detector.dart';
 bool kinoraPhoneLayout(BuildContext context) =>
     !PlatformDetector.shouldUseSideNavigation(context) && !PlatformDetector.shouldUseLandscapeNavigationRail(context);
 
-/// Bottom padding that clears the floating glass tab bar.
-// TODO(kinora-shell): replace with the shell's tab bar inset API once it exists.
-double kinoraTabBarClearance(BuildContext context) => MediaQuery.paddingOf(context).bottom + 100;
+/// Bottom padding that clears the floating glass tab bar. Inside the main
+/// tabs the shell already folds the bar's height into MediaQuery padding.
+double kinoraTabBarClearance(BuildContext context) => MediaQuery.paddingOf(context).bottom + 16;

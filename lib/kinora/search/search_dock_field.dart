@@ -4,7 +4,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../kinora.dart';
 
 /// Geometry of the collapsed tab bar on the Search tab (owned by the shell):
-/// a single glass circle at the bottom-left. The field sits to its right.
+/// a single 56 px glass circle at the bottom-left, bottom =
+/// max(viewPadding, keyboard inset) + 18. The field sits to its right.
+// matches KShellGeometry
 class KSearchDockMetrics {
   KSearchDockMetrics._();
   static const double edge = 16;
@@ -12,9 +14,6 @@ class KSearchDockMetrics {
   static const double gap = 10;
   static const double height = 56;
   static const double bottom = 18;
-
-  /// Gap between the field and the top of the on-screen keyboard.
-  static const double keyboardGap = 10;
 
   static const double left = edge + circle + gap;
 }
@@ -79,7 +78,11 @@ class _KSearchDockFieldState extends State<KSearchDockField> with TickerProvider
     if (target != _liftTarget) {
       final first = _liftTarget < 0;
       _liftTarget = target;
-      if (first || reduced || !active) {
+      // A keyboard the system animates moves the inset a little every frame:
+      // follow it exactly so the field stays level with the shell's circle.
+      // A jump (keyboard shown/hidden at once) springs.
+      final step = (target - _lift.value).abs();
+      if (first || reduced || !active || (step < 60 && !_lift.isAnimating)) {
         _lift.value = target;
       } else {
         KMotion.animateTo(_lift, target, spring: KMotion.smooth, velocity: _lift.velocity);
@@ -88,15 +91,9 @@ class _KSearchDockFieldState extends State<KSearchDockField> with TickerProvider
   }
 
   double _computeLiftTarget(BuildContext context) {
-    final localInset = MediaQuery.viewInsetsOf(context).bottom;
-    if (localInset > 0) return localInset + KSearchDockMetrics.keyboardGap;
-    // An ancestor Scaffold may already have resized the body for the
-    // keyboard (and removed the inset from MediaQuery): the body's bottom is
-    // then the keyboard's top.
-    final view = View.maybeOf(context);
-    final rawInset = view == null ? 0.0 : view.viewInsets.bottom / view.devicePixelRatio;
-    if (rawInset > 0) return KSearchDockMetrics.keyboardGap;
-    return MediaQuery.paddingOf(context).bottom + KSearchDockMetrics.bottom;
+    final viewPadding = MediaQuery.viewPaddingOf(context).bottom;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return (keyboard > viewPadding ? keyboard : viewPadding) + KSearchDockMetrics.bottom;
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -705,7 +706,15 @@ class _SearchScreenState extends State<SearchScreen>
                     ),
                   ),
                   ..._buildPhoneContent(context, libraries),
-                  SliverToBoxAdapter(child: SizedBox(height: kinoraTabBarClearance(context))),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      // Clears the bar, or the field riding the keyboard.
+                      height: math.max(
+                        kinoraTabBarClearance(context),
+                        media.viewInsets.bottom + KSearchDockMetrics.height + KSearchDockMetrics.bottom + 16,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
