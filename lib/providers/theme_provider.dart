@@ -9,6 +9,7 @@ import '../services/native_window_service.dart';
 import '../services/settings_binding_owner.dart';
 import '../services/settings_service.dart' as settings;
 import '../services/supporter/supporter_service.dart';
+import '../theme/kinora_look.dart';
 import '../theme/mono_theme.dart';
 import '../utils/app_logger.dart';
 
@@ -131,8 +132,12 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
 
   /// The palette [mode] paints with: [customPalette] for Custom, null for
   /// System, which follows the platform between Light and Dark.
+  ///
+  /// On phones ([isKinoraPhoneLook]) System — the default a fresh install
+  /// gets — paints the Kinora look instead, which is dark only; every other
+  /// choice keeps its palette.
   static MonoPalette? paletteFor(settings.ThemeMode mode, {MonoPalette? customPalette}) => switch (mode) {
-    settings.ThemeMode.system => null,
+    settings.ThemeMode.system => isKinoraPhoneLook ? MonoPalette.kinora : null,
     settings.ThemeMode.light => MonoPalette.light,
     settings.ThemeMode.dark => MonoPalette.dark,
     settings.ThemeMode.oled => MonoPalette.oled,
@@ -245,7 +250,7 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   @visibleForTesting
   static String nativeSplashMode(MonoPalette? palette) {
     if (palette == null) return 'system';
-    if (palette == MonoPalette.oled) return 'oled';
+    if (palette == MonoPalette.oled || palette == MonoPalette.kinora) return 'oled';
     return palette.brightness == Brightness.light ? 'light' : 'dark';
   }
 

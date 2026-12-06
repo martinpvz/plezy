@@ -1,0 +1,244 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/kinora/shell/kinora_shell.dart';
+import 'package:plezy/kinora/tokens.dart';
+
+const _items = [
+  KinoraTabItem(icon: Symbols.home_rounded, label: 'Home'),
+  KinoraTabItem(icon: Symbols.video_library_rounded, label: 'Libraries'),
+  KinoraTabItem(icon: Symbols.live_tv_rounded, label: 'Live TV'),
+  KinoraTabItem(icon: Symbols.download_rounded, label: 'Downloads'),
+];
+
+/// Minimal MainScreen stand-in: four list tabs plus Search, same wiring as the
+/// app (selection state lives in the parent, the shell reports taps).
+class _Harness extends StatefulWidget {
+  const _Harness({this.initial = 0});
+  final int initial;
+
+  @override
+  State<_Harness> createState() => _HarnessState();
+}
+
+class _HarnessState extends State<_Harness> {
+  late int tab = widget.initial; // 0..3 = _items, 4 = search
+  final selections = <int>[];
+  final controllers = [for (var i = 0; i < 5; i++) ScrollController()];
+
+  @override
+  void dispose() {
+    for (final c in controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _list(int i) => ListView.builder(
+    key: PageStorageKey('tab$i'),
+    controller: controllers[i],
+    itemCount: 60,
+    itemBuilder: (context, row) => Container(
+      height: 80,
+      margin: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        gradient: LinearGradient(
+          colors: [HSVColor.fromAHSV(1, (row * 37 + i * 90) % 360.0, .7, .9).toColor(), const Color(0xFF202024)],
+        ),
+      ),
+      child: Text('Tab $i row $row'),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return KinoraShell(
+      body: KinoraFadeIndexedStack(index: tab, children: [for (var i = 0; i < 5; i++) _list(i)]),
+      items: _items,
+      selectedIndex: tab < 4 ? tab : -1,
+      selectionKey: tab,
+      onTabSelected: (i) {
+        selections.add(i);
+        setState(() => tab = i);
+      },
+      showSearch: true,
+      searchSelected: tab == 4,
+      onSearch: () => setState(() => tab = 4),
+      onHome: () => setState(() => tab = 0),
+    );
+  }
+}
+
+Future<void> _loadFont(String family, String path) async {
+  final file = File(path);
+  if (!file.existsSync()) return;
+  final bytes = await file.readAsBytes();
+  await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+}
+
+Future<void> _pumpHarness(WidgetTester tester, {int initial = 0}) async {
+  tester.view.physicalSize = const Size(390, 844) * 3;
+  tester.view.devicePixelRatio = 3;
+  tester.view.padding = const FakeViewPadding(bottom: 34 * 3, top: 47 * 3);
+  tester.view.viewPadding = const FakeViewPadding(bottom: 34 * 3, top: 47 * 3);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: Colors.black),
+      home: RepaintBoundary(
+        key: const ValueKey('shot'),
+        child: _Harness(initial: initial),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Writes a PNG of the screen when KINORA_SHOT_DIR is set (manual visual
+/// check; nothing is committed or compared).
+Future<void> _shot(WidgetTester tester, String name) async {
+  final dir = Platform.environment['KINORA_SHOT_DIR'];
+  if (dir == null) return;
+  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('shot')));
+  await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 2);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    File('$dir/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+  });
+}
+
+Color? _labelColor(WidgetTester tester, String label) => tester.widget<Text>(find.text(label)).style?.color;
+
+Rect _capsuleRect(WidgetTester tester) {
+  // The capsule is the first PositionedDirectional of the bar's Stack.
+  final positioned = find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(PositionedDirectional));
+  return tester.getRect(positioned.first);
+}
+
+void main() {
+  setUpAll(() async {
+    await _loadFont('Inter', 'assets/fonts/InterVariable.ttf');
+    final home = Platform.environment['PUB_CACHE'] ?? '${Platform.environment['HOME']}/.pub-cache';
+    final symbols = Directory('$home/hosted/pub.dev')
+        .listSync()
+        .whereType<Directory>()
+        .where((d) => d.path.contains('material_symbols_icons-'))
+        .map((d) => '${d.path}/lib/fonts/MaterialSymbolsRounded.ttf')
+        .firstOrNull;
+    if (symbols != null) await _loadFont('packages/material_symbols_icons/MaterialSymbolsRounded', symbols);
+  });
+
+  testWidgets('switches tabs: accent moves, icons keep one size, tab state survives', (tester) async {
+    await _pumpHarness(tester);
+    await _shot(tester, 'shell_home');
+
+    expect(_labelColor(tester, 'Home'), KColors.accent);
+    expect(_labelColor(tester, 'Libraries'), KColors.text);
+
+    // Scroll Home a bit (stays expanded: under the flip distance).
+    final state = tester.state<_HarnessState>(find.byType(_Harness));
+    state.controllers[0].jumpTo(20);
+    await tester.pump();
+
+    await tester.tap(find.text('Libraries'));
+    await tester.pump();
+    expect(state.selections, [1]);
+    // Mid-spring: the pill is between the two tabs.
+    await tester.pump(const Duration(milliseconds: 60));
+    await _shot(tester, 'shell_switching');
+    await tester.pumpAndSettle();
+    await _shot(tester, 'shell_libraries');
+
+    expect(_labelColor(tester, 'Libraries'), KColors.accent);
+    expect(_labelColor(tester, 'Home'), KColors.text);
+
+    // Same size for selected and unselected icons.
+    final iconSizes = tester
+        .widgetList<Icon>(find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(Icon)))
+        .where((i) => i.icon != Symbols.search_rounded)
+        .map((i) => i.size)
+        .toSet();
+    expect(iconSizes, {26.0});
+    final selectedIcon = tester.widget<Icon>(
+      find.descendant(of: find.byType(KinoraTabBar), matching: find.byIcon(Symbols.video_library_rounded)),
+    );
+    expect(selectedIcon.fill, 1);
+    final idleIcon = tester.widget<Icon>(
+      find.descendant(of: find.byType(KinoraTabBar), matching: find.byIcon(Symbols.home_rounded)),
+    );
+    expect(idleIcon.fill, 0);
+
+    // Back to Home: its scroll offset was kept alive.
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(state.controllers[0].offset, 20);
+  });
+
+  testWidgets('content pads for the bar via MediaQuery and KinoraShellInsets', (tester) async {
+    await _pumpHarness(tester);
+    final ctx = tester.element(find.text('Tab 0 row 0'));
+    final insets = KinoraShellInsets.of(ctx);
+    expect(insets.barBottom, 34 + KShellGeometry.bottomGap);
+    expect(insets.bottom, 34 + KShellGeometry.bottomGap + KShellGeometry.barHeight);
+    // ListView consumed the padding; read it above the list.
+    final above = tester.element(find.byType(KinoraFadeIndexedStack));
+    expect(MediaQuery.paddingOf(above).bottom, insets.bottom);
+    expect(MediaQuery.viewPaddingOf(above).bottom, 34);
+
+    final bar = tester.getRect(find.byType(KinoraTabBar));
+    expect(bar.bottom, 844 - 34 - KShellGeometry.bottomGap);
+    expect(bar.height, KShellGeometry.barHeight);
+  });
+
+  testWidgets('scrolling down minimises the bar, scrolling up expands it', (tester) async {
+    await _pumpHarness(tester);
+    final expandedWidth = _capsuleRect(tester).width;
+
+    await tester.drag(find.text('Tab 0 row 2'), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await _shot(tester, 'shell_collapsed');
+    expect(_capsuleRect(tester).width, closeTo(KShellGeometry.circle, 0.5));
+
+    await tester.drag(find.text('Tab 0 row 5'), const Offset(0, 120));
+    await tester.pumpAndSettle();
+    expect(_capsuleRect(tester).width, closeTo(expandedWidth, 0.5));
+  });
+
+  testWidgets('tapping the active tab scrolls it to the top', (tester) async {
+    await _pumpHarness(tester);
+    final state = tester.state<_HarnessState>(find.byType(_Harness));
+    state.controllers[0].jumpTo(1500);
+    await tester.pumpAndSettle();
+    // The jump collapsed the bar; tapping the circle expands it.
+    await tester.tapAt(_capsuleRect(tester).center);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(state.controllers[0].offset, 0);
+  });
+
+  testWidgets('Search tab: the bar becomes the Home circle at the contract geometry', (tester) async {
+    await _pumpHarness(tester);
+    await tester.tap(find.bySemanticsLabel('Search'));
+    await tester.pumpAndSettle();
+    await _shot(tester, 'shell_search');
+
+    final circle = _capsuleRect(tester);
+    expect(circle.left, KShellGeometry.side);
+    expect(circle.width, KShellGeometry.circle);
+    expect(circle.height, KShellGeometry.circle);
+    expect(circle.bottom, 844 - 34 - KShellGeometry.bottomGap);
+
+    // The home circle takes the user back to Home.
+    await tester.tapAt(circle.center);
+    await tester.pumpAndSettle();
+    expect(tester.state<_HarnessState>(find.byType(_Harness)).tab, 0);
+    expect(_labelColor(tester, 'Home'), KColors.accent);
+  });
+}

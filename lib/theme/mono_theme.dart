@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'gapped_track_shape.dart';
+import 'kinora_look.dart';
 import 'mono_tokens.dart';
 
 /// One of the six colours a [MonoPalette] holds. [id] is the key the custom
@@ -85,6 +87,19 @@ class MonoPalette {
     text: Color(0xFFEDEDED),
     textMuted: Color(0x99EDEDED),
     accent: Color(0xFFEDEDED),
+  );
+
+  /// Kinora's phone look (Apple TV app): pure black, white text, and white
+  /// as Material primary so switches, sliders and progress are white with
+  /// dark thumbs/labels. The orange accent lives only in the tab bar
+  /// (`KColors.accent`), never in the theme.
+  static const kinora = MonoPalette(
+    bg: Color(0xFF000000),
+    surface: Color(0xFF111113),
+    outline: Color(0x1FFFFFFF),
+    text: Color(0xFFFFFFFF),
+    textMuted: Color(0xB3FFFFFF),
+    accent: Color(0xFFFFFFFF),
   );
 
   // Presets keep bg/surface low-chroma so artwork stays the loudest thing on
@@ -219,15 +234,15 @@ class MonoPalette {
   int get hashCode => Object.hash(bg, surface, outline, text, textMuted, accent);
 }
 
-final Map<({MonoPalette palette, TargetPlatform platform}), ThemeData> _monoThemeCache = {};
+final Map<({MonoPalette palette, TargetPlatform platform, bool kinora}), ThemeData> _monoThemeCache = {};
 
 ThemeData monoTheme(MonoPalette palette) {
   // ThemeData derives several defaults from defaultTargetPlatform.
-  final key = (palette: palette, platform: defaultTargetPlatform);
+  final key = (palette: palette, platform: defaultTargetPlatform, kinora: isKinoraPhoneLook);
   final cached = _monoThemeCache[key];
   if (cached != null) return cached;
 
-  final theme = _buildMonoTheme(palette, platform: key.platform);
+  final theme = _buildMonoTheme(palette, platform: key.platform, kinora: key.kinora);
   _monoThemeCache[key] = theme;
   return theme;
 }
@@ -235,9 +250,21 @@ ThemeData monoTheme(MonoPalette palette) {
 /// [monoTheme] without the cache, for a palette that changes every frame: the
 /// custom theme editor's live preview would otherwise keep every intermediate
 /// palette's theme alive.
-ThemeData monoThemeUncached(MonoPalette palette) => _buildMonoTheme(palette, platform: defaultTargetPlatform);
+ThemeData monoThemeUncached(MonoPalette palette) =>
+    _buildMonoTheme(palette, platform: defaultTargetPlatform, kinora: isKinoraPhoneLook);
 
-ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform}) {
+/// iOS-style push/pop (with the edge back swipe) for every route on phones.
+const _kinoraPageTransitions = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+  },
+);
+
+/// [kinora]: the phone look ([isKinoraPhoneLook]) — Inter with the bundled
+/// Go Noto fallback and Cupertino page transitions, for every palette. TV and
+/// desktop keep Plezy's look.
+ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, required bool kinora}) {
   final brightness = c.brightness;
   final onAccent = c.onAccent;
   final clickableCursor = WidgetStateProperty.resolveWith<MouseCursor>(
@@ -265,8 +292,11 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform}) {
     brightness: brightness,
     // Linux resolves UI text through fontconfig, which on a minimal desktop
     // may have no CJK font at all; the bundled subtitle fonts (pubspec
-    // `fonts:`) cover it. Other platforms keep their native CJK fonts.
-    fontFamilyFallback: platform == TargetPlatform.linux ? const ['Go Noto Current', 'Go Noto Current Hangul'] : null,
+    // `fonts:`) cover it. The Kinora phone look draws with Inter and the same
+    // fallback; other platforms keep their native CJK fonts.
+    fontFamily: kinora ? kinoraFontFamily : null,
+    fontFamilyFallback: kinora || platform == TargetPlatform.linux ? kinoraFontFamilyFallback : null,
+    pageTransitionsTheme: kinora ? _kinoraPageTransitions : null,
     colorScheme: ColorScheme(
       brightness: brightness,
       // Accent: everything Material derives from primary (switches, sliders,

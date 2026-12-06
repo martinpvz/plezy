@@ -1,0 +1,427 @@
+import 'dart:ui' show lerpDouble;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+import '../../widgets/app_icon.dart';
+import '../glass.dart';
+import '../motion.dart';
+import '../pressable.dart';
+import '../tokens.dart';
+import 'geometry.dart';
+
+/// One destination of [KinoraTabBar].
+@immutable
+class KinoraTabItem {
+  const KinoraTabItem({required this.icon, required this.label, this.onLongPress});
+
+  /// Material Symbols glyph; drawn outlined when idle, filled when selected.
+  final IconData icon;
+  final String label;
+  final VoidCallback? onLongPress;
+}
+
+/// Floating Liquid Glass tab bar (iOS 26 / Apple TV app).
+///
+/// A glass capsule with the tabs plus a separate glass circle for Search on
+/// the end side. A lighter pill slides between tabs on a spring
+/// ([KMotion.snappy]) and is interruptible. The active tab is the only orange
+/// ([KColors.accent]) in the UI; every icon has the same size.
+///
+/// * [collapsed]: the capsule springs down to a [KShellGeometry.circle] that
+///   shows only the active tab's icon (tap it → [onExpand]).
+/// * [searchSelected]: the capsule becomes the Home circle (accent house, tap
+///   → [onHome]) and the Search circle leaves; the Search screen draws its own
+///   field beside it.
+///
+/// Lay it out with the full screen width; it applies [KShellGeometry.side]
+/// itself and is [KShellGeometry.barHeight] tall. Its bottom edge is the bar's
+/// bottom edge.
+class KinoraTabBar extends StatefulWidget {
+  const KinoraTabBar({
+    super.key,
+    required this.items,
+    required this.selectedIndex,
+    required this.onSelect,
+    this.showSearch = true,
+    this.searchSelected = false,
+    this.collapsed = false,
+    this.showLabels = true,
+    this.onSearch,
+    this.onHome,
+    this.onExpand,
+    this.searchLabel = 'Search',
+    this.searchIcon = Symbols.search_rounded,
+  });
+
+  final List<KinoraTabItem> items;
+
+  /// Index into [items]; negative when none is selected (e.g. on Search).
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+  final bool showSearch;
+  final bool searchSelected;
+  final bool collapsed;
+  final bool showLabels;
+  final VoidCallback? onSearch;
+  final VoidCallback? onHome;
+  final VoidCallback? onExpand;
+  final String searchLabel;
+  final IconData searchIcon;
+
+  @override
+  State<KinoraTabBar> createState() => _KinoraTabBarState();
+}
+
+class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMixin {
+  /// Pill position in item units (0 = first tab), driven by a spring.
+  late final AnimationController _pill = AnimationController.unbounded(
+    vsync: this,
+    value: widget.selectedIndex < 0 ? 0 : widget.selectedIndex.toDouble(),
+  );
+
+  /// 0 = capsule, 1 = circle.
+  late final AnimationController _collapse = AnimationController.unbounded(vsync: this, value: _collapseTarget);
+
+  /// 0 = tabs mode, 1 = Search mode (Home circle, Search button gone).
+  late final AnimationController _search = AnimationController.unbounded(
+    vsync: this,
+    value: widget.searchSelected ? 1 : 0,
+  );
+
+  late final Listenable _ticks = Listenable.merge([_pill, _collapse, _search]);
+
+  // Targets the controllers were last sent to (set in initState: a lazy
+  // initializer would first run in didUpdateWidget, against the new widget).
+  late double _collapseGoal;
+  late double _searchGoal;
+
+  @override
+  void initState() {
+    super.initState();
+    _collapseGoal = _collapseTarget;
+    _searchGoal = widget.searchSelected ? 1 : 0;
+  }
+
+  double get _collapseTarget => widget.collapsed || widget.searchSelected ? 1 : 0;
+
+  @override
+  void didUpdateWidget(KinoraTabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final reduced = KMotion.reduced(context);
+
+    if (oldWidget.selectedIndex != widget.selectedIndex && widget.selectedIndex >= 0) {
+      final target = widget.selectedIndex.toDouble();
+      // Coming back from Search the capsule is still a circle: place the pill
+      // instead of sliding it from wherever it was.
+      if (reduced || oldWidget.selectedIndex < 0 || oldWidget.searchSelected) {
+        _pill.value = target;
+      } else {
+        _spring(_pill, target, KMotion.snappy);
+      }
+    }
+    if (widget.items.isNotEmpty && _pill.value > widget.items.length - 1) {
+      _pill.value = (widget.items.length - 1).toDouble();
+    }
+
+    final collapseGoal = _collapseTarget;
+    if (collapseGoal != _collapseGoal) {
+      _collapseGoal = collapseGoal;
+      _drive(_collapse, collapseGoal, reduced);
+    }
+    final searchGoal = widget.searchSelected ? 1.0 : 0.0;
+    if (searchGoal != _searchGoal) {
+      _searchGoal = searchGoal;
+      _drive(_search, searchGoal, reduced);
+    }
+  }
+
+  /// Interruptible: each change starts a spring from the current value and
+  /// velocity.
+  void _drive(AnimationController controller, double target, bool reduced) {
+    if (reduced) {
+      controller.value = target;
+    } else {
+      _spring(controller, target, KMotion.smooth);
+    }
+  }
+
+  /// Springs [controller] to [target] from its current value and velocity and
+  /// lands exactly on [target] (a spring stops within its tolerance). A newer
+  /// spring cancels this one, and a cancelled TickerFuture never completes.
+  void _spring(AnimationController controller, double target, SpringDescription spring) {
+    KMotion.animateTo(controller, target, spring: spring, velocity: controller.velocity).then((_) {
+      if (mounted) controller.value = target;
+    });
+  }
+
+  @override
+  void dispose() {
+    _pill.dispose();
+    _collapse.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _select(int i) {
+    if (i != widget.selectedIndex) HapticFeedback.selectionClick();
+    widget.onSelect(i);
+  }
+
+  void _tapCircle() {
+    if (widget.searchSelected) {
+      HapticFeedback.selectionClick();
+      widget.onHome?.call();
+    } else {
+      widget.onExpand?.call();
+    }
+  }
+
+  void _tapSearch() {
+    if (!widget.searchSelected) HapticFeedback.selectionClick();
+    widget.onSearch?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: SizedBox(
+        height: KShellGeometry.barHeight,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final inner = (constraints.maxWidth - 2 * KShellGeometry.side).clamp(0.0, double.infinity);
+            final capsuleWidth = widget.showSearch
+                ? (inner - KShellGeometry.gap - KShellGeometry.barHeight).clamp(KShellGeometry.circle, inner)
+                : inner;
+            return RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: _ticks,
+                builder: (context, _) => _buildBar(context, capsuleWidth.toDouble()),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBar(BuildContext context, double capsuleWidth) {
+    final m = _collapse.value;
+    final mc = m.clamp(0.0, 1.0);
+    final s = _search.value.clamp(0.0, 1.0);
+    final width = lerpDouble(capsuleWidth, KShellGeometry.circle, m)!.clamp(KShellGeometry.circle * 0.9, capsuleWidth);
+    final height = lerpDouble(KShellGeometry.barHeight, KShellGeometry.circle, mc)!;
+    final searchSize = lerpDouble(KShellGeometry.barHeight, KShellGeometry.circle, mc)!;
+    final searchOpacity = widget.showSearch ? 1 - s : 0.0;
+    final tabsOpacity = (1 - mc * 2.2).clamp(0.0, 1.0);
+    final circleOpacity = ((mc - 0.45) / 0.55).clamp(0.0, 1.0);
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        PositionedDirectional(
+          start: KShellGeometry.side,
+          bottom: 0,
+          width: width,
+          height: height,
+          child: GlassSurface.nav(
+            child: ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(KRadii.capsule)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (tabsOpacity > 0)
+                    OverflowBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      minWidth: capsuleWidth,
+                      maxWidth: capsuleWidth,
+                      minHeight: KShellGeometry.barHeight,
+                      maxHeight: KShellGeometry.barHeight,
+                      child: IgnorePointer(
+                        ignoring: mc > 0.3,
+                        child: Opacity(opacity: tabsOpacity, child: _buildTabs(context, capsuleWidth)),
+                      ),
+                    ),
+                  if (circleOpacity > 0) _buildCircle(circleOpacity, s),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (searchOpacity > 0.01)
+          PositionedDirectional(
+            end: KShellGeometry.side,
+            bottom: 0,
+            width: searchSize,
+            height: searchSize,
+            child: IgnorePointer(
+              ignoring: s > 0.5,
+              child: Opacity(
+                opacity: searchOpacity.clamp(0.0, 1.0),
+                child: Transform.scale(
+                  scale: lerpDouble(0.7, 1, searchOpacity.clamp(0.0, 1.0))!,
+                  child: Semantics(
+                    button: true,
+                    selected: widget.searchSelected,
+                    label: widget.searchLabel,
+                    excludeSemantics: true,
+                    onTap: _tapSearch,
+                    child: Pressable(
+                      onTap: _tapSearch,
+                      pressedScale: 0.92,
+                      child: GlassCircle(
+                        size: searchSize,
+                        nav: true,
+                        child: AppIcon(widget.searchIcon, size: 25, fill: 0, weight: 600, color: KColors.text),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// The collapsed circle's content: the active tab's icon, cross-fading to
+  /// the Home icon in Search mode. The whole circle is the tap target.
+  Widget _buildCircle(double opacity, double s) {
+    final items = widget.items;
+    final active = widget.selectedIndex >= 0 && widget.selectedIndex < items.length
+        ? items[widget.selectedIndex]
+        : (items.isNotEmpty ? items.first : null);
+    final home = items.isNotEmpty ? items.first : null;
+    final label = widget.searchSelected ? home?.label : active?.label;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: _tapCircle,
+      child: Pressable(
+        onTap: _tapCircle,
+        pressedScale: 0.92,
+        child: Opacity(
+          opacity: opacity,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (active != null && s < 1)
+                Opacity(opacity: 1 - s, child: _icon(active.icon, KColors.accent, filled: true)),
+              if (home != null && s > 0) Opacity(opacity: s, child: _icon(home.icon, KColors.accent, filled: true)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTabs(BuildContext context, double capsuleWidth) {
+    final items = widget.items;
+    if (items.isEmpty) return const SizedBox.shrink();
+    const pad = 4.0;
+    final itemWidth = (capsuleWidth - 2 * pad) / items.length;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final p = _pill.value;
+    final hasSelection = widget.selectedIndex >= 0 && widget.selectedIndex < items.length;
+
+    // Liquid feel: the pill stretches a little with its speed.
+    final stretch = 1 + (_pill.velocity.abs() * 0.035).clamp(0.0, 0.22);
+    final pillWidth = itemWidth * stretch;
+    final pillCenter = pad + (p + 0.5) * itemWidth;
+    final pillLeft = rtl ? capsuleWidth - pillCenter - pillWidth / 2 : pillCenter - pillWidth / 2;
+    final pillInset = widget.showLabels ? 4.0 : 6.0;
+
+    return Stack(
+      children: [
+        if (hasSelection)
+          Positioned(
+            left: pillLeft,
+            width: pillWidth,
+            top: pillInset,
+            bottom: pillInset,
+            child: const DecoratedBox(
+              decoration: ShapeDecoration(
+                color: Color(0x21FFFFFF), // rgba(255,255,255,.13)
+                shape: StadiumBorder(side: BorderSide(color: Color(0x14FFFFFF), width: 1)),
+                shadows: [BoxShadow(color: Color(0x14FFFFFF), blurRadius: 0, offset: Offset(0, 1), spreadRadius: -1)],
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: pad),
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                SizedBox(
+                  width: itemWidth,
+                  height: KShellGeometry.barHeight,
+                  child: _buildItem(i, hasSelection ? (1 - (p - i).abs()).clamp(0.0, 1.0) : 0.0),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildItem(int i, double highlight) {
+    final item = widget.items[i];
+    final selected = i == widget.selectedIndex;
+    final color = highlight >= 0.99
+        ? KColors.accent
+        : (highlight <= 0.01 ? KColors.text : Color.lerp(KColors.text, KColors.accent, highlight)!);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      excludeSemantics: true,
+      onTap: () => _select(i),
+      onLongPress: item.onLongPress,
+      child: Pressable(
+        onTap: () => _select(i),
+        onLongPress: item.onLongPress == null
+            ? null
+            : () {
+                Feedback.forLongPress(context);
+                item.onLongPress!();
+              },
+        pressedScale: 0.9,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _icon(item.icon, color, filled: selected),
+            if (widget.showLabels) ...[
+              const SizedBox(height: 2),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.15,
+                      letterSpacing: -0.1,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Every tab icon is the same size; selection only fills it and tints it.
+  static Widget _icon(IconData icon, Color color, {required bool filled}) =>
+      AppIcon(icon, size: 26, fill: filled ? 1 : 0, weight: filled ? 600 : 500, color: color);
+}

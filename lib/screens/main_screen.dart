@@ -62,8 +62,9 @@ import '../utils/desktop_window_padding.dart';
 import '../services/deep_links/deep_link_launcher.dart';
 import '../services/deep_links/deep_link_service.dart';
 import '../widgets/music/mini_player.dart';
-import '../widgets/navigation_label_fit.dart';
 import '../widgets/mobile_navigation_rail.dart';
+import '../kinora/kinora.dart';
+import '../kinora/shell/kinora_shell.dart';
 import '../widgets/vertical_bar_shell.dart';
 import '../widgets/side_navigation_rail.dart';
 import '../focus/covered_route_focus_boundary.dart';
@@ -1224,18 +1225,24 @@ class _MainScreenState extends State<MainScreen>
 
   /// IndexedStack that disables tickers for offscreen children to prevent
   /// animation controllers on non-visible tabs from scheduling frames.
-  Widget _buildTickerAwareStack() {
+  ///
+  /// [crossFade] (phone shell) swaps the hard cut for a quick cross-fade;
+  /// [KinoraFadeIndexedStack] keeps every tab mounted the same way.
+  Widget _buildTickerAwareStack({bool crossFade = false}) {
     return Column(
       children: [
         const AuthErrorBanner(),
         Expanded(
-          child: IndexedStack(
-            index: _currentIndex,
-            clipBehavior: Clip.none,
-            children: [
-              for (var i = 0; i < _screens.length; i++) TickerMode(enabled: i == _currentIndex, child: _screens[i]),
-            ],
-          ),
+          child: crossFade
+              ? KinoraFadeIndexedStack(index: _currentIndex, children: _screens)
+              : IndexedStack(
+                  index: _currentIndex,
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (var i = 0; i < _screens.length; i++)
+                      TickerMode(enabled: i == _currentIndex, child: _screens[i]),
+                  ],
+                ),
         ),
       ],
     );
@@ -1991,67 +1998,6 @@ class _MainScreenState extends State<MainScreen>
 
   static const _contentTabs = [NavigationTabId.discover, NavigationTabId.libraries, NavigationTabId.search];
 
-  Widget _buildBottomNavigationBar(BuildContext context, {required bool hideLabels}) {
-    final tabs = _getBottomNavigationTabs(context);
-    final selectedIndex = tabs.indexWhere((tab) => tab.id == _currentTab);
-    final navigationBar = NavigationBar(
-      selectedIndex: selectedIndex >= 0 ? selectedIndex : 0,
-      onDestinationSelected: (i) {
-        if (i >= 0 && i < tabs.length) _selectTab(tabs[i].id);
-      },
-      labelBehavior: hideLabels
-          ? NavigationDestinationLabelBehavior.alwaysHide
-          : NavigationDestinationLabelBehavior.alwaysShow,
-      destinations: tabs.map((tab) => tab.toDestination()).toList(),
-    );
-
-    final librariesIndex = tabs.indexWhere((tab) => tab.id == NavigationTabId.libraries);
-    if (tabs.isEmpty) return navigationBar;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (!constraints.hasBoundedWidth) return navigationBar;
-
-        // A destination gets an equal share of the bar and spends all of it on
-        // the label, so that share is what the labels have to fit into.
-        final itemWidth = constraints.maxWidth / tabs.length;
-        final bar = hideLabels
-            ? navigationBar
-            : NavigationLabelScale(
-                labels: [for (final tab in tabs) tab.getLabel()],
-                labelWidth: itemWidth,
-                style: navigationBarLabelStyle(context),
-                child: navigationBar,
-              );
-        if (librariesIndex < 0) return bar;
-
-        final isRtl = Directionality.of(context) == TextDirection.rtl;
-        final left = isRtl ? constraints.maxWidth - (itemWidth * (librariesIndex + 1)) : itemWidth * librariesIndex;
-
-        return Stack(
-          children: [
-            bar,
-            Positioned(
-              left: left,
-              top: 0,
-              bottom: 0,
-              width: itemWidth,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                excludeFromSemantics: true,
-                onLongPress: () {
-                  Feedback.forLongPress(context);
-                  _showLibraryQuickPicker(context);
-                },
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   /// Report the mobile navigation area's rendered extent to the mini-player
   /// inset controller after this frame: the bottom bar's height in portrait,
   /// the leading rail's width in landscape (the bar mixes NavigationBar,
@@ -2319,60 +2265,81 @@ class _MainScreenState extends State<MainScreen>
     );
   }
 
+  /// Phone portrait: Kinora's floating Liquid Glass tab bar over edge-to-edge
+  /// content. Search leaves the capsule for its own circle (see [KinoraShell]).
   Widget _buildPortraitShell(BuildContext context) {
-    return Scaffold(
-      body: _buildTickerAwareStack(),
-      bottomNavigationBar: Column(
-        key: _navBarKey,
-        mainAxisSize: .min,
-        children: [
-          // Reconnect bar when offline
-          if (_isOffline)
-            Material(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: InkWell(
-                onTap: _isReconnecting ? null : _triggerReconnect,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: Row(
-                    mainAxisAlignment: .center,
-                    children: [
-                      if (_isReconnecting)
-                        SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        )
-                      else
-                        AppIcon(Symbols.wifi_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
-                      const SizedBox(width: 8),
-                      Text(
-                        t.common.reconnect,
-                        style: TextStyle(fontSize: 14, fontWeight: .w500, color: Theme.of(context).colorScheme.primary),
-                      ),
-                    ],
-                  ),
-                ),
+    return SettingValueBuilder<bool>(
+      pref: SettingsService.showNavBarLabels,
+      builder: (context, showNavBarLabels, _) {
+        // Re-measure whenever the bar's composition can change: this builder
+        // reruns on label toggles AND on every MainScreen rebuild (offline
+        // reconnect pill appearing/disappearing).
+        _scheduleNavBarMeasure(rail: false);
+        final tabs = _getBottomNavigationTabs(context);
+        final barTabs = [
+          for (final tab in tabs)
+            if (tab.id != NavigationTabId.search) tab,
+        ];
+        return KinoraShell(
+          measureKey: _navBarKey,
+          body: _buildTickerAwareStack(crossFade: true),
+          items: [
+            for (final tab in barTabs)
+              KinoraTabItem(
+                icon: tab.icon,
+                label: tab.getLabel(),
+                onLongPress: tab.id == NavigationTabId.libraries && !_isOffline
+                    ? () => _showLibraryQuickPicker(context)
+                    : null,
               ),
+          ],
+          selectedIndex: barTabs.indexWhere((tab) => tab.id == _currentTab),
+          selectionKey: _currentTab,
+          onTabSelected: (i) {
+            if (i >= 0 && i < barTabs.length) _selectTab(barTabs[i].id);
+          },
+          showSearch: tabs.any((tab) => tab.id == NavigationTabId.search),
+          searchSelected: _currentTab == NavigationTabId.search,
+          searchLabel: t.common.search,
+          onSearch: () => _selectTab(NavigationTabId.search),
+          onHome: () {
+            if (barTabs.isNotEmpty) _selectTab(barTabs.first.id);
+          },
+          showLabels: showNavBarLabels,
+          accessory: _isOffline ? _buildReconnectPill() : null,
+          accessoryHeight: _reconnectPillHeight,
+        );
+      },
+    );
+  }
+
+  static const double _reconnectPillHeight = 40;
+
+  /// Offline: a glass "Reconnect" pill floating above the tab bar.
+  Widget _buildReconnectPill() {
+    return Pressable(
+      onTap: _isReconnecting ? null : _triggerReconnect,
+      child: GlassCapsule(
+        height: _reconnectPillHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_isReconnecting)
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2, color: KColors.text),
+              )
+            else
+              const AppIcon(Symbols.wifi_rounded, size: 18, color: KColors.text),
+            const SizedBox(width: 8),
+            Text(
+              t.common.reconnect,
+              style: KText.callout.copyWith(color: KColors.text, fontWeight: FontWeight.w600),
             ),
-          SettingValueBuilder<bool>(
-            pref: SettingsService.showNavBarLabels,
-            builder: (context, showNavBarLabels, _) {
-              final hideLabels = !showNavBarLabels;
-              // Re-measure whenever the bar's composition can change:
-              // this builder reruns on label toggles AND on every
-              // MainScreen rebuild (offline bar appearing/disappearing).
-              _scheduleNavBarMeasure(rail: false);
-              return NavigationBarTheme(
-                data: NavigationBarTheme.of(context).copyWith(height: hideLabels ? 56 : null),
-                child: _buildBottomNavigationBar(context, hideLabels: hideLabels),
-              );
-            },
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

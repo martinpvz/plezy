@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/providers/theme_provider.dart';
 import 'package:plezy/services/settings_service.dart' as settings;
+import 'package:plezy/theme/kinora_look.dart';
 import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/theme/mono_tokens.dart';
 
@@ -189,6 +191,54 @@ void main() {
 
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       expect(monoTheme(MonoPalette.dark).textTheme.bodyMedium!.fontFamilyFallback, isNull);
+    });
+  });
+
+  group('Kinora phone look', () {
+    tearDown(() {
+      debugKinoraPhoneLookOverride = null;
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    test('System paints the Kinora palette on phones only; other choices keep theirs', () {
+      debugKinoraPhoneLookOverride = true;
+      expect(ThemeProvider.paletteFor(settings.ThemeMode.system), MonoPalette.kinora);
+      expect(ThemeProvider.paletteFor(settings.ThemeMode.light), MonoPalette.light);
+      expect(ThemeProvider.paletteFor(settings.ThemeMode.dark), MonoPalette.dark);
+      expect(ThemeProvider.materialThemeModeFor(MonoPalette.kinora), ThemeMode.dark);
+      expect(ThemeProvider.nativeSplashMode(MonoPalette.kinora), 'oled');
+
+      debugKinoraPhoneLookOverride = false;
+      expect(ThemeProvider.paletteFor(settings.ThemeMode.system), isNull);
+    });
+
+    test('black and white with a white primary, Inter, and iOS page transitions', () {
+      debugKinoraPhoneLookOverride = true;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final theme = monoTheme(MonoPalette.kinora);
+      expect(theme.scaffoldBackgroundColor, const Color(0xFF000000));
+      expect(theme.colorScheme.surface, const Color(0xFF111113));
+      expect(theme.colorScheme.primary, const Color(0xFFFFFFFF));
+      expect(theme.colorScheme.onPrimary, const Color(0xFF000000));
+      expect(theme.textTheme.bodyMedium!.color, const Color(0xFFFFFFFF));
+      expect(theme.textTheme.bodyMedium!.fontFamily, 'Inter');
+      expect(theme.textTheme.titleMedium!.fontFamily, 'Inter');
+      expect(theme.textTheme.bodyMedium!.fontFamilyFallback, kinoraFontFamilyFallback);
+      for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+        expect(theme.pageTransitionsTheme.builders[platform], isA<CupertinoPageTransitionsBuilder>());
+      }
+    });
+
+    test('the look is part of the cache key and stays off TV/desktop', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      debugKinoraPhoneLookOverride = true;
+      final phone = monoTheme(MonoPalette.dark);
+      debugKinoraPhoneLookOverride = false;
+      final tv = monoTheme(MonoPalette.dark);
+      expect(identical(phone, tv), isFalse);
+      expect(phone.textTheme.bodyMedium!.fontFamily, 'Inter');
+      expect(tv.textTheme.bodyMedium!.fontFamily, isNot('Inter'));
+      expect(tv.pageTransitionsTheme.builders[TargetPlatform.android], isNot(isA<CupertinoPageTransitionsBuilder>()));
     });
   });
 }
