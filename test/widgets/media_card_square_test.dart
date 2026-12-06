@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/home/card_overlays.dart';
 import 'package:plezy/media/media_backend.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
@@ -25,6 +26,9 @@ MediaItem _item(MediaKind kind, {String? parentTitle, int? durationMs}) => testM
   parentTitle: parentTitle,
   durationMs: durationMs,
 );
+
+/// Plezy's [WatchedIndicator], or its Kinora phone counterpart.
+final _watchOverlay = find.byWidgetPredicate((w) => w is WatchedIndicator || w is KCardWatchOverlay);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -131,8 +135,9 @@ void main() {
     expect(tester.getSize(clip.first), const Size(194, 194));
     expect(find.descendant(of: find.byType(MediaCard), matching: find.byType(ClipOval)), findsNothing);
     expect(tester.widget<OptimizedMediaImage>(find.byType(OptimizedMediaImage)).imageType, ImageType.square);
-    // Albums keep the watched overlay; subtitle shows the album artist.
-    expect(find.byType(WatchedIndicator), findsOneWidget);
+    // Albums keep the watched overlay (the Kinora variant on phones);
+    // subtitle shows the album artist.
+    expect(_watchOverlay, findsOneWidget);
     expect(find.text('Album Artist'), findsOneWidget);
   });
 
@@ -152,7 +157,7 @@ void main() {
     final oval = find.descendant(of: find.byType(MediaCard), matching: find.byType(ClipOval));
     expect(tester.getSize(oval), const Size(194, 194));
     expect(tester.widget<OptimizedMediaImage>(find.byType(OptimizedMediaImage)).imageType, ImageType.square);
-    expect(find.byType(WatchedIndicator), findsNothing);
+    expect(_watchOverlay, findsNothing);
   });
 
   testWidgets('movie grid card still renders the 2:3 poster', (tester) async {

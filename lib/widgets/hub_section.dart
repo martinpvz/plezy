@@ -31,6 +31,8 @@ import '../utils/scroll_utils.dart';
 import 'horizontal_scroll_with_arrows.dart';
 import 'tv_browse_rail.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/home/phone_layout.dart';
+import '../kinora/tokens.dart';
 
 enum HubCardSizing {
   /// Larger cards optimized for top-level TV shelves.
@@ -145,12 +147,17 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
   final SliverChildMemo<MediaItem> _cardMemo = SliverChildMemo<MediaItem>();
 
   double _itemExtent = 0;
-  double _leadingPaddingFor(bool isTv) => widget.inset
+  double _leadingPaddingFor(bool isTv, {bool phone = false}) => widget.inset
       ? 0.0
       : isTv
       ? TvLayoutConstants.shelfHorizontalInset
+      : phone
+      ? KSpace.screenH
       : 12.0;
-  double get _leadingPadding => _leadingPaddingFor(PlatformDetector.isTV());
+
+  /// Kinora phone layout (cached per build; read by scroll helpers).
+  bool _phone = false;
+  double get _leadingPadding => _leadingPaddingFor(PlatformDetector.isTV(), phone: _phone);
   String get _focusMemoryKey {
     final serverId = widget.hub.serverId;
     return serverId == null ? widget.hub.id : '$serverId:${widget.hub.id}';
@@ -489,12 +496,66 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
     );
   }
 
+  /// Kinora phone header: bold section title (KText.section) with a soft
+  /// chevron that opens the hub, and the server / count as a quiet subtitle.
+  Widget _buildKinoraHeader(BuildContext context) {
+    final subtitle = [
+      if (widget.totalResults case final totalResults?) t.explore.totalResults(n: totalResults),
+      if (widget.showServerName && widget.hub.serverName != null) widget.hub.serverName!,
+    ].join(' · ');
+    final canOpen = widget.hub.items.isNotEmpty;
+    final horizontal = widget.inset ? 0.0 : KSpace.screenH;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(horizontal, 4, horizontal, 10),
+      child: ExcludeFocus(
+        child: Semantics(
+          header: true,
+          button: canOpen,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: canOpen ? () => _navigateToHubDetail(context) : null,
+            child: Column(
+              crossAxisAlignment: .start,
+              mainAxisSize: .min,
+              children: [
+                Row(
+                  mainAxisSize: .min,
+                  children: [
+                    Flexible(
+                      child: Text(widget.hub.title, style: KText.section, overflow: .ellipsis, maxLines: 1),
+                    ),
+                    if (canOpen) ...[
+                      const SizedBox(width: 3),
+                      const AppIcon(
+                        Symbols.chevron_right_rounded,
+                        fill: 1,
+                        weight: 700,
+                        size: 22,
+                        color: KColors.textTertiary,
+                      ),
+                    ],
+                  ],
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: KText.callout.copyWith(color: KColors.textTertiary), maxLines: 1),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasFocus = _hubFocusNode.hasFocus;
     final isKeyboardMode = InputModeTracker.isKeyboardMode(context);
     final isTv = PlatformDetector.isTV();
-    final leadingPadding = _leadingPaddingFor(isTv);
+    final phone = !isTv && useKinoraPhoneLayout(context);
+    _phone = phone;
+    final leadingPadding = _leadingPaddingFor(isTv, phone: phone);
     final titleStyle = Theme.of(
       context,
     ).textTheme.titleLarge?.copyWith(fontSize: isTv ? 26 : null, fontWeight: isTv ? FontWeight.w700 : null);
@@ -510,65 +571,68 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
         mainAxisSize: .min,
         children: [
           // Hub header (NOT focusable - titles should not be focusable)
-          Padding(
-            padding: widget.inset
-                ? EdgeInsets.symmetric(vertical: isTv ? 6 : 2)
-                : EdgeInsets.fromLTRB(leadingPadding - 4, isTv ? 6 : 2, 8, isTv ? 8 : 2),
-            child: ExcludeFocus(
-              child: InkWell(
-                mouseCursor: widget.hub.more ? SystemMouseCursors.click : MouseCursor.defer,
-                onTap: widget.hub.more ? () => _navigateToHubDetail(context) : null,
-                borderRadius: BorderRadius.circular(tokens(context).radiusSm),
-                child: Padding(
-                  padding: widget.inset
-                      ? const EdgeInsets.symmetric(vertical: 2)
-                      : const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Row(
-                    mainAxisSize: .min,
-                    children: [
-                      AppIcon(widget.icon, fill: 1, size: isTv ? 28 : null),
-                      SizedBox(width: isTv ? 12 : 8),
-                      Flexible(
-                        child: Text(widget.hub.title, style: titleStyle, overflow: .ellipsis, maxLines: 1),
-                      ),
-                      if (widget.totalResults case final totalResults?) ...[
+          if (phone)
+            _buildKinoraHeader(context)
+          else
+            Padding(
+              padding: widget.inset
+                  ? EdgeInsets.symmetric(vertical: isTv ? 6 : 2)
+                  : EdgeInsets.fromLTRB(leadingPadding - 4, isTv ? 6 : 2, 8, isTv ? 8 : 2),
+              child: ExcludeFocus(
+                child: InkWell(
+                  mouseCursor: widget.hub.more ? SystemMouseCursors.click : MouseCursor.defer,
+                  onTap: widget.hub.more ? () => _navigateToHubDetail(context) : null,
+                  borderRadius: BorderRadius.circular(tokens(context).radiusSm),
+                  child: Padding(
+                    padding: widget.inset
+                        ? const EdgeInsets.symmetric(vertical: 2)
+                        : const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Row(
+                      mainAxisSize: .min,
+                      children: [
+                        AppIcon(widget.icon, fill: 1, size: isTv ? 28 : null),
                         SizedBox(width: isTv ? 12 : 8),
-                        Text(
-                          t.explore.totalResults(n: totalResults),
-                          maxLines: 1,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
-                            fontSize: isTv ? 17 : null,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        Flexible(
+                          child: Text(widget.hub.title, style: titleStyle, overflow: .ellipsis, maxLines: 1),
                         ),
-                      ],
-                      if (widget.showServerName && widget.hub.serverName != null) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          '•',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                        if (widget.totalResults case final totalResults?) ...[
+                          SizedBox(width: isTv ? 12 : 8),
+                          Text(
+                            t.explore.totalResults(n: totalResults),
+                            maxLines: 1,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
+                              fontSize: isTv ? 17 : null,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          widget.hub.serverName!,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                        ],
+                        if (widget.showServerName && widget.hub.serverName != null) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            '•',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Text(
+                            widget.hub.serverName!,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ],
+                        if (widget.hub.more && !isKeyboardMode) ...[
+                          const SizedBox(width: 4),
+                          AppIcon(Symbols.chevron_right_rounded, fill: 1, size: isTv ? 26 : 20),
+                        ],
                       ],
-                      if (widget.hub.more && !isKeyboardMode) ...[
-                        const SizedBox(width: 4),
-                        AppIcon(Symbols.chevron_right_rounded, fill: 1, size: isTv ? 26 : 20),
-                      ],
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
 
           if (widget.hub.items.isNotEmpty)
             Focus(
@@ -598,8 +662,13 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                     // mode. Clip-only hubs stay wide in the poster modes —
                     // same gate as TvBrowseRail — since episodes already fold
                     // the mode into usesWideAspectRatio (#2036).
+                    // Kinora phone: Continue Watching is always a landscape
+                    // row (episode stills, movie/show backdrops), as in the
+                    // Apple TV app's "Up Next".
+                    final kinoraWideRow = phone && widget.isInContinueWatching;
                     final useWideLayout =
-                        hasEpisodes && (!hasNonEpisodes || episodePosterMode == EpisodePosterMode.episodeThumbnail);
+                        kinoraWideRow ||
+                        (hasEpisodes && (!hasNonEpisodes || episodePosterMode == EpisodePosterMode.episodeThumbnail));
 
                     // Music hubs render square album/artist artwork
                     final isSquareHub =
@@ -609,8 +678,10 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                     // A hub row is one row of the grid: cells pack with the
                     // same gutter the grid uses, so a row and the "see all"
                     // grid behind it render the same card at equal width.
-                    final gridGap = svc.read(SettingsService.gridSpacing).gridGap;
-                    final cardWidth = isTv && widget.cardSizing == HubCardSizing.shelf
+                    final gridGap = phone ? KSpace.rowGap - 6 : svc.read(SettingsService.gridSpacing).gridGap;
+                    final cardWidth = phone
+                        ? _kinoraCardWidth(constraints.maxWidth, wide: useWideLayout)
+                        : isTv && widget.cardSizing == HubCardSizing.shelf
                         ? _getTvCardWidth(
                             context,
                             constraints.maxWidth,
@@ -637,7 +708,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                     // always carried 4px (2px each side) on top of the card's
                     // own 3px padding, so Tight stays byte-identical and the
                     // wider settings render exactly the grid gutter (#2226).
-                    final cardGap = math.max(4.0, gridGap);
+                    final cardGap = phone ? gridGap : math.max(4.0, gridGap);
                     final cardPadding = widget.inset
                         ? EdgeInsets.only(right: cardGap)
                         : EdgeInsets.symmetric(horizontal: cardGap / 2);
@@ -660,6 +731,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                       widget.inset,
                       widget.isInContinueWatching,
                       widget.usesContinueWatchingAction,
+                      phone,
                     );
 
                     return SizedBox(
@@ -683,7 +755,14 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                           scrollCacheExtent: isTv ? null : const ScrollCacheExtent.pixels(0),
                           padding: widget.inset
                               ? EdgeInsets.symmetric(vertical: isTv ? 6 : 2)
-                              : EdgeInsets.symmetric(horizontal: isTv ? leadingPadding : 8, vertical: isTv ? 6 : 2),
+                              : EdgeInsets.symmetric(
+                                  horizontal: isTv
+                                      ? leadingPadding
+                                      : phone
+                                      ? leadingPadding - cardGap / 2 - 3
+                                      : 8,
+                                  vertical: isTv ? 6 : 2,
+                                ),
                           itemCount: isKeyboardMode ? _totalItemCount : widget.hub.items.length,
                           itemBuilder: (context, index) {
                             final isItemFocused = hasFocus && index == _focusedIndex;
@@ -788,8 +867,10 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                                     viewModeOverride: ViewMode.grid,
                                     isInContinueWatching: widget.isInContinueWatching,
                                     usesContinueWatchingAction: widget.usesContinueWatchingAction,
-                                    mixedHubContext: isMixedHub,
-                                    episodePosterModeOverride: episodePosterMode,
+                                    mixedHubContext: isMixedHub || kinoraWideRow,
+                                    episodePosterModeOverride: kinoraWideRow
+                                        ? EpisodePosterMode.episodeThumbnail
+                                        : episodePosterMode,
                                   ),
                                 ),
                               ),
@@ -812,6 +893,17 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
         ],
       ),
     );
+  }
+
+  /// Kinora phone card widths (the 6px of MediaCard's own padding included).
+  /// Posters: three across with the fourth peeking, as in the canvas (104pt
+  /// on a 390pt phone). Landscape: about two thirds of the screen (244pt).
+  double _kinoraCardWidth(double available, {required bool wide}) {
+    if (wide) return (available * 0.64).clamp(200.0, 340.0) + 6;
+    const visible = 3;
+    const peek = 22.0;
+    final poster = (available - KSpace.screenH - visible * KSpace.rowGap - peek) / visible;
+    return poster.clamp(96.0, 150.0) + 6;
   }
 
   void _onItemTapped(int index) {

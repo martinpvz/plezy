@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/widgets/app_icon.dart';
 
+import '../kinora/home/image_slot.dart';
 import '../media/media_server_client.dart';
 import '../services/device_performance.dart';
 import '../utils/app_logger.dart';
@@ -83,6 +84,10 @@ class OptimizedMediaImage extends StatefulWidget {
   /// the default and remap mixed marks too.
   final bool logoToneRemapMixed;
 
+  /// Receives the exact provider this image paints (Kinora card→detail hero:
+  /// the flying copy reuses the card's decoded image). Written during build.
+  final KImageSlot? heroImageSlot;
+
   const OptimizedMediaImage._({
     super.key,
     this.client,
@@ -92,7 +97,7 @@ class OptimizedMediaImage extends StatefulWidget {
     this.fit = BoxFit.cover,
     this.placeholder,
     this.errorWidget,
-    this.fadeInDuration = const Duration(milliseconds: 300),
+    this.fadeInDuration = const Duration(milliseconds: 200),
     this.alignment = Alignment.center,
     this.fallbackIcon,
     this.imageType = ImageType.poster,
@@ -101,6 +106,7 @@ class OptimizedMediaImage extends StatefulWidget {
     this.logoToneTarget,
     this.logoToneRemapMixed = true,
     this.cacheMissingLocalFile = false,
+    this.heroImageSlot,
   });
 
   /// Generic constructor for optimized images.
@@ -122,6 +128,7 @@ class OptimizedMediaImage extends StatefulWidget {
     Color? logoToneTarget,
     bool logoToneRemapMixed,
     bool cacheMissingLocalFile,
+    KImageSlot? heroImageSlot,
   }) = OptimizedMediaImage._;
 
   /// Named constructor for poster images with default fallback icon.
@@ -134,7 +141,7 @@ class OptimizedMediaImage extends StatefulWidget {
     BoxFit fit = BoxFit.cover,
     Widget Function(BuildContext, String)? placeholder,
     Widget Function(BuildContext, String, dynamic)? errorWidget,
-    Duration fadeInDuration = const Duration(milliseconds: 300),
+    Duration fadeInDuration = const Duration(milliseconds: 200),
     Alignment alignment = Alignment.center,
     IconData? fallbackIcon,
     String? localFilePath,
@@ -166,7 +173,7 @@ class OptimizedMediaImage extends StatefulWidget {
     BoxFit fit = BoxFit.cover,
     Widget Function(BuildContext, String)? placeholder,
     Widget Function(BuildContext, String, dynamic)? errorWidget,
-    Duration fadeInDuration = const Duration(milliseconds: 300),
+    Duration fadeInDuration = const Duration(milliseconds: 200),
     Alignment alignment = Alignment.center,
     IconData? fallbackIcon,
     String? localFilePath,
@@ -306,6 +313,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
     final provider = widget.logoToneTarget == null
         ? bounded
         : ToneMappedLogoImage(bounded, target: widget.logoToneTarget!, remapMixed: widget.logoToneRemapMixed);
+    widget.heroImageSlot?.current = provider;
 
     return _withArtworkDim(
       widget.artworkDim,
@@ -497,6 +505,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
       logoToneTarget: widget.logoToneTarget,
       logoToneRemapMixed: widget.logoToneRemapMixed,
     );
+    widget.heroImageSlot?.current = resizedProvider;
 
     // Reduced tier: swap in directly, no fade machinery at all.
     if (DevicePerformance.isReduced) {
@@ -641,7 +650,7 @@ class ClearLogoImage extends StatelessWidget {
     required this.fallbackWidth,
     required this.fallbackBuilder,
     this.alignment = Alignment.centerLeft,
-    this.fadeInDuration = const Duration(milliseconds: 300),
+    this.fadeInDuration = const Duration(milliseconds: 200),
     this.logoToneTarget,
   });
 
@@ -746,6 +755,10 @@ class _FadeInNetworkImageState extends State<_FadeInNetworkImage> with SingleTic
   // Starts fully visible so synchronously-available (memory-cached) images
   // paint immediately; dropped to 0 only once we know the load is async.
   late final AnimationController _opacity = AnimationController(vsync: this, duration: widget.duration, value: 1);
+
+  /// Ease-out so the art arrives quickly and settles softly (Kinora: images
+  /// fade in, never pop). Paint-alpha only, see the class comment.
+  late final CurvedAnimation _curvedOpacity = CurvedAnimation(parent: _opacity, curve: Curves.easeOutCubic);
   bool _sawFirstFrame = false;
   bool _placeholderVisible = false;
 
@@ -763,6 +776,7 @@ class _FadeInNetworkImageState extends State<_FadeInNetworkImage> with SingleTic
 
   @override
   void dispose() {
+    _curvedOpacity.dispose();
     _opacity.dispose();
     super.dispose();
   }
@@ -789,7 +803,7 @@ class _FadeInNetworkImageState extends State<_FadeInNetworkImage> with SingleTic
         alignment: widget.alignment,
         color: tint,
         colorBlendMode: tint == null ? null : BlendMode.srcATop,
-        opacity: _opacity,
+        opacity: _curvedOpacity,
         errorBuilder: widget.errorBuilder,
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
           if (wasSynchronouslyLoaded) return child;

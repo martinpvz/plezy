@@ -31,6 +31,13 @@ import '../providers/discover_provider.dart';
 import '../providers/multi_server_provider.dart';
 import '../providers/watch_state_store.dart';
 import '../widgets/hub_section.dart';
+import '../kinora/home/home_header.dart';
+import '../kinora/home/home_hero.dart';
+import '../kinora/home/home_refresh.dart';
+import '../kinora/home/phone_layout.dart';
+import '../kinora/home/press_scale.dart';
+import '../kinora/motion.dart';
+import '../kinora/tokens.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/clickable_cursor.dart';
 import '../widgets/loading_indicator_box.dart';
@@ -79,7 +86,14 @@ class DiscoverScreen extends StatefulWidget {
 
 class _DiscoverScreenState extends State<DiscoverScreen>
     with Refreshable, ManualRefreshable, FullRefreshable, TabVisibilityAware, FocusableTab, WidgetsBindingObserver {
-  static const Duration _heroAutoScrollDuration = Duration(seconds: 8);
+  /// Kinora phone heroes advance every 7s; other layouts keep Plezy's 8s.
+  Duration get _heroAutoScrollDuration => _phoneLayout ? const Duration(seconds: 7) : const Duration(seconds: 8);
+
+  /// Whether the last build used the Kinora phone layout.
+  bool _phoneLayout = false;
+
+  /// A finger is on the phone hero: hold the auto-advance until it lifts.
+  bool _heroTouching = false;
   static const Duration _indicatorUpdateInterval = Duration(milliseconds: 200);
 
   /// Data + refresh policy live in [DiscoverProvider]; this state keeps only
@@ -553,6 +567,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _autoScrollTimer?.cancel();
     if (PlatformDetector.isTV()) return;
     if (_isAutoScrollPaused) return;
+    if (_heroTouching) return;
+    // Kinora: reduced motion / the reduced device tier get a still hero.
+    if (_phoneLayout && mounted && KMotion.reduced(context)) return;
 
     _startIndicatorProgress();
     _autoScrollTimer = Timer.periodic(_heroAutoScrollDuration, (timer) {
@@ -564,10 +581,14 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       if (_heroIndex.value >= _onDeck.length) _heroIndex.value = 0;
 
       final nextPage = (_heroIndex.value + 1) % _onDeck.length;
-      _heroController.animateToPage(nextPage, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
+      if (_phoneLayout) {
+        _heroController.animateToPage(nextPage, duration: KMotion.slow, curve: Curves.easeInOutCubicEmphasized);
+      } else {
+        _heroController.animateToPage(nextPage, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
+      }
       // Wait for page transition to complete before resetting progress
       Future.delayed(const Duration(milliseconds: 500), () {
-        if (mounted && !_isAutoScrollPaused) {
+        if (mounted && !_isAutoScrollPaused && !_heroTouching) {
           _startIndicatorProgress();
         }
       });
@@ -600,6 +621,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   void _resetAutoScrollTimer() {
     _autoScrollTimer?.cancel();
     _startAutoScroll();
+  }
+
+  void _onHeroTouchStart() {
+    _heroTouching = true;
+    _autoScrollTimer?.cancel();
+    _stopIndicatorProgress();
+  }
+
+  void _onHeroTouchEnd() {
+    if (!_heroTouching) return;
+    _heroTouching = false;
+    if (_isTabVisible && !_isAutoScrollPaused) _startAutoScroll();
   }
 
   void _pauseAutoScroll() {
@@ -807,6 +840,16 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               : null,
         ),
       if (switchable.isNotEmpty) const AppMenuDivider(),
+      // Kinora phone: the header has no toolbar, so its actions live here.
+      if (_phoneLayout) ...[
+        AppMenuItem<String>(value: 'watch_together', icon: Symbols.group_rounded, label: t.watchTogether.title),
+        AppMenuItem<String>(
+          value: 'companion_remote',
+          icon: Symbols.phone_android_rounded,
+          label: t.companionRemote.title,
+        ),
+        const AppMenuDivider(),
+      ],
       AppMenuItem<String>(value: 'manage_profiles', icon: Symbols.group_rounded, label: t.profiles.sectionTitle),
       AppMenuItem<String>(value: 'settings', icon: Symbols.settings_rounded, label: t.common.settings),
       AppMenuItem<String>(value: 'logout', icon: Symbols.logout_rounded, label: t.common.logout),
@@ -825,6 +868,14 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     }
     if (value == 'settings') {
       _handleOpenSettings(context);
+      return;
+    }
+    if (value == 'watch_together') {
+      unawaited(Navigator.push(context, MaterialPageRoute(builder: (_) => const WatchTogetherScreen())));
+      return;
+    }
+    if (value == 'companion_remote') {
+      unawaited(Navigator.push(context, MaterialPageRoute(builder: (_) => const MobileRemoteScreen())));
       return;
     }
     if (value.startsWith('profile:')) {
@@ -1000,6 +1051,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       return _buildTvContent(context);
     }
 
+    final phoneLayout = useKinoraPhoneLayout(context);
+    if (phoneLayout != _phoneLayout) {
+      _phoneLayout = phoneLayout;
+      // The hero timing differs per layout; restart it on a layout switch.
+      if (_isTabVisible && !_isAutoScrollPaused) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _startAutoScroll();
+        });
+      }
+    }
+    if (phoneLayout) return _buildPhoneContent(context, showHeroSection: showHeroSection);
+
     final showServerNameOnHubs = svc.read(SettingsService.showServerNameOnHubs);
     final hubsSpanMultipleServers = _hubsSpanMultipleServers();
 
@@ -1119,6 +1182,171 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           Positioned(top: 0, left: 0, right: 0, child: ExcludeFocusTraversal(child: _buildOverlaidAppBar())),
           if (_switchingProfile) const ProfileSwitchingOverlay(),
         ],
+      ),
+    );
+  }
+
+  /// Kinora phone Home (Main board): fixed logo + avatar header over a
+  /// full-bleed hero, Plezy's hubs as rows, pull-to-refresh, iOS bounce.
+  Widget _buildPhoneContent(BuildContext context, {required bool showHeroSection}) {
+    final svc = SettingsService.instance;
+    final showServerName = svc.read(SettingsService.showServerNameOnHubs) || _hubsSpanMultipleServers();
+    final padding = MediaQuery.paddingOf(context);
+    final continueWatchingHub = _onDeck.isEmpty ? null : _continueWatchingHub;
+    final showHero = _onDeck.isNotEmpty && showHeroSection;
+
+    Widget row(Widget hub, {bool first = false}) => SliverPadding(
+      padding: EdgeInsets.only(top: first && !showHero ? 0 : KSpace.sectionGap - 10),
+      sliver: SliverToBoxAdapter(child: hub),
+    );
+
+    return Material(
+      color: KColors.bg,
+      child: Stack(
+        children: [
+          CustomScrollView(
+            controller: _scrollController,
+            slivers: [
+              KinoraHomeRefreshSliver(onRefresh: _refreshFromToolbar),
+              if (showHero)
+                _buildPhoneHero(context)
+              else
+                SliverToBoxAdapter(child: SizedBox(height: padding.top + KinoraHomeHeader.contentHeight + 8)),
+              if (_isLoading) LoadingIndicatorBox.sliver,
+              if (_errorMessage != null) SliverErrorState(message: _errorMessage!, onRetry: _discover.load),
+              if (!_isLoading && _errorMessage == null) ...[
+                if (continueWatchingHub != null)
+                  row(
+                    first: true,
+                    HubSection(
+                      key: _continueWatchingHubKey,
+                      hub: continueWatchingHub,
+                      focusMemory: _hubFocusMemory,
+                      icon: hubIconFor(continueWatchingHub),
+                      onRefresh: _discover.updateItem,
+                      onRemoveFromContinueWatching: _discover.refreshContinueWatching,
+                      isInContinueWatching: true,
+                      loadMoreItems: _discover.loadAllContinueWatching,
+                      onVerticalNavigation: (isUp) => _handleVerticalNavigation(0, isUp),
+                      onNavigateUp: _focusTopBoundary,
+                      onNavigateToSidebar: _navigateToSidebar,
+                    ),
+                  ),
+                for (int i = 0; i < _hubs.length; i++)
+                  row(
+                    first: i == 0 && continueWatchingHub == null,
+                    HubSection(
+                      key: i < _orderedHubKeys.length ? _orderedHubKeys[i] : null,
+                      hub: _hubs[i],
+                      focusMemory: _hubFocusMemory,
+                      icon: hubIconFor(_hubs[i]),
+                      showServerName: showServerName,
+                      onRefresh: _discover.updateItem,
+                      onVerticalNavigation: (isUp) => _handleVerticalNavigation(_onDeck.isNotEmpty ? i + 1 : i, isUp),
+                      onNavigateUp: (i == 0 && _onDeck.isEmpty) ? _focusTopBoundary : null,
+                      onNavigateToSidebar: _navigateToSidebar,
+                    ),
+                  ),
+                if (_areHubsLoading && _hubs.isEmpty)
+                  for (int i = 0; i < 3; i++)
+                    SliverPadding(
+                      padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),
+                      sliver: const SliverToBoxAdapter(child: _KinoraRowSkeleton()),
+                    ),
+                if (_onDeck.isEmpty && _hubs.isEmpty && !_areHubsLoading)
+                  SliverEmptyState(
+                    message: t.discover.noContentAvailable,
+                    subtitle: t.discover.addMediaToLibraries,
+                    icon: Symbols.movie_rounded,
+                  ),
+              ],
+              // The shell's padding.bottom already includes the floating tab bar.
+              SliverToBoxAdapter(child: SizedBox(height: padding.bottom + 16)),
+            ],
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: ExcludeFocusTraversal(
+              child: KinoraHomeHeader(
+                scrollController: _scrollController,
+                logoLabel: t.discover.title,
+                avatar: _buildPhoneAvatar(context),
+              ),
+            ),
+          ),
+          if (_switchingProfile) const ProfileSwitchingOverlay(),
+        ],
+      ),
+    );
+  }
+
+  /// Profile avatar in the glass ring; opens Plezy's profile / settings menu.
+  Widget _buildPhoneAvatar(BuildContext context) {
+    final activeProvider = context.watch<ActiveProfileProvider>();
+    final active = activeProvider.active;
+    final profiles = activeProvider.profiles;
+    return AppMenuButton<String>(
+      key: _userMenuKey,
+      enabled: !_switchingProfile,
+      tooltip: t.profiles.sectionTitle,
+      adaptiveSheet: true,
+      anchorAlignment: AppMenuAnchorAlignment.end,
+      onSelected: (value) => unawaited(_handleUserMenuAction(context, value)),
+      entriesBuilder: (context) =>
+          _userMenuItems(context, activeProfile: active, profiles: profiles, activeProvider: activeProvider),
+      child: KPressScale(
+        child: KAvatarRing(
+          child: active != null
+              ? ProfileAvatar(
+                  profile: active,
+                  size: 38,
+                  showLockBadge: false,
+                  avatarUrl: activeProvider.avatarUrlFor(active.id),
+                )
+              : const ColoredBox(
+                  color: Color(0x33FFFFFF),
+                  child: Center(child: AppIcon(Symbols.person_rounded, fill: 1, size: 24, color: Colors.white)),
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhoneHero(BuildContext context) {
+    final height = kinoraHeroHeight(MediaQuery.sizeOf(context));
+    return SliverToBoxAdapter(
+      child: Focus(
+        focusNode: _heroFocusNode,
+        onKeyEvent: _handleHeroKeyEvent,
+        child: KinoraHomeHero(
+          itemCount: _onDeck.length,
+          height: height,
+          controller: _heroController,
+          pageIndex: _heroIndex,
+          indicatorProgress: _indicatorProgress,
+          scrollController: _scrollController,
+          artworkBuilder: (context, index, active, artSize) =>
+              _buildHeroArtwork(_onDeck[index], height, artSize: artSize, active: active),
+          onPageChanged: (index) {
+            if (index >= 0 && index < _onDeck.length) {
+              _heroIndex.value = index;
+              _resetAutoScrollTimer();
+            }
+          },
+          onTouchStart: _onHeroTouchStart,
+          onTouchEnd: _onHeroTouchEnd,
+          pageBuilder: (context, index) {
+            final item = _onDeck[index];
+            return KinoraHeroPage(
+              item: context.withFreshWatchState(item),
+              client: _getMediaClientForItem(item),
+              onPlay: () => navigateToVideoPlayer(context, metadata: context.readFreshWatchState(item)),
+              onOpen: () => navigateToMediaItem(context, item, onRefresh: _discover.updateItem),
+            );
+          },
+        ),
       ),
     );
   }
@@ -1744,6 +1972,49 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           },
         );
       },
+    );
+  }
+}
+
+/// Loading placeholder for one Kinora Home row: title bar + posters running
+/// off the right edge like a real row.
+class _KinoraRowSkeleton extends StatelessWidget {
+  const _KinoraRowSkeleton();
+
+  static const _fill = Color(0x14FFFFFF);
+  static const _poster = DecoratedBox(
+    decoration: BoxDecoration(color: _fill, borderRadius: BorderRadius.all(Radius.circular(KRadii.poster))),
+    child: SizedBox(width: 104, height: 156),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(left: KSpace.screenH),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(color: _fill, borderRadius: BorderRadius.all(Radius.circular(6))),
+            child: SizedBox(width: 168, height: 20),
+          ),
+          SizedBox(height: 12),
+          SizedBox(
+            height: 156,
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.centerLeft,
+                maxWidth: double.infinity,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: KSpace.rowGap,
+                  children: [_poster, _poster, _poster, _poster],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

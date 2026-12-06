@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:drift/native.dart';
+import 'package:plezy/widgets/media_progress_bar.dart';
 import 'package:plezy/media/ids.dart';
 
 import 'package:flutter/material.dart';
@@ -1882,7 +1883,8 @@ void main() {
     bool episodeRowHasProgress(WidgetTester tester, String title) {
       final card = episodeCardFor(title);
       expect(card, findsOneWidget, reason: 'episode row "$title" should be visible');
-      return tester.any(find.descendant(of: card, matching: find.byType(LinearProgressIndicator)));
+      // MediaProgressBar draws a Kinora capsule off TV, a LinearProgressIndicator on TV.
+      return tester.any(find.descendant(of: card, matching: find.byType(MediaProgressBar)));
     }
 
     Future<void> emit(WidgetTester tester, void Function() send) async {
