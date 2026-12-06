@@ -677,8 +677,12 @@ class _KDetailFrameState extends State<_KDetailFrame> {
     // Only the page's own full-height vertical scroll decides "at the top";
     // nested rows and sheet lists don't.
     if (depth != 0 || metrics.axis != Axis.vertical) return;
+    // Half the page, not most of it: a list under an app bar and tabs on a
+    // short or rotated phone must still count, or the page would look "at the
+    // top" forever and every downward drag would dismiss it instead of
+    // scrolling back up.
     final height = widget.route._size?.height ?? 0;
-    if (metrics.viewportDimension < height * 0.8) return;
+    if (metrics.viewportDimension < height * 0.5) return;
     _atTop = metrics.pixels <= metrics.minScrollExtent + 0.5;
   }
 

@@ -439,16 +439,20 @@ class KDetailTopBar extends StatelessWidget {
           Positioned.fill(
             child: ValueListenableBuilder<bool>(
               valueListenable: revealed,
-              builder: (context, on, child) => IgnorePointer(
-                child: AnimatedOpacity(
-                  opacity: on ? 1 : 0,
+              // Fades by strength (blur radius + tint + title), not with an
+              // opacity layer: a backdrop blur inside one blurs nothing and
+              // would pop in when the fade ends.
+              builder: (context, on, _) => IgnorePointer(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: on ? 1 : 0),
                   duration: KMotion.d(context, KMotion.normal),
                   curve: KMotion.easeOut,
-                  child: on ? child : const SizedBox.expand(),
+                  builder: (context, strength, _) => strength <= 0
+                      ? const SizedBox.expand()
+                      : RepaintBoundary(
+                          child: _HeaderBackdrop(title: title, top: top, height: barHeight, strength: strength),
+                        ),
                 ),
-              ),
-              child: RepaintBoundary(
-                child: _HeaderBackdrop(title: title, top: top, height: barHeight),
               ),
             ),
           ),
@@ -472,10 +476,13 @@ class KDetailTopBar extends StatelessWidget {
 }
 
 class _HeaderBackdrop extends StatelessWidget {
-  const _HeaderBackdrop({required this.title, required this.top, required this.height});
+  const _HeaderBackdrop({required this.title, required this.top, required this.height, this.strength = 1});
   final String title;
   final double top;
   final double height;
+
+  /// 0..1 fade: scales the blur radius, the tint and the title.
+  final double strength;
 
   @override
   Widget build(BuildContext context) {
@@ -486,23 +493,26 @@ class _HeaderBackdrop extends StatelessWidget {
       colors: [Color(0xFF000000), Color(0xD9000000), Color(0x00000000)],
       stops: [0, 0.6, 1],
     );
-    Widget glass = const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xB3000000), Color(0x66000000), Color(0x00000000)],
-          stops: [0, 0.6, 1],
+    Widget glass = Opacity(
+      opacity: strength,
+      child: const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xB3000000), Color(0x66000000), Color(0x00000000)],
+            stops: [0, 0.6, 1],
+          ),
         ),
+        child: SizedBox.expand(),
       ),
-      child: SizedBox.expand(),
     );
     if (!reduced) {
       // The mask is painted inside the backdrop layer (dstIn cuts the blurred
       // copy); a ShaderMask around a BackdropFilter leaves it nothing to blur.
       glass = ClipRect(
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          filter: ImageFilter.blur(sigmaX: 16 * strength, sigmaY: 16 * strength),
           child: DecoratedBox(
             decoration: BoxDecoration(gradient: mask, backgroundBlendMode: BlendMode.dstIn),
             child: glass,
@@ -524,12 +534,12 @@ class _HeaderBackdrop extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -0.3,
-                color: KColors.text,
+                color: KColors.text.withValues(alpha: strength),
               ),
             ),
           ),
