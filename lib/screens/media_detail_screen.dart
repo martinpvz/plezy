@@ -9,6 +9,7 @@ import '../services/device_performance.dart';
 import '../services/fullscreen_state_manager.dart';
 import 'package:flutter/services.dart';
 import 'package:plezy/utils/platform_detector.dart';
+import '../kinora/detail_route.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:plezy/widgets/background_download_warning_banner.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -321,6 +322,11 @@ PageRoute<bool> mediaDetailRoute({
     initialSeasonId: initialSeasonId,
     initialEpisodeId: initialEpisodeId,
   );
+  // Phones/tablets: the Kinora card → detail transition (grows out of the
+  // touched card, drag right/down to shrink back into it).
+  if (!PlatformDetector.isTV() && !PlatformDetector.isDesktopOS()) {
+    return KDetailRoute<bool>.fromPendingCard(builder: (_) => page);
+  }
   if (!PlatformDetector.isTV()) return MaterialPageRoute<bool>(builder: (_) => page);
 
   return PageRouteBuilder<bool>(

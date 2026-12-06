@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/tokens.dart';
+import '../utils/platform_detector.dart';
 
 import 'overlay_sheet.dart';
 
@@ -83,13 +85,23 @@ class BottomSheetHeader extends StatelessWidget {
       resolvedLeading = AppIcon(icon!, fill: 1, color: iconColor);
     }
 
-    final effectiveTitleStyle = titleStyle ?? TextStyle(fontSize: 18, fontWeight: .bold, color: titleColor);
+    // Phones: Kinora sheet header (iOS-style bold title, hairline, round close).
+    final kStyle = PlatformDetector.isMobile(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final effectiveTitleStyle =
+        titleStyle ??
+        (kStyle
+            ? KText.title.copyWith(fontSize: 19, color: titleColor ?? colorScheme.onSurface)
+            : TextStyle(fontSize: 18, fontWeight: .bold, color: titleColor));
+    final dividerColor = Theme.of(context).dividerColor;
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: showBorder
           ? BoxDecoration(
-              border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
+              border: Border(
+                bottom: BorderSide(color: kStyle ? dividerColor.withValues(alpha: dividerColor.a * 0.5) : dividerColor),
+              ),
             )
           : null,
       child: Stack(
@@ -105,7 +117,17 @@ class BottomSheetHeader extends StatelessWidget {
                   child: IconButton(
                     focusNode: closeFocusNode,
                     tooltip: t.common.close,
-                    icon: AppIcon(Symbols.close_rounded, fill: 1, color: iconColor),
+                    style: kStyle
+                        ? IconButton.styleFrom(
+                            backgroundColor: colorScheme.onSurface.withValues(alpha: 0.12),
+                            fixedSize: const Size.square(30),
+                            minimumSize: const Size.square(30),
+                            padding: EdgeInsets.zero,
+                            tapTargetSize: MaterialTapTargetSize.padded,
+                          )
+                        : null,
+                    iconSize: kStyle ? 18 : null,
+                    icon: AppIcon(Symbols.close_rounded, fill: 1, color: iconColor, size: kStyle ? 18 : null),
                     onPressed: onClose ?? () => OverlaySheetController.closeAdaptive(context),
                   ),
                 ),

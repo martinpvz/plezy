@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import '../focus/dpad_navigator.dart';
 import '../focus/input_mode_tracker.dart';
 import '../focus/key_event_utils.dart';
+import '../kinora/motion.dart';
+import '../kinora/sheet.dart';
 import '../utils/iphone_duo.dart';
 import '../utils/platform_detector.dart';
 
@@ -159,6 +161,17 @@ class OverlaySheetController {
     final effectiveConstraints = constraints ?? _defaultSheetConstraints(context);
     openSheetCount.value++;
     try {
+      if (PlatformDetector.isMobile(context)) {
+        // Phones: the Kinora sheet (spring, glass, grabber, drag to dismiss).
+        return await showKSheet<T>(
+          context,
+          builder: builder,
+          constraints: effectiveConstraints,
+          isDismissible: barrierDismissible,
+          isScrollControlled: isScrollControlled,
+          useSafeArea: IphoneDuo.verticalBarEdgeOf(context) != null,
+        );
+      }
       return await showModalBottomSheet<T>(
         context: context,
         // The host path insets its sheet by the bottom safe area; mirror that
@@ -291,7 +304,7 @@ class OverlaySheetHost extends StatefulWidget {
   State<OverlaySheetHost> createState() => _OverlaySheetHostState();
 }
 
-class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerProviderStateMixin {
+class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProviderStateMixin {
   late final AnimationController _animationController;
   late final CurvedAnimation _slideCurve;
   late final Animation<double> _barrierAnimation;
@@ -319,9 +332,18 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
   /// rather than reconciling into the outgoing sheet's.
   int _sheetSession = 0;
 
-  // Drag-to-dismiss state
-  double _dragOffset = 0;
+  // Drag-to-dismiss state. A notifier, not setState: a drag repaints the
+  // sheet's transform without rebuilding its pages every frame.
+  final ValueNotifier<double> _drag = ValueNotifier<double>(0);
+  double get _dragOffset => _drag.value;
+  set _dragOffset(double value) => _drag.value = value;
   bool _isDragging = false;
+
+  // Kinora sheets (phones, bottom-anchored): progress 0 hidden → 1 at rest,
+  // driven by springs (above 1 while landing with a bounce). See [KSheet].
+  late final AnimationController _kProgress;
+  bool _kStyle = false;
+  double _kCloseVelocity = 0;
   final _sheetKey = GlobalKey();
 
   @override
@@ -330,6 +352,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
     _controller = OverlaySheetController._(this);
 
     _animationController = AnimationController(duration: const Duration(milliseconds: 250), vsync: this);
+    _kProgress = AnimationController.unbounded(vsync: this, debugLabel: 'KSheet');
 
     _slideCurve = CurvedAnimation(
       parent: _animationController,
@@ -356,6 +379,8 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
     _sheetFocusScopeNode.dispose();
     _slideCurve.dispose();
     _animationController.dispose();
+    _kProgress.dispose();
+    _drag.dispose();
     super.dispose();
   }
 
@@ -384,8 +409,11 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
     final completer = Completer<T?>();
     final entry = _OverlaySheetEntry(builder: builder, completer: completer, initialFocusNode: initialFocusNode);
     final horizontalAnchor = _resolveSheetHorizontalAnchor(alignment);
+    // Phones get the Kinora sheet (spring, glass, grabber, drag to dismiss).
+    final kStyle = alignment.y > 0 && PlatformDetector.isMobile(context);
 
     setState(() {
+      _kStyle = kStyle;
       _pageStack.add(entry);
       _sheetSession++;
       _isOpen = true;
@@ -405,7 +433,12 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
     }
 
     BackKeyUpSuppressor.clearSuppression();
-    _animationController.forward(from: 0);
+    if (kStyle) {
+      _kProgress.value = 0;
+      _kProgress.animateWith(KSheet.open(0, reduced: KMotion.reduced(context)));
+    } else {
+      _animationController.forward(from: 0);
+    }
     _autoFocus();
 
     return completer.future;
@@ -448,7 +481,15 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
     if (!_isOpen || _isClosing) return;
     _isClosing = true;
 
-    _animationController.reverse().then((_) {
+    final TickerFuture exit;
+    if (_kStyle) {
+      _kFoldDrag();
+      exit = _kProgress.animateWith(KSheet.close(_kProgress.value, velocity: _kCloseVelocity));
+      _kCloseVelocity = 0;
+    } else {
+      exit = _animationController.reverse();
+    }
+    exit.then((_) {
       if (!mounted) return;
       setState(() {
         for (final entry in _pageStack) {
@@ -579,15 +620,27 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
               // a tap on a "visible" row lands on the barrier instead. Flutter's
               // own ModalBarrier blocks semantics for the same reason.
               child: BlockSemantics(
-                child: AnimatedBuilder(
-                  animation: _barrierAnimation,
-                  builder: (context, child) {
-                    return GestureDetector(
-                      onTap: _barrierDismissible ? () => _close() : null,
-                      child: ColoredBox(color: Colors.black.withValues(alpha: _barrierAnimation.value)),
-                    );
-                  },
-                ),
+                child: _kStyle
+                    // Kinora: the scrim follows the sheet, drag included.
+                    ? AnimatedBuilder(
+                        animation: Listenable.merge([_kProgress, _drag]),
+                        builder: (context, child) {
+                          final progress = _kProgress.value - _kDisplayedDrag / _getSheetHeight();
+                          return GestureDetector(
+                            onTap: _barrierDismissible ? () => _close() : null,
+                            child: ColoredBox(color: KSheet.scrim(progress)),
+                          );
+                        },
+                      )
+                    : AnimatedBuilder(
+                        animation: _barrierAnimation,
+                        builder: (context, child) {
+                          return GestureDetector(
+                            onTap: _barrierDismissible ? () => _close() : null,
+                            child: ColoredBox(color: Colors.black.withValues(alpha: _barrierAnimation.value)),
+                          );
+                        },
+                      ),
               ),
             ),
             _avoidDisplayFeatures(context, _buildSheet(context)),
@@ -629,9 +682,12 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
     return _OverlaySheetScope(controller: _controller, child: content);
   }
 
-  double _getSheetHeight() {
-    final renderBox = _sheetKey.currentContext?.findRenderObject() as RenderBox?;
-    return renderBox?.size.height ?? 300;
+  double _getSheetHeight() => _sheetHeightOrNull() ?? 300;
+
+  double? _sheetHeightOrNull() {
+    final renderBox = _sheetKey.currentContext?.findRenderObject();
+    if (renderBox is! RenderBox || !renderBox.hasSize || renderBox.size.height <= 0) return null;
+    return renderBox.size.height;
   }
 
   /// Minimum drag distance that dismisses a sheet, regardless of how short the
@@ -650,12 +706,30 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
     final sheetHeight = _getSheetHeight();
     final threshold = math.min(math.max(sheetHeight * 0.25, _minDismissDrag), sheetHeight * _maxDismissDragFraction);
     if (_dragOffset > threshold || velocity > 500) {
+      if (_kStyle) _kCloseVelocity = -velocity / sheetHeight;
       _close();
+    } else if (_kStyle) {
+      // Spring back from wherever the finger left it, keeping its speed.
+      _kFoldDrag();
+      _kProgress.animateWith(
+        KSheet.open(_kProgress.value, velocity: -velocity / sheetHeight, reduced: KMotion.reduced(context)),
+      );
     } else {
-      setState(() {
-        _dragOffset = 0;
-      });
+      _dragOffset = 0;
     }
+  }
+
+  /// Displayed drag for Kinora sheets: down follows the finger, up rubber-bands.
+  double get _kDisplayedDrag => _dragOffset >= 0 ? _dragOffset : -KSheet.rubberBand(-_dragOffset);
+
+  /// Moves the current drag into [_kProgress] so a spring can take over from
+  /// exactly where the sheet is.
+  void _kFoldDrag() {
+    final displayed = _kDisplayedDrag;
+    if (displayed == 0) return;
+    _kProgress.stop();
+    _kProgress.value -= displayed / _getSheetHeight();
+    _dragOffset = 0;
   }
 
   /// Builds every page in the stack, showing only the top one.
@@ -760,7 +834,9 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
     final isDesktop = size.width > 600;
     final isTop = _alignment.y < 0;
     final isTV = PlatformDetector.isTV();
-    final showHandle = _showDragHandle && !isTV && !isTop;
+    // Kinora sheets always get the grabber and drag-to-dismiss.
+    final kStyle = _kStyle && !isTop;
+    final showHandle = (_showDragHandle || kStyle) && !isTV && !isTop;
 
     final effectiveConstraints = _constraints ?? OverlaySheetController._defaultSheetConstraints(context);
     // A sheet that spans the viewport keeps its surface (and drag handle)
@@ -808,24 +884,18 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
           if (notification is OverscrollNotification) {
             // Android (ClampingScrollPhysics): overscroll fires reliably
             if (notification.overscroll < 0) {
-              setState(() {
-                _dragOffset += -notification.overscroll;
-              });
+              _dragOffset += -notification.overscroll;
               return true;
             }
           } else if (notification is ScrollUpdateNotification) {
             // iOS (BouncingScrollPhysics): pixels go negative when bouncing past top
             if (notification.metrics.pixels < 0) {
-              setState(() {
-                _dragOffset = -notification.metrics.pixels;
-              });
+              _dragOffset = -notification.metrics.pixels;
               return true;
             }
             // If user scrolled back down from overscroll, reset drag offset
             if (_dragOffset > 0 && notification.metrics.pixels >= 0) {
-              setState(() {
-                _dragOffset = 0;
-              });
+              _dragOffset = 0;
             }
           } else if (notification is ScrollEndNotification) {
             if (_dragOffset > 0) {
@@ -841,7 +911,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
 
     // Build the sheet content column (handle + content)
     Widget sheetContent;
-    if (showHandle) {
+    if (showHandle && !kStyle) {
       sheetContent = Column(
         mainAxisSize: .min,
         children: [
@@ -862,6 +932,26 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
       sheetContent = content;
     }
 
+    final sheetBody = SafeArea(
+      top: isTop,
+      bottom: !isTop,
+      left: false,
+      right: false,
+      // Content is sized by the sheet body, so pushing a nested
+      // page or resolving async content changes the sheet's
+      // height. Ease the box between those heights instead of
+      // snapping. The child is laid out at its final size and
+      // pinned to the anchored edge throughout, so it is revealed
+      // rather than stretched.
+      child: AnimatedSize(
+        key: ValueKey(_sheetSession),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        alignment: isTop ? Alignment.topCenter : Alignment.bottomCenter,
+        child: ConstrainedBox(constraints: effectiveConstraints, child: sheetContent),
+      ),
+    );
+
     Widget sheet = FocusScope(
       node: _sheetFocusScopeNode,
       onKeyEvent: _handleKeyEvent,
@@ -876,43 +966,44 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
             edgePadding: isDesktop ? _OverlaySheetLayoutDelegate.desktopEdgePadding : 0,
           ),
           child: AnimatedBuilder(
-            animation: _slideCurve,
+            animation: kStyle ? _kProgress : _slideCurve,
             builder: (context, child) {
+              if (kStyle) {
+                // Spring-driven, in units of the sheet's own height (from the
+                // last layout; the screen height before the first one, which
+                // is safely off screen). A pixel transform, not
+                // FractionalTranslation, for the mouse-tracker reason above.
+                final p = _kProgress.value;
+                if (KMotion.reduced(context)) return Opacity(opacity: p.clamp(0.0, 1.0), child: child);
+                final height = _sheetHeightOrNull() ?? slideDistance;
+                return Transform.translate(offset: Offset(0, (1 - p) * height), child: child);
+              }
               final dy = slideDirection * slideDistance * (1 - _slideCurve.value);
               return Transform.translate(offset: Offset(0, dy), child: child);
             },
-            child: Transform.translate(
-              offset: Offset(0, _dragOffset.clamp(0, double.infinity)),
+            child: ValueListenableBuilder<double>(
+              valueListenable: _drag,
+              builder: (context, drag, child) => Transform.translate(
+                offset: Offset(0, kStyle ? _kDisplayedDrag : drag.clamp(0, double.infinity)),
+                child: child,
+              ),
               child: SafeArea(
                 left: !spansWidth,
                 right: !spansWidth,
                 top: false,
                 bottom: false,
-                child: Material(
-                  key: _sheetKey,
-                  color: _explicitBackgroundColor ?? colorScheme.surface,
-                  borderRadius: borderRadius,
-                  clipBehavior: Clip.antiAlias,
-                  child: SafeArea(
-                    top: isTop,
-                    bottom: !isTop,
-                    left: false,
-                    right: false,
-                    // Content is sized by the sheet body, so pushing a nested
-                    // page or resolving async content changes the sheet's
-                    // height. Ease the box between those heights instead of
-                    // snapping. The child is laid out at its final size and
-                    // pinned to the anchored edge throughout, so it is revealed
-                    // rather than stretched.
-                    child: AnimatedSize(
-                      key: ValueKey(_sheetSession),
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      alignment: isTop ? Alignment.topCenter : Alignment.bottomCenter,
-                      child: ConstrainedBox(constraints: effectiveConstraints, child: sheetContent),
-                    ),
-                  ),
-                ),
+                child: kStyle
+                    ? KeyedSubtree(
+                        key: _sheetKey,
+                        child: KSheetSurface(child: sheetBody),
+                      )
+                    : Material(
+                        key: _sheetKey,
+                        color: _explicitBackgroundColor ?? colorScheme.surface,
+                        borderRadius: borderRadius,
+                        clipBehavior: Clip.antiAlias,
+                        child: sheetBody,
+                      ),
               ),
             ),
           ),
@@ -930,13 +1021,13 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
               instance
                 ..onStart = (_) {
                   _isDragging = true;
+                  if (_kStyle) _kFoldDrag();
+                  _kProgress.stop();
                   _dragOffset = 0;
                 }
                 ..onUpdate = (details) {
                   if (!_isDragging) return;
-                  setState(() {
-                    _dragOffset += details.delta.dy;
-                  });
+                  _dragOffset += details.delta.dy;
                 }
                 ..onEnd = (details) {
                   if (!_isDragging) return;
