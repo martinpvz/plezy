@@ -566,7 +566,9 @@
     "tryDifferentTerm": "Try a different search term",
     "searchYourMedia": "Search your media",
     "enterTitleActorOrKeyword": "Enter a title, actor, or keyword",
-    "people": "People"
+    "people": "People",
+    "exploreServer": "Explore your server",
+    "recentSearches": "Recent searches"
   },
   "hotkeys": {
     "setShortcutFor": "Set Shortcut for ${actionName}",
@@ -1764,7 +1766,10 @@
     "failedToStartChannel": "Could not start the live channel",
     "failedToBuildStreamUrl": "Could not build the stream URL",
     "playbackStartFailed": "Couldn't start the channel: ${reason}",
-    "channelSwitchFailed": "Couldn't switch channel: ${reason}"
+    "channelSwitchFailed": "Couldn't switch channel: ${reason}",
+    "liveNow": "Live now",
+    "minutesLeft": "${minutes} min left",
+    "startsAt": "Starts ${time}"
   },
   "collections": {
     "title": "Collections",

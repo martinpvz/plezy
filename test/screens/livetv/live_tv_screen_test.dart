@@ -7,6 +7,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/exceptions/media_server_exceptions.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/livetv/live_tv_phone_view.dart';
+import 'package:plezy/kinora/livetv/phone_guide.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/live_tv_support.dart';
 import 'package:plezy/media/media_backend.dart';
@@ -305,6 +307,113 @@ void main() {
     expect(find.text(t.liveTv.dvrAdminRequired), findsOneWidget);
     expect(find.text(t.liveTv.guideReloadRequested), findsNothing);
   });
+  group('Kinora phone layout', () {
+    void usePhoneViewport(WidgetTester tester) {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    List<LiveTvProgram> airingNow(List<String> channelKeys) {
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      return [
+        for (final key in channelKeys) ...[
+          LiveTvProgram(
+            title: 'Now on $key',
+            type: 'movie',
+            beginsAt: now - 600,
+            endsAt: now + 1800,
+            channelIdentifier: key,
+            serverId: 'server-a',
+          ),
+          LiveTvProgram(
+            title: 'Next on $key',
+            beginsAt: now + 1800,
+            endsAt: now + 5400,
+            channelIdentifier: key,
+            serverId: 'server-a',
+          ),
+        ],
+      ];
+    }
+
+    testWidgets('portrait phone shows the single-page Live TV with hero, live cards and guide', (tester) async {
+      usePhoneViewport(tester);
+      final harness = await _pumpLiveTvScreen(
+        tester,
+        channelKeys: const ['channel-a', 'channel-b'],
+        schedule: airingNow(const ['channel-a', 'channel-b']),
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        harness.dispose();
+      });
+      harness.liveTv.favorites.complete(const []);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(KLiveTvPhoneView), findsOneWidget);
+      expect(find.byType(TabBarView), findsNothing);
+      // Favorites default on with none saved: the empty state offers all channels.
+      expect(find.text(t.liveTv.noFavoriteChannels), findsOneWidget);
+      await tester.tap(find.text(t.liveTv.showAllChannels));
+      await tester.pumpAndSettle();
+      expect(find.text(t.liveTv.live), findsWidgets);
+      expect(find.text(t.liveTv.liveNow), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Next on channel-b'), 300, scrollable: _pageScrollable());
+      expect(find.byType(KGuideChannelRow), findsNWidgets(2));
+      expect(find.text('Next on channel-a'), findsOneWidget);
+
+      // The guide scrolls horizontally (shared offset) and springs back.
+      await tester.drag(find.byType(KGuideChannelRow).first, const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(KGuideChannelRow).first, const Offset(400, 0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('category chips filter the guide by what is airing', (tester) async {
+      usePhoneViewport(tester);
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final harness = await _pumpLiveTvScreen(
+        tester,
+        channelKeys: const ['channel-a', 'channel-b'],
+        schedule: [
+          LiveTvProgram(
+            title: 'A film',
+            type: 'movie',
+            beginsAt: now - 60,
+            endsAt: now + 3600,
+            channelIdentifier: 'channel-a',
+            serverId: 'server-a',
+          ),
+          LiveTvProgram(
+            title: 'Pilot',
+            grandparentTitle: 'A show',
+            type: 'episode',
+            beginsAt: now - 60,
+            endsAt: now + 3600,
+            channelIdentifier: 'channel-b',
+            serverId: 'server-a',
+          ),
+        ],
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        harness.dispose();
+      });
+      harness.liveTv.favorites.complete(const []);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.liveTv.showAllChannels));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(t.libraries.groupings.shows, skipOffstage: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.libraries.groupings.shows));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byType(KGuideChannelRow).first, 300, scrollable: _pageScrollable());
+      expect(find.byType(KGuideChannelRow), findsOneWidget);
+      expect(tester.widget<KGuideChannelRow>(find.byType(KGuideChannelRow)).channel.key, 'channel-b');
+    });
+  });
 }
 
 List<LiveTvChannel> _guideChannels(WidgetTester tester) => tester.widget<GuideTab>(find.byType(GuideTab)).channels;
@@ -314,8 +423,11 @@ Future<_LiveTvHarness> _pumpLiveTvScreen(
   List<String>? channelKeys,
   _FakeLiveTvDvrSupport? dvr,
   Object? channelsFailure,
+  List<LiveTvProgram> schedule = const [],
 }) async {
-  final liveTv = _FakeLiveTvSupport(channelKeys: channelKeys, dvr: dvr)..channelsFailure = channelsFailure;
+  final liveTv = _FakeLiveTvSupport(channelKeys: channelKeys, dvr: dvr)
+    ..channelsFailure = channelsFailure
+    ..schedule = schedule;
   final client = _FakeMediaServerClient(liveTv);
   final manager = MultiServerManager()..debugRegisterClientForTesting(client);
   final provider = testMultiServerProvider(manager);
@@ -423,7 +535,9 @@ class _FakeLiveTvSupport implements LiveTvSupport {
   ];
 
   @override
-  Future<List<LiveTvProgram>> fetchSchedule({DateTime? from, DateTime? to}) async => const [];
+  Future<List<LiveTvProgram>> fetchSchedule({DateTime? from, DateTime? to}) async => schedule;
+
+  List<LiveTvProgram> schedule = const [];
 
   @override
   Future<List<FavoriteChannel>> fetchFavoriteChannels({bool migrate = true, void Function()? checkCurrent}) {
@@ -473,3 +587,5 @@ class _FakeLiveTvDvrSupport implements LiveTvDvrSupport {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+Finder _pageScrollable() => find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first;

@@ -661,6 +661,8 @@ class _Translations$search$es extends Translations$search$en {
 	@override String get searchYourMedia => 'Busca en tu contenido';
 	@override String get enterTitleActorOrKeyword => 'Introduce un título, actor o palabra clave';
 	@override String get people => 'Personas';
+	@override String get exploreServer => 'Explorar tu servidor';
+	@override String get recentSearches => 'Búsquedas recientes';
 }
 
 // Path: hotkeys
@@ -1753,6 +1755,9 @@ class _Translations$liveTv$es extends Translations$liveTv$en {
 	@override String get failedToBuildStreamUrl => 'No se pudo generar la URL de transmisión';
 	@override String playbackStartFailed({required Object reason}) => 'No se pudo iniciar el canal: ${reason}';
 	@override String channelSwitchFailed({required Object reason}) => 'No se pudo cambiar de canal: ${reason}';
+	@override String get liveNow => 'En vivo ahora';
+	@override String minutesLeft({required Object minutes}) => 'Quedan ${minutes} min';
+	@override String startsAt({required Object time}) => 'Empieza ${time}';
 }
 
 // Path: collections
@@ -4000,6 +4005,8 @@ extension on TranslationsEs {
 			'search.searchYourMedia' => 'Busca en tu contenido',
 			'search.enterTitleActorOrKeyword' => 'Introduce un título, actor o palabra clave',
 			'search.people' => 'Personas',
+			'search.exploreServer' => 'Explorar tu servidor',
+			'search.recentSearches' => 'Búsquedas recientes',
 			'hotkeys.setShortcutFor' => ({required Object actionName}) => 'Establecer atajo para ${actionName}',
 			'hotkeys.clearShortcut' => 'Borrar atajo',
 			'hotkeys.noShortcutSet' => 'Sin atajo asignado',
@@ -4485,10 +4492,10 @@ extension on TranslationsEs {
 			'profiles.failedToLoadHomeUsers' => 'No se pudieron cargar tus usuarios de Plex Home. Comprueba tu conexión e inténtalo de nuevo.',
 			'profiles.failedToVerifyPin' => 'No se pudo verificar el PIN.',
 			'profiles.newProfile' => 'Nuevo perfil',
-			'profiles.profileNameHint' => 'p. ej., Invitados, Niños, Sala familiar',
-			'profiles.pinProtectionOptional' => 'Protección con PIN (opcional)',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.profileNameHint' => 'p. ej., Invitados, Niños, Sala familiar',
+			'profiles.pinProtectionOptional' => 'Protección con PIN (opcional)',
 			'profiles.pinExplain' => 'Se requiere PIN de 4 dígitos para cambiar de perfil.',
 			'profiles.continueButton' => 'Continuar',
 			'profiles.pinsDontMatch' => 'Los PIN no coinciden',
@@ -4999,10 +5006,10 @@ extension on TranslationsEs {
 			'liveTv.record' => 'Grabar',
 			'liveTv.recordEpisode' => 'Grabar episodio',
 			'liveTv.recordSeries' => 'Grabar serie',
-			'liveTv.recordOptions' => 'Opciones de grabación',
-			'liveTv.saveTo' => 'Guardar en',
 			_ => null,
 		} ?? switch (path) {
+			'liveTv.recordOptions' => 'Opciones de grabación',
+			'liveTv.saveTo' => 'Guardar en',
 			'liveTv.recordings' => 'Grabaciones',
 			'liveTv.scheduledRecordings' => 'Programadas',
 			'liveTv.recordingRules' => 'Reglas de grabación',
@@ -5048,6 +5055,9 @@ extension on TranslationsEs {
 			'liveTv.failedToBuildStreamUrl' => 'No se pudo generar la URL de transmisión',
 			'liveTv.playbackStartFailed' => ({required Object reason}) => 'No se pudo iniciar el canal: ${reason}',
 			'liveTv.channelSwitchFailed' => ({required Object reason}) => 'No se pudo cambiar de canal: ${reason}',
+			'liveTv.liveNow' => 'En vivo ahora',
+			'liveTv.minutesLeft' => ({required Object minutes}) => 'Quedan ${minutes} min',
+			'liveTv.startsAt' => ({required Object time}) => 'Empieza ${time}',
 			'collections.title' => 'Colecciones',
 			'collections.collection' => 'Colección',
 			'collections.empty' => 'La colección está vacía',
@@ -5510,13 +5520,13 @@ extension on TranslationsEs {
 			'performanceOverlay.rawDecoder' => 'Decodificador sin procesar',
 			'performanceOverlay.tunneling' => 'Túnel',
 			'performanceOverlay.passthrough' => 'Transferencia directa',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.aspect' => 'Aspecto',
 			'performanceOverlay.rotation' => 'Rotación',
 			'performanceOverlay.dvSource' => 'Origen DV',
 			'performanceOverlay.dvPath' => 'Ruta DV',
 			'performanceOverlay.dvRouteDecoder' => 'Decodificador Dolby Vision',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.dvRouteDecoderP81' => 'Decodificador Dolby Vision (P7→8.1)',
 			'performanceOverlay.dvRouteBaseLayer' => 'Capa base',
 			'performanceOverlay.dvRouteBaseLayerHdr10' => 'Capa base HDR10',

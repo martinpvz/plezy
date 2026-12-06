@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import '../../exceptions/media_server_exceptions.dart';
 import '../../focus/focusable_action_bar.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/livetv/live_tv_phone_view.dart';
+import '../../kinora/search/kinora_phone.dart';
 import '../../media/live_tv_support.dart';
 import '../../media/media_server_client.dart';
 import '../../models/livetv_channel.dart';
@@ -54,6 +56,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   final _whatsOnTabFocusNode = FocusNode(debugLabel: 'tab_chip_whats_on');
   final _recordingsTabFocusNode = FocusNode(debugLabel: 'tab_chip_recordings');
   final _guideTabKey = GlobalKey<GuideTabState>();
+  final _phoneViewKey = GlobalKey<KLiveTvPhoneViewState>();
   final _whatsOnTabKey = GlobalKey<WhatsOnTabState>();
   final _recordingsTabKey = GlobalKey<RecordingsTabState>();
 
@@ -655,6 +658,14 @@ class _LiveTvScreenState extends State<LiveTvScreen>
     if (_showFavoritesOnly && !_isFavoriteChannel(channel)) {
       setState(() => _showFavoritesOnly = false);
     }
+    // Kinora phone page: no tabs; the guide opens on the result.
+    final phoneView = _phoneViewKey.currentState;
+    if (phoneView != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) phoneView.jumpToChannel(channel, program: program);
+      });
+      return;
+    }
     // Search opens from any tab, but results live in the guide grid. A tab
     // switch builds GuideTab fresh (no keep-alive); its jump methods stash
     // the request until the initial program load completes.
@@ -778,6 +789,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraPhoneLayout(context)) return _buildPhone();
     final useSideNav = PlatformDetector.shouldUseSideNavigation(context);
 
     final isRecordings = _currentTab == LiveTvTab.recordings;
@@ -898,6 +910,34 @@ class _LiveTvScreenState extends State<LiveTvScreen>
           ),
         ),
       ],
+    );
+  }
+
+  /// Kinora phone layout (portrait touch shell): one scroll page instead of
+  /// tabs. The classic guide, What's On and the DVR manager stay reachable
+  /// from its section headers.
+  Widget _buildPhone() {
+    return KLiveTvPhoneView(
+      key: _phoneViewKey,
+      allChannels: _channels,
+      channels: _filteredChannels,
+      isLoading: _isLoading,
+      error: _error,
+      onRetry: _loadChannels,
+      showFavoritesOnly: _showFavoritesOnly,
+      onFavoritesOnlyChanged: (value) {
+        if (value != _showFavoritesOnly) _toggleFavoritesFilter();
+      },
+      isFavoriteChannel: _isFavoriteChannel,
+      onToggleFavorite: _toggleFavorite,
+      canReorderFavorites: _favoriteChannels.length > 1,
+      onReorderFavorites: _showReorderFavorites,
+      onSearchGuide: _showGuideSearch,
+      onRefresh: _onRefresh,
+      hasWhatsOn: _visibleTabs.contains(LiveTvTab.whatsOn),
+      hasDvr: _visibleTabs.contains(LiveTvTab.recordings),
+      canProcessRules: _canProcessRules,
+      onProcessRules: _processRecordingRules,
     );
   }
 }

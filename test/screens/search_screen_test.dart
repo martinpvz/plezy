@@ -9,6 +9,8 @@ import 'package:plezy/focus/dpad_navigator.dart';
 import 'package:plezy/focus/focusable_text_field.dart';
 import 'package:plezy/focus/key_event_utils.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/search/search_dock_field.dart';
+import 'package:plezy/kinora/search/search_result_sections.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/library_query.dart';
 import 'package:plezy/media/media_backend.dart';
@@ -815,6 +817,39 @@ void main() {
     expect(find.byType(FocusableTabChip), findsNothing);
     expect(find.byType(PersonSearchRow), findsNothing);
     expect(find.widgetWithText(FocusableMediaCard, 'Waltz with Bashir'), findsOneWidget);
+  });
+
+  group('Kinora phone layout', () {
+    Future<(_FakeMediaServerClient, GlobalKey<State<SearchScreen>>)> pumpPhone(
+      WidgetTester tester, {
+      List<MediaItem>? items,
+      List<MediaPerson> people = const [],
+    }) async {
+      final result = await _pumpTvSearchScreen(tester, tv: false, items: items, people: people);
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      return result;
+    }
+
+    testWidgets('portrait phone shows the bottom glass field under a large title', (tester) async {
+      await pumpPhone(tester);
+
+      expect(find.byType(KSearchDockField), findsOneWidget);
+      expect(find.text(t.common.search), findsWidgets);
+      expect(find.byType(KSearchSectionShelf), findsNothing);
+    });
+
+    testWidgets('results are grouped into kind and people shelves', (tester) async {
+      final (client, key) = await pumpPhone(tester, items: _mixedKindItems(), people: [_christophWaltz()]);
+
+      (key.currentState! as SearchInputFocusable).submitSearchQuery('paw');
+      await tester.pumpAndSettle();
+
+      expect(client.queries, ['paw']);
+      expect(find.byType(KSearchSectionShelf), findsWidgets);
+      expect(find.text('Paw Patrol: The Movie'), findsOneWidget);
+      expect(find.text(t.search.people), findsOneWidget);
+    });
   });
 }
 

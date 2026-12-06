@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +9,12 @@ import 'package:provider/provider.dart';
 import '../exceptions/media_server_exceptions.dart';
 import '../focus/focusable_text_field.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/kinora.dart';
+import '../kinora/search/explore_genres.dart';
+import '../kinora/search/genre_browse_screen.dart';
+import '../kinora/search/kinora_phone.dart';
+import '../kinora/search/search_dock_field.dart';
+import '../kinora/search/search_result_sections.dart';
 import '../media/ids.dart';
 import '../media/media_item.dart';
 import '../media/media_kind.dart';
@@ -23,6 +31,7 @@ import '../services/data_aggregation_service.dart';
 import '../services/settings_service.dart';
 import '../utils/app_logger.dart';
 import '../utils/platform_detector.dart';
+import '../utils/provider_extensions.dart';
 import '../utils/snackbar_helper.dart';
 import '../utils/media_server_http_client.dart';
 import '../utils/search_relevance.dart';
@@ -73,6 +82,15 @@ class _SearchScreenState extends State<SearchScreen>
 
   HiddenLibrariesProvider? _hiddenLibraries;
   Set<String> _lastSeenHiddenKeys = const {};
+
+  // Phone (Kinora) empty state: genre tiles from the user's libraries, and
+  // this session's recent queries. Recents live in memory only so they never
+  // leak across profiles; a profile switch clears them.
+  List<KExploreGenre>? _exploreGenres;
+  String? _exploreSignature;
+  int _exploreGeneration = 0;
+  final List<String> _recentSearches = [];
+  static const int _maxRecentSearches = 6;
 
   @override
   void initState() {
@@ -214,6 +232,8 @@ class _SearchScreenState extends State<SearchScreen>
       showAppSnackBar(context, t.messages.searchPartialResults);
     }
 
+    if (results.isNotEmpty) _rememberRecentSearch(query);
+
     if (_focusResultsForQuery == null || _focusResultsForQuery != query) return;
     _focusResultsForQuery = null;
     if (results.isEmpty) return;
@@ -292,6 +312,9 @@ class _SearchScreenState extends State<SearchScreen>
     appLogger.d('SearchScreen.fullRefresh() called - clearing search and reloading');
     // Clearing the field resets the search state through the text listener.
     _focusResultsForQuery = null;
+    _recentSearches.clear();
+    _exploreSignature = null;
+    _exploreGenres = null;
     searchController.clear();
   }
 
@@ -541,6 +564,7 @@ class _SearchScreenState extends State<SearchScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraPhoneLayout(context)) return _buildPhone(context);
     return Scaffold(
       body: SafeArea(
         child: CustomScrollView(
@@ -595,6 +619,267 @@ class _SearchScreenState extends State<SearchScreen>
             else ...[
               if (_showFilterChips) _buildFilterChips(),
               _buildResultsList(context),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Kinora phone layout
+  // ---------------------------------------------------------------------------
+
+  void _rememberRecentSearch(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    _recentSearches.removeWhere((q) => q.toLowerCase() == trimmed.toLowerCase());
+    _recentSearches.insert(0, trimmed);
+    if (_recentSearches.length > _maxRecentSearches) _recentSearches.removeLast();
+  }
+
+  void _runRecentSearch(String query) {
+    searchController.text = query;
+    searchController.selection = TextSelection.collapsed(offset: query.length);
+    handleSearchSubmit();
+  }
+
+  /// Loads the genre tiles once per library set (and again after a profile
+  /// switch or a hidden-library change).
+  void _ensureExploreGenres(LibrariesProvider libraries, HiddenLibrariesProvider hidden) {
+    if (libraries.isLoading) return;
+    final all = libraries.libraries;
+    final hiddenKeys = hidden.hiddenLibraryKeys;
+    final signature = '${all.map((l) => l.globalKey).join('|')}#${(hiddenKeys.toList()..sort()).join('|')}';
+    if (signature == _exploreSignature) return;
+    _exploreSignature = signature;
+    final generation = ++_exploreGeneration;
+    final clients = {
+      for (final library in all)
+        library.globalKey: context.tryGetMediaClientForServer(serverIdOrNull(library.serverId)),
+    };
+    unawaited(
+      loadExploreGenres(
+        libraries: all,
+        hiddenLibraryKeys: hiddenKeys,
+        clientFor: (library) => clients[library.globalKey],
+      ).then((genres) {
+        if (!mounted || generation != _exploreGeneration) return;
+        setState(() => _exploreGenres = genres);
+      }),
+    );
+  }
+
+  String _phoneSectionTitle(KSearchSection section) => switch (section) {
+    KMediaSection(:final kind) => _kindFilterLabel(kind),
+    KPeopleSection() => t.search.people,
+  };
+
+  Widget _buildPhone(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final libraries = context.watch<LibrariesProvider>();
+    final hidden = context.watch<HiddenLibrariesProvider>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _ensureExploreGenres(libraries, hidden);
+    });
+
+    return Scaffold(
+      backgroundColor: KColors.bg,
+      // The dock field rides the keyboard itself; resizing the body would
+      // relayout the whole results list on every keyboard frame.
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: ScrollEdgeFade(
+              top: media.padding.top + 56,
+              bottom: 150,
+              child: CustomScrollView(
+                primary: false,
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      // Title baseline ≈ the canvas' 108px content top.
+                      padding: EdgeInsets.fromLTRB(KSpace.screenH, media.padding.top + 14, KSpace.screenH, 14),
+                      child: Semantics(header: true, child: Text(t.common.search, style: KText.largeTitle)),
+                    ),
+                  ),
+                  ..._buildPhoneContent(context, libraries),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      // Clears the bar, or the field riding the keyboard.
+                      height: math.max(
+                        kinoraTabBarClearance(context),
+                        media.viewInsets.bottom + KSearchDockMetrics.height + KSearchDockMetrics.bottom + 16,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          KSearchDockField(
+            controller: searchController,
+            focusNode: searchFocusNode,
+            hintText: t.search.hint,
+            onSubmitted: (_) => handleSearchSubmit(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildPhoneContent(BuildContext context, LibrariesProvider libraries) {
+    if (isSearching) {
+      return const [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.only(top: 80),
+            child: CupertinoActivityIndicator(color: KColors.text, radius: 12),
+          ),
+        ),
+      ];
+    }
+    if (!hasSearched) return _buildPhoneExplore(context);
+    if (lastSearchFailed) {
+      return [_phoneMessage(t.explore.searchFailed, null, Symbols.error_rounded)];
+    }
+    if (searchResults.isEmpty) {
+      return [_phoneMessage(t.messages.noResultsFound, t.search.tryDifferentTerm, Symbols.search_off_rounded)];
+    }
+
+    final multiServer = context.watch<MultiServerProvider>();
+    final showServerName = multiServer.totalServerCount > 1;
+    final sections = groupSearchHits(searchResults);
+    return [
+      SliverList.builder(
+        itemCount: sections.length,
+        itemBuilder: (context, index) {
+          final section = sections[index];
+          return KSearchSectionShelf(
+            key: ValueKey(switch (section) {
+              KMediaSection(:final kind) => 'kind:${kind.id}',
+              KPeopleSection() => 'people',
+            }),
+            section: section,
+            title: _phoneSectionTitle(section),
+            showServerName: showServerName,
+            libraryNameFor: libraries.libraryLabelFor,
+            onRefresh: updateItem,
+            onListRefresh: refresh,
+          );
+        },
+      ),
+    ];
+  }
+
+  List<Widget> _buildPhoneExplore(BuildContext context) {
+    final genres = _exploreGenres;
+    final slivers = <Widget>[];
+
+    if (_recentSearches.isNotEmpty) {
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(KSpace.screenH, 0, KSpace.screenH - 6, 4),
+            child: Row(
+              children: [
+                Expanded(child: Text(t.search.recentSearches, style: KText.title)),
+                Pressable(
+                  onTap: () => setState(_recentSearches.clear),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                    child: Text(t.common.clear, style: KText.callout),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      slivers.add(
+        SliverList.builder(
+          itemCount: _recentSearches.length,
+          itemBuilder: (context, index) {
+            final query = _recentSearches[index];
+            return Pressable(
+              pressedScale: 0.98,
+              onTap: () => _runRecentSearch(query),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH, vertical: 11),
+                child: Row(
+                  children: [
+                    const Icon(Symbols.search_rounded, size: 20, color: KColors.textTertiary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(query, style: KText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+      slivers.add(const SliverToBoxAdapter(child: SizedBox(height: KSpace.sectionGap - 8)));
+    }
+
+    if (genres != null && genres.isNotEmpty) {
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(KSpace.screenH, 0, KSpace.screenH, 12),
+            child: Text(t.search.exploreServer, style: KText.title),
+          ),
+        ),
+      );
+      slivers.add(
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          sliver: SliverGrid.builder(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisSpacing: 11,
+              crossAxisSpacing: 11,
+              childAspectRatio: 0.665,
+            ),
+            itemCount: genres.length,
+            itemBuilder: (context, index) {
+              final entry = genres[index];
+              return KGenreTile(
+                key: ValueKey('${entry.library.globalKey}/${entry.genre.filterValue}'),
+                title: entry.genre.title,
+                colors: kGenreTilePalette[index % kGenreTilePalette.length],
+                client: entry.client,
+                artPath: entry.genre.artPath,
+                onTap: () {
+                  FocusScope.of(context).unfocus();
+                  unawaited(openGenreBrowse(context, entry));
+                },
+              );
+            },
+          ),
+        ),
+      );
+    } else if (_recentSearches.isEmpty && genres != null) {
+      slivers.add(_phoneMessage(t.search.searchYourMedia, t.search.enterTitleActorOrKeyword, Symbols.search_rounded));
+    }
+    return slivers;
+  }
+
+  Widget _phoneMessage(String title, String? subtitle, IconData icon) {
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 72, 32, 0),
+        child: Column(
+          children: [
+            Icon(icon, size: 56, color: KColors.textTertiary),
+            const SizedBox(height: 16),
+            Text(title, style: KText.title, textAlign: TextAlign.center),
+            if (subtitle != null) ...[
+              const SizedBox(height: 6),
+              Text(subtitle, style: KText.callout, textAlign: TextAlign.center),
             ],
           ],
         ),
