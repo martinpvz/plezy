@@ -1,0 +1,202 @@
+import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+import '../../widgets/app_icon.dart';
+import '../glass.dart';
+import '../motion.dart';
+import '../pressable.dart';
+import '../tokens.dart';
+
+/// Season header ("Temporada 1 ▾  8 episodios"). Tapping opens the glass
+/// season menu; long press is forwarded (season context menu).
+class KSeasonHeader extends StatelessWidget {
+  const KSeasonHeader({super.key, required this.label, this.count, this.onTap, this.onLongPress, this.focusNode});
+
+  final String label;
+  final String? count;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final FocusNode? focusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      focusNode: focusNode,
+      child: Pressable(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Semantics(
+          button: onTap != null,
+          header: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: KText.title),
+              ),
+              if (onTap != null) ...[
+                const SizedBox(width: 4),
+                const AppIcon(Symbols.keyboard_arrow_down_rounded, size: 24, color: KColors.textSecondary),
+              ],
+              if (count != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  count!,
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0x80FFFFFF)),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens a Liquid Glass menu under [anchor] listing [labels]; resolves to the
+/// picked index (null when dismissed). Springs in from the anchor.
+Future<int?> showKSeasonMenu(
+  BuildContext context, {
+  required Rect anchor,
+  required List<String> labels,
+  required int selected,
+}) {
+  return Navigator.of(context).push<int>(
+    _SeasonMenuRoute(
+      anchor: anchor,
+      labels: labels,
+      selected: selected,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    ),
+  );
+}
+
+class _SeasonMenuRoute extends PopupRoute<int> {
+  _SeasonMenuRoute({required this.anchor, required this.labels, required this.selected, required this.barrierLabel});
+
+  final Rect anchor;
+  final List<String> labels;
+  final int selected;
+
+  @override
+  final String barrierLabel;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  Duration get transitionDuration => KMotion.normal;
+
+  @override
+  Duration get reverseTransitionDuration => KMotion.fast;
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    const width = 220.0;
+    final left = anchor.left.clamp(12.0, size.width - width - 12);
+    final top = anchor.bottom + 8;
+    final maxHeight = (size.height - top - padding.bottom - 24).clamp(120.0, 480.0);
+    final curve = CurvedAnimation(parent: animation, curve: KMotion.springOut, reverseCurve: Curves.easeIn);
+    final fade = CurvedAnimation(parent: animation, curve: KMotion.easeOut);
+
+    return Stack(
+      children: [
+        Positioned(
+          left: left,
+          top: top,
+          width: width,
+          child: FadeTransition(
+            opacity: fade,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.6, end: 1).animate(curve),
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: GlassSurface(
+                  borderRadius: const BorderRadius.all(Radius.circular(22)),
+                  tint: const Color(0x9E2C2C30),
+                  padding: const EdgeInsets.all(6),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final (i, label) in labels.indexed)
+                          _SeasonMenuItem(
+                            label: label,
+                            selected: i == selected,
+                            autofocus: i == selected,
+                            onTap: () => Navigator.of(context).pop(i),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SeasonMenuItem extends StatelessWidget {
+  const _SeasonMenuItem({required this.label, required this.selected, required this.onTap, this.autofocus = false});
+  final String label;
+  final bool selected;
+  final bool autofocus;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          autofocus: autofocus,
+          onTap: onTap,
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: const Color(0x14FFFFFF),
+          focusColor: const Color(0x24FFFFFF),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: selected ? const Color(0x1AFFFFFF) : null,
+              borderRadius: const BorderRadius.all(Radius.circular(16)),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 22,
+                  child: selected ? const AppIcon(Symbols.check_rounded, size: 18, color: KColors.text) : null,
+                ),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                      color: KColors.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

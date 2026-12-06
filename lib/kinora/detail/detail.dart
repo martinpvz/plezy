@@ -1,0 +1,10 @@
+/// Kinora movie / series detail page building blocks (phone layout).
+library;
+
+export 'detail_badges.dart';
+export 'detail_cards.dart';
+export 'detail_controls.dart';
+export 'detail_hero.dart';
+export 'detail_info.dart';
+export 'detail_season_menu.dart';
+export 'detail_traits.dart';

@@ -105,8 +105,13 @@ import '../widgets/tv_spotlight_background.dart';
 import '../providers/account_preferences_controller.dart';
 import '../services/playback_track_preview.dart';
 import '../utils/error_message_utils.dart';
+import '../kinora/kinora.dart';
+import '../kinora/detail/detail.dart';
+import '../services/deep_links/item_links.dart';
+import '../widgets/deep_link_dialog.dart';
 
 part 'media_detail/action_buttons.dart';
+part 'media_detail/phone_layout.dart';
 part 'media_detail/playback_tracks_status.dart';
 
 /// Ceiling for the detail hero's backdrop box, as a fraction of the window
@@ -382,6 +387,11 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   final ScrollController _extrasScrollController = ScrollController();
   bool _watchStateChanged = false;
   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
+
+  // Kinora phone layout: the compact glass header shows once the hero has
+  // scrolled away. A bool (not the offset) so it notifies twice per pass.
+  final ValueNotifier<bool> _phoneHeaderRevealed = ValueNotifier<bool>(false);
+  double _phoneHeroHeight = 640;
   bool _suppressBackAfterPop = false;
   bool _tvDetailRevealed = false;
   bool _tvDetailRevealScheduled = false;
@@ -957,6 +967,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final positions = _scrollController.positions;
     if (positions.length != 1) return;
     _scrollOffset.value = positions.first.pixels;
+    _phoneHeaderRevealed.value = positions.first.pixels > _phoneHeroHeight - 150;
     _maybeTriggerEpisodePaging();
   }
 
@@ -1137,6 +1148,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     _tvDetailRouteAnimation?.removeStatusListener(_onTvDetailRouteStatus);
     _scrollController.dispose();
     _scrollOffset.dispose();
+    _phoneHeaderRevealed.dispose();
     _tvDetailFocusedEpisode.dispose();
     _focusedEpisodeRatingsRevision.dispose();
     _playbackProbeTimer?.cancel();
@@ -3447,6 +3459,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final sectionTitleStyle = theme.textTheme.titleLarge?.copyWith(fontWeight: .bold, fontSize: isTv ? 28 : null);
 
     // Show loading state while fetching full metadata
+    if (_isLoadingMetadata && _usesKinoraPhoneLayout(context)) return _buildPhoneLoading(context);
     if (_isLoadingMetadata) {
       // A bare AppBar's auto-implied back button ignores the macOS traffic
       // lights; route the leading through the shared desktop padding logic.
@@ -3515,6 +3528,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     }
 
     _scheduleInitialMobileDetailFocus(metadata);
+
+    if (_usesKinoraPhoneLayout(context)) return _buildPhoneDetail(context, metadata);
 
     final blockSystemBack = InputModeTracker.shouldBlockSystemBack(context);
     final content = PrimaryScrollController(
@@ -4206,16 +4221,18 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     required double availableWidth,
     required Widget Function(BuildContext context, String title) titleBuilder,
     Alignment alignment = Alignment.centerLeft,
+    bool overDarkArtwork = false,
   }) {
     Widget titleFallback(BuildContext context) => titleBuilder(context, metadata.displayTitle);
     final fallbackWidth = ClearLogoImage.fallbackWidthFor(logoWidth: width, available: availableWidth);
     // The hero scrim washes the backdrop toward the scaffold background, so a
     // light theme needs light-toned clear logos recolored to stay visible.
     final theme = Theme.of(context);
-    final logoToneTarget = logoToneTargetFor(
-      surface: theme.scaffoldBackgroundColor,
-      foreground: theme.colorScheme.onSurface,
-    );
+    // The Kinora phone hero is always dark (blurred artwork over black), so
+    // its logos never need recoloring whatever the app theme.
+    final logoToneTarget = overDarkArtwork
+        ? null
+        : logoToneTargetFor(surface: theme.scaffoldBackgroundColor, foreground: theme.colorScheme.onSurface);
 
     if (metadata.clearLogoPath == null) {
       return SizedBox(width: fallbackWidth, height: height, child: titleFallback(context));
