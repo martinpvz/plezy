@@ -166,11 +166,18 @@ class _KinoraShellState extends State<KinoraShell> {
   @override
   Widget build(BuildContext context) {
     final systemBottom = MediaQuery.viewPaddingOf(context).bottom;
-    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final barBottom = systemBottom + KShellGeometry.bottomGap;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final sideInsets = MediaQuery.viewPaddingOf(context);
+    final keyboardUp = keyboard > 0;
+    // The Scaffold lifts the body by the keyboard inset, which already covers
+    // the system inset: the bar ends up max(system inset, keyboard) + gap
+    // above the screen bottom instead of stacking both.
+    final barBottom = (systemBottom - keyboard).clamp(0.0, systemBottom) + KShellGeometry.bottomGap;
     final accessory = widget.accessory;
     final accessoryExtent = accessory == null ? 0.0 : widget.accessoryHeight + KShellGeometry.accessoryGap;
-    final occupied = barBottom + KShellGeometry.barHeight + accessoryExtent;
+    // Content padding does not follow the keyboard (it would relayout every
+    // tab on each keyboard frame); it is the resting footprint of the bar.
+    final occupied = systemBottom + KShellGeometry.bottomGap + KShellGeometry.barHeight + accessoryExtent;
     final insets = KShellInsetsData(bottom: occupied, barBottom: barBottom);
     final barVisible = !keyboardUp || widget.searchSelected;
 
@@ -203,8 +210,9 @@ class _KinoraShellState extends State<KinoraShell> {
             },
           ),
           Positioned(
-            left: 0,
-            right: 0,
+            // Clear of side cutouts when a phone is rotated.
+            left: sideInsets.left,
+            right: sideInsets.right,
             bottom: barBottom,
             child: IgnorePointer(
               ignoring: !barVisible,

@@ -241,4 +241,15 @@ void main() {
     expect(tester.state<_HarnessState>(find.byType(_Harness)).tab, 0);
     expect(_labelColor(tester, 'Home'), KColors.accent);
   });
+
+  testWidgets('Search tab with the keyboard up: the circle rides the gap above the keyboard, once', (tester) async {
+    await _pumpHarness(tester, initial: 4);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+    // Android zeroes padding under the keyboard; viewPadding keeps the system inset.
+    tester.view.padding = const FakeViewPadding(top: 47 * 3);
+    await tester.pumpAndSettle();
+
+    // max(system inset, keyboard) + gap — not keyboard + system inset + gap.
+    expect(_capsuleRect(tester).bottom, 844 - 300 - KShellGeometry.bottomGap);
+  });
 }

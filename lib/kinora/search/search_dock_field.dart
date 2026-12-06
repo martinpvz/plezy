@@ -2,20 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../kinora.dart';
+import '../shell/geometry.dart';
 
-/// Geometry of the collapsed tab bar on the Search tab (owned by the shell):
-/// a single 56 px glass circle at the bottom-left, bottom =
-/// max(viewPadding, keyboard inset) + 18. The field sits to its right.
-// matches KShellGeometry
+/// Geometry of the Search field beside the collapsed tab bar (a single glass
+/// circle at the bottom-start). Derived from [KShellGeometry], which owns it.
 class KSearchDockMetrics {
   KSearchDockMetrics._();
-  static const double edge = 16;
-  static const double circle = 56;
-  static const double gap = 10;
-  static const double height = 56;
-  static const double bottom = 18;
+  static const double edge = KShellGeometry.side;
+  static const double circle = KShellGeometry.circle;
+  static const double gap = KShellGeometry.searchFieldStart - KShellGeometry.side - KShellGeometry.circle;
+  static const double height = KShellGeometry.searchFieldHeight;
+  static const double bottom = KShellGeometry.bottomGap;
 
-  static const double left = edge + circle + gap;
+  static const double left = KShellGeometry.searchFieldStart;
 }
 
 /// iOS 26 Apple TV style bottom search field: a glass capsule beside the
@@ -90,11 +89,9 @@ class _KSearchDockFieldState extends State<KSearchDockField> with TickerProvider
     }
   }
 
-  double _computeLiftTarget(BuildContext context) {
-    final viewPadding = MediaQuery.viewPaddingOf(context).bottom;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    return (keyboard > viewPadding ? keyboard : viewPadding) + KSearchDockMetrics.bottom;
-  }
+  /// Same bottom offset as the shell's circle (the shell folds the keyboard
+  /// into it), so the field and the circle always share a baseline.
+  double _computeLiftTarget(BuildContext context) => KShellGeometry.barBottom(context);
 
   @override
   void dispose() {
@@ -181,6 +178,11 @@ class _KSearchDockFieldState extends State<KSearchDockField> with TickerProvider
       ),
     );
 
+    // Side cutouts of a rotated phone, like the shell's bar.
+    final sides = MediaQuery.viewPaddingOf(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final sideStart = rtl ? sides.right : sides.left;
+    final sideEnd = rtl ? sides.left : sides.right;
     return AnimatedBuilder(
       animation: Listenable.merge([_reveal, _lift]),
       builder: (context, child) {
@@ -192,9 +194,9 @@ class _KSearchDockFieldState extends State<KSearchDockField> with TickerProvider
           transform: Matrix4.diagonal3Values(v > 1 ? 1 + (v - 1) * 0.05 : 1, 1, 1),
           child: child,
         );
-        return Positioned(
-          left: KSearchDockMetrics.left,
-          right: KSearchDockMetrics.edge,
+        return PositionedDirectional(
+          start: KSearchDockMetrics.left + sideStart,
+          end: KSearchDockMetrics.edge + sideEnd,
           bottom: _lift.value,
           height: KSearchDockMetrics.height,
           child: Opacity(

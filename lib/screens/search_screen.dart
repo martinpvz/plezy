@@ -676,7 +676,7 @@ class _SearchScreenState extends State<SearchScreen>
   };
 
   Widget _buildPhone(BuildContext context) {
-    final media = MediaQuery.of(context);
+    final topInset = MediaQuery.paddingOf(context).top;
     final libraries = context.watch<LibrariesProvider>();
     final hidden = context.watch<HiddenLibrariesProvider>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -692,7 +692,7 @@ class _SearchScreenState extends State<SearchScreen>
         children: [
           Positioned.fill(
             child: ScrollEdgeFade(
-              top: media.padding.top + 56,
+              top: topInset + 56,
               bottom: 150,
               child: CustomScrollView(
                 primary: false,
@@ -701,7 +701,7 @@ class _SearchScreenState extends State<SearchScreen>
                   SliverToBoxAdapter(
                     child: Padding(
                       // Title baseline ≈ the canvas' 108px content top.
-                      padding: EdgeInsets.fromLTRB(KSpace.screenH, media.padding.top + 14, KSpace.screenH, 14),
+                      padding: EdgeInsets.fromLTRB(KSpace.screenH, topInset + 14, KSpace.screenH, 14),
                       child: Semantics(header: true, child: Text(t.common.search, style: KText.largeTitle)),
                     ),
                   ),
@@ -711,7 +711,7 @@ class _SearchScreenState extends State<SearchScreen>
                       // Clears the bar, or the field riding the keyboard.
                       height: math.max(
                         kinoraTabBarClearance(context),
-                        media.viewInsets.bottom + KSearchDockMetrics.height + KSearchDockMetrics.bottom + 16,
+                        KSearchDockMetrics.height + KSearchDockMetrics.bottom + 16,
                       ),
                     ),
                   ),
