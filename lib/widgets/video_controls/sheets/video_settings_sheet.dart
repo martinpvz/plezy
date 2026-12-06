@@ -349,11 +349,16 @@ class VideoSettingsSheet extends StatefulWidget {
   /// auto-hide) is read straight off it.
   final TrackControlsState trackControlsState;
 
+  /// Open straight on the playback-speed page (the touch player's speed
+  /// button); Back still returns to the full menu.
+  final bool startOnSpeed;
+
   const VideoSettingsSheet({
     super.key,
     required this.player,
     this.supportsHdrControl,
     required this.trackControlsState,
+    this.startOnSpeed = false,
   });
 
   @override
@@ -361,7 +366,7 @@ class VideoSettingsSheet extends StatefulWidget {
 }
 
 class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
-  _SettingsView _currentView = _SettingsView.menu;
+  late _SettingsView _currentView = widget.startOnSpeed ? _SettingsView.speed : _SettingsView.menu;
   late int _audioSyncOffset;
   late int _subtitleSyncOffset;
   late double _zoomScale;

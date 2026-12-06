@@ -31,7 +31,6 @@ import 'package:plezy/widgets/video_controls/widgets/skip_marker_button.dart';
 import 'package:plezy/widgets/video_controls/widgets/sync_offset_control.dart';
 import 'package:plezy/widgets/video_controls/widgets/timeline_slider.dart';
 import 'package:plezy/widgets/video_controls/video_control_button.dart';
-import 'package:plezy/widgets/app_bar_back_button.dart';
 import 'package:plezy/widgets/system_clock.dart';
 import 'package:plezy/widgets/video_controls/widgets/video_timeline_bar.dart';
 
@@ -1263,7 +1262,6 @@ void main() {
                   chapters: const [],
                   chaptersLoaded: true,
                   seekTimeSmall: 10,
-                  trackChapterControls: const SizedBox.shrink(),
                   onSeek: (_) {},
                   onSeekEnd: (_) {},
                   onPlayPause: () => requests++,
@@ -1390,7 +1388,6 @@ void main() {
                 chapters: const [],
                 chaptersLoaded: true,
                 seekTimeSmall: 10,
-                trackChapterControls: const SizedBox.shrink(),
                 onSeek: (_) {},
                 onSeekEnd: (_) {},
                 onPlayPause: () {},
@@ -1423,8 +1420,8 @@ void main() {
         physicalSize: const Size(2532, 1170),
         padding: const FakeViewPadding(left: 44 * 3, right: 44 * 3),
       );
-      final backButton = tester.getRect(find.byType(AppBarBackButton));
-      expect(backButton.left, greaterThanOrEqualTo(44));
+      final closeButton = tester.getRect(find.byTooltip(t.common.close));
+      expect(closeButton.left, greaterThanOrEqualTo(44));
     });
   });
 

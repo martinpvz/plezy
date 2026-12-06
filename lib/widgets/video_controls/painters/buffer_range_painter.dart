@@ -11,17 +11,28 @@ class BufferRangePainter extends CustomPainter {
   final Duration duration;
   final List<MediaChapter> chapters;
 
-  BufferRangePainter({required this.ranges, required this.duration, this.chapters = const []});
+  /// Track thickness; the Kinora touch scrubber uses a thinner track.
+  final double trackHeight;
+
+  /// Background (unbuffered) track colour.
+  final Color trackColor;
+
+  BufferRangePainter({
+    required this.ranges,
+    required this.duration,
+    this.chapters = const [],
+    this.trackHeight = 8.0,
+    this.trackColor = const Color(0x4DFFFFFF),
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    const trackHeight = 8.0;
     const gapWidth = 4.0;
     final radius = trackHeight / 2;
     final y = (size.height - trackHeight) / 2;
 
     final bgPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.3)
+      ..color = trackColor
       ..style = PaintingStyle.fill;
 
     final durationMs = duration.inMilliseconds.toDouble();
@@ -83,6 +94,8 @@ class BufferRangePainter extends CustomPainter {
   @override
   bool shouldRepaint(BufferRangePainter oldDelegate) {
     return oldDelegate.duration != duration ||
+        oldDelegate.trackHeight != trackHeight ||
+        oldDelegate.trackColor != trackColor ||
         !listEquals(oldDelegate.ranges, ranges) ||
         !_chapterSplitsEqual(oldDelegate.chapters, chapters);
   }

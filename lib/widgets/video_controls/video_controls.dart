@@ -80,10 +80,11 @@ import 'widgets/mobile_edge_adjustment_indicator.dart';
 import 'widgets/mobile_skip_zones.dart';
 import 'widgets/skip_marker_button.dart';
 import 'widgets/screen_lock_overlay.dart';
-import 'widgets/track_chapter_controls.dart';
 import 'widgets/performance_overlay/performance_overlay.dart';
 import '../rasterized_gradient.dart';
 import 'mobile_video_controls.dart';
+import '../../kinora/motion.dart';
+import '../../kinora/player/chrome_reveal.dart';
 import 'desktop_video_controls.dart';
 import 'package:provider/provider.dart';
 
@@ -1207,6 +1208,43 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
   // ignore: no-empty-block - required by WindowListener interface
   void onWindowResize() {}
 
+  /// Kinora touch scrim (Reproductor mockup): a soft top shade for the
+  /// close/quality row and a deeper bottom shade behind title and scrubber.
+  static const LinearGradient _kinoraTouchScrim = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0x73000000), Color(0x00000000), Color(0x00000000), Color(0xB3000000)],
+    stops: [0.0, 0.28, 0.55, 1.0],
+  );
+
+  /// Touch skip-intro/credits pill: on the pill row's right end in landscape
+  /// (mockup), above the bottom block in portrait where the pills may wrap.
+  double _touchSkipButtonRight(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    final side = pad.left > pad.right ? pad.left : pad.right;
+    return side > 0 ? side + 6 : 24;
+  }
+
+  double _touchSkipButtonBottom(BuildContext context) {
+    final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+    return portrait ? 176 + MediaQuery.paddingOf(context).bottom : 14;
+  }
+
+  /// Chrome show/hide. Touch gets the Kinora fade + reveal spring (groups
+  /// slide/scale in, interruptible); TV/desktop keep the plain fade. Both call
+  /// [onEnd] only when a fade completes, which unmounts hidden chrome.
+  Widget _buildChromeFade({required bool isMobile, required VoidCallback onEnd, required Widget child}) {
+    if (isMobile) {
+      return PlayerChromeFade(visible: _controlsOpaque, onEnd: onEnd, child: child);
+    }
+    return AnimatedOpacity(
+      opacity: _controlsOpaque ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 200),
+      onEnd: onEnd,
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isMobile = PlatformDetector.isMobile(context) && !PlatformDetector.isTV();
@@ -1294,9 +1332,8 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                               // write `false` back and keep the controls
                               // unfocusable after the chrome returns.
                               descendantsAreFocusable: true,
-                              child: AnimatedOpacity(
-                                opacity: _controlsOpaque ? 1.0 : 0.0,
-                                duration: const Duration(milliseconds: 200),
+                              child: _buildChromeFade(
+                                isMobile: isMobile,
                                 onEnd: () {
                                   if (!_showControls) {
                                     widget.chromeController.markControlsHidden();
@@ -1328,7 +1365,9 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                                           // a runtimeType change here would re-inflate the whole
                                           // controls subtree and drop its state.
                                           return RasterizedGradient(
-                                            gradient: hasFrame
+                                            gradient: hasFrame && isMobile
+                                                ? _kinoraTouchScrim
+                                                : hasFrame
                                                 ? LinearGradient(
                                                     begin: Alignment.topCenter,
                                                     end: Alignment.bottomCenter,
@@ -1351,7 +1390,6 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                                                     final playbackState = context.watch<PlaybackStateProvider>();
                                                     final canShowQueue =
                                                         playbackState.isQueueActive && widget.canNavigateMediaItems;
-                                                    final hasStripContent = _chapters.isNotEmpty || canShowQueue;
                                                     return MobileVideoControls(
                                                       player: widget.player,
                                                       metadata: widget.metadata,
@@ -1359,9 +1397,12 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                                                       chaptersLoaded: _chaptersLoaded,
                                                       showChapterMarkersOnTimeline: _showChapterMarkersOnTimeline,
                                                       seekTimeSmall: _seekTimeSmall,
-                                                      trackChapterControls: _buildTrackChapterControlsWidget(
-                                                        hideChaptersAndQueue: hasStripContent,
+                                                      trackControlsState: _buildTrackControlsState(
+                                                        playbackState: playbackState,
+                                                        onToggleAlwaysOnTop: null,
                                                       ),
+                                                      onSeekBackward: () => unawaited(_seekByTime(forward: false)),
+                                                      onSeekForward: () => unawaited(_seekByTime(forward: true)),
                                                       onSeek: _throttledSeek,
                                                       onSeekEnd: _finalizeSeek,
                                                       onScrubStart: _holdTimelineScrub,
@@ -1421,6 +1462,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                               isForward: _lastDoubleTapWasForward,
                               seconds: _accumulatedSkipSeconds,
                               animate: _doubleTapFeedbackOpacity > 0.0,
+                              touchStyle: isMobile,
                             ),
                           ),
                         ),
@@ -1485,20 +1527,21 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                   // Skip intro/credits button (auto-dismisses after 7s, then only shows with controls)
                   if (_isSkipMarkerButtonVisible)
                     AnimatedPositioned(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeInOut,
-                      right: 24,
+                      duration: isMobile ? KMotion.normal : const Duration(milliseconds: 200),
+                      curve: isMobile ? KMotion.easeOut : Curves.easeInOut,
+                      right: isMobile ? _touchSkipButtonRight(context) : 24,
                       bottom: () {
                         if (!_showControls) return 24.0;
                         if (widget.chromeController.contentStripVisible) {
                           return 180.0;
                         }
-                        return isMobile ? 80.0 : 115.0;
+                        if (isMobile) return _touchSkipButtonBottom(context);
+                        return 115.0;
                       }(),
                       child: AnimatedOpacity(
                         opacity: 1.0,
                         duration: tokens(context).slow,
-                        child: _buildSkipMarkerButton(),
+                        child: _buildSkipMarkerButton(touchStyle: isMobile),
                       ),
                     ),
                   if (_showPerformanceOverlay)

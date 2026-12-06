@@ -234,22 +234,4 @@ extension _PlexVideoControlsTrackMethods on _PlexVideoControlsState {
       return false;
     }
   }
-
-  Widget _buildTrackChapterControlsWidget({bool hideChaptersAndQueue = false}) {
-    final playbackState = context.watch<PlaybackStateProvider>();
-    final trackControlsState = _buildTrackControlsState(
-      playbackState: playbackState,
-      onToggleAlwaysOnTop: _toggleAlwaysOnTop,
-    );
-
-    return TrackChapterControls(
-      player: widget.player,
-      chapters: _chapters,
-      chaptersLoaded: _chaptersLoaded,
-      trackControlsState: trackControlsState,
-      onSeekRequested: widget.onSeekRequested,
-      onSeekCompleted: widget.onSeekCompleted,
-      hideChaptersAndQueue: hideChaptersAndQueue,
-    );
-  }
 }

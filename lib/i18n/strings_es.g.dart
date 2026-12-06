@@ -57,6 +57,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$tooltips$es tooltips = _Translations$tooltips$es._(_root);
 	@override late final _Translations$audioTracks$es audioTracks = _Translations$audioTracks$es._(_root);
 	@override late final _Translations$videoControls$es videoControls = _Translations$videoControls$es._(_root);
+	@override late final _Translations$kinoraPlayer$es kinoraPlayer = _Translations$kinoraPlayer$es._(_root);
 	@override late final _Translations$messages$es messages = _Translations$messages$es._(_root);
 	@override late final _Translations$subtitlingStyling$es subtitlingStyling = _Translations$subtitlingStyling$es._(_root);
 	@override late final _Translations$mpvConfig$es mpvConfig = _Translations$mpvConfig$es._(_root);
@@ -1020,6 +1021,20 @@ class _Translations$videoControls$es extends Translations$videoControls$en {
 	@override String get osdSubtitlesOff => 'Subtítulos: desactivados';
 	@override String osdSubtitles({required Object track}) => 'Subtítulos: ${track}';
 	@override String osdAudio({required Object track}) => 'Audio: ${track}';
+}
+
+// Path: kinoraPlayer
+class _Translations$kinoraPlayer$es extends Translations$kinoraPlayer$en {
+	_Translations$kinoraPlayer$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get info => 'Info';
+	@override String get episodes => 'Episodios';
+	@override String get nextEpisode => 'Siguiente episodio';
+	@override String episodeLine({required Object season, required Object episode}) => 'T${season}, E${episode}';
+	@override String get speed => 'Velocidad';
 }
 
 // Path: messages
@@ -4295,6 +4310,11 @@ extension on TranslationsEs {
 			'videoControls.osdSubtitlesOff' => 'Subtítulos: desactivados',
 			'videoControls.osdSubtitles' => ({required Object track}) => 'Subtítulos: ${track}',
 			'videoControls.osdAudio' => ({required Object track}) => 'Audio: ${track}',
+			'kinoraPlayer.info' => 'Info',
+			'kinoraPlayer.episodes' => 'Episodios',
+			'kinoraPlayer.nextEpisode' => 'Siguiente episodio',
+			'kinoraPlayer.episodeLine' => ({required Object season, required Object episode}) => 'T${season}, E${episode}',
+			'kinoraPlayer.speed' => 'Velocidad',
 			'messages.markedAsWatched' => 'Marcado como visto',
 			'messages.markedAsUnwatched' => 'Marcado como no visto',
 			'messages.markedAsWatchedOffline' => 'Marcado como visto (se sincronizará al estar en línea)',
@@ -4467,13 +4487,13 @@ extension on TranslationsEs {
 			'profiles.newProfile' => 'Nuevo perfil',
 			'profiles.profileNameHint' => 'p. ej., Invitados, Niños, Sala familiar',
 			'profiles.pinProtectionOptional' => 'Protección con PIN (opcional)',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.pinExplain' => 'Se requiere PIN de 4 dígitos para cambiar de perfil.',
 			'profiles.continueButton' => 'Continuar',
 			'profiles.pinsDontMatch' => 'Los PIN no coinciden',
 			'profiles.tokenIdentityMismatch' => 'El token del perfil de Plex correspondía a un servidor inesperado',
 			'connections.sectionTitle' => 'Conexiones',
-			_ => null,
-		} ?? switch (path) {
 			'connections.addConnection' => 'Añadir conexión',
 			'connections.addConnectionSubtitleNoProfile' => 'Inicia sesión con Plex o conecta un servidor de Jellyfin o Emby',
 			'connections.addConnectionSubtitleScoped' => ({required Object displayName}) => 'Añadir a ${displayName}: Plex, Jellyfin, Emby u otra conexión de perfil',
@@ -4981,13 +5001,13 @@ extension on TranslationsEs {
 			'liveTv.recordSeries' => 'Grabar serie',
 			'liveTv.recordOptions' => 'Opciones de grabación',
 			'liveTv.saveTo' => 'Guardar en',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.recordings' => 'Grabaciones',
 			'liveTv.scheduledRecordings' => 'Programadas',
 			'liveTv.recordingRules' => 'Reglas de grabación',
 			'liveTv.noScheduledRecordings' => 'No hay grabaciones programadas',
 			'liveTv.manageRecording' => 'Gestionar grabación',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.cancelRecording' => 'Cancelar grabación',
 			'liveTv.cancelRecordingTitle' => '¿Cancelar esta grabación?',
 			'liveTv.cancelRecordingMessage' => ({required Object title}) => '${title} ya no se grabará.',
@@ -5495,13 +5515,13 @@ extension on TranslationsEs {
 			'performanceOverlay.dvSource' => 'Origen DV',
 			'performanceOverlay.dvPath' => 'Ruta DV',
 			'performanceOverlay.dvRouteDecoder' => 'Decodificador Dolby Vision',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.dvRouteDecoderP81' => 'Decodificador Dolby Vision (P7→8.1)',
 			'performanceOverlay.dvRouteBaseLayer' => 'Capa base',
 			'performanceOverlay.dvRouteBaseLayerHdr10' => 'Capa base HDR10',
 			'performanceOverlay.dvRouteBaseLayerHlg' => 'Capa base HLG',
 			'performanceOverlay.dvRouteBaseLayerSdr' => 'Capa base SDR',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.dvRouteReshaped' => 'Remodelado con RPU (gpu-next)',
 			'performanceOverlay.p7Conversion' => 'Conv. P7',
 			'performanceOverlay.sampleRate' => 'Frecuencia de muestreo',
