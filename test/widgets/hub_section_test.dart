@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -218,6 +219,8 @@ void main() {
     // One widening scheme (#2039 plan item 3): the row adopts the grid's
     // packed wide cell (1.8x extent before the ceil), never poster cell x 1.5.
     // At 480dp / density 3 the schemes diverge: 240dp vs the old 180dp.
+    // Desktop: Kinora phones size their rows from the design instead (below).
+    _useDesktopPlatform();
     tester.view.physicalSize = const Size(1440, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -245,6 +248,7 @@ void main() {
     final mediaCard = tester.widget<MediaCard>(find.byType(MediaCard));
     expect(mediaCard.width, geometry.itemWidth);
     expect(mediaCard.width, 240);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('hub row cards follow the grid-spacing setting and re-lay out live', (tester) async {
@@ -252,6 +256,8 @@ void main() {
     // row is one row of the grid: its card is the grid's packed cell, and
     // neighbours sit the grid gutter apart — except Tight, where the row
     // keeps its historical 4px (2px per side) so nothing moves on update.
+    // Desktop: Kinora phones size their rows from the design instead (below).
+    _useDesktopPlatform();
     tester.view.physicalSize = const Size(1440, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -288,6 +294,58 @@ void main() {
       final expectedGap = spacing == GridSpacing.tight ? 4.0 : spacing.gridGap;
       expect(cardPitch(), closeTo(card.width! + expectedGap, 0.01), reason: '$spacing: card pitch');
     }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('Kinora phone rows: three posters with a peek, 12pt apart, aligned to the page inset', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532); // 390 x 844 @3x
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final items = [
+      for (var i = 0; i < 4; i++)
+        testMediaItem(id: 'movie_$i', backend: MediaBackend.plex, kind: MediaKind.movie, title: 'Movie $i'),
+    ];
+    final hub = MediaHub(id: 'movies', title: 'Movies', type: 'movie', items: items, size: items.length);
+
+    await tester.pumpWidget(
+      _TestApp(
+        child: HubSection(hub: hub, focusMemory: HubFocusMemory(), icon: Symbols.movie_rounded),
+      ),
+    );
+
+    final cards = find.byType(MediaCard);
+    final card = tester.widget<MediaCard>(cards.first);
+    // (390 - 20 inset - 3 x 12 gap - 22 peek) / 3 = 104pt of artwork, plus
+    // the card's own 3pt padding on each side.
+    expect(card.width, closeTo(104 + 6, 0.01));
+    expect(card.height, closeTo(104 * 1.5, 0.01));
+    expect(tester.getTopLeft(cards.at(0)).dx + 3, closeTo(20, 0.01), reason: 'artwork starts at the page inset');
+    final pitch = tester.getTopLeft(cards.at(1)).dx - tester.getTopLeft(cards.at(0)).dx;
+    expect(pitch - card.width! + 6, closeTo(12, 0.01), reason: '12pt between artworks');
+  });
+
+  testWidgets('Kinora phone Continue Watching is a landscape row', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final movie = testMediaItem(id: 'movie_cw', backend: MediaBackend.plex, kind: MediaKind.movie, title: 'Movie');
+    await tester.pumpWidget(
+      _TestApp(
+        child: HubSection(
+          hub: _hubWith(movie),
+          focusMemory: HubFocusMemory(),
+          icon: Symbols.play_arrow_rounded,
+          isInContinueWatching: true,
+        ),
+      ),
+    );
+
+    final card = tester.widget<MediaCard>(find.byType(MediaCard));
+    expect(card.height, closeTo((card.width! - 6) * 9 / 16, 0.01));
+    expect(card.mixedHubContext, isTrue, reason: 'movies show their backdrop, not a cropped poster');
+    expect(card.episodePosterModeOverride, EpisodePosterMode.episodeThumbnail);
   });
 
   testWidgets('TV shelf wide cards use the rail wide formula, not a tall-card multiplier', (tester) async {
@@ -551,4 +609,11 @@ class _TestApp extends StatelessWidget {
       home: Scaffold(body: ListView(children: [child])),
     );
   }
+}
+
+/// Runs the test on a desktop platform, outside the Kinora phone layout.
+/// The test resets the override at the end of its body (the binding checks
+/// foundation debug variables before tear-downs run).
+void _useDesktopPlatform() {
+  debugDefaultTargetPlatformOverride = TargetPlatform.linux;
 }

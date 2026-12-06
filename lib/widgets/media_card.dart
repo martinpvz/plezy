@@ -11,6 +11,12 @@ import '../focus/card_focus_scope.dart';
 import '../focus/focus_theme.dart';
 import '../focus/input_mode_tracker.dart';
 import '../i18n/app_locale_utils.dart';
+import '../kinora/hero_source.dart';
+import '../kinora/home/card_overlays.dart';
+import '../kinora/home/image_slot.dart';
+import '../kinora/home/phone_layout.dart';
+import '../kinora/home/press_scale.dart';
+import '../kinora/tokens.dart';
 import '../media/catalog_item_ref.dart';
 import '../media/media_item.dart';
 import '../media/media_item_types.dart';
@@ -279,6 +285,21 @@ class MediaCard extends StatefulWidget {
 
   static const TextStyle _gridTitleStyle = TextStyle(fontWeight: .w600, fontSize: 13, height: 1.1);
 
+  /// Kinora phone caption title: Inter semibold, tight iOS tracking. Same
+  /// size and line height as [_gridTitleStyle], so every host that sizes
+  /// cells for the classic caption band (TV rails, grids) still fits.
+  static const TextStyle _kinoraTitleStyle = TextStyle(
+    fontFamily: 'Inter',
+    fontWeight: FontWeight.w600,
+    fontSize: 13,
+    height: 1.1,
+    letterSpacing: -0.1,
+    color: KColors.text,
+  );
+
+  static TextStyle _titleStyleFor(BuildContext context) =>
+      useKinoraPhoneLayout(context) ? _kinoraTitleStyle : _gridTitleStyle;
+
   /// Height a captioned grid card spends outside its artwork: the vertical
   /// [gridCardPadding], the poster→title gap, and one title plus one caption
   /// line at [context]'s text scale.
@@ -307,7 +328,7 @@ class MediaCard extends StatefulWidget {
 
     return gridCardPadding.vertical +
         context.settingsRead(SettingsService.gridSpacing).posterTitleGap +
-        lineHeight(_gridTitleStyle) +
+        lineHeight(_titleStyleFor(context)) +
         lineHeight(_MediaCardHelpers._captionMetricsStyle(context));
   }
 
@@ -323,6 +344,9 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
 
   CatalogItem? _cachedCatalogItem;
   Color? _catalogAccent;
+
+  /// The artwork provider this card paints, for the Kinora card→detail hero.
+  final KImageSlot _heroImage = KImageSlot();
   String? _cachedSemanticLabel;
   AppLocale? _cachedSemanticLocale;
   bool? _cachedSemanticIsWatched;
@@ -616,8 +640,18 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
     onSecondaryTapDown: storeTapPosition,
     onSecondaryTap: showContextMenuFromTap,
     borderRadius: BorderRadius.circular(tokens(context).radiusSm),
-    child: child,
+    // Kinora phone: the card sinks while touched. Pointer-only, so the
+    // tap / long-press / context-menu gestures above are untouched.
+    child: useKinoraPhoneLayout(context) ? KPressScale(child: child) : child,
   );
+
+  CardShape _shapeFor(Object item) {
+    if (widget.cardShapeOverride case final shape?) return shape;
+    if (item is! MediaItem) return CardShape.poster;
+    final EpisodePosterMode mode =
+        widget.episodePosterModeOverride ?? SettingsService.instance.read(SettingsService.episodePosterMode);
+    return item.cardShape(mode, mixedHubContext: widget.mixedHubContext);
+  }
 
   /// Focus-bordered artwork with the watched indicator and catalog badges on
   /// top. Full-bleed cards clip the overlays together with the artwork;
@@ -644,18 +678,36 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
       knownWidth: knownWidth,
       knownHeight: knownHeight,
       artworkDim: widget.artworkDim,
+      heroImageSlot: _heroImage,
     );
+    final phone = useKinoraPhoneLayout(context);
+    final shape = phone ? _shapeFor(item) : null;
+    final radius = shape == null ? null : _kinoraRadiusFor(shape);
     final overlays = <Widget>[
-      if (item is MediaItem && _showsWatchedIndicator(item)) WatchedIndicator(item: item),
+      if (item is MediaItem && _showsWatchedIndicator(item))
+        phone ? KCardWatchOverlay(item: item, wide: shape == CardShape.wide) : WatchedIndicator(item: item),
       if (badgeLabels.isNotEmpty) _CatalogBadges(labels: badgeLabels),
     ];
+    Widget clip(Widget child) {
+      final clipped = _clipPosterImage(context, item, child, radius: radius);
+      if (radius == null || item is! MediaItem) return clipped;
+      final borderRadius = BorderRadius.circular(radius);
+      // The card→detail route grows out of this artwork (see KHeroSource).
+      return KHeroSource(
+        id: item.globalKey,
+        image: _heroImage,
+        borderRadius: borderRadius,
+        child: _isArtist(item) ? clipped : _KinoraHairline(borderRadius: borderRadius, child: clipped),
+      );
+    }
+
     return ExcludeSemantics(
       child: _CatalogFocusBorder(
         accentColor: _catalogAccent,
-        borderRadius: _posterFocusRadius(context, item),
+        borderRadius: _posterFocusRadius(context, item, radius: radius),
         child: fullBleed
-            ? _clipPosterImage(context, item, Stack(fit: StackFit.expand, children: [image, ...overlays]))
-            : Stack(children: [_clipPosterImage(context, item, image), ...overlays]),
+            ? clip(Stack(fit: StackFit.expand, children: [image, ...overlays]))
+            : Stack(children: [clip(image), ...overlays]),
       ),
     );
   }
@@ -708,7 +760,7 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
               if (widget.onTap == null && item is MediaItem && !_impliesShowTitle(item) && _hasClickableTitle(item))
                 _ClickableText(
                   text: item.displayTitle,
-                  style: MediaCard._gridTitleStyle,
+                  style: MediaCard._titleStyleFor(context),
                   onTap: () => _navigateToFocusedDetail(context, item, isOffline: widget.isOffline),
                 )
               else
@@ -721,7 +773,7 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
                     },
                     maxLines: 1,
                     overflow: .ellipsis,
-                    style: MediaCard._gridTitleStyle,
+                    style: MediaCard._titleStyleFor(context),
                   ),
                 ),
               if (item is MediaPlaylist)
@@ -920,7 +972,9 @@ class _MediaCardList extends StatelessWidget {
                         ),
                       ),
                       if (item is MediaItem && _showsWatchedIndicator(item as MediaItem))
-                        WatchedIndicator(item: item as MediaItem),
+                        useKinoraPhoneLayout(context)
+                            ? KCardWatchOverlay(item: item as MediaItem)
+                            : WatchedIndicator(item: item as MediaItem),
                     ],
                   ),
                 ),
@@ -1074,14 +1128,38 @@ bool _isArtist(Object item) => item is MediaItem && item.kind == MediaKind.artis
 
 /// Artist artwork clips to a circle; everything else keeps the standard
 /// rounded rect.
-Widget _clipPosterImage(BuildContext context, Object item, Widget image) {
+Widget _clipPosterImage(BuildContext context, Object item, Widget image, {double? radius}) {
   if (_isArtist(item)) return ClipOval(child: image);
-  return ClipRRect(borderRadius: BorderRadius.circular(tokens(context).radiusSm), child: image);
+  return ClipRRect(borderRadius: BorderRadius.circular(radius ?? _defaultPosterRadius(context)), child: image);
 }
 
 /// Focus border radius matching [_clipPosterImage]'s clip shape.
-double _posterFocusRadius(BuildContext context, Object item) =>
-    _isArtist(item) ? _circularFocusRadius : tokens(context).radiusSm;
+double _posterFocusRadius(BuildContext context, Object item, {double? radius}) =>
+    _isArtist(item) ? _circularFocusRadius : radius ?? _defaultPosterRadius(context);
+
+double _defaultPosterRadius(BuildContext context) =>
+    useKinoraPhoneLayout(context) ? KRadii.poster : tokens(context).radiusSm;
+
+/// Kinora phone artwork radius: landscape cards are a touch rounder.
+double _kinoraRadiusFor(CardShape shape) => shape == CardShape.wide ? KRadii.card : KRadii.poster;
+
+/// The canvas cards' inner hairline (`inset 0 0 0 1px rgba(255,255,255,.12)`):
+/// keeps dark artwork from bleeding into the black page. One stroked rrect.
+class _KinoraHairline extends StatelessWidget {
+  const _KinoraHairline({required this.borderRadius, required this.child});
+  final BorderRadius borderRadius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: BoxDecoration(
+      borderRadius: borderRadius,
+      border: const Border.fromBorderSide(BorderSide(color: KColors.hairline, width: 0.8)),
+    ),
+    child: child,
+  );
+}
 
 /// Watched/progress overlays are suppressed for artists: a corner checkmark
 /// sits outside the circular artwork and play-state on an artist is noise.
@@ -1101,6 +1179,7 @@ Widget _buildPosterImage(
   double? knownWidth,
   double? knownHeight,
   Animation<double>? artworkDim,
+  KImageSlot? heroImageSlot,
 }) {
   if (item is MediaPlaylist) {
     return OptimizedMediaImage(
@@ -1114,6 +1193,7 @@ Widget _buildPosterImage(
       imageType: cardShapeOverride == CardShape.square ? ImageType.square : ImageType.poster,
       localFilePath: localPosterPath,
       artworkDim: artworkDim,
+      heroImageSlot: heroImageSlot,
     );
   } else if (item is MediaItem) {
     final EpisodePosterMode episodePosterMode =
@@ -1169,6 +1249,7 @@ Widget _buildPosterImage(
       imageType: imageType,
       localFilePath: localFilePath,
       artworkDim: artworkDim,
+      heroImageSlot: heroImageSlot,
     );
 
     // Remember the dead primary URL so later builds go straight to the fallback.
@@ -1208,11 +1289,21 @@ Widget _buildPosterImage(
 class _MediaCardHelpers {
   /// The caption's metrics without its color, so grid geometry can measure it
   /// without depending on the theme's color tokens.
-  static TextStyle? _captionMetricsStyle(BuildContext context) =>
-      Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, height: 1.1);
+  static TextStyle? _captionMetricsStyle(BuildContext context) => useKinoraPhoneLayout(context)
+      ? _kinoraCaptionMetrics
+      : Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, height: 1.1);
 
-  static TextStyle? _captionStyle(BuildContext context) =>
-      _captionMetricsStyle(context)?.copyWith(color: tokens(context).textMuted);
+  /// Same metrics as the classic caption (11 / 1.1), Inter medium.
+  static const TextStyle _kinoraCaptionMetrics = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 11,
+    fontWeight: FontWeight.w500,
+    height: 1.1,
+  );
+
+  static TextStyle? _captionStyle(BuildContext context) => _captionMetricsStyle(
+    context,
+  )?.copyWith(color: useKinoraPhoneLayout(context) ? KColors.textTertiary : tokens(context).textMuted);
 
   static Widget _caption(BuildContext context, String text) => ExcludeSemantics(
     child: Text(text, maxLines: 1, overflow: .ellipsis, style: _captionStyle(context)),
