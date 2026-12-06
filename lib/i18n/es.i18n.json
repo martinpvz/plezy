@@ -566,7 +566,9 @@
     "tryDifferentTerm": "Prueba con un término de búsqueda diferente",
     "searchYourMedia": "Busca en tu contenido",
     "enterTitleActorOrKeyword": "Introduce un título, actor o palabra clave",
-    "people": "Personas"
+    "people": "Personas",
+    "exploreServer": "Explorar tu servidor",
+    "recentSearches": "Búsquedas recientes"
   },
   "hotkeys": {
     "setShortcutFor": "Establecer atajo para ${actionName}",
@@ -1717,7 +1719,10 @@
     "failedToStartChannel": "No se pudo iniciar el canal en vivo",
     "failedToBuildStreamUrl": "No se pudo generar la URL de transmisión",
     "playbackStartFailed": "No se pudo iniciar el canal: ${reason}",
-    "channelSwitchFailed": "No se pudo cambiar de canal: ${reason}"
+    "channelSwitchFailed": "No se pudo cambiar de canal: ${reason}",
+    "liveNow": "En vivo ahora",
+    "minutesLeft": "Quedan ${minutes} min",
+    "startsAt": "Empieza ${time}"
   },
   "collections": {
     "title": "Colecciones",
