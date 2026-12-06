@@ -1,4 +1,5 @@
 import 'kinora/kinora.dart';
+import 'kinora/splash/kinora_launch_reveal.dart';
 import 'dart:async';
 import 'dart:io' show Directory, Platform, ProcessInfo;
 import 'dart:ui' show AppExitResponse;
@@ -881,7 +882,10 @@ class _StartupBootstrapState<T> extends State<StartupBootstrap<T>> {
     // what turned a black Android TV splash into a flashbang (#1833).
     return Scaffold(
       backgroundColor: widget.transparentWhileLoading ? Colors.transparent : null,
-      body: const Center(child: CircularProgressIndicator(key: startupBootstrapProgressKey)),
+      // Phones continue the native splash: the same K, same place.
+      body: PlatformDetector.isMobile(context)
+          ? const KinoraLaunchLogo(key: startupBootstrapProgressKey)
+          : const Center(child: CircularProgressIndicator(key: startupBootstrapProgressKey)),
     );
   }
 }
@@ -1983,7 +1987,7 @@ class _AppShell extends StatelessWidget {
                     darkTheme: themeProvider.darkTheme,
                     themeMode: themeProvider.materialThemeMode,
                     navigatorKey: rootNavigatorKey,
-                    navigatorObservers: [BackKeySuppressorObserver()],
+                    navigatorObservers: [BackKeySuppressorObserver(), KinoraLaunchObserver()],
                     scrollBehavior: const KinoraScrollBehavior(),
                     home: SetupScreen(databaseRecoveryOutcome: databaseRecoveryOutcome),
                     // Siri Remote select + gamepad A report as
@@ -2002,7 +2006,7 @@ class _AppShell extends StatelessWidget {
                     },
                     builder: (context, child) {
                       // One shared backdrop for every Liquid Glass surface.
-                      final shell = BackdropGroup(child: rootShell(child));
+                      final shell = KinoraLaunchReveal(child: BackdropGroup(child: rootShell(child)));
                       if (!agentControlEnabled) return shell;
                       return AgentControlScope(
                         commandContext: () => rootNavigatorKey.currentState?.overlay?.context,
@@ -2478,12 +2482,12 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
     );
   }
 
-  Widget _buildServerStatusList(BuildContext context) {
+  Widget _buildServerStatusList(BuildContext context, {bool mono = false}) {
     if (_serverStatus.isEmpty) return const SizedBox.shrink();
     final textTheme = Theme.of(context).textTheme;
-    final dimColor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5);
-    const successColor = Color(0xFF4CAF50);
-    const failColor = Color(0xFFEF5350);
+    final dimColor = mono ? KColors.textTertiary : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5);
+    final successColor = mono ? KColors.text : const Color(0xFF4CAF50);
+    final failColor = mono ? KColors.textTertiary : const Color(0xFFEF5350);
 
     return Column(
       mainAxisSize: .min,
@@ -2493,9 +2497,9 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
         if (connected == null) {
           statusIcon = AppIcon(Symbols.circle_rounded, size: 10, color: dimColor);
         } else if (connected) {
-          statusIcon = const AppIcon(Symbols.check_circle_rounded, size: 14, color: successColor);
+          statusIcon = AppIcon(Symbols.check_circle_rounded, size: 14, color: successColor);
         } else {
-          statusIcon = const AppIcon(Symbols.cancel_rounded, size: 14, color: failColor);
+          statusIcon = AppIcon(Symbols.cancel_rounded, size: 14, color: failColor);
         }
         return Padding(
           key: ValueKey(entry.key),
@@ -2513,8 +2517,51 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
     );
   }
 
+  /// Phones: the native splash continues untouched (black, the K centred
+  /// exactly where Android drew it) until [KinoraLaunchReveal] opens the app
+  /// through the logo. Status only fades in when the start is slow.
+  Widget _buildPhoneSplash(BuildContext context) {
+    final height = MediaQuery.sizeOf(context).height;
+    return ColoredBox(
+      color: KColors.bg,
+      child: Stack(
+        children: [
+          const KinoraLaunchLogo(),
+          Positioned(
+            left: 24,
+            right: 24,
+            top: height / 2 + kLaunchLogoHeight / 2 + 56,
+            child: LaunchDelayedFadeIn(
+              child: DefaultTextStyle.merge(
+                style: KText.caption,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: KMotion.fast,
+                      child: Text(_statusMessage, key: ValueKey(_statusMessage), textAlign: TextAlign.center),
+                    ),
+                    const SizedBox(height: 14),
+                    if (_serverStatus.isEmpty)
+                      const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: KColors.textSecondary),
+                      )
+                    else
+                      _buildServerStatusList(context, mono: true),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive()) return _buildPhoneSplash(context);
     const coralColor = Color(0xFFE5A00D);
     final height = MediaQuery.sizeOf(context).height;
     // The stacked layout below hangs its two rows off fixed ±170/180 offsets from the middle, which
