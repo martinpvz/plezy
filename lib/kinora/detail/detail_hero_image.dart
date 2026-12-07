@@ -81,24 +81,48 @@ class KDetailHeroImage {
     while (_warming.length >= _maxWarm) {
       _warming.remove(_warming.keys.first)!.dispose();
     }
-    final key = _diskKeyOf(provider);
-    _warming[id] = _Warm(
+    final network = _networkOf(provider);
+    final key = network == null ? null : (network.cacheKey ?? network.url);
+    final warm = _Warm(
       provider,
       createLocalImageConfiguration(context),
       // Not a network image (a local file): always a moment away.
       local: key == null || _onDisk.contains(key),
       onDecoded: key == null ? null : () => _markOnDisk(key),
     );
+    _warming[id] = warm;
+    if (network != null && key != null && !warm.local) {
+      // Not known to be on the device this session (it may be from an earlier
+      // one): ask the disk cache. The answer, a few milliseconds away, is
+      // there well before the touch becomes a tap.
+      unawaited(
+        _isOnDisk(network).then((hit) {
+          if (!hit) return;
+          _markOnDisk(key);
+          warm.local = true;
+        }),
+      );
+    }
+  }
+
+  /// Overrides the disk-cache lookup in tests.
+  @visibleForTesting
+  static Future<bool> Function(CachedNetworkImageProvider provider)? debugIsOnDisk;
+
+  static Future<bool> _isOnDisk(CachedNetworkImageProvider provider) async {
+    try {
+      final override = debugIsOnDisk;
+      if (override != null) return await override(provider);
+      final manager = provider.cacheManager ?? DefaultCacheManager();
+      return await manager.getFileFromCache(provider.cacheKey ?? provider.url) != null;
+    } catch (_) {
+      return false;
+    }
   }
 
   static CachedNetworkImageProvider? _networkOf(ImageProvider? provider) {
     final inner = provider is ResizeImage ? provider.imageProvider : provider;
     return inner is CachedNetworkImageProvider ? inner : null;
-  }
-
-  static String? _diskKeyOf(ImageProvider? provider) {
-    final network = _networkOf(provider);
-    return network == null ? null : (network.cacheKey ?? network.url);
   }
 
   // Artwork files known to be on the device (prefetched, or decoded once this
@@ -220,10 +244,6 @@ class KDetailHeroImage {
   @visibleForTesting
   static int get debugQueued => _queue.length;
 
-  /// Marks the artwork [item]'s page would show as being on the device.
-  @visibleForTesting
-  static void debugMarkOnDisk(String key) => _markOnDisk(key);
-
   /// The page for [id] is showing (or has given up on) its hero artwork.
   static void release(Object id) => _warming.remove(id)?.dispose();
 
@@ -241,6 +261,7 @@ class KDetailHeroImage {
     _onDisk.clear();
     _running = 0;
     debugDownload = null;
+    debugIsOnDisk = null;
   }
 }
 
@@ -262,8 +283,8 @@ class _Warm {
     _stream.addListener(_listener);
   }
 
-  /// Whether the file was already on the device when the touch landed.
-  final bool local;
+  /// Whether the file is on the device: only its decode is missing.
+  bool local;
   final ImageStream _stream;
   late final ImageStreamListener _listener;
   final Completer<void> _ready = Completer<void>();

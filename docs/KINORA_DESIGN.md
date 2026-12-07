@@ -50,14 +50,22 @@ Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas 
   La ruta de la ficha crece desde esa tarjeta y al deslizar a la derecha o hacia abajo se encoge de vuelta.
   El marco va redondeado todo el vuelo (solo se cuadra al tocar los bordes de la pantalla) y aterriza con el
   radio exacto de la tarjeta, en el mismo cuadro en que la tarjeta real vuelve a pintarse.
-- Entrar a una ficha: el arte de la tarjeta se funde (por reloj, ~280 ms) hacia la ficha dentro del marco que
-  crece. El héroe pide el fondo desde que se empuja la ruta y lo funde sobre el arte de la tarjeta cuando
-  está decodificado (≥300 ms); nunca hay corte de póster a fondo.
+  `id` es el `globalKey` del elemento. La ruta solo usa la tarjeta tocada si es de su elemento (`heroIds`): una
+  ficha abierta desde un menú o un botón entra deslizando. Si el elemento está en dos filas, solo se oculta y se
+  usa la tarjeta que se tocó. No envuelvas en `KHeroSource` lo que abre el reproductor.
+- Lo que una tarjeta calienta o precarga (`KDetailHeroImage.warm` / `KDetailHeroPrefetch`) es el arte de la ficha
+  que abre: `mediaDetailHeroItemFor(item)` (un episodio abre su serie).
+- Entrar a una ficha: el héroe muestra su fondo desde el primer cuadro si ya estaba decodificado (la tarjeta lo
+  pide al tocarla; el toque espera como mucho 120 ms, y solo si el archivo ya está en el dispositivo). Si no,
+  muestra el arte de la tarjeta desenfocado (`KDetailHeroPlaceholder`, que escucha `KDetailRoute.heroArt`) y el
+  fondo se funde encima una sola vez. Nunca negro, nunca un cambio de una imagen a otra.
 - Cambiar de temporada: la fila de episodios mide siempre lo mismo (`KRowSwapSlot`). Las tarjetas anteriores
   quedan atenuadas hasta que llegan las nuevas, que empiezan en el primer episodio. Nada salta en vertical.
 - Botones/tarjetas tocables: `Pressable` (se hunden 4 % y regresan con resorte). Las tarjetas de las filas
   (`KPressScale`) esperan 90 ms antes de hundirse, para que un desplazamiento no arranque la animación.
-- Hojas ("MÁS", audio, subtítulos): suben con resorte, se cierran arrastrando hacia abajo.
+- Hojas ("MÁS", audio, subtítulos): suben con resorte, se cierran arrastrando hacia abajo. Se desplazan con
+  `KSheetSlide` (su propia altura, sin reconstruir por cuadro). Las listas dentro de una hoja no rebotan arriba
+  (`KSheetScrollPhysics`): jalar hacia abajo desde el tope mueve la hoja; es la única excepción al rebote.
 - Imágenes: aparecen con fundido corto, nunca de golpe.
 - `KMotion.reduced(context)` → solo fundidos; el vidrio cae a un tinte sin desenfoque.
 
@@ -67,6 +75,8 @@ Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas 
   (encabezados, franjas, héroes). Cada lectura del fondo se repite en cada cuadro del scroll.
 - Vidrio real solo en piezas flotantes pequeñas: barra de pestañas y búsqueda, campo de búsqueda,
   círculos atrás/compartir de la ficha, hojas, controles del reproductor. Se comparte un `BackdropGroup` global.
+  El vidrio que coincide en pantalla usa **el mismo filtro** (`GlassSurface.navBlur` / `navSaturation`: barra,
+  círculo de Buscar, anillo del avatar): con filtros iguales Impeller desenfoca una vez para todo el grupo.
 - Todo `CustomScrollView`/lista con controles de vidrio va dentro de `FlatGlassScope`: ahí `GlassSurface`
   pinta un tinte más denso y el borde, sin leer el fondo.
 - Transición tarjeta → ficha: nunca `Opacity` sobre la página entera; solo transform/clip y el arte de la
@@ -75,7 +85,8 @@ Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas 
 - **Lo que se mueve con escala va como textura** (`SnapshotWidget`): la página de abajo durante todo el vuelo y
   la ficha al arrastrarla o salir. Escalar contenido vivo vuelve a rasterizar cada letra en cada escala nueva
   (y llena el atlas de glifos) y repite el desenfoque de la barra en cada cuadro.
-- `RepaintBoundary` alrededor de carruseles y de lo que se anima seguido.
+- `RepaintBoundary` alrededor de carruseles y de lo que se anima seguido (los puntos del héroe, el arte con
+  paralaje, cada fila de Inicio). Atenuar algo pequeño que se anima: por el alfa de sus colores, no con `Opacity`.
 - Imágenes con tamaño de caché acorde (`cacheWidth`/`memCacheWidth`), como ya hace Plezy.
 - No reconstruyas pantallas completas en cada tick de animación: `AnimatedBuilder` con `child`.
 

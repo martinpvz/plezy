@@ -2754,6 +2754,10 @@ void main() {
       expect(cardRect.size, const Size(250, 234));
       expect(cardRect.left, 20);
       expect(tester.widget<ClipRRect>(card).borderRadius, BorderRadius.circular(14));
+      // One image widget at most (the still): the soft lower part and its
+      // ramp are painted from a single decoded copy, not a stack of images.
+      expect(find.descendant(of: tile, matching: find.byType(Image)).evaluate().length, lessThanOrEqualTo(1));
+      expect(find.descendant(of: tile, matching: find.byType(ClipRect)), findsNothing);
       final number = find.descendant(
         of: tile,
         matching: find.text(t.kinoraDetail.episodeNumber(number: '1').toUpperCase()),

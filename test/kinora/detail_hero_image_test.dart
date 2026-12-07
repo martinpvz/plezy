@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/kinora/detail/detail_hero_image.dart';
 import 'package:plezy/kinora/tokens.dart';
+import 'package:plezy/media/media_backend.dart';
+import 'package:plezy/media/media_kind.dart';
+
+import '../test_helpers/media_items.dart';
 
 void main() {
   tearDown(KDetailHeroImage.debugReset);
@@ -56,11 +60,41 @@ void main() {
     expect(tester.widget<ColoredBox>(find.byType(ColoredBox)).color, KColors.surface);
   });
 
-  test('a tap never waits for artwork that still has to be downloaded', () async {
-    // Nothing marked as on the device: whenReady returns at once (covered for
-    // an unknown id above; the warm path needs a BuildContext and a client,
-    // see the media card tests).
-    expect(KDetailHeroImage.tapHold, lessThanOrEqualTo(const Duration(milliseconds: 120)));
+  group('how long a tap waits for the artwork its card warmed', () {
+    // An absolute URL needs no server client; nothing in a test answers it,
+    // so the image stays "loading" for as long as the test looks.
+    final item = testMediaItem(
+      id: 'movie-1',
+      backend: MediaBackend.plex,
+      kind: MediaKind.movie,
+      title: 'Movie',
+      artPath: 'https://images.example.test/art.jpg',
+      serverId: 'server-1',
+    );
+
+    Future<bool> waitsAfterWarm(WidgetTester tester, {required bool onDisk}) async {
+      KDetailHeroImage.debugIsOnDisk = (_) async => onDisk;
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      KDetailHeroImage.warm(tester.element(find.byType(SizedBox)), item, null);
+      await tester.pump(); // the disk lookup answers
+      if (KDetailHeroImage.isReady(item.globalKey)) return false; // the load failed at once: nothing to hold for
+      var done = false;
+      unawaited(KDetailHeroImage.whenReady([item.globalKey]).then((_) => done = true));
+      await tester.pump();
+      final waited = !done;
+      await tester.pump(KDetailHeroImage.tapHold + const Duration(milliseconds: 1));
+      expect(done, isTrue, reason: 'never past the hold');
+      return waited;
+    }
+
+    testWidgets('not at all when it still has to be downloaded', (tester) async {
+      expect(await waitsAfterWarm(tester, onDisk: false), isFalse);
+    });
+
+    testWidgets('a few frames at most when its file is on the device', (tester) async {
+      expect(await waitsAfterWarm(tester, onDisk: true), isTrue);
+      expect(KDetailHeroImage.tapHold, lessThanOrEqualTo(const Duration(milliseconds: 120)));
+    });
   });
 
   testWidgets('a source that arrives late fills a missing stand-in, and is never swapped afterwards', (tester) async {
