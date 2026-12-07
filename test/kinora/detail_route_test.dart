@@ -728,4 +728,111 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<RawImage>(find.byType(RawImage)).opacity!.value, 1);
   });
+
+  testWidgets('mid-open fast exit preserves positive frame geometry and aspect on overshoot', (tester) async {
+    final h = await _pumpHome(tester);
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+
+    Navigator.of(tester.element(find.byKey(const ValueKey('detail')))).pop(true);
+    await tester.pump();
+
+    var frames = 0;
+    while (find.byKey(const ValueKey('detail')).evaluate().isNotEmpty) {
+      final clip = flyingClip(tester);
+      expect(clip.width, greaterThanOrEqualTo(_cardRect.width * 0.94));
+      expect(clip.height, greaterThanOrEqualTo(_cardRect.height * 0.94));
+      final aspect = clip.width / clip.height;
+      expect(aspect, inInclusiveRange(0.45, 0.72), reason: 'frame $frames aspect distorted ($clip)');
+      await tester.pump(const Duration(milliseconds: 8));
+      frames++;
+      expect(frames, lessThan(400));
+    }
+    await tester.pumpAndSettle();
+    expect(await h.result, isTrue);
+    expect(_cardOpacity(tester), 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fast exit followed by scrolling the underlying list off-screen unhides the card and finishes cleanly', (
+    tester,
+  ) async {
+    _pixel = _DecodedImage((await tester.runAsync(() => createTestImage(width: 2, height: 3)))!);
+    addTearDown(() {
+      imageCache.clear();
+      imageCache.clearLiveImages();
+    });
+    tester.view.physicalSize = _screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    final h = _Harness();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          backgroundColor: Colors.black,
+          body: ListView(
+            controller: scroll,
+            scrollCacheExtent: const ScrollCacheExtent.pixels(1000),
+            children: [
+              const SizedBox(height: 120),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 40),
+                  child: SizedBox(
+                    width: 100,
+                    height: 150,
+                    child: KHeroSource(
+                      id: 'item-1',
+                      image: _pixel,
+                      child: Builder(
+                        builder: (context) => GestureDetector(
+                          onTap: () {
+                            final route = KDetailRoute<bool>.fromPendingCard(builder: (_) => const _DetailPage());
+                            h.route = route;
+                            h.result = Navigator.of(context).push(route);
+                          },
+                          child: const ColoredBox(key: ValueKey('card'), color: Colors.red),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 1600),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 64));
+
+    Navigator.of(tester.element(find.byKey(const ValueKey('detail')))).pop(true);
+    await tester.pump();
+
+    // Immediately grab the underlying list and scroll the source card off-screen.
+    final gesture = await tester.startGesture(const Offset(300, 700));
+    for (var i = 0; i < 6; i++) {
+      await gesture.moveBy(const Offset(0, -100));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await tester.pump();
+
+    expect(scroll.offset, greaterThan(300));
+    expect(_hidden(tester, const ValueKey('card')), isFalse, reason: 'card unhides once scrolled away during exit');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('detail')), findsNothing);
+    expect(await h.result, isTrue);
+    expect(_hidden(tester, const ValueKey('card')), isFalse);
+    expect(tester.takeException(), isNull);
+  });
 }

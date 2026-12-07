@@ -95,7 +95,9 @@ class _SearchScreenState extends State<SearchScreen>
   @override
   void initState() {
     super.initState();
-    FocusUtils.requestFocusAfterBuild(this, searchFocusNode);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !searchFocusNode.hasFocus) searchFocusNode.requestFocus();
+    });
     unawaited(_bindHiddenLibraries());
   }
 

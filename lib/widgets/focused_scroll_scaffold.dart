@@ -107,7 +107,12 @@ class _FocusedScrollScaffoldState extends State<FocusedScrollScaffold> {
       child: FocusScope(
         node: _scopeNode,
         child: Scaffold(
-          bottomNavigationBar: widget.bottomBar,
+          bottomNavigationBar: widget.bottomBar == null
+              ? null
+              : Padding(
+                  padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+                  child: widget.bottomBar,
+                ),
           // Horizontal-only SafeArea at the region owner: rows clear a
           // landscape notch or iPhone Duo's portrait sensor column. The app
           // bar shares the scaffold color and never tints, so insetting it

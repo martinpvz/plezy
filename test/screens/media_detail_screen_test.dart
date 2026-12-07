@@ -2475,6 +2475,9 @@ void main() {
         400,
         scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first,
       );
+      final bottomSdh = find.descendant(of: find.byType(KAccessibilityNote), matching: find.byType(DecoratedBox));
+      expect(bottomSdh, findsOneWidget);
+      expect(tester.getSize(bottomSdh).width, lessThan(80));
       expect(find.text('Ventisca Films'), findsWidgets);
       expect(find.text('© 2024 Ventisca Films'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -2745,17 +2748,17 @@ void main() {
       expect(find.byType(KEpisodeTile), findsNWidgets(2));
       expect(find.byType(EpisodeCard), findsNothing);
 
-      // The canvas's episode card: one rounded 250×234 card with everything
-      // inside it ("EPISODIO 1", title, the ••• button), on the page inset;
+      // The canvas's episode card: one rounded 264×234 card with everything
+      // inside it ("EPISODIO 1", title, right-aligned •••), on the page inset;
       // no text hanging under a bare still, and no live blur.
       final tile = find.byType(KEpisodeTile).first;
       final card = find.descendant(of: tile, matching: find.byType(ClipRRect)).first;
       final cardRect = tester.getRect(card);
-      expect(cardRect.size, const Size(250, 234));
+      expect(cardRect.size, const Size(264, 234));
       expect(cardRect.left, 20);
-      expect(tester.widget<ClipRRect>(card).borderRadius, BorderRadius.circular(14));
-      // One image widget at most (the still): the soft lower part and its
-      // ramp are painted from a single decoded copy, not a stack of images.
+      expect(tester.widget<ClipRRect>(card).borderRadius, BorderRadius.circular(16));
+      // One image widget at most (the still): the progressive blur is pre-baked
+      // once, not stacked as multiple images.
       expect(find.descendant(of: tile, matching: find.byType(Image)).evaluate().length, lessThanOrEqualTo(1));
       expect(find.descendant(of: tile, matching: find.byType(ClipRect)), findsNothing);
       final number = find.descendant(
@@ -2768,6 +2771,7 @@ void main() {
       final more = find.descendant(of: tile, matching: find.bySemanticsLabel(t.common.options));
       expect(more, findsOneWidget);
       expect(cardRect.contains(tester.getCenter(more)), isTrue);
+      expect(cardRect.right - tester.getRect(more).right, lessThanOrEqualTo(20));
       expect(find.descendant(of: tile, matching: find.byType(BackdropFilter)), findsNothing);
       expect(find.descendant(of: tile, matching: find.byType(ShaderMask)), findsNothing);
       final pill = tester.widget<KPlayPill>(find.byType(KPlayPill));

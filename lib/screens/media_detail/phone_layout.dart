@@ -52,21 +52,24 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                     top: 0,
                     left: 0,
                     right: 0,
-                    child: KDetailTopBar(
-                      revealed: _phoneHeaderRevealed,
-                      title: metadata.displayTitle,
-                      onBack: _popMediaDetail,
-                      backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                      backFocusNode: _backButtonFocusNode,
-                      trailing: !loading && !widget.isOffline && canLinkItem(metadata)
-                          ? KGlassIconButton(
-                              icon: Symbols.ios_share_rounded,
-                              size: 42,
-                              iconSize: 20,
-                              tooltip: t.kinoraDetail.share,
-                              onTap: () => unawaited(showItemLinkDialog(context, metadata)),
-                            )
-                          : null,
+                    child: FlatGlassScope(
+                      flat: !_phoneRouteSettled,
+                      child: KDetailTopBar(
+                        revealed: _phoneHeaderRevealed,
+                        title: metadata.displayTitle,
+                        onBack: _popMediaDetail,
+                        backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        backFocusNode: _backButtonFocusNode,
+                        trailing: !loading && !widget.isOffline && canLinkItem(metadata)
+                            ? KGlassIconButton(
+                                icon: Symbols.ios_share_rounded,
+                                size: 42,
+                                iconSize: 20,
+                                tooltip: t.kinoraDetail.share,
+                                onTap: () => unawaited(showItemLinkDialog(context, metadata)),
+                              )
+                            : null,
+                      ),
                     ),
                   ),
                 ],
@@ -101,7 +104,10 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                   ? const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4))
                   : null,
             )
-          : _buildPhoneHeroContent(context, metadata, width - 40),
+          : _KHeroContentReveal(
+              animate: _phoneWaitedToRevealHero,
+              child: _buildPhoneHeroContent(context, metadata, width - 40),
+            ),
     );
   }
 
@@ -906,6 +912,56 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _KHeroContentReveal extends StatefulWidget {
+  const _KHeroContentReveal({required this.animate, required this.child});
+
+  final bool animate;
+  final Widget child;
+
+  @override
+  State<_KHeroContentReveal> createState() => _KHeroContentRevealState();
+}
+
+class _KHeroContentRevealState extends State<_KHeroContentReveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    value: widget.animate ? 0.0 : 1.0,
+  );
+  late final Animation<double> _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+  late final Animation<Offset> _slide = Tween<Offset>(begin: const Offset(0, 10), end: Offset.zero).animate(_opacity);
+
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (!widget.animate || KMotion.reduced(context)) {
+      _controller.value = 1.0;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    (_opacity as CurvedAnimation).dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _slide,
+      builder: (context, child) => Transform.translate(offset: _slide.value, child: child),
+      child: FadeTransition(opacity: _opacity, child: widget.child),
     );
   }
 }

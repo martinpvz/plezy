@@ -42,15 +42,11 @@ class KSearchDockField extends StatefulWidget {
   State<KSearchDockField> createState() => _KSearchDockFieldState();
 }
 
-class _KSearchDockFieldState extends State<KSearchDockField> with TickerProviderStateMixin {
+class _KSearchDockFieldState extends State<KSearchDockField> with SingleTickerProviderStateMixin {
   /// 0 = collapsed into the dock circle, 1 = fully expanded.
   late final AnimationController _reveal = AnimationController.unbounded(vsync: this, value: 0);
 
-  /// Distance of the field's bottom edge from the bottom of the body.
-  late final AnimationController _lift = AnimationController.unbounded(vsync: this, value: -1);
-
   bool _wasActive = false;
-  double _liftTarget = -1;
 
   @override
   void didChangeDependencies() {
@@ -72,31 +68,11 @@ class _KSearchDockFieldState extends State<KSearchDockField> with TickerProvider
       _reveal.value = 0;
     }
     _wasActive = active;
-
-    final target = _computeLiftTarget(context);
-    if (target != _liftTarget) {
-      final first = _liftTarget < 0;
-      _liftTarget = target;
-      // A keyboard the system animates moves the inset a little every frame:
-      // follow it exactly so the field stays level with the shell's circle.
-      // A jump (keyboard shown/hidden at once) springs.
-      final step = (target - _lift.value).abs();
-      if (first || reduced || !active || (step < 60 && !_lift.isAnimating)) {
-        _lift.value = target;
-      } else {
-        KMotion.animateTo(_lift, target, spring: KMotion.smooth, velocity: _lift.velocity);
-      }
-    }
   }
-
-  /// Same bottom offset as the shell's circle (the shell folds the keyboard
-  /// into it), so the field and the circle always share a baseline.
-  double _computeLiftTarget(BuildContext context) => KShellGeometry.barBottom(context);
 
   @override
   void dispose() {
     _reveal.dispose();
-    _lift.dispose();
     super.dispose();
   }
 
@@ -183,8 +159,9 @@ class _KSearchDockFieldState extends State<KSearchDockField> with TickerProvider
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final sideStart = rtl ? sides.right : sides.left;
     final sideEnd = rtl ? sides.left : sides.right;
+    final barBottom = KShellGeometry.barBottom(context);
     return AnimatedBuilder(
-      animation: Listenable.merge([_reveal, _lift]),
+      animation: _reveal,
       builder: (context, child) {
         final v = _reveal.value;
         final clamped = v.clamp(0.0, 1.0);
@@ -197,12 +174,14 @@ class _KSearchDockFieldState extends State<KSearchDockField> with TickerProvider
         return PositionedDirectional(
           start: KSearchDockMetrics.left + sideStart,
           end: KSearchDockMetrics.edge + sideEnd,
-          bottom: _lift.value,
+          bottom: barBottom,
           height: KSearchDockMetrics.height,
-          child: Opacity(
-            opacity: 0.6 + 0.4 * clamped,
-            // Unclipped once settled so the glass shadow can spill out.
-            child: clamped >= 0.999 ? stretched : ClipRRect(clipper: _RevealClipper(clamped), child: stretched),
+          // Keep ClipRRect permanently mounted so TextField never unmounts when
+          // the spring crosses 1.0 (unmounting closes Android IME mid-rise).
+          child: ClipRRect(
+            clipper: _RevealClipper(clamped),
+            clipBehavior: clamped >= 0.999 ? Clip.none : Clip.antiAlias,
+            child: stretched,
           ),
         );
       },

@@ -594,7 +594,12 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
           backgroundColor: KColors.bg,
-          bottomNavigationBar: widget.bottomBar,
+          bottomNavigationBar: widget.bottomBar == null
+              ? null
+              : Padding(
+                  padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+                  child: widget.bottomBar,
+                ),
           body: Stack(
             children: [
               SafeArea(

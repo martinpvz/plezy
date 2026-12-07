@@ -238,6 +238,8 @@ class KDetailRoute<T> extends PageRoute<T> {
   double _anchorT = 1;
   double _closeVelocity = 0;
   Rect? _closeTarget;
+  Rect? _closeStartTarget;
+  bool _fadeKeepsArt = false;
 
   // From the last build.
   Size? _size;
@@ -602,6 +604,8 @@ class KDetailRoute<T> extends PageRoute<T> {
     _anchorRadius = g.radius;
     _anchorT = t;
     _closeTarget = card;
+    _closeStartTarget = card;
+    _fadeKeepsArt = false;
     _close = style;
 
     // Carry the finger's speed into the exit spring (route units per second).
@@ -647,8 +651,9 @@ class KDetailRoute<T> extends PageRoute<T> {
   bool _refreshScheduled = false;
 
   /// Tracks the card while flying back to it (it may move as the page under
-  /// it scales back up). Read after the frame, when everything is laid out,
-  /// and used by the next frame.
+  /// it scales back up). If the user has touched and scrolled the underlying
+  /// page away from the card, unhides the card and finishes via fade so the
+  /// flying image never glitches over the wrong row.
   void _scheduleTargetRefresh() {
     if (_refreshScheduled) return;
     _refreshScheduled = true;
@@ -657,8 +662,40 @@ class KDetailRoute<T> extends PageRoute<T> {
       final size = _size;
       if (_close != _KClose.card || size == null) return;
       final rect = _cardRectNow(size);
+      if (_underTouched) {
+        final prev = _closeTarget ?? _closeStartTarget;
+        final movedAway =
+            rect == null ||
+            (prev != null && (rect.center - prev.center).distance > 28) ||
+            (_closeStartTarget != null && (rect.center - _closeStartTarget!.center).distance > 60);
+        if (movedAway) {
+          _handoffCloseToFade(size);
+          return;
+        }
+      }
       if (rect != null) _closeTarget = rect;
     });
+  }
+
+  void _handoffCloseToFade(Size size) {
+    final c = controller;
+    if (c == null || _close != _KClose.card || c.isDismissed) return;
+    final t = c.value;
+    final g = _geometry(size, t, refresh: false);
+    final hero = this.hero;
+    if (hero != null) KHeroRegistry.setHidden(hero, false);
+    _anchor = g.frame;
+    _anchorRadius = g.radius;
+    _anchorT = math.max(t, 0.05);
+    _fadeKeepsArt = (_art?.value ?? 0) > 0;
+    _close = _KClose.fade;
+    if (t <= 0.01) {
+      c
+        ..value = 0
+        ..animateBack(0);
+    } else {
+      c.animateBack(0, duration: const Duration(milliseconds: 140), curve: Curves.easeOut);
+    }
   }
 
   /// The card's rect now, in route coordinates, if it is mostly on screen.
@@ -692,7 +729,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     return lerpDouble(travel, fullRadius, edge * edge)!;
   }
 
-  _KGeom _geometry(Size size, double t) {
+  _KGeom _geometry(Size size, double t, {bool refresh = true}) {
     final full = Offset.zero & size;
     final hero = this.hero;
     final cardRadius = hero?.borderRadius.topLeft.x ?? KRadii.poster;
@@ -722,15 +759,29 @@ class KDetailRoute<T> extends PageRoute<T> {
       switch (close) {
         case _KClose.card:
           final target = _closeTarget ?? Rect.fromCenter(center: full.center, width: 1, height: 1);
-          _scheduleTargetRefresh();
-          frame = Rect.lerp(target, _anchor, u)!;
+          if (refresh) _scheduleTargetRefresh();
+          if (u < 0) {
+            // Preserve card aspect ratio on negative spring overshoot; scaling
+            // by _anchorT prevents fast mid-open pops from amplifying overshoot.
+            final overshoot = (u * _anchorT * 0.6).clamp(-0.03, 0.0);
+            final s = 1.0 + overshoot;
+            frame = Rect.fromCenter(
+              center: target.center,
+              width: math.max(1.0, target.width * s),
+              height: math.max(1.0, target.height * s),
+            );
+          } else {
+            frame = Rect.lerp(target, _anchor, u.clamp(0.0, 1.0))!;
+          }
           radius = _flightRadius(cardRadius, _anchorRadius, u);
           if (hero != null) art = _art?.value ?? 1;
         case _KClose.fade:
+          final uf = u.clamp(0.0, 1.0);
           final target = Rect.fromCenter(center: full.center, width: _anchor.width * 0.5, height: _anchor.height * 0.5);
-          frame = Rect.lerp(target, _anchor, u)!;
-          radius = lerpDouble(_dragRadius, _anchorRadius, u)!;
-          opacity = ((u - 0.1) / 0.9).clamp(0.0, 1.0);
+          frame = Rect.lerp(target, _anchor, uf)!;
+          radius = lerpDouble(_dragRadius, _anchorRadius, uf)!;
+          opacity = ((uf - 0.1) / 0.9).clamp(0.0, 1.0);
+          if (_fadeKeepsArt && hero != null) art = _art?.value ?? 0;
         case _KClose.slide:
           frame = _anchor.shift(Offset(size.width * (1 - u) * sign, 0));
           radius = _anchorRadius;
@@ -762,11 +813,13 @@ class KDetailRoute<T> extends PageRoute<T> {
     final w = size.width;
     final h = size.height;
     final f = g.frame;
+    final fw = math.max(1.0, f.width);
+    final fh = math.max(1.0, f.height);
     // Cover-fit the full-size page into the frame, pinned to the page's top
     // (its hero) so the top of the page is what fades in.
-    final s = (w <= 0 || h <= 0) ? 1.0 : math.max(f.width / w, f.height / h).clamp(1e-3, 100.0);
-    final vw = f.width / s;
-    final vh = f.height / s;
+    final s = (w <= 0 || h <= 0) ? 1.0 : math.max(fw / w, fh / h).clamp(1e-3, 100.0);
+    final vw = fw / s;
+    final vh = fh / s;
     final visible = Rect.fromLTWH((w - vw) / 2, 0, vw, vh);
     final matrix = Matrix4.diagonal3Values(s, s, 1)
       ..setTranslationRaw(f.left - visible.left * s, f.top - visible.top * s, 0);

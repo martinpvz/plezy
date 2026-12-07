@@ -649,13 +649,16 @@ class KCategoryChip extends StatelessWidget {
         child: AnimatedSwitcher(
           duration: KMotion.d(context, KMotion.fast),
           child: selected
-              ? Container(
+              ? DecoratedBox(
                   key: const ValueKey(true),
-                  height: 34,
-                  padding: const EdgeInsets.symmetric(horizontal: 15),
                   decoration: BoxDecoration(color: KColors.text, borderRadius: BorderRadius.circular(17)),
-                  alignment: Alignment.center,
-                  child: content,
+                  child: SizedBox(
+                    height: 34,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 15),
+                      child: Center(widthFactor: 1, child: content),
+                    ),
+                  ),
                 )
               : GlassCapsule(
                   key: const ValueKey(false),

@@ -134,7 +134,7 @@ class GlassSurface extends StatelessWidget {
         decoration: BoxDecoration(
           shape: shape,
           borderRadius: isCircle ? null : borderRadius,
-          boxShadow: const [BoxShadow(color: Color(0x52000000), blurRadius: 26, offset: Offset(0, 8))],
+          boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 16, offset: Offset(0, 6))],
         ),
         child: content,
       );

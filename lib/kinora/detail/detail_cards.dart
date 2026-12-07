@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'dart:ui' show ImageFilter;
@@ -26,30 +27,20 @@ import '../pressable.dart';
 import '../tokens.dart';
 
 /// Episode card width in the horizontal season row.
-const double kEpisodeTileWidth = 250;
+const double kEpisodeTileWidth = 264;
+const double _episodeBaseHeight = 234;
 const double _episodeImageHeight = kEpisodeTileWidth * 9 / 16;
-const double _episodeRadius = 14;
+const double _episodeRadius = 16;
 
 /// Height of a [KEpisodeTile] (and of the season row) at the current text
 /// scale: 234 at 1.0, as on the canvas.
 double kEpisodeRowHeight(BuildContext context) =>
-    _episodeImageHeight + MediaQuery.textScalerOf(context).scale(1) * (234 - _episodeImageHeight);
+    _episodeImageHeight + MediaQuery.textScalerOf(context).scale(1) * (_episodeBaseHeight - _episodeImageHeight);
 
-/// Apple TV episode card: one rounded card. The still sits on top and the
-/// card's lower part carries on from it, blurred, darkened and tinted by the
-/// still itself; over that, "EPISODIO 3", the title, a 3-line description and
-/// a row with the progress, the duration and a ••• button for the item's
-/// context menu.
-///
-/// The blur is not a filter. The lower part is a second decode of the same
-/// still at a few dozen pixels, stretched: a soft, colour-true texture. A
-/// short ramp of translucent bands of it over the bottom of the sharp still
-/// stands in for the progressive blur.
-///
-/// A card holds two images: the still and that soft copy. The soft copy is
-/// resolved once and painted by [_EpisodeSoftArt] (the mirrored lower part
-/// under the still, the ramp over it) straight onto the card's canvas, not by
-/// a stack of image widgets.
+/// Apple TV episode card: one rounded card with the still continuous edge to
+/// edge, its bottom ~60% dissolved through a pre-baked progressive Gaussian blur
+/// and velvety dark scrim; over that, "EPISODIO 3", title, 3-line summary, and
+/// a row with progress/duration and a right-aligned ••• button.
 class KEpisodeTile extends StatefulWidget {
   const KEpisodeTile({
     super.key,
@@ -101,7 +92,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     final index = episode.index;
 
     final cardHeight = kEpisodeRowHeight(context);
-    final soft = _softProvider(context, episode);
+    final soft = _softProvider(context, episode, cardHeight);
 
     final summary = episode.summary;
     final text = Column(
@@ -117,7 +108,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
               fontSize: 11,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.66,
-              color: Color(0x99FFFFFF),
+              color: Color(0xB3FFFFFF),
             ),
           ),
         const SizedBox(height: 3),
@@ -125,7 +116,13 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
           episode.title ?? '',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600, color: KColors.text),
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            height: 1.2,
+            color: KColors.text,
+          ),
         ),
         if (!blur && summary != null && summary.isNotEmpty) ...[
           const SizedBox(height: 3),
@@ -133,38 +130,50 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
             summary,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.32, color: Color(0xB8FFFFFF)),
+            style: const TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.32, color: Color(0xC7FFFFFF)),
           ),
         ],
         const SizedBox(height: 5),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (progress != null) ...[
-              SizedBox(width: 40, child: _ProgressBar(value: progress)),
-              const SizedBox(width: 7),
-            ] else if (episode.isWatched) ...[
-              const AppIcon(Symbols.check_circle_rounded, fill: 1, size: 15, color: Color(0xD9FFFFFF)),
-              const SizedBox(width: 5),
-            ],
-            if (durationText != null)
-              Flexible(
-                child: Text(
-                  durationText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xD9FFFFFF)),
-                ),
+            Expanded(
+              child: Row(
+                children: [
+                  if (progress != null) ...[
+                    SizedBox(width: 40, child: _ProgressBar(value: progress)),
+                    const SizedBox(width: 7),
+                  ] else if (episode.isWatched) ...[
+                    const AppIcon(Symbols.check_circle_rounded, fill: 1, size: 15, color: Color(0xD9FFFFFF)),
+                    const SizedBox(width: 5),
+                  ],
+                  if (durationText != null)
+                    Flexible(
+                      child: Text(
+                        durationText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xCCFFFFFF),
+                        ),
+                      ),
+                    ),
+                  if (!widget.isOffline && episode.serverId != null) _DownloadBadge(episode: episode),
+                ],
               ),
-            if (!widget.isOffline && episode.serverId != null) _DownloadBadge(episode: episode),
-            const Spacer(),
+            ),
+            const SizedBox(width: 8),
             Pressable(
               onTap: showContextMenu,
               child: Semantics(
                 button: true,
                 label: t.common.options,
                 child: const Padding(
-                  padding: EdgeInsets.fromLTRB(12, 2, 0, 2),
-                  child: AppIcon(Symbols.more_horiz_rounded, size: 22, color: Color(0xD9FFFFFF)),
+                  padding: EdgeInsets.fromLTRB(10, 4, 0, 4),
+                  child: AppIcon(Symbols.more_horiz_rounded, size: 20, color: Color(0xCCFFFFFF)),
                 ),
               ),
             ),
@@ -173,74 +182,66 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
       ],
     );
 
-    final still = Positioned(
-      left: 0,
-      right: 0,
-      top: 0,
-      height: _episodeImageHeight,
-      child: blur
-          ? ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12), child: _thumbnail(episode))
-          : _thumbnail(episode),
-    );
-    final content = ClipRRect(
-      borderRadius: const BorderRadius.all(Radius.circular(_episodeRadius)),
-      child: SizedBox(
-        width: kEpisodeTileWidth,
-        height: cardHeight,
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            const Positioned.fill(child: ColoredBox(color: KColors.surface)),
-            // The lower part (the still again, tiny and stretched, upside
-            // down so it carries on from the still's bottom edge) is painted
-            // under the still; the sharp-to-soft ramp over it.
-            if (soft != null)
+    final stillContent = blur
+        ? ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12), child: _thumbnail(episode, cardHeight))
+        : _thumbnail(episode, cardHeight);
+    final content = RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: const BorderRadius.all(Radius.circular(_episodeRadius)),
+        child: SizedBox(
+          width: kEpisodeTileWidth,
+          height: cardHeight,
+          child: Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              const Positioned.fill(child: ColoredBox(color: KColors.surface)),
               Positioned.fill(
-                child: _EpisodeSoftArt(
-                  image: soft,
-                  imageHeight: _episodeImageHeight,
-                  ramp: !blur,
-                  child: Stack(children: [still]),
-                ),
-              )
-            else
-              still,
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x00000000), Color(0x00000000), Color(0x52000000), Color(0x8C000000)],
-                    stops: [0, 0.32, 0.6, 1],
-                  ),
-                ),
+                child: soft != null ? _EpisodeSoftArt(image: soft, ramp: !blur, child: stillContent) : stillContent,
               ),
-            ),
-            if (episode.isWatched)
-              const Positioned(
-                top: 8,
-                right: 8,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(color: Color(0xE6FFFFFF), shape: BoxShape.circle),
-                  child: Padding(
-                    padding: EdgeInsets.all(2),
-                    child: AppIcon(Symbols.check_rounded, size: 14, color: Colors.black, weight: 700),
-                  ),
-                ),
-              ),
-            Positioned(left: 12, right: 12, bottom: 9, child: text),
-            const Positioned.fill(
-              child: IgnorePointer(
+              const Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.all(Radius.circular(_episodeRadius)),
-                    border: Border.fromBorderSide(BorderSide(color: Color(0x1FFFFFFF))),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x00000000),
+                        Color(0x00000000),
+                        Color(0x2E000000),
+                        Color(0x7A000000),
+                        Color(0xB8000000),
+                        Color(0xD6000000),
+                      ],
+                      stops: [0.0, 0.28, 0.44, 0.62, 0.82, 1.0],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+              if (episode.isWatched)
+                const Positioned(
+                  top: 8,
+                  right: 8,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: Color(0xE6FFFFFF), shape: BoxShape.circle),
+                    child: Padding(
+                      padding: EdgeInsets.all(2),
+                      child: AppIcon(Symbols.check_rounded, size: 14, color: Colors.black, weight: 700),
+                    ),
+                  ),
+                ),
+              Positioned(left: 14, right: 14, bottom: 10, child: text),
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.all(Radius.circular(_episodeRadius)),
+                      border: Border.fromBorderSide(BorderSide(color: Color(0x24FFFFFF), width: 0.75)),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -278,10 +279,10 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     );
   }
 
-  /// The still at a few dozen pixels (same file as [_thumbnail], its own tiny
+  /// The still at a few dozen pixels (same file URL as [_thumbnail], tiny
   /// decode), or null without artwork.
-  ImageProvider? _softProvider(BuildContext context, MediaItem episode) {
-    const softWidth = 40;
+  ImageProvider? _softProvider(BuildContext context, MediaItem episode, double cardHeight) {
+    const softWidth = 72;
     final local = widget.localPosterPath;
     if (widget.isOffline && local != null) {
       return ResizeImage(FileImage(File(local)), width: softWidth, policy: ResizeImagePolicy.fit);
@@ -292,7 +293,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
       client: widget.client,
       thumbPath: path,
       maxWidth: kEpisodeTileWidth,
-      maxHeight: _episodeImageHeight,
+      maxHeight: cardHeight,
       pixelRatio: MediaImageHelper.artworkPixelRatio(context, imageType: ImageType.thumb),
       imageType: ImageType.thumb,
     );
@@ -300,15 +301,18 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     return MediaImageHelper.serverArtworkProvider(imageUrl: url, memWidth: softWidth, memHeight: softWidth);
   }
 
-  Widget _thumbnail(MediaItem episode) {
+  Widget _thumbnail(MediaItem episode, double cardHeight) {
     const fallback = PlaceholderContainer(child: AppIcon(Symbols.movie_rounded, fill: 1, size: 32));
+    const stillAlignment = Alignment(0, -0.35);
     if (widget.isOffline && widget.localPosterPath != null) {
       return OptimizedMediaImage.thumb(
         client: null,
         imagePath: null,
         localFilePath: widget.localPosterPath,
         width: kEpisodeTileWidth,
-        height: _episodeImageHeight,
+        height: cardHeight,
+        fit: BoxFit.cover,
+        alignment: stillAlignment,
         errorWidget: (_, _, _) => fallback,
       );
     }
@@ -317,41 +321,44 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
       client: widget.client,
       imagePath: episode.thumbPath,
       width: kEpisodeTileWidth,
-      height: _episodeImageHeight,
+      height: cardHeight,
+      fit: BoxFit.cover,
+      alignment: stillAlignment,
       placeholder: (_, _) => const PlaceholderContainer(),
       errorWidget: (_, _, _) => fallback,
     );
   }
 }
 
-/// Paints an episode card's soft artwork from one decoded image: under
-/// [child] (the sharp still, in the top [imageHeight]) the same picture
-/// mirrored into the card's lower part, and over it a ramp of translucent
-/// bands across the still's last [_rampHeight] pixels.
+/// Paints an episode card's lower progressive Gaussian blur over the continuous
+/// full-bleed [child] still.
 ///
-/// One image stream and two painters per card, where a widget per layer was
-/// eight images and six clips; what reaches the screen is the same.
+/// Resolves one tiny decode of the episode still, bakes a blurred + vertically
+/// masked `64×57` image into a small shared LRU cache once, and draws that
+/// single texture over the bottom ~60% of the card — zero mirror flip, zero
+/// stepped bands, zero live blur filters during scroll.
 class _EpisodeSoftArt extends StatefulWidget {
-  const _EpisodeSoftArt({required this.image, required this.imageHeight, required this.ramp, required this.child});
+  const _EpisodeSoftArt({required this.image, required this.ramp, required this.child});
 
   /// The still at a few dozen pixels.
   final ImageProvider image;
-  final double imageHeight;
 
   /// False when the still itself is blurred (a hidden spoiler).
   final bool ramp;
   final Widget child;
-
-  static const int _rampBands = 6;
-  static const double _rampHeight = 54;
 
   @override
   State<_EpisodeSoftArt> createState() => _EpisodeSoftArtState();
 }
 
 class _EpisodeSoftArtState extends State<_EpisodeSoftArt> {
+  static final LinkedHashMap<Object, ui.Image> _blurCache = LinkedHashMap<Object, ui.Image>();
+  static const int _maxCache = 32;
+  static const int _blurWidth = 64;
+  static const int _blurHeight = 57;
+
   ImageStream? _stream;
-  ImageInfo? _info;
+  ui.Image? _baked;
   late final ImageStreamListener _listener = ImageStreamListener(_onImage, onError: (_, _) {});
 
   @override
@@ -373,17 +380,81 @@ class _EpisodeSoftArtState extends State<_EpisodeSoftArt> {
     _stream = stream..addListener(_listener);
   }
 
+  static ui.Image? _obtainBakedBlur(Object key, ui.Image src) {
+    final cached = _blurCache.remove(key);
+    if (cached != null) {
+      _blurCache[key] = cached;
+      return cached.clone();
+    }
+    final baked = _bakeProgressiveBlur(src);
+    if (baked == null) return null;
+    while (_blurCache.length >= _maxCache) {
+      _blurCache.remove(_blurCache.keys.first)?.dispose();
+    }
+    _blurCache[key] = baked;
+    return baked.clone();
+  }
+
+  static ui.Image? _bakeProgressiveBlur(ui.Image src) {
+    if (src.width <= 0 || src.height <= 0) return null;
+    final rect = Rect.fromLTWH(0, 0, _blurWidth.toDouble(), _blurHeight.toDouble());
+    final srcSize = Size(src.width.toDouble(), src.height.toDouble());
+    final fitted = applyBoxFit(BoxFit.cover, srcSize, rect.size);
+    final srcRect = const Alignment(0, -0.35).inscribe(fitted.source, Offset.zero & srcSize);
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.saveLayer(rect, Paint());
+    canvas.saveLayer(
+      rect,
+      Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: 3.2, sigmaY: 3.2, tileMode: ui.TileMode.clamp),
+    );
+    canvas.drawImageRect(src, srcRect, rect, Paint()..filterQuality = FilterQuality.medium);
+    canvas.restore();
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = ui.Gradient.linear(
+          rect.topCenter,
+          rect.bottomCenter,
+          const [
+            Color(0x00FFFFFF),
+            Color(0x00FFFFFF),
+            Color(0x52FFFFFF),
+            Color(0xC7FFFFFF),
+            Color(0xFFFFFFFF),
+            Color(0xFFFFFFFF),
+          ],
+          const [0.0, 0.30, 0.42, 0.54, 0.66, 1.0],
+        ),
+    );
+    canvas.restore();
+
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync(_blurWidth, _blurHeight);
+    } catch (_) {
+      return null;
+    } finally {
+      picture.dispose();
+    }
+  }
+
   void _onImage(ImageInfo info, bool sync) {
-    final old = _info;
     if (!mounted) {
       info.dispose();
       return;
     }
-    // Gapless: the previous picture stays until the new one is decoded.
+    final baked = _obtainBakedBlur(widget.image, info.image);
+    info.dispose();
+    if (baked == null) return;
+    final old = _baked;
+    // Gapless: the previous picture stays until the new one is ready.
     if (sync) {
-      _info = info;
+      _baked = baked;
     } else {
-      setState(() => _info = info);
+      setState(() => _baked = baked);
     }
     old?.dispose();
   }
@@ -391,77 +462,36 @@ class _EpisodeSoftArtState extends State<_EpisodeSoftArt> {
   @override
   void dispose() {
     _stream?.removeListener(_listener);
-    _info?.dispose();
+    _baked?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final image = _info?.image;
+    final baked = _baked;
     return CustomPaint(
-      painter: image == null ? null : _EpisodeSoftPainter(image, widget.imageHeight, lower: true),
-      foregroundPainter: image == null || !widget.ramp
-          ? null
-          : _EpisodeSoftPainter(image, widget.imageHeight, lower: false),
+      foregroundPainter: baked == null || !widget.ramp ? null : _EpisodeSoftPainter(baked),
       child: widget.child,
     );
   }
 }
 
 class _EpisodeSoftPainter extends CustomPainter {
-  const _EpisodeSoftPainter(this.image, this.imageHeight, {required this.lower});
+  const _EpisodeSoftPainter(this.image);
 
   final ui.Image image;
-  final double imageHeight;
 
-  /// True: the mirrored lower part. False: the ramp over the still.
-  final bool lower;
-
-  void _draw(Canvas canvas, Rect rect, double opacity) => paintImage(
-    canvas: canvas,
-    rect: rect,
-    image: image,
-    fit: BoxFit.cover,
-    alignment: Alignment.bottomCenter,
-    filterQuality: FilterQuality.medium,
-    opacity: opacity,
-  );
+  static final Paint _paint = Paint()..filterQuality = FilterQuality.medium;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final still = Rect.fromLTWH(0, 0, size.width, imageHeight);
-    if (lower) {
-      if (size.height <= imageHeight) return;
-      canvas.save();
-      canvas.clipRect(Rect.fromLTRB(0, imageHeight, size.width, size.height));
-      // Mirrored about the still's bottom edge.
-      canvas.translate(0, 2 * imageHeight);
-      canvas.scale(1, -1);
-      _draw(canvas, still, 1);
-      canvas.restore();
-      return;
-    }
-    const bands = _EpisodeSoftArt._rampBands;
-    const ramp = _EpisodeSoftArt._rampHeight;
-    for (var i = 0; i < bands; i++) {
-      canvas.save();
-      canvas.clipRect(
-        Rect.fromLTRB(
-          0,
-          imageHeight - ramp + i * ramp / bands,
-          size.width,
-          imageHeight - ramp + (i + 1) * ramp / bands,
-        ),
-      );
-      // Each band a step denser.
-      _draw(canvas, still, (i + 1) / (bands + 1));
-      canvas.restore();
-    }
+    if (size.isEmpty) return;
+    final src = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+    canvas.drawImageRect(image, src, Offset.zero & size, _paint);
   }
 
   @override
-  bool shouldRepaint(_EpisodeSoftPainter old) =>
-      !identical(old.image, image) || old.imageHeight != imageHeight || old.lower != lower;
+  bool shouldRepaint(_EpisodeSoftPainter old) => !identical(old.image, image);
 }
 
 class _ProgressBar extends StatelessWidget {

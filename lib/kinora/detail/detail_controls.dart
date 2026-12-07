@@ -326,35 +326,37 @@ class KLastLineFade extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Stack(
-      children: [
-        ClipRect(
-          clipper: _BandClipper(fromBottom: lineHeight, keepTop: true),
-          child: child,
-        ),
-        Positioned.fill(
-          child: ClipRect(
-            clipper: _BandClipper(fromBottom: lineHeight, keepTop: false),
-            child: ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (rect) {
-                final w = rect.width <= 0 ? 1.0 : rect.width;
-                return LinearGradient(
-                  begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
-                  end: rtl ? Alignment.centerLeft : Alignment.centerRight,
-                  colors: const [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
-                  stops: [
-                    0,
-                    ((w - clearWidth - rampWidth) / w).clamp(0.0, 1.0),
-                    ((w - clearWidth) / w).clamp(0.0, 1.0),
-                  ],
-                ).createShader(rect);
-              },
-              child: child,
+    return RepaintBoundary(
+      child: Stack(
+        children: [
+          ClipRect(
+            clipper: _BandClipper(fromBottom: lineHeight, keepTop: true),
+            child: child,
+          ),
+          Positioned.fill(
+            child: ClipRect(
+              clipper: _BandClipper(fromBottom: lineHeight, keepTop: false),
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (rect) {
+                  final w = rect.width <= 0 ? 1.0 : rect.width;
+                  return LinearGradient(
+                    begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+                    end: rtl ? Alignment.centerLeft : Alignment.centerRight,
+                    colors: const [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+                    stops: [
+                      0,
+                      ((w - clearWidth - rampWidth) / w).clamp(0.0, 1.0),
+                      ((w - clearWidth) / w).clamp(0.0, 1.0),
+                    ],
+                  ).createShader(rect);
+                },
+                child: child,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

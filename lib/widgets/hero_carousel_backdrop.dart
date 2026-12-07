@@ -114,7 +114,11 @@ class _HeroBackdropLayer extends StatelessWidget {
   /// Live page position. [PageController.page] is already clamped to the
   /// scroll extents, so edge overscroll neither fades nor moves the edge
   /// backdrop past its overflow.
-  double get _page => (controller.hasClients ? controller.page : null) ?? settledPage.toDouble();
+  double get _page =>
+      (controller.hasClients && controller.positions.length == 1 && controller.position.hasContentDimensions
+          ? controller.page
+          : null) ??
+      settledPage.toDouble();
 
   @override
   Widget build(BuildContext context) {

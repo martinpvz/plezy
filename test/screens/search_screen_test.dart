@@ -850,6 +850,45 @@ void main() {
       expect(find.text('Paw Patrol: The Movie'), findsOneWidget);
       expect(find.text(t.search.people), findsOneWidget);
     });
+
+    testWidgets('KSearchDockField reveal keeps EditableText mounted and focused across overshoot', (tester) async {
+      final controller = TextEditingController();
+      final focusNode = FocusNode();
+      addTearDown(() {
+        controller.dispose();
+        focusNode.dispose();
+      });
+
+      Widget buildHarness({required bool active}) => MaterialApp(
+        theme: monoTheme(MonoPalette.dark),
+        home: TickerMode(
+          enabled: active,
+          child: Scaffold(
+            body: Stack(
+              fit: StackFit.expand,
+              children: [KSearchDockField(controller: controller, focusNode: focusNode, hintText: 'Search')],
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(buildHarness(active: false));
+      await tester.pump();
+      final initialState = tester.state(find.byType(EditableText));
+
+      await tester.pumpWidget(buildHarness(active: true));
+      focusNode.requestFocus();
+      await tester.pump();
+
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.state(find.byType(EditableText)), same(initialState));
+        expect(focusNode.hasFocus, isTrue, reason: 'focus lost at step $i during reveal spring');
+      }
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(EditableText)), same(initialState));
+      expect(focusNode.hasFocus, isTrue);
+    });
   });
 }
 

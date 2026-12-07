@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -212,10 +214,10 @@ class _KinoraShellState extends State<KinoraShell> {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final sideInsets = MediaQuery.viewPaddingOf(context);
     final keyboardUp = keyboard > 0;
-    // The Scaffold lifts the body by the keyboard inset, which already covers
-    // the system inset: the bar ends up max(system inset, keyboard) + gap
-    // above the screen bottom instead of stacking both.
-    final barBottom = (systemBottom - keyboard).clamp(0.0, systemBottom) + KShellGeometry.bottomGap;
+    // The Scaffold does not resize for the keyboard (avoiding relayouts across
+    // every tab on each keyboard frame); the bar sits directly at
+    // max(system inset, keyboard) + gap above the screen bottom.
+    final barBottom = math.max(systemBottom, keyboard) + KShellGeometry.bottomGap;
     final accessory = widget.accessory;
     final accessoryExtent = accessory == null ? 0.0 : widget.accessoryHeight + KShellGeometry.accessoryGap;
     // Content padding does not follow the keyboard (it would relayout every
@@ -226,14 +228,13 @@ class _KinoraShellState extends State<KinoraShell> {
 
     return Scaffold(
       extendBody: true,
-      // An invisible stand-in for the bar: the Scaffold then extends the body
-      // under it and lifts floating snackbars above it. Dropped while the
-      // keyboard is up so the body resizes to the keyboard alone.
-      bottomNavigationBar: keyboardUp
-          ? null
-          : IgnorePointer(
-              child: SizedBox(key: widget.measureKey, height: occupied),
-            ),
+      resizeToAvoidBottomInset: false,
+      // An invisible stand-in for the bar: the Scaffold extends the body under
+      // it and lifts floating snackbars above it. Kept mounted while the
+      // keyboard is up so keyboard frames never trigger a Scaffold relayout.
+      bottomNavigationBar: IgnorePointer(
+        child: SizedBox(key: widget.measureKey, height: occupied),
+      ),
       body: Stack(
         fit: StackFit.expand,
         children: [

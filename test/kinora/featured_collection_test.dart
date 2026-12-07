@@ -137,6 +137,11 @@ void main() {
     final again = tester.widgetList<RawImage>(find.byType(RawImage)).firstWhere((raw) => raw.fit == BoxFit.fill);
     expect(again.image, same(first), reason: 'scrolling reuses the texture');
 
+    final explorePill = find
+        .ancestor(of: find.text(t.kinoraHome.exploreAll), matching: find.byType(DecoratedBox))
+        .first;
+    expect(tester.getSize(explorePill).width, lessThan(300));
+    expect(tester.getRect(explorePill).left, greaterThan(40));
     await tester.tap(find.text(t.kinoraHome.exploreAll));
     await tester.pumpAndSettle();
     expect(explored, 1);

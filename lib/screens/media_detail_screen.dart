@@ -437,6 +437,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   // rows below it are not built, and a metadata arrival does not swap the
   // loading view for the full page mid-flight (see phone_layout.dart).
   bool _phoneRouteSettled = false;
+  bool _phoneWaitedToRevealHero = false;
   Animation<double>? _phoneRouteAnimation;
   bool _phoneShowingLoading = false;
 
@@ -1054,7 +1055,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   /// size and barely moving) but only reports completion ~0.25 s later, once
   /// its tail is inside the tolerance; waiting for that would hold the hero
   /// content and the rows back for no visible reason.
-  static const double _phoneRouteLandedAt = 0.985;
+  static const double _phoneRouteLandedAt = 0.92;
 
   void _untrackPhoneRoute() {
     _phoneRouteAnimation
@@ -3565,6 +3566,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       // animation. It is swapped in on the frame after the route lands.
       if (_isLoadingMetadata || (_phoneShowingLoading && !_phoneRouteSettled)) {
         _phoneShowingLoading = true;
+        _phoneWaitedToRevealHero = true;
         return _buildPhoneDetail(context, metadata, loading: true);
       }
       _phoneShowingLoading = false;

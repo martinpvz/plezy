@@ -152,7 +152,7 @@ class _KHeroSourceState extends State<KHeroSource> {
   Rect? _globalRect() {
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
+    return MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
   }
 
   void _setHidden(bool v) {

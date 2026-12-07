@@ -1923,7 +1923,7 @@ class _MainScreenState extends State<MainScreen>
         // A companion-remote search (focusSearchInput: false) must NOT focus the
         // search input, since focusing it auto-opens the on-screen keyboard; the
         // query submit focuses results instead.
-        if (!_isSidebarFocused && (tab != NavigationTabId.search || focusSearchInput)) {
+        if (!_isSidebarFocused && tab != NavigationTabId.search) {
           _onScreen<FocusableTab>(tab, (screen) => screen.focusActiveTabIfReady());
         }
       }

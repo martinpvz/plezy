@@ -2043,7 +2043,7 @@ Widget rootShell(Widget? child) {
       child: FormFactorScale(
         child: ScaffoldMessenger(
           key: rootScaffoldMessengerKey,
-          child: Scaffold(backgroundColor: Colors.transparent, body: child),
+          child: Scaffold(backgroundColor: Colors.transparent, resizeToAvoidBottomInset: false, body: child),
         ),
       ),
     ),

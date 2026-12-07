@@ -174,23 +174,29 @@ class KAccessibilityNote extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(height: first ? 10 : 22),
-          Container(
-            height: 15,
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            alignment: Alignment.center,
+          DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: const BorderRadius.all(Radius.circular(3)),
               border: Border.all(color: const Color(0xCCFFFFFF), width: 1.3),
             ),
-            child: Text(
-              badge,
-              textScaler: TextScaler.noScaling,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 10,
-                height: 1,
-                fontWeight: FontWeight.w700,
-                color: KColors.text,
+            child: SizedBox(
+              height: 15,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    badge,
+                    textScaler: TextScaler.noScaling,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 10,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      color: KColors.text,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

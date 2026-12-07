@@ -90,9 +90,10 @@ class KinoraHomeHero extends StatelessWidget {
                       child: AnimatedBuilder(
                         animation: scrollController,
                         builder: (context, child) {
-                          final offset = scrollController.hasClients ? scrollController.offset : 0.0;
-                          // Slower than the page (parallax); stretches on pull-down.
-                          return Transform.translate(offset: Offset(0, math.max(0.0, offset) * 0.3), child: child);
+                          final offset = scrollController.hasClients && scrollController.positions.length == 1
+                              ? scrollController.offset.clamp(0.0, height)
+                              : 0.0;
+                          return Transform.translate(offset: Offset(0, offset * 0.3), child: child);
                         },
                         child: RepaintBoundary(
                           child: ValueListenableBuilder<int>(

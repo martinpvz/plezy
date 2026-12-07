@@ -37,7 +37,7 @@ class KSeasonHeader extends StatelessWidget {
               ),
               if (onTap != null) ...[
                 const SizedBox(width: 4),
-                const AppIcon(Symbols.keyboard_arrow_down_rounded, size: 24, color: KColors.textSecondary),
+                const AppIcon(Symbols.unfold_more_rounded, size: 20, color: KColors.textSecondary),
               ],
               if (count != null) ...[
                 const SizedBox(width: 6),

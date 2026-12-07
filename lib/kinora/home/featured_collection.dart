@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -246,21 +247,27 @@ class KFeaturedCollection extends StatelessWidget {
                     onTap: onExplore,
                     child: Semantics(
                       button: true,
-                      child: Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 28),
-                        alignment: Alignment.center,
+                      child: DecoratedBox(
                         decoration: const BoxDecoration(
                           color: Color(0xF5FFFFFF),
                           borderRadius: BorderRadius.all(Radius.circular(22)),
                         ),
-                        child: Text(
-                          t.kinoraHome.exploreAll,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF000000),
+                        child: SizedBox(
+                          height: 44,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 28),
+                            child: Center(
+                              widthFactor: 1,
+                              child: Text(
+                                t.kinoraHome.exploreAll,
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF000000),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -413,7 +420,7 @@ class _FeaturedPosterState extends State<_FeaturedPoster> {
         child: DecoratedBox(
           decoration: const BoxDecoration(
             borderRadius: _radius,
-            boxShadow: [BoxShadow(color: Color(0x73000000), blurRadius: 30, offset: Offset(0, 10))],
+            boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6))],
           ),
           child: card,
         ),
@@ -432,6 +439,11 @@ class _SeasonSky extends StatefulWidget {
 }
 
 class _SeasonSkyState extends State<_SeasonSky> {
+  static final LinkedHashMap<(KSeasonTheme, int, int), ui.Image> _skyCache =
+      LinkedHashMap<(KSeasonTheme, int, int), ui.Image>();
+  static const int _maxCache = 4;
+  static const double _scale = 0.5;
+
   ui.Image? _image;
   Size? _imageSize;
   KSeasonTheme? _imageTheme;
@@ -447,13 +459,32 @@ class _SeasonSkyState extends State<_SeasonSky> {
     if (_image != null && _imageSize == size && identical(_imageTheme, widget.theme)) return _image;
     _image?.dispose();
     _image = null;
+
+    final w = math.max(1, (size.width * _scale).ceil());
+    final h = math.max(1, (size.height * _scale).ceil());
+    final key = (widget.theme, w, h);
+    final cached = _skyCache.remove(key);
+    if (cached != null) {
+      _skyCache[key] = cached;
+      _image = cached.clone();
+      _imageSize = size;
+      _imageTheme = widget.theme;
+      return _image;
+    }
+
     final recorder = ui.PictureRecorder();
-    paintSeasonSky(Canvas(recorder), size, widget.theme, fadeColor: KColors.bg, fade: KFeaturedCollection._fade);
+    final canvas = Canvas(recorder)..scale(_scale);
+    paintSeasonSky(canvas, size, widget.theme, fadeColor: KColors.bg, fade: KFeaturedCollection._fade);
     final picture = recorder.endRecording();
     try {
-      // One texel per logical pixel: it is all soft light, and the texture
-      // stays small (a section of 390×560 is under 1 MB).
-      _image = picture.toImageSync(size.width.ceil(), size.height.ceil());
+      // Soft glows and gradients stay indistinguishable at half resolution
+      // while cutting pixel raster cost and memory by 4x.
+      final baked = picture.toImageSync(w, h);
+      while (_skyCache.length >= _maxCache) {
+        _skyCache.remove(_skyCache.keys.first)?.dispose();
+      }
+      _skyCache[key] = baked;
+      _image = baked.clone();
       _imageSize = size;
       _imageTheme = widget.theme;
     } catch (_) {

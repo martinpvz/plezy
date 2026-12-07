@@ -151,7 +151,7 @@ class KGenreTile extends StatelessWidget {
                         imagePath: art,
                         width: constraints.maxWidth,
                         height: constraints.maxHeight,
-                        imageType: ImageType.art,
+                        imageType: ImageType.poster,
                         fadeInDuration: KMotion.d(context, KMotion.normal),
                         placeholder: (_, _) => const SizedBox.shrink(),
                         errorWidget: (_, _, _) => const SizedBox.shrink(),

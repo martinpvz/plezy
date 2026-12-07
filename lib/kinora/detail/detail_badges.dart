@@ -23,24 +23,30 @@ class KOutlineBadge extends StatelessWidget {
     return Semantics(
       label: semanticsLabel ?? label,
       excludeSemantics: true,
-      child: Container(
-        height: kBadgeHeight,
-        padding: const EdgeInsets.symmetric(horizontal: 2.5),
-        alignment: Alignment.center,
+      child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: const BorderRadius.all(Radius.circular(3)),
           border: Border.all(color: const Color(0xB3FFFFFF), width: 1.1),
         ),
-        child: Text(
-          label,
-          maxLines: 1,
-          textScaler: TextScaler.noScaling,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 8.5,
-            height: 1,
-            fontWeight: FontWeight.w700,
-            color: Color(0xCCFFFFFF),
+        child: SizedBox(
+          height: kBadgeHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2.5),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                maxLines: 1,
+                textScaler: TextScaler.noScaling,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 8.5,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xCCFFFFFF),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -55,21 +61,27 @@ class KSolidBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: kBadgeHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 3.5),
-      alignment: Alignment.center,
+    return DecoratedBox(
       decoration: const BoxDecoration(color: Color(0xB8FFFFFF), borderRadius: BorderRadius.all(Radius.circular(3))),
-      child: Text(
-        label,
-        maxLines: 1,
-        textScaler: TextScaler.noScaling,
-        style: const TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 9,
-          height: 1,
-          fontWeight: FontWeight.w800,
-          color: Color(0xFF1A1A1A),
+      child: SizedBox(
+        height: kBadgeHeight,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3.5),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              maxLines: 1,
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 9,
+                height: 1,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1A1A1A),
+              ),
+            ),
+          ),
         ),
       ),
     );
