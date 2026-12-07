@@ -302,4 +302,159 @@ void main() {
     expect(_pageRect(tester), Offset.zero & _screen, reason: 'no geometry, only opacity');
     await tester.pumpAndSettle();
   });
+
+  /// The flying frame's clip, in screen coordinates.
+  RRect flyingClip(WidgetTester tester) {
+    final clip = tester.renderObject<RenderClipRRect>(
+      find.ancestor(of: find.byKey(const ValueKey('detail')), matching: find.byType(ClipRRect)).first,
+    );
+    final rrect = clip.clipper!.getClip(clip.size);
+    final toScreen = clip.getTransformTo(null);
+    final scale = toScreen.storage[0];
+    return RRect.fromRectAndRadius(
+      MatrixUtils.transformRect(toScreen, rrect.outerRect),
+      Radius.circular(rrect.tlRadiusX * scale),
+    );
+  }
+
+  testWidgets('leaving: the frame is rounded all the way and lands on the card with its radius', (tester) async {
+    final h = await _pumpHome(tester);
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pumpAndSettle();
+    final cardRadius = h.route!.hero!.borderRadius.topLeft.x;
+    expect(cardRadius, 10);
+
+    await tester.tap(find.text('pop true'));
+    await tester.pump();
+    var frames = 0;
+    RRect? last;
+    while (true) {
+      await tester.pump(const Duration(milliseconds: 8));
+      if (find.byKey(const ValueKey('detail')).evaluate().isEmpty) break;
+      frames++;
+      expect(frames, lessThan(400));
+      expect(_cardOpacity(tester), 0, reason: 'frame $frames: the real card stays hidden under the flying copy');
+      final clip = flyingClip(tester);
+      last = clip;
+      if (frames < 4) continue; // the corners take the first few frames to round
+      expect(
+        clip.tlRadiusX,
+        greaterThanOrEqualTo(cardRadius - 0.01),
+        reason: 'frame $frames: never squarer than the card',
+      );
+      // Not a near-square page that only rounds as it lands: away from the
+      // screen edges the corners keep the card's proportions however big the
+      // frame still is.
+      if (clip.width > _screen.width * 0.8) continue;
+      expect(
+        clip.tlRadiusX / clip.width,
+        greaterThanOrEqualTo(0.9 * cardRadius / _cardRect.width),
+        reason: 'frame $frames (${clip.width.toStringAsFixed(0)} wide)',
+      );
+    }
+    // The last flying frame is the card: same place, same corners. In the
+    // frame it is gone the real card is painted again.
+    expect(last, isNotNull);
+    expect(last!.tlRadiusX, closeTo(cardRadius, 0.01));
+    expect(last.outerRect.center.dx, closeTo(_cardRect.center.dx, 0.5));
+    expect(last.outerRect.center.dy, closeTo(_cardRect.center.dy, 0.5));
+    expect(last.width, closeTo(_cardRect.width, 0.5));
+    expect(_cardOpacity(tester), 1);
+  });
+
+  testWidgets('entering: the corners stay rounded until the frame meets the screen edges', (tester) async {
+    await _pumpHome(tester);
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pump();
+    var sawBigRoundFrame = false;
+    for (var i = 0; i < 200; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      final clip = flyingClip(tester);
+      if (clip.width < _screen.width * 0.8) {
+        expect(clip.tlRadiusX, greaterThanOrEqualTo(10 - 0.01), reason: 'frame $i');
+        if (clip.width > _screen.width * 0.5) sawBigRoundFrame = clip.tlRadiusX > 20;
+      }
+    }
+    expect(sawBigRoundFrame, isTrue);
+    await tester.pumpAndSettle();
+    expect(flyingClip(tester).tlRadiusX, 0);
+  });
+
+  testWidgets('entering: the card artwork cross-fades into the page before the frame is full size', (tester) async {
+    await _pumpHome(tester);
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pump();
+
+    double? art() {
+      final images = tester.widgetList<Image>(find.byType(Image)).toList();
+      return images.isEmpty ? null : images.single.opacity!.value;
+    }
+
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(art(), 1, reason: 'the frame leaves the card as the card');
+    // On a clock, not on the spring: by now the frame has covered most of its
+    // travel, and the artwork is still only part of the way out.
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(_pageRect(tester).width, greaterThan(_screen.width * 0.6));
+    expect(art(), inExclusiveRange(0.2, 0.9));
+    final samples = <double>[];
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      samples.add(art() ?? 0);
+    }
+    for (var i = 1; i < samples.length; i++) {
+      expect(samples[i - 1] - samples[i], inInclusiveRange(0, 0.12), reason: 'a fade, never a cut ($samples)');
+    }
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(art(), isNull, reason: 'gone 300 ms in');
+    expect(_pageRect(tester).width, lessThan(_screen.width), reason: 'while the frame is still growing');
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('what moves under a scale is a snapshot: the page below in flight, this page when leaving', (
+    tester,
+  ) async {
+    final h = await _pumpHome(tester);
+    bool under() => tester
+        .widget<SnapshotWidget>(
+          find.ancestor(
+            of: find.byKey(const ValueKey('card'), skipOffstage: false),
+            matching: find.byType(SnapshotWidget, skipOffstage: false),
+          ),
+        )
+        .controller
+        .allowSnapshotting;
+    bool page() => tester
+        .widget<SnapshotWidget>(
+          find.ancestor(of: find.byKey(const ValueKey('detail')), matching: find.byType(SnapshotWidget)),
+        )
+        .controller
+        .allowSnapshotting;
+
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(under(), isTrue, reason: 'the page below is scaled as a texture');
+    expect(page(), isFalse, reason: 'the incoming page stays live (its hero is still fading in)');
+    await tester.pumpAndSettle();
+    expect(page(), isFalse);
+
+    // Dragged: both are textures; released early, both go live again.
+    await _slowDrag(tester, const Offset(200, 400), const Offset(4, 0));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(page(), isTrue);
+    expect(under(), isTrue);
+    await tester.pumpAndSettle();
+    expect(page(), isFalse);
+    expect(h.route!.isCurrent, isTrue);
+
+    await tester.tap(find.text('pop true'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(page(), isTrue);
+    expect(under(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(SnapshotWidget, skipOffstage: false), findsNothing, reason: 'the page below is live again');
+    expect(_cardOpacity(tester), 1);
+  });
 }

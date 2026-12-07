@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/physics.dart';
@@ -28,22 +29,22 @@ enum _KClose {
 
 /// Geometry of the detail page for one frame, in route coordinates.
 class _KGeom {
-  const _KGeom(this.frame, this.radius, this.pageOpacity, this.opacity, this.showImage);
+  const _KGeom(this.frame, this.radius, this.art, this.opacity);
   final Rect frame;
   final double radius;
-  final double pageOpacity; // the real page over the card artwork
+  final double art; // the card artwork over the (opaque) page
   final double opacity; // the whole frame
-  final bool showImage;
 }
 
 /// The signature card → detail transition (Movimiento board, demo 1).
 ///
 /// * Open: if a [KHeroSnapshot] is given (see [KHeroRegistry.takePending]),
 ///   the page grows out of the card with [KMotion.smooth]: a rounded frame
-///   springs from the card rect to full screen showing the card artwork, and
-///   during the second half that artwork fades out over the (always opaque)
-///   page. Without a snapshot the page slides in from the trailing edge. The
-///   page underneath scales to ~0.94 and dims (through [delegatedTransition]).
+///   springs from the card rect to full screen showing the card artwork, which
+///   cross-fades (on a clock, see `_artOut`) into the always opaque page and
+///   is gone before the frame reaches full size. Without a snapshot the page
+///   slides in from the trailing edge. The page underneath scales to ~0.94 and
+///   dims (through [delegatedTransition]).
 /// * Interactive dismiss: drag toward the trailing edge from anywhere nothing
 ///   horizontal is scrolling (edge swipes always win), or drag down while the
 ///   page is scrolled to the top. The page follows the finger, shrinks toward
@@ -55,11 +56,18 @@ class _KGeom {
 ///   shrink-into-card animation and still return the result.
 /// * [KMotion.reduced]: plain fades.
 ///
+/// The frame's corners stay rounded for the whole flight (they only square
+/// off against the screen edges) and land on the card's own radius, in the
+/// same frame the real card is shown again.
+///
 /// Per frame only a transform, a clip, the artwork's paint alpha and a dim
 /// colour change; the page itself is laid out once at full size, is never
 /// rebuilt per frame and is never put in an opacity layer (except the rare
-/// card-less fade exits and reduced motion). Pages must not contain backdrop
-/// filters outside small floating chrome: the frame moves every frame.
+/// card-less fade exits and reduced motion). Whatever is scaled while it
+/// moves is drawn from a snapshot texture: the page underneath for the whole
+/// flight, this page while it is dragged or leaving. Scaling live content
+/// instead re-rasterises every glyph at every new scale and re-runs the tab
+/// bar's backdrop blur on each frame.
 class KDetailRoute<T> extends PageRoute<T> {
   KDetailRoute({required this.builder, this.hero, super.settings});
 
@@ -99,6 +107,21 @@ class KDetailRoute<T> extends PageRoute<T> {
   static const double _underDim = 0.3;
   static const Tolerance _tolerance = Tolerance(distance: 0.0005, velocity: 0.005);
 
+  /// Landing in the card: done once it is within a fraction of a pixel, so
+  /// the real card (and touch) is back without waiting out the spring's tail.
+  static const Tolerance _landTolerance = Tolerance(distance: 0.001, velocity: 0.02);
+
+  /// The card artwork leaving the page on open / covering it on the way back.
+  /// Clock-driven: the springs cover most of their travel in the first 100 ms,
+  /// so a fade tied to the frame's position would be a hard cut.
+  static const Duration _artOut = Duration(milliseconds: 280);
+  static const Duration _artIn = Duration(milliseconds: 150);
+  static const Curve _artOutCurve = Interval(0.15, 1, curve: Curves.easeInOut);
+
+  /// Share of the travel, next to the full-size frame, over which the corners
+  /// go between the flight radius and the frame's own (square) corners.
+  static const double _edgeTravel = 0.18;
+
   // Drag: visual offset = _dragDelta * _dragK. While the finger is down
   // _dragK is 1 and _dragDelta tracks the finger; the spring back animates
   // _dragK to 0 so a new grab can pick up from wherever it is.
@@ -107,6 +130,14 @@ class KDetailRoute<T> extends PageRoute<T> {
   Offset _dragOrigin = Offset.zero;
   bool _dragActive = false;
   Listenable? _visual;
+
+  // Opacity of the card artwork over the page (see [_artOut]).
+  AnimationController? _art;
+
+  // Frozen textures of the page underneath and of this page (see the class
+  // comment). Never both live and scaled.
+  final SnapshotController _underSnapshot = SnapshotController();
+  final SnapshotController _pageSnapshot = SnapshotController();
 
   // Close: the frame interpolates from [_anchor] (where it was when the pop
   // started, drag included) toward the target as the route value goes from
@@ -161,7 +192,8 @@ class KDetailRoute<T> extends PageRoute<T> {
   void install() {
     super.install();
     _dragK = AnimationController.unbounded(vsync: navigator!, debugLabel: 'KDetailRoute.drag');
-    _visual = Listenable.merge([controller!, _dragK!, _dragDelta]);
+    _art = AnimationController(vsync: navigator!, debugLabel: 'KDetailRoute.art');
+    _visual = Listenable.merge([controller!, _dragK!, _dragDelta, _art!]);
     controller!.addStatusListener(_handleStatus);
   }
 
@@ -175,9 +207,27 @@ class KDetailRoute<T> extends PageRoute<T> {
       // above it may hold render objects that are not laid out yet.
       _origin = _overlayOrigin();
       _openFrom = (KHeroRegistry.rectFor(hero.id) ?? hero.rect).shift(-_origin);
-      if (!_reduced) KHeroRegistry.setHidden(hero.id, true);
+      if (!_reduced) {
+        KHeroRegistry.setHidden(hero.id, true);
+        _art!
+          ..value = 1
+          ..animateTo(0, duration: _artOut, curve: _artOutCurve);
+      }
     }
-    return super.didPush();
+    final future = super.didPush();
+    _syncSnapshots();
+    return future;
+  }
+
+  /// Draws the page underneath, and this page while it is dragged or leaving,
+  /// from a texture for as long as they move.
+  void _syncSnapshots() {
+    final c = controller;
+    if (c == null) return;
+    final dragging = _dragActive || _dragOffset != Offset.zero;
+    final moving = c.isAnimating || dragging || _close != null;
+    _underSnapshot.allowSnapshotting = !_reduced && moving && !c.isDismissed;
+    _pageSnapshot.allowSnapshotting = !_reduced && (dragging || _close != null) && !c.isDismissed;
   }
 
   @override
@@ -185,8 +235,15 @@ class KDetailRoute<T> extends PageRoute<T> {
     final c = controller!;
     if (forward) return SpringSimulation(KMotion.smooth, c.value, 1, 0, snapToEnd: true, tolerance: _tolerance);
     if (_close == null) _beginClose();
-    final spring = _close == _KClose.card ? KMotion.bouncy : KMotion.smooth;
-    return SpringSimulation(spring, c.value, 0, _closeVelocity, snapToEnd: true, tolerance: _tolerance);
+    final card = _close == _KClose.card;
+    return SpringSimulation(
+      card ? KMotion.bouncy : KMotion.smooth,
+      c.value,
+      0,
+      _closeVelocity,
+      snapToEnd: true,
+      tolerance: card ? _landTolerance : _tolerance,
+    );
   }
 
   @override
@@ -200,8 +257,15 @@ class KDetailRoute<T> extends PageRoute<T> {
       SchedulerBinding.instance.addPostFrameCallback((_) => KHeroRegistry.setHidden(hero.id, false));
       SchedulerBinding.instance.ensureVisualUpdate();
     }
+    if (_underSnapshot.allowSnapshotting) {
+      // Removed mid-flight: hand the page underneath back live.
+      SchedulerBinding.instance.addPostFrameCallback((_) => _underSnapshot.allowSnapshotting = false);
+      SchedulerBinding.instance.ensureVisualUpdate();
+    }
     controller?.removeStatusListener(_handleStatus);
     _dragK?.dispose();
+    _art?.dispose();
+    _pageSnapshot.dispose();
     super.dispose();
   }
 
@@ -257,9 +321,21 @@ class KDetailRoute<T> extends PageRoute<T> {
           ),
         );
       },
-      child: RepaintBoundary(child: child),
+      child: RepaintBoundary(
+        child: allowSnapshotting
+            ? SnapshotWidget(
+                controller: _underSnapshot,
+                mode: SnapshotMode.permissive,
+                autoresize: true,
+                painter: _snapshotPainter,
+                child: child,
+              )
+            : child,
+      ),
     );
   }
+
+  static final _KSnapshotPainter _snapshotPainter = _KSnapshotPainter();
 
   double _underExposure(double t) {
     final p = (_dragOffset.distance / _scaleDistance).clamp(0.0, 1.0);
@@ -272,6 +348,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     final hero = this.hero;
     switch (status) {
       case AnimationStatus.completed:
+        _art?.value = 0;
         if (_dragActive || _dragOffset != Offset.zero) {
           // A drag is holding the page off full screen: keep the page below painted.
           if (overlayEntries.isNotEmpty) overlayEntries.first.opaque = false;
@@ -284,6 +361,9 @@ class KDetailRoute<T> extends PageRoute<T> {
       case AnimationStatus.reverse:
         break;
     }
+    // With the card: it is shown again in the very frame the textures (and,
+    // on the way out, this route) go away.
+    _syncSnapshots();
   }
 
   // ---------------------------------------------------------------- drag
@@ -319,6 +399,10 @@ class KDetailRoute<T> extends PageRoute<T> {
     if (overlayEntries.isNotEmpty) overlayEntries.first.opaque = false;
     final hero = this.hero;
     if (hero != null && !_reduced) KHeroRegistry.setHidden(hero.id, true);
+    // Grabbed mid-open: the page, not the card artwork, follows the finger.
+    final art = _art!;
+    if (art.value > 0) art.animateTo(0, duration: _artIn, curve: Curves.easeOut);
+    _syncSnapshots();
   }
 
   void _handleDragUpdate(Offset delta) {
@@ -353,6 +437,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     if (c.value < 1 && !c.isAnimating) {
       c.animateWith(SpringSimulation(KMotion.smooth, c.value, 1, 0, snapToEnd: true, tolerance: _tolerance));
     }
+    _syncSnapshots();
   }
 
   void _settleDrag() {
@@ -365,6 +450,7 @@ class KDetailRoute<T> extends PageRoute<T> {
       final hero = this.hero;
       if (hero != null) KHeroRegistry.setHidden(hero.id, false);
     }
+    _syncSnapshots();
   }
 
   // ---------------------------------------------------------------- close
@@ -420,6 +506,16 @@ class KDetailRoute<T> extends PageRoute<T> {
       nav?.didStopUserGesture();
     }
     if (hero != null && !_reduced) KHeroRegistry.setHidden(hero.id, true);
+    // The card artwork covers the page before the frame gets small.
+    final art = _art!;
+    if (style == _KClose.card) {
+      art.animateTo(1, duration: _artIn, curve: Curves.easeOut);
+    } else {
+      art
+        ..stop()
+        ..value = 0;
+    }
+    _syncSnapshots();
   }
 
   Offset _overlayOrigin() {
@@ -459,7 +555,22 @@ class KDetailRoute<T> extends PageRoute<T> {
     return r;
   }
 
-  static double _pageFade(double t) => ((t - 0.5) / 0.5).clamp(0.0, 1.0);
+  /// Corner radius [u] of the way from the card (0) to the frame the flight
+  /// starts or ends at (1, corners [fullRadius]).
+  ///
+  /// Linear from the card's radius to [fullRadius] would leave a page that
+  /// comes from full screen (radius 0) nearly square for the whole visible
+  /// travel and round it only as it lands. Instead the corners follow the
+  /// frame's size, from the card's radius up to the drag radius, and only blend
+  /// into [fullRadius] over the last [_edgeTravel] next to the full frame.
+  /// Exactly [cardRadius] at the card, overshoot included.
+  static double _flightRadius(double cardRadius, double fullRadius, double u) {
+    final c = u.clamp(0.0, 1.0);
+    final travel = lerpDouble(cardRadius, math.max(fullRadius, _dragRadius), c)!;
+    final edge = (1 - (1 - c) / _edgeTravel).clamp(0.0, 1.0);
+    if (edge >= 1) return fullRadius;
+    return lerpDouble(travel, fullRadius, edge * edge)!;
+  }
 
   _KGeom _geometry(Size size, double t) {
     final full = Offset.zero & size;
@@ -468,9 +579,8 @@ class KDetailRoute<T> extends PageRoute<T> {
     final sign = _rtl ? -1.0 : 1.0;
     Rect frame;
     double radius;
-    var pageOpacity = 1.0;
+    var art = 0.0;
     var opacity = 1.0;
-    var image = false;
 
     final close = _close;
     if (close == null) {
@@ -481,9 +591,8 @@ class KDetailRoute<T> extends PageRoute<T> {
       } else if (hero != null) {
         final from = _openFrom ??= hero.rect.shift(-_origin);
         frame = Rect.lerp(from, full, t)!;
-        radius = lerpDouble(cardRadius, 0, t)!;
-        pageOpacity = _pageFade(t);
-        image = pageOpacity < 1;
+        radius = _flightRadius(cardRadius, 0, t);
+        art = _art?.value ?? 0;
       } else {
         frame = full.shift(Offset(size.width * (1 - t) * sign, 0));
         radius = 0;
@@ -495,11 +604,8 @@ class KDetailRoute<T> extends PageRoute<T> {
           final target = _closeTarget ?? Rect.fromCenter(center: full.center, width: 1, height: 1);
           _scheduleTargetRefresh();
           frame = Rect.lerp(target, _anchor, u)!;
-          radius = lerpDouble(cardRadius, _anchorRadius, u)!;
-          if (hero != null) {
-            pageOpacity = _pageFade(t);
-            image = pageOpacity < 1;
-          }
+          radius = _flightRadius(cardRadius, _anchorRadius, u);
+          if (hero != null) art = _art?.value ?? 1;
         case _KClose.fade:
           final target = Rect.fromCenter(center: full.center, width: _anchor.width * 0.5, height: _anchor.height * 0.5);
           frame = Rect.lerp(target, _anchor, u)!;
@@ -528,7 +634,7 @@ class KDetailRoute<T> extends PageRoute<T> {
       );
       radius = math.max(radius * s, _dragRadius * (off.distance / 60).clamp(0.0, 1.0));
     }
-    return _KGeom(frame, math.max(0.0, radius), pageOpacity, opacity, image);
+    return _KGeom(frame, math.max(0.0, radius), art.clamp(0.0, 1.0), opacity);
   }
 
   Widget _buildFrame(Size size, Widget page) {
@@ -550,7 +656,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     // the artwork (one image) fades out on top of it. An opacity layer over
     // the whole page would be a full-screen offscreen pass on every frame.
     final hero = this.hero;
-    final artOpacity = hero != null && g.showImage ? (1 - g.pageOpacity).clamp(0.0, 1.0) : 0.0;
+    final artOpacity = hero != null ? g.art : 0.0;
 
     return _KFade(
       // Only the rare exits without a card to land in (and reduced motion)
@@ -632,6 +738,32 @@ class _RenderKFade extends RenderProxyBox {
     }
     layer = context.pushOpacity(offset, _alpha, super.paint, oldLayer: layer as OpacityLayer?);
   }
+}
+
+/// Paints a route snapshot with bilinear filtering (the default painter uses
+/// nearest-neighbour, which shimmers while the texture is scaled).
+class _KSnapshotPainter extends SnapshotPainter {
+  final Paint _paint = Paint()..filterQuality = FilterQuality.low;
+
+  @override
+  void paint(PaintingContext context, Offset offset, Size size, PaintingContextCallback painter) {
+    painter(context, offset);
+  }
+
+  @override
+  void paintSnapshot(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    ui.Image image,
+    Size sourceSize,
+    double pixelRatio,
+  ) {
+    context.canvas.drawImageRect(image, Offset.zero & sourceSize, offset & size, _paint);
+  }
+
+  @override
+  bool shouldRepaint(_KSnapshotPainter oldPainter) => false;
 }
 
 /// The card's artwork flying over the page: [opacity] is applied to the image
@@ -795,7 +927,13 @@ class _KDetailFrameState extends State<_KDetailFrame> {
                     child: AnimatedBuilder(
                       animation: route._visual!,
                       builder: (context, page) => route._buildFrame(size, page!),
-                      child: RepaintBoundary(child: widget.child),
+                      child: SnapshotWidget(
+                        controller: route._pageSnapshot,
+                        mode: SnapshotMode.permissive,
+                        autoresize: true,
+                        painter: KDetailRoute._snapshotPainter,
+                        child: RepaintBoundary(child: widget.child),
+                      ),
                     ),
                   ),
                 ),
