@@ -124,8 +124,14 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       _phoneHeroPath = null;
     }
     final pinned = _phoneHeroPath ??= candidates.firstOrNull;
-    if (pinned == null) return const ColoredBox(color: KColors.surface);
-    return blurArtwork(
+    // Never black: until the backdrop is decoded the hero shows the card's
+    // artwork, blurred and darkened (see [KDetailHeroPlaceholder]); the
+    // backdrop fades in over it, once. The stand-in then stays underneath (a
+    // 40 px texture: cheaper than rebuilding the page to remove it).
+    const alignment = Alignment(0, -0.6);
+    final standIn = KDetailHeroPlaceholder(source: KDetailRoute.of(context)?.heroArtImage, alignment: alignment);
+    if (pinned == null) return standIn;
+    final backdrop = blurArtwork(
       CyclingMediaBackdrop(
         mediaKey: key,
         imagePaths: [pinned],
@@ -135,13 +141,14 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
         allowNetwork: !widget.isOffline,
         width: width,
         height: height,
-        alignment: const Alignment(0, -0.6),
-        fallbackColor: KColors.surface,
+        alignment: alignment,
+        fallbackColor: const Color(0x00000000),
         fadeInInitial: true,
-        fadeDuration: const Duration(milliseconds: 220),
+        fadeDuration: const Duration(milliseconds: 260),
         onFirstArtwork: () => KDetailHeroImage.release(key),
       ),
     );
+    return Stack(fit: StackFit.expand, children: [standIn, backdrop]);
   }
 
   String _phoneKindLabel(MediaItem metadata) {
@@ -491,7 +498,6 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
             hub: _relatedHubs[i],
             focusMemory: _hubFocusMemory,
             icon: _getRelatedHubIcon(_relatedHubs[i]),
-            inset: true,
             onVerticalNavigation: (isUp) => _handleRelatedHubNavigation(i, isUp),
           ),
         ),

@@ -2744,6 +2744,28 @@ void main() {
       expect(find.text('Season 1'), findsWidgets);
       expect(find.byType(KEpisodeTile), findsNWidgets(2));
       expect(find.byType(EpisodeCard), findsNothing);
+
+      // The canvas's episode card: one rounded 250×234 card with everything
+      // inside it ("EPISODIO 1", title, the ••• button), on the page inset;
+      // no text hanging under a bare still, and no live blur.
+      final tile = find.byType(KEpisodeTile).first;
+      final card = find.descendant(of: tile, matching: find.byType(ClipRRect)).first;
+      final cardRect = tester.getRect(card);
+      expect(cardRect.size, const Size(250, 234));
+      expect(cardRect.left, 20);
+      expect(tester.widget<ClipRRect>(card).borderRadius, BorderRadius.circular(14));
+      final number = find.descendant(
+        of: tile,
+        matching: find.text(t.kinoraDetail.episodeNumber(number: '1').toUpperCase()),
+      );
+      expect(number, findsOneWidget);
+      expect(cardRect.contains(tester.getRect(number).topLeft), isTrue);
+      expect(cardRect.contains(tester.getRect(number).bottomRight), isTrue);
+      final more = find.descendant(of: tile, matching: find.bySemanticsLabel(t.common.options));
+      expect(more, findsOneWidget);
+      expect(cardRect.contains(tester.getCenter(more)), isTrue);
+      expect(find.descendant(of: tile, matching: find.byType(BackdropFilter)), findsNothing);
+      expect(find.descendant(of: tile, matching: find.byType(ShaderMask)), findsNothing);
       final pill = tester.widget<KPlayPill>(find.byType(KPlayPill));
       expect(pill.label, t.kinoraDetail.playEpisode(season: '1', episode: '1'));
       expect(tester.takeException(), isNull);

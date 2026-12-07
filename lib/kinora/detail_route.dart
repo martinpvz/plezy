@@ -178,6 +178,10 @@ class KDetailRoute<T> extends PageRoute<T> {
     _heroStream = image.resolve(createLocalImageConfiguration(nav.context))..addListener(listener);
   }
 
+  /// The card's decoded artwork, for the page to derive a stand-in from while
+  /// its own artwork loads (owned by the route: do not dispose).
+  ui.Image? get heroArtImage => _heroArt?.image;
+
   void _dropHeroArt() {
     final listener = _heroListener;
     if (listener != null) _heroStream?.removeListener(listener);
@@ -297,7 +301,15 @@ class KDetailRoute<T> extends PageRoute<T> {
     if (c == null) return;
     final dragging = _dragActive || _dragOffset != Offset.zero;
     final moving = c.isAnimating || dragging || _close != null;
-    _underSnapshot.allowSnapshotting = !_reduced && moving && !c.isDismissed && !_underTouched;
+    // The texture of the page underneath is kept while this page covers it
+    // (nothing below an opaque route is painted, so it costs no frame time):
+    // the way out, or a drag, then starts from a texture that already exists.
+    // Capturing it there instead put a full-screen offscreen render of the
+    // page below in the same frame as this page's own capture: the exit's
+    // first-frame spike. Only for the route on top: under another page the
+    // texture is released.
+    final covering = c.isCompleted && isCurrent;
+    _underSnapshot.allowSnapshotting = !_reduced && (moving || covering) && !c.isDismissed && !_underTouched;
     _pageSnapshot.allowSnapshotting = !_reduced && (dragging || _close != null) && !c.isDismissed;
   }
 
@@ -319,6 +331,18 @@ class KDetailRoute<T> extends PageRoute<T> {
 
   @override
   bool didPop(T? result) => super.didPop(result ?? dismissResult);
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    _syncSnapshots();
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    super.didPopNext(nextRoute);
+    _syncSnapshots();
+  }
 
   @override
   void dispose() {

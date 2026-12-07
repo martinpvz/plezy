@@ -1,3 +1,5 @@
+import '../kinora/detail/detail_hero_image.dart';
+import '../kinora/phone_layout.dart';
 import '../kinora/detail_page_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -308,6 +310,8 @@ Future<MediaNavigationResult> navigateToMediaItem(
   }
 }
 
+bool _holdingForHero = false;
+
 Future<MediaNavigationResult> navigateToMediaItemDetails(
   BuildContext context,
   MediaItem mi, {
@@ -326,6 +330,24 @@ Future<MediaNavigationResult> navigateToMediaItemDetails(
   }
 
   final target = mediaDetailNavigationTargetFor(mi, metadataOverride: metadataOverride);
+  // Kinora phones: the card started decoding the page's hero artwork when it
+  // was touched. If it is not there yet, give it a moment (a fraction of a
+  // second, the press feedback is still settling) so the page opens with its
+  // picture instead of fading it in.
+  if (!isOffline && kinoraPhoneLayout(context)) {
+    final ids = {target.metadata.globalKey, mi.globalKey};
+    if (!ids.any(KDetailHeroImage.isReady)) {
+      // A second tap while the first is held opens nothing more.
+      if (_holdingForHero) return MediaNavigationResult.navigated;
+      _holdingForHero = true;
+      try {
+        await KDetailHeroImage.whenReady(ids);
+      } finally {
+        _holdingForHero = false;
+      }
+      if (!context.mounted) return MediaNavigationResult.navigated;
+    }
+  }
   final result = await Navigator.push<bool>(
     context,
     mediaDetailRoute(

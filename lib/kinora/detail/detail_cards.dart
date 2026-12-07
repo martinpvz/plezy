@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../../models/download_models.dart';
 import '../../providers/download_provider.dart';
 import '../../providers/watch_state_store.dart';
 import '../../utils/formatters.dart';
+import '../../utils/media_image_helper.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/download_status_icon.dart';
 import '../../widgets/media_context_menu.dart';
@@ -26,14 +28,23 @@ import '../tokens.dart';
 /// Episode card width in the horizontal season row.
 const double kEpisodeTileWidth = 250;
 const double _episodeImageHeight = kEpisodeTileWidth * 9 / 16;
+const double _episodeRadius = 14;
 
-/// Height the season row needs for [KEpisodeTile]s at the current text scale.
+/// Height of a [KEpisodeTile] (and of the season row) at the current text
+/// scale: 234 at 1.0, as on the canvas.
 double kEpisodeRowHeight(BuildContext context) =>
-    _episodeImageHeight + 10 + MediaQuery.textScalerOf(context).scale(1) * 108;
+    _episodeImageHeight + MediaQuery.textScalerOf(context).scale(1) * (234 - _episodeImageHeight);
 
-/// Apple TV episode card: 16:9 artwork (white progress bar, watched tick,
-/// play glyph), "EPISODIO 3", title, 2-line description and duration with a
-/// ••• button for the item's context menu.
+/// Apple TV episode card: one rounded card. The still sits on top and the
+/// card's lower part carries on from it, blurred, darkened and tinted by the
+/// still itself; over that, "EPISODIO 3", the title, a 3-line description and
+/// a row with the progress, the duration and a ••• button for the item's
+/// context menu.
+///
+/// The blur is not a filter. The lower part is a second decode of the same
+/// still at a few dozen pixels, stretched: a soft, colour-true texture that
+/// costs one quad. A short ramp of translucent bands of it over the bottom of
+/// the sharp still stands in for the progressive blur.
 class KEpisodeTile extends StatefulWidget {
   const KEpisodeTile({
     super.key,
@@ -84,154 +95,187 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     }
     final index = episode.index;
 
-    Widget image = ClipRRect(
-      borderRadius: const BorderRadius.all(Radius.circular(KRadii.card)),
-      child: SizedBox(
-        width: kEpisodeTileWidth,
-        height: _episodeImageHeight,
-        child: Stack(
-          fit: StackFit.expand,
+    final cardHeight = kEpisodeRowHeight(context);
+    final soft = _softProvider(context, episode);
+    const softAlignment = Alignment.bottomCenter;
+
+    Widget softImage({double opacity = 1}) => Image(
+      image: soft!,
+      width: kEpisodeTileWidth,
+      height: _episodeImageHeight,
+      fit: BoxFit.cover,
+      alignment: softAlignment,
+      filterQuality: FilterQuality.medium,
+      excludeFromSemantics: true,
+      gaplessPlayback: true,
+      opacity: opacity == 1 ? null : AlwaysStoppedAnimation<double>(opacity),
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+
+    final summary = episode.summary;
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (index != null)
+          Text(
+            t.kinoraDetail.episodeNumber(number: index.toString()).toUpperCase(),
+            maxLines: 1,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.66,
+              color: Color(0x99FFFFFF),
+            ),
+          ),
+        const SizedBox(height: 3),
+        Text(
+          episode.title ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600, color: KColors.text),
+        ),
+        if (!blur && summary != null && summary.isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(
+            summary,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.32, color: Color(0xB8FFFFFF)),
+          ),
+        ],
+        const SizedBox(height: 5),
+        Row(
           children: [
-            if (blur)
-              ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12), child: _thumbnail(episode))
-            else
-              _thumbnail(episode),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x00000000), Color(0x00000000), Color(0x80000000)],
-                  stops: [0, 0.55, 1],
+            if (progress != null) ...[
+              SizedBox(width: 40, child: _ProgressBar(value: progress)),
+              const SizedBox(width: 7),
+            ] else if (episode.isWatched) ...[
+              const AppIcon(Symbols.check_circle_rounded, fill: 1, size: 15, color: Color(0xD9FFFFFF)),
+              const SizedBox(width: 5),
+            ],
+            if (durationText != null)
+              Flexible(
+                child: Text(
+                  durationText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xD9FFFFFF)),
                 ),
               ),
-            ),
-            const Positioned(
-              left: 10,
-              bottom: 9,
-              child: AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 22, color: Colors.white),
-            ),
-            if (progress != null) Positioned(left: 38, right: 12, bottom: 18, child: _ProgressBar(value: progress)),
-            if (episode.isWatched)
-              const Positioned(
-                top: 8,
-                right: 8,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(color: Color(0xE6FFFFFF), shape: BoxShape.circle),
-                  child: Padding(
-                    padding: EdgeInsets.all(2),
-                    child: AppIcon(Symbols.check_rounded, size: 14, color: Colors.black, weight: 700),
-                  ),
+            if (!widget.isOffline && episode.serverId != null) _DownloadBadge(episode: episode),
+            const Spacer(),
+            Pressable(
+              onTap: showContextMenu,
+              child: Semantics(
+                button: true,
+                label: t.common.options,
+                child: const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 2, 0, 2),
+                  child: AppIcon(Symbols.more_horiz_rounded, size: 22, color: Color(0xD9FFFFFF)),
                 ),
-              ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.all(Radius.circular(KRadii.card)),
-                border: Border.fromBorderSide(BorderSide(color: Color(0x1FFFFFFF))),
               ),
             ),
           ],
         ),
-      ),
-    );
-    image = KHeroSource(
-      id: episode.id,
-      borderRadius: const BorderRadius.all(Radius.circular(KRadii.card)),
-      child: image,
+      ],
     );
 
-    final summary = episode.summary;
-    final content = SizedBox(
-      width: kEpisodeTileWidth,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          image,
-          const SizedBox(height: 10),
-          // The row has a fixed height; very large text scales clip here
-          // instead of overflowing.
-          Expanded(
-            child: ClipRect(
-              child: OverflowBox(
-                alignment: AlignmentDirectional.topStart,
-                maxHeight: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (index != null)
-                      Text(
-                        t.kinoraDetail.episodeNumber(number: index.toString()).toUpperCase(),
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.66,
-                          color: Color(0x99FFFFFF),
-                        ),
+    const rampBands = 6;
+    const rampHeight = 54.0;
+    final content = KHeroSource(
+      id: episode.id,
+      borderRadius: const BorderRadius.all(Radius.circular(_episodeRadius)),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.all(Radius.circular(_episodeRadius)),
+        child: SizedBox(
+          width: kEpisodeTileWidth,
+          height: cardHeight,
+          child: Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              const Positioned.fill(child: ColoredBox(color: KColors.surface)),
+              // The lower part: the still again, tiny and stretched, upside
+              // down so it carries on from the still's bottom edge.
+              if (soft != null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: _episodeImageHeight,
+                  bottom: 0,
+                  child: ClipRect(
+                    child: OverflowBox(
+                      alignment: Alignment.topCenter,
+                      minHeight: _episodeImageHeight,
+                      maxHeight: _episodeImageHeight,
+                      child: Transform.flip(flipY: true, child: softImage()),
+                    ),
+                  ),
+                ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: _episodeImageHeight,
+                child: blur
+                    ? ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12), child: _thumbnail(episode))
+                    : _thumbnail(episode),
+              ),
+              // Sharp to soft: bands of the soft copy, each a step denser.
+              if (soft != null && !blur)
+                for (var i = 0; i < rampBands; i++)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    height: _episodeImageHeight,
+                    child: ClipRect(
+                      clipper: _BandClipper(
+                        _episodeImageHeight - rampHeight + i * rampHeight / rampBands,
+                        _episodeImageHeight - rampHeight + (i + 1) * rampHeight / rampBands,
                       ),
-                    Text(
-                      episode.title ?? '',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: KColors.text,
-                      ),
+                      child: softImage(opacity: (i + 1) / (rampBands + 1)),
                     ),
-                    const SizedBox(height: 2),
-                    SizedBox(
-                      height: MediaQuery.textScalerOf(context).scale(13 * 1.32 * 2),
-                      child: !blur && summary != null && summary.isNotEmpty
-                          ? Text(
-                              summary,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 13,
-                                height: 1.32,
-                                color: Color(0xB8FFFFFF),
-                              ),
-                            )
-                          : null,
+                  ),
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00000000), Color(0x00000000), Color(0x52000000), Color(0x8C000000)],
+                      stops: [0, 0.32, 0.6, 1],
                     ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        if (durationText != null)
-                          Flexible(
-                            child: Text(
-                              durationText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xD9FFFFFF)),
-                            ),
-                          ),
-                        if (!widget.isOffline && episode.serverId != null) _DownloadBadge(episode: episode),
-                        const Spacer(),
-                        Pressable(
-                          onTap: showContextMenu,
-                          child: Semantics(
-                            button: true,
-                            label: t.common.options,
-                            child: const Padding(
-                              padding: EdgeInsets.fromLTRB(10, 2, 2, 2),
-                              child: AppIcon(Symbols.more_horiz_rounded, size: 22, color: Color(0xD9FFFFFF)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+              if (episode.isWatched)
+                const Positioned(
+                  top: 8,
+                  right: 8,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: Color(0xE6FFFFFF), shape: BoxShape.circle),
+                    child: Padding(
+                      padding: EdgeInsets.all(2),
+                      child: AppIcon(Symbols.check_rounded, size: 14, color: Colors.black, weight: 700),
+                    ),
+                  ),
+                ),
+              Positioned(left: 12, right: 12, bottom: 9, child: text),
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.all(Radius.circular(_episodeRadius)),
+                      border: Border.fromBorderSide(BorderSide(color: Color(0x1FFFFFFF))),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
 
@@ -242,7 +286,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
         onNavigateUp: widget.onNavigateUp,
         onSelect: widget.onTap,
         onLongPress: showContextMenuFromTap,
-        borderRadius: KRadii.card,
+        borderRadius: _episodeRadius,
         disableScale: true,
         child: MediaContextMenu(
           key: contextMenuKey,
@@ -268,6 +312,28 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     );
   }
 
+  /// The still at a few dozen pixels (same file as [_thumbnail], its own tiny
+  /// decode), or null without artwork.
+  ImageProvider? _softProvider(BuildContext context, MediaItem episode) {
+    const softWidth = 40;
+    final local = widget.localPosterPath;
+    if (widget.isOffline && local != null) {
+      return ResizeImage(FileImage(File(local)), width: softWidth, policy: ResizeImagePolicy.fit);
+    }
+    final path = episode.thumbPath;
+    if (path == null || path.isEmpty) return null;
+    final url = MediaImageHelper.getOptimizedImageUrl(
+      client: widget.client,
+      thumbPath: path,
+      maxWidth: kEpisodeTileWidth,
+      maxHeight: _episodeImageHeight,
+      pixelRatio: MediaImageHelper.artworkPixelRatio(context, imageType: ImageType.thumb),
+      imageType: ImageType.thumb,
+    );
+    if (url.isEmpty) return null;
+    return MediaImageHelper.serverArtworkProvider(imageUrl: url, memWidth: softWidth, memHeight: softWidth);
+  }
+
   Widget _thumbnail(MediaItem episode) {
     const fallback = PlaceholderContainer(child: AppIcon(Symbols.movie_rounded, fill: 1, size: 32));
     if (widget.isOffline && widget.localPosterPath != null) {
@@ -290,6 +356,19 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
       errorWidget: (_, _, _) => fallback,
     );
   }
+}
+
+/// Clips to the horizontal band between [top] and [bottom].
+class _BandClipper extends CustomClipper<Rect> {
+  const _BandClipper(this.top, this.bottom);
+  final double top;
+  final double bottom;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, top, size.width, bottom);
+
+  @override
+  bool shouldReclip(_BandClipper old) => old.top != top || old.bottom != bottom;
 }
 
 class _ProgressBar extends StatelessWidget {
