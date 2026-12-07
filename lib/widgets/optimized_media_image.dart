@@ -211,6 +211,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
   double? _pendingHeight;
   (int, int, double)? _pendingTargetKey;
   Timer? _debounceTimer;
+  ImageProvider? _reducedShownFor;
 
   @override
   void didUpdateWidget(OptimizedMediaImage oldWidget) {
@@ -325,6 +326,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
         // with the title, and a per-image node just grows the semantics tree
         // the TV a11y services make Flutter rebuild every frame.
         excludeFromSemantics: true,
+        gaplessPlayback: true,
         fit: widget.fit,
         filterQuality: _filterQuality(context),
         alignment: widget.alignment,
@@ -517,6 +519,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
           height: widget.height,
           // Decorative — see the Image.file branch.
           excludeFromSemantics: true,
+          gaplessPlayback: true,
           fit: widget.fit,
           filterQuality: _filterQuality(context),
           alignment: widget.alignment,
@@ -524,7 +527,10 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
           colorBlendMode: tint == null ? null : BlendMode.srcATop,
           errorBuilder: _networkErrorBuilder(imageUrl),
           frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-            if (wasSynchronouslyLoaded || frame != null) return child;
+            if (wasSynchronouslyLoaded || frame != null) _reducedShownFor = resizedProvider;
+            // Once shown it stays shown while the same image is resolved
+            // again (see _FadeInNetworkImage).
+            if (_reducedShownFor == resizedProvider) return child;
             return _buildPlaceholder(context, imageUrl);
           },
         ),
@@ -762,6 +768,20 @@ class _FadeInNetworkImageState extends State<_FadeInNetworkImage> with SingleTic
   bool _sawFirstFrame = false;
   bool _placeholderVisible = false;
 
+  /// This image has been on screen. From then on it stays on screen for as
+  /// long as the widget asks for the same image.
+  ///
+  /// An [Image] resolves its provider again whenever its dependencies change,
+  /// and that includes its route being covered and uncovered (TickerMode).
+  /// While it is covered it does not listen to its stream, so the image cache
+  /// no longer counts the entry as live and may drop it (to make room for the
+  /// page on top, or wholesale on memory pressure). Uncovered, the lookup then
+  /// starts a fresh load on a new stream, and Flutter restarts the frame
+  /// count: without this flag (and `gaplessPlayback`) every poster of the page
+  /// underneath went blank and came back a moment later, which is what a
+  /// detail page left behind on its way out.
+  bool _shown = false;
+
   @override
   void didUpdateWidget(covariant _FadeInNetworkImage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -770,6 +790,7 @@ class _FadeInNetworkImageState extends State<_FadeInNetworkImage> with SingleTic
       // stays at full opacity via the wasSynchronouslyLoaded path).
       _sawFirstFrame = false;
       _placeholderVisible = false;
+      _shown = false;
       _opacity.value = 1;
     }
   }
@@ -798,6 +819,9 @@ class _FadeInNetworkImageState extends State<_FadeInNetworkImage> with SingleTic
         height: widget.height,
         // Decorative — see OptimizedMediaImage.
         excludeFromSemantics: true,
+        // Keep painting the frame in hand while the same image is resolved
+        // again (see [_shown]).
+        gaplessPlayback: true,
         fit: widget.fit,
         filterQuality: widget.filterQuality,
         alignment: widget.alignment,
@@ -806,7 +830,19 @@ class _FadeInNetworkImageState extends State<_FadeInNetworkImage> with SingleTic
         opacity: _curvedOpacity,
         errorBuilder: widget.errorBuilder,
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (wasSynchronouslyLoaded || frame != null) _shown = true;
           if (wasSynchronouslyLoaded) return child;
+          if (frame == null && _shown) {
+            // Resolved again with a frame already on screen: nothing to hide.
+            _sawFirstFrame = true;
+            return _placeholderVisible
+                ? Stack(
+                    fit: StackFit.passthrough,
+                    alignment: Alignment.center,
+                    children: [widget.placeholderBuilder(context), child],
+                  )
+                : child;
+          }
           if (frame == null && !_sawFirstFrame) {
             // Async load in progress: hide the image and show the placeholder
             // beneath until the first frame arrives. Mutating outside setState

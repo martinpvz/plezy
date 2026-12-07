@@ -11,6 +11,62 @@ import 'package:plezy/utils/media_image_helper.dart';
 import 'package:plezy/widgets/optimized_media_image.dart';
 
 void main() {
+  testWidgets('an image that was on screen stays on screen when its route is uncovered after a cache eviction', (
+    tester,
+  ) async {
+    // A page under a detail route: its images stop listening (TickerMode
+    // off), the cache drops them, and on the way back each one resolves a
+    // fresh stream. They used to go blank until it delivered.
+    final dir = await tester.runAsync(() => Directory.systemTemp.createTemp('plezy_gapless'));
+    addTearDown(() => dir!.deleteSync(recursive: true));
+    final file = File('${dir!.path}/poster.png');
+    await tester.runAsync(() => file.writeAsBytes(base64Decode(_onePixelPng)));
+    addTearDown(() {
+      imageCache.clear();
+      imageCache.clearLiveImages();
+    });
+
+    Widget host({required bool covered}) => MaterialApp(
+      home: TickerMode(
+        enabled: !covered,
+        child: Center(
+          child: OptimizedMediaImage.poster(imagePath: null, localFilePath: file.path, width: 100, height: 150),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(host(covered: false));
+    for (var i = 0; i < 20 && tester.widgetList<RawImage>(find.byType(RawImage)).every((r) => r.image == null); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull, reason: 'decoded');
+    expect(tester.widget<Image>(find.byType(Image)).gaplessPlayback, isTrue);
+
+    await tester.pumpWidget(host(covered: true));
+    imageCache.clear();
+    imageCache.clearLiveImages();
+    await tester.pumpWidget(host(covered: false));
+    // The very next frame, before any reload can have completed.
+    expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull, reason: 'no blank frame');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await tester.pump();
+    expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+  });
+
+  testWidgets('network artwork is gapless too', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SizedBox(
+          width: 160,
+          height: 90,
+          child: OptimizedMediaImage.thumb(imagePath: 'https://example.invalid/gapless.jpg', width: 160, height: 90),
+        ),
+      ),
+    );
+    expect(tester.widget<Image>(find.byType(Image)).gaplessPlayback, isTrue);
+  });
+
   testWidgets('network widget matches the shared server artwork provider', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1280, 720);
@@ -945,3 +1001,5 @@ Future<void> pumpUntilLocalFileResolved(WidgetTester tester, bool Function() res
     await tester.pump();
   }
 }
+
+const _onePixelPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
