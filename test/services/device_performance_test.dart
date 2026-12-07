@@ -91,4 +91,27 @@ void main() {
       expect(DevicePerformance.displayBudgetFactor(), 1.0);
     });
   });
+
+  group('phone image cache budget', () {
+    const mb = 1 << 20;
+    const gib = 1 << 30;
+
+    test('a 1080p panel keeps 100MB', () {
+      expect(DevicePerformance.phoneImageCacheBytes(displayBudget: 1.0, totalMemBytes: 12 * gib), 100 * mb);
+    });
+
+    test('a 1440p panel with RAM to spare scales with its pixel count', () {
+      final bytes = DevicePerformance.phoneImageCacheBytes(displayBudget: 1440 / 1080, totalMemBytes: 11 * gib);
+      expect(bytes, closeTo(178 * mb, mb));
+    });
+
+    test('never more than twice the base, 1.5x where the RAM is unknown', () {
+      expect(DevicePerformance.phoneImageCacheBytes(displayBudget: 2.0, totalMemBytes: 16 * gib), 200 * mb);
+      expect(DevicePerformance.phoneImageCacheBytes(displayBudget: 2.0, totalMemBytes: null), 150 * mb);
+    });
+
+    test('a dense panel on a low-RAM phone keeps the flat budget', () {
+      expect(DevicePerformance.phoneImageCacheBytes(displayBudget: 1440 / 1080, totalMemBytes: 4 * gib), 100 * mb);
+    });
+  });
 }

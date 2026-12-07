@@ -178,9 +178,30 @@ class DevicePerformance {
       cache.maximumSizeBytes = ((64 << 20) * displayBudgetFactor()).round();
     } else {
       cache.maximumSize = 800;
-      cache.maximumSizeBytes = 100 << 20; // 100MB
+      cache.maximumSizeBytes = phoneImageCacheBytes(displayBudget: displayBudgetFactor(), totalMemBytes: totalMemBytes);
     }
   }
+
+  /// Phone/tablet image-cache bytes: 100MB on a 1080p-class panel, scaled
+  /// with the panel's pixel count up to 200MB.
+  ///
+  /// Artwork is decoded at display density, so every entry on a 1440p panel
+  /// carries ~1.8× the bytes it has at 1080p (a poster ~1.2MB, a hero backdrop
+  /// ~15MB). A flat 100MB then holds two screens of posters less a couple of
+  /// backdrops: the home hero rotating or a detail page opening evicts the
+  /// rows just scrolled past, and scrolling back decodes them again mid-scroll.
+  /// Devices that report less than 6 GiB keep the flat budget; where the
+  /// platform reports nothing (iOS) the scale stops at 1.5×.
+  @visibleForTesting
+  static int phoneImageCacheBytes({required double displayBudget, required int? totalMemBytes}) {
+    const base = 100 << 20;
+    if (totalMemBytes != null && totalMemBytes < _roomyMemBytes) return base;
+    final scale = (displayBudget * displayBudget).clamp(1.0, totalMemBytes == null ? 1.5 : 2.0);
+    return (base * scale).round();
+  }
+
+  /// ~5.5 GiB: what 6 GB phones report after kernel reservations.
+  static const int _roomyMemBytes = 5632 << 20;
 
   /// One-line display summary for the startup log and bug-report headers,
   /// e.g. `3840x2160 physical, 960x540 logical @ 4.00x (budget 2.0x)`.
