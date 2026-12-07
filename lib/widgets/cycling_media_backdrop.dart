@@ -35,6 +35,7 @@ class CyclingMediaBackdrop extends StatefulWidget {
     this.rotationInterval = const Duration(seconds: 10),
     this.fadeDuration = const Duration(milliseconds: 280),
     this.fadeInInitial = false,
+    this.onFirstArtwork,
   });
 
   final Object? mediaKey;
@@ -60,11 +61,56 @@ class CyclingMediaBackdrop extends StatefulWidget {
   final Duration rotationInterval;
   final Duration fadeDuration;
 
-  /// Fade the first artwork in over whatever is painted below (with a
-  /// transparent [fallbackColor]) instead of showing it as soon as it decodes.
-  /// The Kinora detail hero uses it to swap the card's low-res artwork for the
-  /// backdrop once the card -> detail flight has landed.
+  /// Fade the first artwork in over [fallbackColor] when it has to be loaded,
+  /// instead of popping in as it decodes. An image that is already decoded
+  /// (in the image cache) is painted in the very first frame, without a fade.
+  /// The Kinora detail hero uses it: its artwork is warmed when the card is
+  /// touched, so it is normally there from the page's first frame.
   final bool fadeInInitial;
+
+  /// Called once the first artwork is on screen (decoded and painted, or
+  /// starting to fade in), and never for later rotations.
+  final VoidCallback? onFirstArtwork;
+
+  static (double, double) _slot(BuildContext context, double width, double height) {
+    final size = MediaQuery.sizeOf(context);
+    return (width.isFinite && width > 0 ? width : size.width, height.isFinite && height > 0 ? height : size.height);
+  }
+
+  static (int, int) _decodeSize(BuildContext context, double width, double height) {
+    final (w, h) = _slot(context, width, height);
+    final pixelRatio = MediaImageHelper.artworkPixelRatio(context, imageType: ImageType.art);
+    return MediaImageHelper.getMemCacheDimensions(
+      displayWidth: (w * pixelRatio).round(),
+      displayHeight: (h * pixelRatio).round(),
+      imageType: ImageType.art,
+    );
+  }
+
+  /// The provider a backdrop of [width]×[height] uses for the server artwork
+  /// at [path], or null when no URL can be built for it. Anything that wants
+  /// the image decoded before the backdrop is mounted (see `KDetailHeroImage`)
+  /// resolves this same provider, so the backdrop finds it in the image cache.
+  static ImageProvider? networkProvider(
+    BuildContext context, {
+    required MediaServerClient? client,
+    required String path,
+    required double width,
+    required double height,
+  }) {
+    final (w, h) = _slot(context, width, height);
+    final imageUrl = MediaImageHelper.getOptimizedImageUrl(
+      client: client,
+      thumbPath: path,
+      maxWidth: w,
+      maxHeight: h,
+      pixelRatio: MediaImageHelper.artworkPixelRatio(context, imageType: ImageType.art),
+      imageType: ImageType.art,
+    );
+    if (imageUrl.isEmpty) return null;
+    final (memWidth, memHeight) = _decodeSize(context, width, height);
+    return MediaImageHelper.serverArtworkProvider(imageUrl: imageUrl, memWidth: memWidth, memHeight: memHeight);
+  }
 
   @override
   State<CyclingMediaBackdrop> createState() => _CyclingMediaBackdropState();
@@ -228,31 +274,18 @@ class _CyclingMediaBackdropState extends State<CyclingMediaBackdrop> with Widget
     final providerOverride = widget.imageProviderResolver;
     if (providerOverride != null) return providerOverride(path);
 
-    final size = MediaQuery.sizeOf(context);
-    final width = widget.width.isFinite && widget.width > 0 ? widget.width : size.width;
-    final height = widget.height.isFinite && widget.height > 0 ? widget.height : size.height;
-    final pixelRatio = MediaImageHelper.artworkPixelRatio(context, imageType: ImageType.art);
-    final (memWidth, memHeight) = MediaImageHelper.getMemCacheDimensions(
-      displayWidth: (width * pixelRatio).round(),
-      displayHeight: (height * pixelRatio).round(),
-      imageType: ImageType.art,
-    );
-
     if (localFile != null) {
+      final (memWidth, memHeight) = CyclingMediaBackdrop._decodeSize(context, widget.width, widget.height);
       return MediaImageHelper.boundedDecode(FileImage(localFile), memWidth: memWidth, memHeight: memHeight);
     }
     if (!widget.allowNetwork) return null;
-
-    final imageUrl = MediaImageHelper.getOptimizedImageUrl(
+    return CyclingMediaBackdrop.networkProvider(
+      context,
       client: widget.client,
-      thumbPath: path,
-      maxWidth: width,
-      maxHeight: height,
-      pixelRatio: pixelRatio,
-      imageType: ImageType.art,
+      path: path,
+      width: widget.width,
+      height: widget.height,
     );
-    if (imageUrl.isEmpty) return null;
-    return MediaImageHelper.serverArtworkProvider(imageUrl: imageUrl, memWidth: memWidth, memHeight: memHeight);
   }
 
   void _reportMissingProvider(String path) {
@@ -283,6 +316,7 @@ class _CyclingMediaBackdropState extends State<CyclingMediaBackdrop> with Widget
       alignment: widget.alignment,
       fallbackColor: widget.fallbackColor,
       fadeInInitial: widget.fadeInInitial,
+      onFirstArtwork: widget.onFirstArtwork,
       onImageError: _handleImageError,
     );
   }
@@ -321,6 +355,7 @@ class _BackdropArtworkCrossfade extends StatefulWidget {
     required this.fallbackColor,
     required this.onImageError,
     this.fadeInInitial = false,
+    this.onFirstArtwork,
   });
 
   final Object? artworkKey;
@@ -333,6 +368,7 @@ class _BackdropArtworkCrossfade extends StatefulWidget {
   final Color fallbackColor;
   final ValueChanged<Object?> onImageError;
   final bool fadeInInitial;
+  final VoidCallback? onFirstArtwork;
 
   @override
   State<_BackdropArtworkCrossfade> createState() => _BackdropArtworkCrossfadeState();
@@ -423,7 +459,30 @@ class _BackdropArtworkCrossfadeState extends State<_BackdropArtworkCrossfade> wi
   void _startFade() {
     if (_fadeStarted) return;
     _fadeStarted = true;
+    _reportFirstArtwork();
     _fade.forward().whenComplete(_promoteIncoming);
+  }
+
+  bool _firstArtworkReported = false;
+
+  void _reportFirstArtwork() {
+    if (_firstArtworkReported) return;
+    _firstArtworkReported = true;
+    final callback = widget.onFirstArtwork;
+    if (callback != null) WidgetsBinding.instance.addPostFrameCallback((_) => callback());
+  }
+
+  /// Shows the incoming image at full opacity at once (called while building).
+  void _showIncomingNow() {
+    if (_fadeStarted) return;
+    _fadeStarted = true;
+    _reportFirstArtwork();
+    _fade.value = 1;
+    final shown = _incoming;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Unless another artwork took its place meanwhile.
+      if (mounted && identical(_incoming, shown) && _fade.value == 1) _promoteIncoming();
+    });
   }
 
   void _promoteIncoming() {
@@ -464,7 +523,13 @@ class _BackdropArtworkCrossfadeState extends State<_BackdropArtworkCrossfade> wi
           ? null
           : (context, child, frame, wasSynchronouslyLoaded) {
               if (frame != null || wasSynchronouslyLoaded) {
-                _startFade();
+                if (wasSynchronouslyLoaded && _base == null && widget.fadeInInitial) {
+                  // Already decoded: it is the artwork from this very frame,
+                  // there is nothing to fade from.
+                  _showIncomingNow();
+                } else {
+                  _startFade();
+                }
               }
               return child;
             },

@@ -3,23 +3,15 @@ part of '../media_detail_screen.dart';
 /// Whether the detail page uses the Kinora phone layout. See [kinoraPhoneLayout].
 bool _usesKinoraPhoneLayout(BuildContext context) => kinoraPhoneLayout(context);
 
-/// Hero height: 640 on a normal phone (the mockup), scaled down on short
-/// screens but never below what the hero content needs.
-double _kinoraHeroHeight(Size size) => math.min(640.0, math.max(size.height * 0.76, 500.0));
-
 extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
-  /// The card artwork the route grew out of (already decoded for the card):
-  /// the hero's base layer until the backdrop has a frame and fades in over it.
-  ImageProvider? _phoneFlightArtwork(BuildContext context) => KDetailRoute.of(context)?.hero?.image;
-
   /// The page. While [loading] (the full metadata is still on its way, or it
   /// arrived mid-flight) it is the same tree with a spinner for the hero
   /// content and no rows: the hero artwork keeps its state when the content
-  /// arrives, so the backdrop that faded in during the card → detail flight is
-  /// not requested or faded a second time.
+  /// arrives, so the backdrop it showed from its first frame is not requested
+  /// (or faded in) a second time.
   Widget _buildPhoneDetail(BuildContext context, MediaItem metadata, {bool loading = false}) {
     final size = MediaQuery.sizeOf(context);
-    final heroHeight = _kinoraHeroHeight(size);
+    final heroHeight = kinoraDetailHeroHeight(size);
     _phoneHeroHeight = heroHeight;
     final blockSystemBack = InputModeTracker.shouldBlockSystemBack(context);
 
@@ -99,63 +91,45 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       height: height,
       scrollController: _scrollController,
       artwork: _buildPhoneHeroArtwork(context, metadata, width, height),
+      // While the page flies in the slot stays empty (the content is built
+      // when it lands); a spinner only shows if the record is still loading
+      // after that, so the common case has nothing flash by.
       content: loading
-          ? const SizedBox(
+          ? SizedBox(
               height: 150,
-              child: Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4)),
+              child: _phoneRouteSettled
+                  ? const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4))
+                  : null,
             )
           : _buildPhoneHeroContent(context, metadata, width - 40),
     );
   }
 
+  /// The hero's artwork: one picture, the same from the page's first frame to
+  /// its last.
+  ///
+  /// It is chosen from the item the card handed over and then pinned: the
+  /// full record that arrives a moment later may list its backdrops in another
+  /// order (or more of them), and following it would swap the picture under
+  /// the user. It does not rotate either. Its provider is the one the card
+  /// warmed when it was touched ([KDetailHeroImage.warm]), so it is normally
+  /// decoded already and painted at once; only an image that still has to be
+  /// loaded fades in, once, over the page's surface colour. Nothing else (the
+  /// card's poster, a second backdrop) is ever shown in its place.
   Widget _buildPhoneHeroArtwork(BuildContext context, MediaItem metadata, double width, double height) {
-    final aspect = width / height;
-    var fallbacks = metadata.heroArtCandidates(containerAspectRatio: aspect);
-    var rotation = metadata.heroRotationPaths(containerAspectRatio: aspect);
-    final flightArt = _phoneFlightArtwork(context);
-    if (fallbacks.isEmpty) {
-      // No backdrop at all: crop the poster (the show's for an episode).
-      final poster = metadata.isEpisode ? (metadata.grandparentThumbPath ?? metadata.thumbPath) : metadata.thumbPath;
-      if (poster == null || poster.isEmpty) {
-        return flightArt != null ? _phoneFlightArtworkImage(flightArt) : const ColoredBox(color: KColors.surface);
-      }
-      fallbacks = [poster];
-      rotation = [poster];
+    final candidates = KDetailHeroImage.candidatesFor(metadata, Size(width, height));
+    final key = metadata.globalKey;
+    if (_phoneHeroKey != key) {
+      _phoneHeroKey = key;
+      _phoneHeroPath = null;
     }
-    if (flightArt != null) {
-      // Grown out of a card: its (already decoded) artwork is the hero's base
-      // layer. The backdrop is requested as soon as the page is pushed and
-      // cross-fades in over it when it has a frame: inside the growing frame
-      // if it is cached or quick, softly after landing if not. Never a cut
-      // from the card's poster to the backdrop.
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          _phoneFlightArtworkImage(flightArt),
-          blurArtwork(
-            CyclingMediaBackdrop(
-              mediaKey: metadata.globalKey,
-              imagePaths: rotation.isEmpty ? fallbacks : rotation,
-              fallbackImagePaths: fallbacks,
-              client: _getArtworkMediaClient(context),
-              localArtworkPathResolver: widget.isOffline ? (path) => _offlineArtworkCandidatePath(context, path) : null,
-              allowNetwork: !widget.isOffline,
-              width: width,
-              height: height,
-              alignment: const Alignment(0, -0.6),
-              fallbackColor: const Color(0x00000000),
-              fadeInInitial: true,
-              fadeDuration: const Duration(milliseconds: 360),
-            ),
-          ),
-        ],
-      );
-    }
+    final pinned = _phoneHeroPath ??= candidates.firstOrNull;
+    if (pinned == null) return const ColoredBox(color: KColors.surface);
     return blurArtwork(
       CyclingMediaBackdrop(
-        mediaKey: metadata.globalKey,
-        imagePaths: rotation.isEmpty ? fallbacks : rotation,
-        fallbackImagePaths: fallbacks,
+        mediaKey: key,
+        imagePaths: [pinned],
+        fallbackImagePaths: candidates,
         client: _getArtworkMediaClient(context),
         localArtworkPathResolver: widget.isOffline ? (path) => _offlineArtworkCandidatePath(context, path) : null,
         allowNetwork: !widget.isOffline,
@@ -163,21 +137,12 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
         height: height,
         alignment: const Alignment(0, -0.6),
         fallbackColor: KColors.surface,
+        fadeInInitial: true,
+        fadeDuration: const Duration(milliseconds: 220),
+        onFirstArtwork: () => KDetailHeroImage.release(key),
       ),
     );
   }
-
-  Widget _phoneFlightArtworkImage(ImageProvider image) => ColoredBox(
-    color: KColors.surface,
-    child: Image(
-      image: image,
-      fit: BoxFit.cover,
-      gaplessPlayback: true,
-      excludeFromSemantics: true,
-      filterQuality: FilterQuality.medium,
-      errorBuilder: (context, _, _) => const SizedBox.shrink(),
-    ),
-  );
 
   String _phoneKindLabel(MediaItem metadata) {
     final added = metadata.addedAt;

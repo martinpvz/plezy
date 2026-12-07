@@ -1,22 +1,28 @@
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/kinora/detail_route.dart';
 import 'package:plezy/kinora/hero_source.dart';
 
-// 1x1 transparent PNG.
-final _pixel = MemoryImage(
-  Uint8List.fromList(const [
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, //
-    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-    0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-    0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-    0x42, 0x60, 0x82,
-  ]),
-);
+/// Card artwork that is already decoded, like a card's image on a real
+/// device (widget tests cannot decode a PNG without `runAsync`).
+class _DecodedImage extends ImageProvider<_DecodedImage> {
+  _DecodedImage(this.image);
+  final ui.Image image;
+
+  @override
+  Future<_DecodedImage> obtainKey(ImageConfiguration configuration) => SynchronousFuture<_DecodedImage>(this);
+
+  @override
+  ImageStreamCompleter loadImage(_DecodedImage key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(SynchronousFuture<ImageInfo>(ImageInfo(image: image.clone())));
+}
+
+late _DecodedImage _pixel;
 
 const _cardRect = Rect.fromLTWH(40, 300, 100, 150);
 const _screen = Size(400, 800);
@@ -26,7 +32,16 @@ class _Harness {
   KDetailRoute<bool>? route;
 }
 
-Future<_Harness> _pumpHome(WidgetTester tester, {Widget Function(BuildContext)? page}) async {
+Future<_Harness> _pumpHome(
+  WidgetTester tester, {
+  Widget Function(BuildContext)? page,
+  bool artworkOnOpen = true,
+}) async {
+  _pixel = _DecodedImage((await tester.runAsync(() => createTestImage(width: 2, height: 3)))!);
+  addTearDown(() {
+    imageCache.clear();
+    imageCache.clearLiveImages();
+  });
   tester.view.physicalSize = _screen;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -47,6 +62,7 @@ Future<_Harness> _pumpHome(WidgetTester tester, {Widget Function(BuildContext)? 
                     onTap: () {
                       final route = KDetailRoute<bool>.fromPendingCard(
                         builder: page ?? (context) => const _DetailPage(),
+                        artworkOnOpen: artworkOnOpen,
                       );
                       h.route = route;
                       h.result = Navigator.of(context).push(route);
@@ -125,12 +141,12 @@ void main() {
     final mid = _pageRect(tester);
     expect(mid.width, greaterThan(_cardRect.width));
     expect(mid.width, lessThan(_screen.width));
-    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(RawImage), findsOneWidget);
     expect(_cardOpacity(tester), 0);
 
     await tester.pumpAndSettle();
     expect(_pageRect(tester), Offset.zero & _screen);
-    expect(find.byType(Image), findsNothing, reason: 'artwork is gone once the page is fully in');
+    expect(find.byType(RawImage), findsNothing, reason: 'artwork is gone once the page is fully in');
     expect(_cardOpacity(tester), 1, reason: 'card shows again once covered');
   });
 
@@ -386,7 +402,7 @@ void main() {
     await tester.pump();
 
     double? art() {
-      final images = tester.widgetList<Image>(find.byType(Image)).toList();
+      final images = tester.widgetList<RawImage>(find.byType(RawImage)).toList();
       return images.isEmpty ? null : images.single.opacity!.value;
     }
 
@@ -456,5 +472,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SnapshotWidget, skipOffstage: false), findsNothing, reason: 'the page below is live again');
     expect(_cardOpacity(tester), 1);
+  });
+
+  testWidgets('artworkOnOpen: false shows the page from the first frame; the way back still lands on the artwork', (
+    tester,
+  ) async {
+    await _pumpHome(tester, artworkOnOpen: false);
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pump();
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byType(RawImage), findsNothing, reason: 'the card artwork never covers the page on the way in');
+    }
+    await tester.pumpAndSettle();
+    expect(_pageRect(tester), Offset.zero & _screen);
+
+    await tester.tap(find.text('pop true'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.byType(RawImage), findsOneWidget, reason: 'leaving, the artwork covers the shrinking page');
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('leaving paints the card artwork even when the image cache dropped it meanwhile', (tester) async {
+    await _pumpHome(tester);
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pumpAndSettle();
+
+    // The detail page loaded its own artwork and the cache evicted the card's.
+    imageCache.clear();
+    imageCache.clearLiveImages();
+
+    await tester.tap(find.text('pop true'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    final art = tester.widget<RawImage>(find.byType(RawImage));
+    expect(art.image, isNotNull, reason: 'the route kept the decoded artwork: no placeholder, no reload');
+    expect(art.opacity!.value, greaterThan(0));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('touching the page below while this one leaves shows it live at once', (tester) async {
+    final h = await _pumpHome(tester);
+    Finder snapshot() => find.ancestor(
+      of: find.byKey(const ValueKey('card'), skipOffstage: false),
+      matching: find.byType(SnapshotWidget, skipOffstage: false),
+    );
+    bool under() => tester.widget<SnapshotWidget>(snapshot()).controller.allowSnapshotting;
+
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('pop true'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(under(), isTrue, reason: 'untouched, it is scaled as a texture');
+
+    // A finger lands on the page below (to scroll it) before the exit spring
+    // has finished: what it does must be visible, not hidden under a texture
+    // that is swapped for the real thing when the spring ends.
+    final gesture = await tester.startGesture(const Offset(300, 700));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.byKey(const ValueKey('detail')), findsOneWidget, reason: 'the exit is still running');
+    expect(under(), isFalse);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(await h.result, isTrue);
   });
 }

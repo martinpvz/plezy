@@ -40,9 +40,10 @@ class _KGeom {
 ///
 /// * Open: if a [KHeroSnapshot] is given (see [KHeroRegistry.takePending]),
 ///   the page grows out of the card with [KMotion.smooth]: a rounded frame
-///   springs from the card rect to full screen showing the card artwork, which
-///   cross-fades (on a clock, see `_artOut`) into the always opaque page and
-///   is gone before the frame reaches full size. Without a snapshot the page
+///   springs from the card rect to full screen. With [artworkOnOpen] it shows
+///   the card artwork, which cross-fades (on a clock, see `_artOut`) into the
+///   always opaque page and is gone before the frame reaches full size;
+///   without, it shows the page itself from the first frame. Without a snapshot the page
 ///   slides in from the trailing edge. The page underneath scales to ~0.94 and
 ///   dims (through [delegatedTransition]).
 /// * Interactive dismiss: drag toward the trailing edge from anywhere nothing
@@ -69,13 +70,31 @@ class _KGeom {
 /// instead re-rasterises every glyph at every new scale and re-runs the tab
 /// bar's backdrop blur on each frame.
 class KDetailRoute<T> extends PageRoute<T> {
-  KDetailRoute({required this.builder, this.hero, super.settings});
+  KDetailRoute({required this.builder, this.hero, this.artworkOnOpen = true, super.settings});
 
   /// Grows out of the card the user just touched, if any ([KHeroRegistry.takePending]).
-  factory KDetailRoute.fromPendingCard({required WidgetBuilder builder, RouteSettings? settings}) =>
-      KDetailRoute<T>(builder: builder, hero: KHeroRegistry.takePending(), settings: settings);
+  factory KDetailRoute.fromPendingCard({
+    required WidgetBuilder builder,
+    bool artworkOnOpen = true,
+    RouteSettings? settings,
+  }) => KDetailRoute<T>(
+    builder: builder,
+    hero: KHeroRegistry.takePending(),
+    artworkOnOpen: artworkOnOpen,
+    settings: settings,
+  );
 
   final WidgetBuilder builder;
+
+  /// Whether the card's artwork covers the page as it grows out of the card
+  /// and fades away during the flight (see `_artOut`).
+  ///
+  /// False for a page that shows its own, different artwork from its first
+  /// frame (the media detail page and its backdrop): the growing frame then
+  /// shows the page itself from the start, so the user never sees the card's
+  /// picture turn into another one. The way back still lands on the card's
+  /// artwork either way.
+  final bool artworkOnOpen;
 
   /// The card this page grew out of, if any (usually [KHeroRegistry.takePending]).
   final KHeroSnapshot? hero;
@@ -134,10 +153,59 @@ class KDetailRoute<T> extends PageRoute<T> {
   // Opacity of the card artwork over the page (see [_artOut]).
   AnimationController? _art;
 
+  // The card's decoded artwork, held from the push to the route's end.
+  //
+  // The way back covers the page with it. Asking the image cache for it again
+  // at that point is not safe: while this page is up the card stops listening
+  // to its image (its route is not ticking), so the cache may have evicted the
+  // entry to make room for this page's own artwork (a series page loads a
+  // backdrop, episode stills, cast and related posters). The lookup then
+  // starts a fresh load, and until it completes there is nothing to paint but
+  // a dark placeholder over the shrinking page: the "black on the way out".
+  ImageStream? _heroStream;
+  ImageStreamListener? _heroListener;
+  ImageInfo? _heroArt;
+
+  void _holdHeroArt() {
+    final image = hero?.image;
+    final nav = navigator;
+    if (image == null || nav == null || _heroStream != null) return;
+    final listener = ImageStreamListener((info, _) {
+      _heroArt?.dispose();
+      _heroArt = info;
+    }, onError: (_, _) {});
+    _heroListener = listener;
+    _heroStream = image.resolve(createLocalImageConfiguration(nav.context))..addListener(listener);
+  }
+
+  void _dropHeroArt() {
+    final listener = _heroListener;
+    if (listener != null) _heroStream?.removeListener(listener);
+    _heroStream = null;
+    _heroListener = null;
+    _heroArt?.dispose();
+    _heroArt = null;
+  }
+
   // Frozen textures of the page underneath and of this page (see the class
   // comment). Never both live and scaled.
   final SnapshotController _underSnapshot = SnapshotController();
   final SnapshotController _pageSnapshot = SnapshotController();
+
+  // The user touched the page underneath while this one was still leaving
+  // (it takes touches from the moment the pop starts). From then on it is
+  // drawn live: a frozen texture would hide what the touch does (a scroll),
+  // and the list would jump to its real position when the texture is dropped
+  // at the end of the exit spring.
+  bool _underTouched = false;
+
+  void _handleUnderPointerDown(PointerDownEvent event) {
+    if (_underTouched || !_underSnapshot.allowSnapshotting) return;
+    final c = controller;
+    if (c == null || (_close == null && c.status != AnimationStatus.reverse)) return;
+    _underTouched = true;
+    _syncSnapshots();
+  }
 
   // Close: the frame interpolates from [_anchor] (where it was when the pop
   // started, drag included) toward the target as the route value goes from
@@ -207,11 +275,14 @@ class KDetailRoute<T> extends PageRoute<T> {
       // above it may hold render objects that are not laid out yet.
       _origin = _overlayOrigin();
       _openFrom = (KHeroRegistry.rectFor(hero.id) ?? hero.rect).shift(-_origin);
+      _holdHeroArt();
       if (!_reduced) {
         KHeroRegistry.setHidden(hero.id, true);
-        _art!
-          ..value = 1
-          ..animateTo(0, duration: _artOut, curve: _artOutCurve);
+        if (artworkOnOpen) {
+          _art!
+            ..value = 1
+            ..animateTo(0, duration: _artOut, curve: _artOutCurve);
+        }
       }
     }
     final future = super.didPush();
@@ -226,7 +297,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     if (c == null) return;
     final dragging = _dragActive || _dragOffset != Offset.zero;
     final moving = c.isAnimating || dragging || _close != null;
-    _underSnapshot.allowSnapshotting = !_reduced && moving && !c.isDismissed;
+    _underSnapshot.allowSnapshotting = !_reduced && moving && !c.isDismissed && !_underTouched;
     _pageSnapshot.allowSnapshotting = !_reduced && (dragging || _close != null) && !c.isDismissed;
   }
 
@@ -263,6 +334,7 @@ class KDetailRoute<T> extends PageRoute<T> {
       SchedulerBinding.instance.ensureVisualUpdate();
     }
     controller?.removeStatusListener(_handleStatus);
+    _dropHeroArt();
     _dragK?.dispose();
     _art?.dispose();
     _pageSnapshot.dispose();
@@ -321,16 +393,20 @@ class KDetailRoute<T> extends PageRoute<T> {
           ),
         );
       },
-      child: RepaintBoundary(
-        child: allowSnapshotting
-            ? SnapshotWidget(
-                controller: _underSnapshot,
-                mode: SnapshotMode.permissive,
-                autoresize: true,
-                painter: _snapshotPainter,
-                child: child,
-              )
-            : child,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _handleUnderPointerDown,
+        child: RepaintBoundary(
+          child: allowSnapshotting
+              ? SnapshotWidget(
+                  controller: _underSnapshot,
+                  mode: SnapshotMode.permissive,
+                  autoresize: true,
+                  painter: _snapshotPainter,
+                  child: child,
+                )
+              : child,
+        ),
       ),
     );
   }
@@ -348,6 +424,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     final hero = this.hero;
     switch (status) {
       case AnimationStatus.completed:
+        _underTouched = false;
         _art?.value = 0;
         if (_dragActive || _dragOffset != Offset.zero) {
           // A drag is holding the page off full screen: keep the page below painted.
@@ -655,8 +732,10 @@ class KDetailRoute<T> extends PageRoute<T> {
     // The page is never faded: it stays opaque under the flying artwork, and
     // the artwork (one image) fades out on top of it. An opacity layer over
     // the whole page would be a full-screen offscreen pass on every frame.
-    final hero = this.hero;
-    final artOpacity = hero != null ? g.art : 0.0;
+    // Only with the decoded artwork in hand: without it the page itself
+    // flies (never a placeholder over it).
+    final heroArt = _heroArt;
+    final artOpacity = heroArt != null ? g.art : 0.0;
 
     return _KFade(
       // Only the rare exits without a card to land in (and reduced motion)
@@ -674,10 +753,10 @@ class KDetailRoute<T> extends PageRoute<T> {
               page,
               Positioned.fromRect(
                 rect: visible,
-                child: hero == null || artOpacity <= 0
+                child: heroArt == null || artOpacity <= 0
                     ? const SizedBox.shrink()
                     : IgnorePointer(
-                        child: _KHeroArt(image: hero.image, opacity: artOpacity),
+                        child: _KHeroArt(image: heroArt, opacity: artOpacity),
                       ),
               ),
             ],
@@ -767,27 +846,21 @@ class _KSnapshotPainter extends SnapshotPainter {
 }
 
 /// The card's artwork flying over the page: [opacity] is applied to the image
-/// paint itself (no layer). Until the image has a frame, a surface-coloured
-/// box of the same opacity stands in.
+/// paint itself (no layer). The image is already decoded (the route holds it),
+/// so it paints in the frame it is asked for.
 class _KHeroArt extends StatelessWidget {
   const _KHeroArt({required this.image, required this.opacity});
-  final ImageProvider? image;
+  final ImageInfo image;
   final double opacity;
 
   @override
   Widget build(BuildContext context) {
-    final placeholder = ColoredBox(color: KColors.surface.withValues(alpha: opacity));
-    final image = this.image;
-    if (image == null) return placeholder;
-    return Image(
-      image: image,
+    return RawImage(
+      image: image.image,
+      scale: image.scale,
       fit: BoxFit.cover,
-      gaplessPlayback: true,
-      excludeFromSemantics: true,
       filterQuality: FilterQuality.low,
       opacity: AlwaysStoppedAnimation<double>(opacity),
-      frameBuilder: (context, child, frame, sync) => frame == null && !sync ? placeholder : child,
-      errorBuilder: (context, _, _) => placeholder,
     );
   }
 }

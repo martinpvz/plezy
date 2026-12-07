@@ -2515,17 +2515,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
 
       Finder inPage(Finder f) => find.descendant(of: find.byType(MediaDetailScreen), matching: f);
-      // Mid-flight: the hero holds the card's own artwork with the backdrop
-      // already requested over it (it cross-fades in inside the growing frame
-      // when it has a frame), and nothing below the hero is built.
+      Finder cardArtwork() => find.byWidgetPredicate((w) => w is Image && w.image == art);
+      // Mid-flight: the hero shows its own artwork and nothing else (the
+      // card's picture is never put in its place), and nothing below the hero
+      // is built.
       expect(find.byType(KDetailHero), findsOneWidget);
       expect(inPage(find.byType(CyclingMediaBackdrop)), findsOneWidget);
       final backdropInFlight = tester.state(inPage(find.byType(CyclingMediaBackdrop)));
-      expect(
-        inPage(find.byWidgetPredicate((w) => w is Image && w.image == art)),
-        findsWidgets,
-        reason: 'the hero holds the card artwork during the flight',
-      );
+      expect(cardArtwork(), findsNothing, reason: 'the page never shows the card artwork: one picture, no swap');
+      expect(inPage(find.byType(CircularProgressIndicator)), findsNothing, reason: 'nothing flashes by in flight');
       expect(inPage(find.byType(SliverList)), findsNothing);
       expect(
         find.ancestor(of: find.byType(MediaDetailScreen), matching: find.byType(Opacity)),
@@ -2535,6 +2533,7 @@ void main() {
 
       for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 16));
+        expect(cardArtwork(), findsNothing);
       }
       expect(find.byType(KDetailHero), findsOneWidget);
       expect(
@@ -2542,13 +2541,44 @@ void main() {
         same(backdropInFlight),
         reason: 'landing keeps the hero artwork: the backdrop is not requested or faded in a second time',
       );
-      expect(
-        inPage(find.byWidgetPredicate((w) => w is Image && w.image == art)),
-        findsWidgets,
-        reason: 'the card artwork stays under the backdrop: nothing is cut to',
-      );
       expect(inPage(find.byType(SliverList)), findsOneWidget, reason: 'rows are built once the route has landed');
       expect(find.byType(KPlayPill), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Kinora phone hero keeps one picture: pinned, no rotation', (tester) async {
+      final movie = testMediaItem(
+        id: 'kinora_hero',
+        backend: MediaBackend.jellyfin,
+        kind: MediaKind.movie,
+        title: 'Norte',
+        thumbPath: '/poster.jpg',
+        artPath: '/art-1.jpg',
+        backdropPaths: const ['/art-1.jpg', '/art-2.jpg', '/art-3.jpg'],
+        summary: 'A mountain guide crosses the valley.',
+        year: 2024,
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+      final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+      await pumpPhoneDetail(tester, client, movie);
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      Finder backdrop() => find.byType(CyclingMediaBackdrop);
+      final widget = tester.widget<CyclingMediaBackdrop>(backdrop());
+      expect(widget.imagePaths, ['/art-1.jpg'], reason: 'one pinned backdrop: the hero does not rotate');
+      expect(widget.fallbackImagePaths.first, '/art-1.jpg');
+
+      // The full record arrives listing its backdrops in another order: the
+      // hero keeps the picture it opened with.
+      final state = tester.state(backdrop());
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(tester.state(backdrop()), same(state));
+      expect(tester.widget<CyclingMediaBackdrop>(backdrop()).imagePaths, ['/art-1.jpg']);
       expect(tester.takeException(), isNull);
     });
 

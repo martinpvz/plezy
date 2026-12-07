@@ -331,7 +331,10 @@ PageRoute<bool> mediaDetailRoute({
   // Phones/tablets: the Kinora card → detail transition (grows out of the
   // touched card, drag right/down to shrink back into it).
   if (!PlatformDetector.isTV() && !PlatformDetector.isDesktopOS()) {
-    return KDetailRoute<bool>.fromPendingCard(builder: (_) => page);
+    // The page paints its own backdrop from its first frame (warmed when the
+    // card was touched), so the card's artwork never flies over it: the user
+    // must not see one picture turn into another.
+    return KDetailRoute<bool>.fromPendingCard(builder: (_) => page, artworkOnOpen: false);
   }
   if (!PlatformDetector.isTV()) return MaterialPageRoute<bool>(builder: (_) => page);
 
@@ -429,6 +432,12 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   bool _phoneRouteSettled = false;
   Animation<double>? _phoneRouteAnimation;
   bool _phoneShowingLoading = false;
+
+  /// The hero artwork path the phone page settled on for [_phoneHeroKey]
+  /// (see `_buildPhoneHeroArtwork`): pinned so a metadata refresh never swaps
+  /// the picture.
+  String? _phoneHeroPath;
+  Object? _phoneHeroKey;
 
   /// The episodes the phone season row last showed, and their season: kept on
   /// screen (dimmed) while another season loads, so the row never collapses.
@@ -1232,6 +1241,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     _scrollController.dispose();
     _scrollOffset.dispose();
     _phoneHeaderRevealed.dispose();
+    KDetailHeroImage.release(widget.metadata.globalKey);
     _tvDetailFocusedEpisode.dispose();
     _focusedEpisodeRatingsRevision.dispose();
     _playbackProbeTimer?.cancel();

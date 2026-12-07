@@ -43,8 +43,12 @@ class KDetailHero extends StatelessWidget {
                 final pixels = scrollController.hasClients && scrollController.positions.length == 1
                     ? scrollController.position.pixels
                     : 0.0;
-                if (pixels >= 0) return child!;
-                final scale = (height - pixels) / height;
+                // Always a Transform, also at scale 1: returning the bare
+                // child while not overscrolled changes the tree's shape, which
+                // unmounts and remounts the whole artwork (its image state and
+                // first-load fade included) every time the page bounces at the
+                // top.
+                final scale = pixels >= 0 ? 1.0 : (height - pixels) / height;
                 return Transform.scale(scale: scale, alignment: Alignment.bottomCenter, child: child);
               },
               child: RepaintBoundary(child: ClipRect(child: artwork)),

@@ -20,6 +20,8 @@ class KHeroSource extends StatefulWidget {
     required this.child,
     this.image,
     this.borderRadius = const BorderRadius.all(Radius.circular(10)),
+    this.onPress,
+    this.onPressCancel,
   });
 
   /// Stable id of the item (e.g. the media item's id/ratingKey).
@@ -28,6 +30,13 @@ class KHeroSource extends StatefulWidget {
   /// Artwork shown while the card flies (should be already in cache).
   final ImageProvider? image;
   final BorderRadius borderRadius;
+
+  /// A finger landed on the card: the earliest hint that its page may open
+  /// (used to start decoding the page's artwork).
+  final VoidCallback? onPress;
+
+  /// That touch became a scroll or was cancelled: no page will open.
+  final VoidCallback? onPressCancel;
   final Widget child;
 
   @override
@@ -128,6 +137,7 @@ class _KHeroSourceState extends State<KHeroSource> {
           image: widget.image,
         );
         KHeroRegistry._pendingAt = DateTime.now();
+        widget.onPress?.call();
       },
       // A touch that turns into a scroll is not a tap on this card: forget
       // it, or the next page opened from elsewhere would grow out of it.
@@ -136,10 +146,12 @@ class _KHeroSourceState extends State<KHeroSource> {
         if (down == null || (event.position - down).distance <= kTouchSlop) return;
         _downAt = null;
         if (KHeroRegistry._pending?.id == widget.id) KHeroRegistry._pending = null;
+        widget.onPressCancel?.call();
       },
       onPointerCancel: (_) {
         _downAt = null;
         if (KHeroRegistry._pending?.id == widget.id) KHeroRegistry._pending = null;
+        widget.onPressCancel?.call();
       },
       child: KPaintHidden(hidden: _hidden, child: widget.child),
     );

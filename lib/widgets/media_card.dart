@@ -11,6 +11,7 @@ import '../focus/card_focus_scope.dart';
 import '../focus/focus_theme.dart';
 import '../focus/input_mode_tracker.dart';
 import '../i18n/app_locale_utils.dart';
+import '../kinora/detail/detail_hero_image.dart';
 import '../kinora/hero_source.dart';
 import '../kinora/home/card_overlays.dart';
 import '../kinora/home/image_slot.dart';
@@ -697,6 +698,16 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
         id: item.globalKey,
         image: _heroImage,
         borderRadius: borderRadius,
+        // The detail page shows its backdrop from its first frame: start
+        // decoding it as soon as a finger lands on the card.
+        onPress: widget.isOffline || item.isCatalogItem
+            ? null
+            : () => KDetailHeroImage.warm(
+                context,
+                item,
+                context.tryGetMediaClientWithFallback(serverIdOrNull(item.serverId)),
+              ),
+        onPressCancel: () => KDetailHeroImage.cancel(item.globalKey),
         child: _isArtist(item) ? clipped : _KinoraHairline(borderRadius: borderRadius, child: clipped),
       );
     }
