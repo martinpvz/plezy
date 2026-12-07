@@ -518,8 +518,8 @@ class KGlassBackButton extends StatelessWidget {
 }
 
 /// Phone settings page: black, iOS large title that hands over to a small
-/// centred title when scrolled away, glass back button, content dissolving
-/// under a progressive blur at the top edge.
+/// centred title when scrolled away, (flat) glass back button, content
+/// dissolving under a gradient scrim at the top edge.
 class KinoraSettingsScaffold extends StatefulWidget {
   const KinoraSettingsScaffold({
     super.key,
@@ -645,41 +645,47 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
                 right: 18,
                 top: barTop,
                 height: _barHeight,
-                child: Row(
-                  children: [
-                    if (widget.showBackButton)
-                      KGlassBackButton(onPressed: widget.onBackPressed)
-                    else
-                      const SizedBox(width: 42),
-                    Expanded(
-                      child: ValueListenableBuilder<bool>(
-                        valueListenable: _collapsed,
-                        // Only mounted while collapsed (plus its fade-out), so the
-                        // title exists once in the tree at rest.
-                        builder: (context, collapsed, child) => AnimatedSwitcher(
-                          duration: KMotion.fast,
-                          child: collapsed ? child : const SizedBox.shrink(),
-                        ),
-                        child: Center(
-                          child: DefaultTextStyle.merge(
-                            style: KText.button.copyWith(fontSize: 17),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            child: ExcludeSemantics(child: widget.title),
+                // Flat glass: the bar sits on a black page under a dark scrim,
+                // where a backdrop blur shows next to nothing, and every
+                // settings page slides in and out with it. Real glass here is
+                // a backdrop read and blur on each frame of each push and pop.
+                child: FlatGlassScope(
+                  child: Row(
+                    children: [
+                      if (widget.showBackButton)
+                        KGlassBackButton(onPressed: widget.onBackPressed)
+                      else
+                        const SizedBox(width: 42),
+                      Expanded(
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: _collapsed,
+                          // Only mounted while collapsed (plus its fade-out), so the
+                          // title exists once in the tree at rest.
+                          builder: (context, collapsed, child) => AnimatedSwitcher(
+                            duration: KMotion.fast,
+                            child: collapsed ? child : const SizedBox.shrink(),
+                          ),
+                          child: Center(
+                            child: DefaultTextStyle.merge(
+                              style: KText.button.copyWith(fontSize: 17),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              child: ExcludeSemantics(child: widget.title),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    if (widget.actions != null && widget.actions!.isNotEmpty)
-                      GlassSurface(
-                        child: IconTheme.merge(
-                          data: const IconThemeData(color: KColors.text),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: widget.actions!),
-                        ),
-                      )
-                    else
-                      const SizedBox(width: 42),
-                  ],
+                      if (widget.actions != null && widget.actions!.isNotEmpty)
+                        GlassSurface(
+                          child: IconTheme.merge(
+                            data: const IconThemeData(color: KColors.text),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: widget.actions!),
+                          ),
+                        )
+                      else
+                        const SizedBox(width: 42),
+                    ],
+                  ),
                 ),
               ),
             ],

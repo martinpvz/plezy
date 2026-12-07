@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:plezy/kinora/page_transitions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -225,7 +225,7 @@ void main() {
       expect(theme.textTheme.titleMedium!.fontFamily, 'Inter');
       expect(theme.textTheme.bodyMedium!.fontFamilyFallback, kinoraFontFamilyFallback);
       for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-        expect(theme.pageTransitionsTheme.builders[platform], isA<CupertinoPageTransitionsBuilder>());
+        expect(theme.pageTransitionsTheme.builders[platform], isA<KinoraPageTransitionsBuilder>());
       }
     });
 
@@ -238,7 +238,7 @@ void main() {
       expect(identical(phone, tv), isFalse);
       expect(phone.textTheme.bodyMedium!.fontFamily, 'Inter');
       expect(tv.textTheme.bodyMedium!.fontFamily, isNot('Inter'));
-      expect(tv.pageTransitionsTheme.builders[TargetPlatform.android], isNot(isA<CupertinoPageTransitionsBuilder>()));
+      expect(tv.pageTransitionsTheme.builders[TargetPlatform.android], isNot(isA<KinoraPageTransitionsBuilder>()));
     });
   });
 }

@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../kinora/page_transitions.dart';
 import 'gapped_track_shape.dart';
 import 'kinora_look.dart';
 import 'mono_tokens.dart';
@@ -253,11 +253,12 @@ ThemeData monoTheme(MonoPalette palette) {
 ThemeData monoThemeUncached(MonoPalette palette) =>
     _buildMonoTheme(palette, platform: defaultTargetPlatform, kinora: isKinoraPhoneLook);
 
-/// iOS-style push/pop (with the edge back swipe) for every route on phones.
+/// iOS-style push/pop (with the edge back swipe) for every route on phones;
+/// the page sliding away underneath is drawn from a snapshot texture.
 const _kinoraPageTransitions = PageTransitionsTheme(
   builders: {
-    TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    TargetPlatform.android: KinoraPageTransitionsBuilder(),
+    TargetPlatform.iOS: KinoraPageTransitionsBuilder(),
   },
 );
 
