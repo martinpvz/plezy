@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import '../../media/media_item.dart';
 import '../../media/media_item_types.dart';
 import '../../media/media_server_client.dart';
+import '../../services/device_performance.dart';
 import '../../utils/app_logger.dart';
 import '../../widgets/cycling_media_backdrop.dart';
 import '../tokens.dart';
@@ -185,7 +186,9 @@ class KDetailHeroImage {
   }
 
   static void _pump() {
-    while (_running < _maxRunning && _queue.isNotEmpty) {
+    // One at a time on mid-range hardware: slower storage and radios.
+    final maxRunning = DevicePerformance.isMidTier ? 1 : _maxRunning;
+    while (_running < maxRunning && _queue.isNotEmpty) {
       final token = _queue.keys.last;
       final job = _queue.remove(token)!;
       if (!_fetched.add(job.key)) continue;

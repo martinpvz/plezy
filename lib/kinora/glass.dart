@@ -10,6 +10,10 @@ import 'tokens.dart';
 /// Performance rules (keep it fluid on mid-range Android):
 /// * Uses [BackdropFilter.grouped]; a [BackdropGroup] is installed at the app
 ///   root so every glass element on screen shares ONE backdrop read (Impeller).
+///   Impeller can also run the filter once for the whole group, but only when
+///   every member asks for the same filter: glass that is on screen together
+///   (the tab bar, its Search circle and Home's avatar ring) must use the same
+///   [blur] and [saturation]. Filters are shared instances ([filterFor]).
 /// * Blur + saturation in a single composed [ui.ImageFilter].
 /// * The specular rim is a cheap painted gradient stroke, not a shader.
 /// * On the reduced performance tier / reduced motion it falls back to an
@@ -43,11 +47,28 @@ class GlassSurface extends StatelessWidget {
     this.borderRadius = const BorderRadius.all(Radius.circular(KRadii.capsule)),
     this.shape = BoxShape.rectangle,
     this.padding,
-  }) : blur = 18,
-       saturation = 2.2,
+  }) : blur = navBlur,
+       saturation = navSaturation,
        tint = KColors.glassTintNav,
        rim = true,
        shadow = true;
+
+  /// The tab bar's glass (canvas `.gn`). Floating chrome that shares the
+  /// screen with the tab bar uses the same values.
+  static const double navBlur = 18;
+  static const double navSaturation = 2.2;
+
+  static final Map<(double, double), ui.ImageFilter> _filters = {};
+
+  /// The backdrop filter for [blur] and [saturation]: one instance per pair,
+  /// so glass with the same look is the same filter to the engine.
+  static ui.ImageFilter filterFor(double blur, double saturation) => _filters.putIfAbsent(
+    (blur, saturation),
+    () => ui.ImageFilter.compose(
+      outer: _saturate(saturation),
+      inner: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.clamp),
+    ),
+  );
 
   final Widget child;
   final BorderRadius borderRadius;
@@ -98,10 +119,7 @@ class GlassSurface extends StatelessWidget {
     );
 
     if (!reduced && !flat) {
-      final filter = ui.ImageFilter.compose(
-        outer: _saturate(saturation),
-        inner: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.clamp),
-      );
+      final filter = filterFor(blur, saturation);
       final hasGroup = BackdropGroup.of(context) != null;
       content = hasGroup
           ? BackdropFilter.grouped(filter: filter, child: content)

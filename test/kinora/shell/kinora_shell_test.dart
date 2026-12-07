@@ -285,4 +285,39 @@ void main() {
     // max(system inset, keyboard) + gap — not keyboard + system inset + gap.
     expect(_capsuleRect(tester).bottom, 844 - 300 - KShellGeometry.bottomGap);
   });
+
+  testWidgets('the keyboard animating does not rebuild the bar', (tester) async {
+    await _pumpHarness(tester, initial: 4);
+    final before = tester.widget<KinoraTabBar>(find.byType(KinoraTabBar));
+    // A few frames of the keyboard rising: the shell follows the inset, the
+    // bar's own subtree is handed back as it was.
+    for (final inset in [40.0, 120.0, 300.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: inset * 3);
+      await tester.pump();
+      expect(tester.widget<KinoraTabBar>(find.byType(KinoraTabBar)), same(before));
+    }
+    await tester.pumpAndSettle();
+    expect(_capsuleRect(tester).bottom, 844 - 300 - KShellGeometry.bottomGap);
+  });
+
+  testWidgets('the tabs fade through their colours while the bar collapses: no opacity layer over them', (
+    tester,
+  ) async {
+    await _pumpHarness(tester);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    // Mid-collapse: the labels are still there, translucent.
+    final colour = _labelColor(tester, 'Movies');
+    expect(colour, isNotNull);
+    expect(colour!.a, lessThan(KColors.tabIdle.a));
+    expect(
+      find.ancestor(
+        of: find.text('Movies'),
+        matching: find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(Opacity)),
+      ),
+      findsNothing,
+    );
+    await tester.pumpAndSettle();
+  });
 }

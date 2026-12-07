@@ -278,7 +278,12 @@ void main() {
       // display: a DPR 3 phone pays nothing for detail it cannot show, which
       // is what keeps this off cellular data and out of phone RAM.
       expect(await ratioFor(tester, mediaQueryDpr: 2.0), 3.0);
-      expect(await ratioFor(tester, mediaQueryDpr: 2.625), closeTo(3.0, 0.001));
+      expect(await ratioFor(tester, mediaQueryDpr: 2.4), closeTo(3.0, 0.001));
+      // A 1080p phone panel (2.6–2.8): a pixel is already below acuity, and a
+      // 1.07–1.15x supersample would only buy bicubic sampling on every
+      // poster and a larger decode.
+      expect(await ratioFor(tester, mediaQueryDpr: 2.625), 2.625);
+      expect(await ratioFor(tester, mediaQueryDpr: 2.8125), 2.8125);
       expect(await ratioFor(tester, mediaQueryDpr: 3.0), 3.0);
       expect(await ratioFor(tester, mediaQueryDpr: 3.5), 3.5);
     });

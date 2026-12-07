@@ -39,6 +39,24 @@ void main() {
     expect(recovered, isNotNull);
   });
 
+  group('mid tier', () {
+    test('is its own signal: not reduced, and never under a forced tier', () {
+      DevicePerformance.debugReset(autoReduced: false, override: VisualEffectsSetting.auto, midTier: true);
+      expect(DevicePerformance.isMidTier, isTrue);
+      expect(DevicePerformance.isReduced, isFalse, reason: 'the look is the full one');
+      expect(DevicePerformance.describeSync(), startsWith('mid'));
+
+      DevicePerformance.debugReset(autoReduced: false, override: VisualEffectsSetting.full, midTier: true);
+      expect(DevicePerformance.isMidTier, isFalse);
+
+      DevicePerformance.debugReset(autoReduced: true, override: VisualEffectsSetting.auto, midTier: true);
+      expect(DevicePerformance.isMidTier, isFalse);
+
+      DevicePerformance.debugReset(autoReduced: false, override: VisualEffectsSetting.auto);
+      expect(DevicePerformance.isMidTier, isFalse, reason: 'flagships and every other platform');
+    });
+  });
+
   group('displayBudgetFactor', () {
     void detectAt(double shortestSide) {
       DevicePerformance.debugDisplayShortestSideOverride = shortestSide;

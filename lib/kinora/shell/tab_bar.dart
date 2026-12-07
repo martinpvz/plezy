@@ -240,10 +240,10 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
                       maxWidth: capsuleWidth,
                       minHeight: KShellGeometry.barHeight,
                       maxHeight: KShellGeometry.barHeight,
-                      child: IgnorePointer(
-                        ignoring: mc > 0.3,
-                        child: Opacity(opacity: tabsOpacity, child: _buildTabs(context, capsuleWidth)),
-                      ),
+                      // Faded through its colours, not an opacity layer: the
+                      // bar collapses while the page scrolls, and a layer
+                      // here is an offscreen pass on each of those frames.
+                      child: IgnorePointer(ignoring: mc > 0.3, child: _buildTabs(context, capsuleWidth, tabsOpacity)),
                     ),
                   if (circleOpacity > 0) _buildCircle(circleOpacity, s),
                 ],
@@ -304,22 +304,23 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
       child: Pressable(
         onTap: _tapCircle,
         pressedScale: 0.92,
-        child: Opacity(
-          opacity: opacity,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              if (active != null && s < 1)
-                Opacity(opacity: 1 - s, child: _icon(active.icon, KColors.tabActive, filled: true)),
-              if (home != null && s > 0) Opacity(opacity: s, child: _icon(home.icon, KColors.tabActive, filled: true)),
-            ],
-          ),
+        // Icon alpha instead of opacity layers (see [_buildTabs]).
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (active != null && s < 1) _icon(active.icon, _faded(KColors.tabActive, opacity * (1 - s)), filled: true),
+            if (home != null && s > 0) _icon(home.icon, _faded(KColors.tabActive, opacity * s), filled: true),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildTabs(BuildContext context, double capsuleWidth) {
+  static Color _faded(Color color, double opacity) =>
+      opacity >= 1 ? color : color.withValues(alpha: color.a * opacity.clamp(0.0, 1.0));
+
+  /// The tabs and their pill at [opacity], applied to each colour.
+  Widget _buildTabs(BuildContext context, double capsuleWidth, double opacity) {
     final items = widget.items;
     if (items.isEmpty) return const SizedBox.shrink();
     const pad = 4.0;
@@ -343,12 +344,21 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
             width: pillWidth,
             top: pillInset,
             bottom: pillInset,
-            child: const DecoratedBox(
-              decoration: ShapeDecoration(
-                color: Color(0x2EFFFFFF), // rgba(255,255,255,.18): carries the white active tab
-                shape: StadiumBorder(side: BorderSide(color: Color(0x14FFFFFF), width: 1)),
-                shadows: [BoxShadow(color: Color(0x14FFFFFF), blurRadius: 0, offset: Offset(0, 1), spreadRadius: -1)],
-              ),
+            child: DecoratedBox(
+              decoration: opacity >= 1
+                  ? _pillDecoration
+                  : ShapeDecoration(
+                      color: _faded(_pillFill, opacity),
+                      shape: StadiumBorder(side: BorderSide(color: _faded(_pillEdge, opacity), width: 1)),
+                      shadows: [
+                        BoxShadow(
+                          color: _faded(_pillEdge, opacity),
+                          blurRadius: 0,
+                          offset: const Offset(0, 1),
+                          spreadRadius: -1,
+                        ),
+                      ],
+                    ),
             ),
           ),
         Padding(
@@ -359,7 +369,7 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
                 SizedBox(
                   width: itemWidth,
                   height: KShellGeometry.barHeight,
-                  child: _buildItem(i, hasSelection ? (1 - (p - i).abs()).clamp(0.0, 1.0) : 0.0),
+                  child: _buildItem(i, hasSelection ? (1 - (p - i).abs()).clamp(0.0, 1.0) : 0.0, opacity),
                 ),
             ],
           ),
@@ -368,12 +378,23 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
     );
   }
 
-  Widget _buildItem(int i, double highlight) {
+  static const Color _pillFill = Color(0x2EFFFFFF); // rgba(255,255,255,.18): carries the white active tab
+  static const Color _pillEdge = Color(0x14FFFFFF);
+  static const ShapeDecoration _pillDecoration = ShapeDecoration(
+    color: _pillFill,
+    shape: StadiumBorder(side: BorderSide(color: _pillEdge, width: 1)),
+    shadows: [BoxShadow(color: _pillEdge, blurRadius: 0, offset: Offset(0, 1), spreadRadius: -1)],
+  );
+
+  Widget _buildItem(int i, double highlight, double opacity) {
     final item = widget.items[i];
     final selected = i == widget.selectedIndex;
-    final color = highlight >= 0.99
-        ? KColors.tabActive
-        : (highlight <= 0.01 ? KColors.tabIdle : Color.lerp(KColors.tabIdle, KColors.tabActive, highlight)!);
+    final color = _faded(
+      highlight >= 0.99
+          ? KColors.tabActive
+          : (highlight <= 0.01 ? KColors.tabIdle : Color.lerp(KColors.tabIdle, KColors.tabActive, highlight)!),
+      opacity,
+    );
     return Semantics(
       button: true,
       selected: selected,

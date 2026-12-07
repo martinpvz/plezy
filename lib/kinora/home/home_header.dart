@@ -163,8 +163,11 @@ class KGlassAvatarRing extends StatelessWidget {
     final reduced = KMotion.reduced(context);
     return GlassSurface(
       shape: BoxShape.circle,
-      blur: 12,
-      saturation: 1.8,
+      // The tab bar's filter: both are on screen together on Home, and one
+      // filter for the group is one blur for the frame. On a 7pt rim the
+      // difference from a lighter blur cannot be seen.
+      blur: GlassSurface.navBlur,
+      saturation: GlassSurface.navSaturation,
       tint: reduced ? const Color(0xD91C1C1F) : const Color(0x59121216),
       child: SizedBox.square(
         dimension: size,

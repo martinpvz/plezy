@@ -95,11 +95,13 @@ class _KinoraShellState extends State<KinoraShell> {
 
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical || n.depth > 1) return false;
-    final scrollable = n.context?.findAncestorStateOfType<ScrollableState>();
-    if (scrollable != null) {
-      final known = _scrollables[widget.selectionKey]?.target;
+    final known = _scrollables[widget.selectionKey]?.target;
+    // Which scrollable this is only needs finding when a scroll starts (or
+    // none is known): not on every pixel of it.
+    if (known == null || !known.mounted || n is ScrollStartNotification) {
+      final scrollable = n.context?.findAncestorStateOfType<ScrollableState>();
       // Prefer the outermost vertical scrollable of the tab.
-      if (known == null || !known.mounted || n.depth == 0 || known == scrollable) {
+      if (scrollable != null && (known == null || !known.mounted || n.depth == 0)) {
         _scrollables[widget.selectionKey] = WeakReference(scrollable);
       }
     }
@@ -163,6 +165,47 @@ class _KinoraShellState extends State<KinoraShell> {
     position.animateTo(position.minScrollExtent, duration: KMotion.slow, curve: KMotion.easeOut);
   }
 
+  // The bar and its accessory, built once per configuration. The shell
+  // itself is rebuilt on every frame of the keyboard animation (it reads the
+  // keyboard inset to place the bar); the bar's own subtree does not depend
+  // on it and must not be rebuilt along.
+  KinoraShell? _barFor;
+  Widget? _bar;
+
+  Widget _buildBar() {
+    if (identical(_barFor, widget) && _bar != null) return _bar!;
+    final accessory = widget.accessory;
+    _barFor = widget;
+    return _bar = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (accessory != null) ...[
+          SizedBox(
+            height: widget.accessoryHeight,
+            child: Center(child: accessory),
+          ),
+          const SizedBox(height: KShellGeometry.accessoryGap),
+        ],
+        ValueListenableBuilder<bool>(
+          valueListenable: _collapsed,
+          builder: (context, collapsed, _) => KinoraTabBar(
+            items: widget.items,
+            selectedIndex: widget.selectedIndex,
+            onSelect: _select,
+            showSearch: widget.showSearch,
+            searchSelected: widget.searchSelected,
+            collapsed: collapsed && !widget.searchSelected,
+            showLabels: widget.showLabels,
+            searchLabel: widget.searchLabel,
+            onSearch: widget.onSearch,
+            onHome: widget.onHome,
+            onExpand: () => _collapsed.value = false,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final systemBottom = MediaQuery.viewPaddingOf(context).bottom;
@@ -216,38 +259,7 @@ class _KinoraShellState extends State<KinoraShell> {
             bottom: barBottom,
             child: IgnorePointer(
               ignoring: !barVisible,
-              child: AnimatedOpacity(
-                opacity: barVisible ? 1 : 0,
-                duration: KMotion.fast,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (accessory != null) ...[
-                      SizedBox(
-                        height: widget.accessoryHeight,
-                        child: Center(child: accessory),
-                      ),
-                      const SizedBox(height: KShellGeometry.accessoryGap),
-                    ],
-                    ValueListenableBuilder<bool>(
-                      valueListenable: _collapsed,
-                      builder: (context, collapsed, _) => KinoraTabBar(
-                        items: widget.items,
-                        selectedIndex: widget.selectedIndex,
-                        onSelect: _select,
-                        showSearch: widget.showSearch,
-                        searchSelected: widget.searchSelected,
-                        collapsed: collapsed && !widget.searchSelected,
-                        showLabels: widget.showLabels,
-                        searchLabel: widget.searchLabel,
-                        onSearch: widget.onSearch,
-                        onHome: widget.onHome,
-                        onExpand: () => _collapsed.value = false,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              child: AnimatedOpacity(opacity: barVisible ? 1 : 0, duration: KMotion.fast, child: _buildBar()),
             ),
           ),
         ],

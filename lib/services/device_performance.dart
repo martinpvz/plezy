@@ -30,7 +30,11 @@ class DevicePerformance {
   /// reservations), below 3 GB Shield-class devices (~2.8 GiB).
   static const int _lowMemThresholdBytes = 2252 << 20;
 
+  /// ~7 GiB: 8 GB phones report ~7.3–7.6 GiB, 6 GB ones ~5.5–5.8 GiB.
+  static const int _midMemThresholdBytes = 7168 << 20;
+
   bool _autoReduced = false;
+  bool _autoMid = false;
   VisualEffectsSetting _override = VisualEffectsSetting.auto;
 
   // Raw signals retained for the startup log line.
@@ -55,6 +59,7 @@ class DevicePerformance {
           _is64Bit == false ||
           _isLowRam == true ||
           (_totalMemBytes != null && _totalMemBytes! <= _lowMemThresholdBytes);
+      _autoMid = !_autoReduced && _totalMemBytes != null && _totalMemBytes! < _midMemThresholdBytes;
       if (_autoReduced) _capSkiaResourceCache();
     } on MissingPluginException {
       // Stale native build — stay on the full tier.
@@ -93,6 +98,23 @@ class DevicePerformance {
       VisualEffectsSetting.full => false,
       VisualEffectsSetting.reduced => true,
     };
+  }
+
+  /// Mid tier: Android hardware that is not low-end but is not a flagship
+  /// either, judged by the one signal the platform reports reliably, total
+  /// memory (under ~7 GiB, i.e. 6 GB devices and below; SoC class follows RAM
+  /// closely enough on Android for this purpose).
+  ///
+  /// It keeps the whole look (motion, glass, artwork density). It is a signal
+  /// for trimming background work that competes with a frame on slower
+  /// storage and radios: one hero backdrop is prefetched at a time instead of
+  /// two. Nothing visual hangs on it yet: what a mid-range GPU cannot afford
+  /// has to be measured on one first. Never set when the user forces a tier,
+  /// and never on the reduced tier.
+  static bool get isMidTier {
+    final instance = _singleton.instance;
+    if (instance == null || instance._override != VisualEffectsSetting.auto) return false;
+    return instance._autoMid && !instance._autoReduced;
   }
 
   /// [full] on the full tier, [Duration.zero] on the reduced tier.
@@ -237,7 +259,7 @@ class DevicePerformance {
   static String describeSync() {
     final instance = _singleton.instance;
     if (instance == null) return 'unknown';
-    final tier = isReduced ? 'reduced' : 'full';
+    final tier = isReduced ? 'reduced' : (isMidTier ? 'mid' : 'full');
     final signals = <String>[
       if (instance._is64Bit != null) (instance._is64Bit! ? '64-bit' : '32-bit'),
       if (instance._isLowRam != null) 'lowRam:${instance._isLowRam}',
@@ -250,16 +272,17 @@ class DevicePerformance {
   }
 
   @visibleForTesting
-  static void debugReset({bool? autoReduced, VisualEffectsSetting? override, int? totalMemBytes}) {
+  static void debugReset({bool? autoReduced, VisualEffectsSetting? override, int? totalMemBytes, bool? midTier}) {
     _displayBudgetFactor = 1.0;
     debugDisplayShortestSideOverride = null;
-    if (autoReduced == null && override == null && totalMemBytes == null) {
+    if (autoReduced == null && override == null && totalMemBytes == null && midTier == null) {
       _singleton.debugReset();
       return;
     }
     final instance = _singleton.instance ?? DevicePerformance._();
     _singleton.debugReset(instance: instance);
     if (autoReduced != null) instance._autoReduced = autoReduced;
+    instance._autoMid = midTier ?? false;
     if (override != null) instance._override = override;
     if (totalMemBytes != null) instance._totalMemBytes = totalMemBytes;
   }

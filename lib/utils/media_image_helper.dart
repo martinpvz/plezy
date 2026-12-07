@@ -87,6 +87,10 @@ class MediaImageHelper {
   /// and the tightest on RAM.
   static const double _supersampleDensityTarget = 3.0;
 
+  /// Density from which artwork is not supersampled at all: a device pixel is
+  /// ~0.7 arcmin there, under the ~1 arcmin of acuity. See [_supersampleFor].
+  static const double _supersampleFloorDensity = 2.5;
+
   /// Reduced-tier art caps: backdrops at ~720p, masked by the gradient scrims
   /// drawn over them. Tiles (posters/thumbs/squares) deliberately keep full
   /// resolution — capping them reads as blur on large TV panels (#2020) —
@@ -152,8 +156,16 @@ class MediaImageHelper {
   /// the largest RGBA decodes on screen and sit behind the gradient scrims
   /// that hide the softness this compensates for. The reduced tier opts out
   /// wholesale, like every other memory budget.
+  ///
+  /// From [_supersampleFloorDensity] up there is none either. The taper alone
+  /// would leave phones just under the target (a 1080p panel at 2.6–2.8, the
+  /// default mode of most Android flagships) with a 1.07–1.15× supersample:
+  /// too little to see at a density where a device pixel is already below
+  /// acuity, but enough to switch every poster and thumbnail on screen to
+  /// bicubic sampling and to grow every decode by up to a third.
   static double _supersampleFor(ImageType imageType, double dpr) {
     if (DevicePerformance.isReduced || imageType == ImageType.art) return 1.0;
+    if (dpr >= _supersampleFloorDensity) return 1.0;
     return (_supersampleDensityTarget / dpr).clamp(1.0, _maxArtworkSupersample);
   }
 
