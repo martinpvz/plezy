@@ -429,6 +429,11 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   bool _phoneRouteSettled = false;
   Animation<double>? _phoneRouteAnimation;
   bool _phoneShowingLoading = false;
+
+  /// The episodes the phone season row last showed, and their season: kept on
+  /// screen (dimmed) while another season loads, so the row never collapses.
+  List<MediaItem> _phoneHeldEpisodes = const [];
+  Object? _phoneHeldSeasonId;
   bool _hasLoadedSeasons = false;
   bool _hasLoadedEpisodes = false;
   double? _tvDetailPendingRailHeight;
@@ -1016,24 +1021,47 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     if (_phoneRouteSettled) return;
     final animation = PlatformDetector.isTV() ? null : route?.animation;
     if (identical(animation, _phoneRouteAnimation)) return;
-    _phoneRouteAnimation?.removeStatusListener(_onPhoneRouteStatus);
-    _phoneRouteAnimation = null;
+    _untrackPhoneRoute();
     // While the route is offstage (the push frame where heroes are measured)
     // its animation reads as complete: that is not a landing.
     if (animation == null || (animation.isCompleted && !(route?.offstage ?? false))) {
       _phoneRouteSettled = true;
       return;
     }
-    _phoneRouteAnimation = animation..addStatusListener(_onPhoneRouteStatus);
+    _phoneRouteAnimation = animation
+      ..addStatusListener(_onPhoneRouteStatus)
+      ..addListener(_onPhoneRouteTick);
+  }
+
+  /// Route progress past which the page counts as landed. The opening spring
+  /// is visually there after ~0.4 s (the frame is within a few pixels of full
+  /// size and barely moving) but only reports completion ~0.25 s later, once
+  /// its tail is inside the tolerance; waiting for that would hold the hero
+  /// content and the rows back for no visible reason.
+  static const double _phoneRouteLandedAt = 0.985;
+
+  void _untrackPhoneRoute() {
+    _phoneRouteAnimation
+      ?..removeStatusListener(_onPhoneRouteStatus)
+      ..removeListener(_onPhoneRouteTick);
+    _phoneRouteAnimation = null;
+  }
+
+  void _onPhoneRouteTick() {
+    final animation = _phoneRouteAnimation;
+    if (animation == null || animation.status != AnimationStatus.forward) return;
+    if (animation.value >= _phoneRouteLandedAt) _onPhoneRouteLanded();
   }
 
   void _onPhoneRouteStatus(AnimationStatus status) {
-    if (!status.isCompleted) return;
-    _phoneRouteAnimation?.removeStatusListener(_onPhoneRouteStatus);
-    _phoneRouteAnimation = null;
+    if (status.isCompleted) _onPhoneRouteLanded();
+  }
+
+  void _onPhoneRouteLanded() {
+    _untrackPhoneRoute();
     if (!mounted) return;
-    // The status flips inside the flight's last tick: build the deferred
-    // content in the next frame, when nothing moves.
+    // Called inside one of the flight's ticks: build the deferred content in
+    // the next frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_phoneRouteSettled) setState(() => _phoneRouteSettled = true);
     });
@@ -1200,7 +1228,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     }
     _routeObserver?.unsubscribe(this);
     _tvDetailRouteAnimation?.removeStatusListener(_onTvDetailRouteStatus);
-    _phoneRouteAnimation?.removeStatusListener(_onPhoneRouteStatus);
+    _untrackPhoneRoute();
     _scrollController.dispose();
     _scrollOffset.dispose();
     _phoneHeaderRevealed.dispose();
@@ -3520,7 +3548,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       // animation. It is swapped in on the frame after the route lands.
       if (_isLoadingMetadata || (_phoneShowingLoading && !_phoneRouteSettled)) {
         _phoneShowingLoading = true;
-        return _buildPhoneLoading(context);
+        return _buildPhoneDetail(context, metadata, loading: true);
       }
       _phoneShowingLoading = false;
     }

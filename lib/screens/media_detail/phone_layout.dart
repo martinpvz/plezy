@@ -8,66 +8,16 @@ bool _usesKinoraPhoneLayout(BuildContext context) => kinoraPhoneLayout(context);
 double _kinoraHeroHeight(Size size) => math.min(640.0, math.max(size.height * 0.76, 500.0));
 
 extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
-  /// The card artwork the route grew out of (already decoded for the card),
-  /// shown in the hero until the flight lands and the backdrop fades in.
+  /// The card artwork the route grew out of (already decoded for the card):
+  /// the hero's base layer until the backdrop has a frame and fades in over it.
   ImageProvider? _phoneFlightArtwork(BuildContext context) => KDetailRoute.of(context)?.hero?.image;
 
-  Widget _buildPhoneLoading(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final heroHeight = _kinoraHeroHeight(size);
-    final flightArt = _phoneFlightArtwork(context);
-    final loading = Focus(
-      onKeyEvent: _handleMediaDetailBackKey,
-      child: Scaffold(
-        backgroundColor: KColors.bg,
-        body: Stack(
-          children: [
-            // Same hero as the full page (the card's artwork under the scrim),
-            // so the flight cross-fades into it and the swap to the full page
-            // keeps the top of the screen still.
-            if (flightArt != null)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: KDetailHero(
-                  height: heroHeight,
-                  scrollController: _scrollController,
-                  artwork: _phoneFlightArtworkImage(flightArt),
-                  content: const SizedBox.shrink(),
-                ),
-              ),
-            Positioned.fill(
-              top: flightArt != null ? heroHeight * 0.5 : 0,
-              child: const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4)),
-            ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: KDetailTopBar(
-                revealed: _phoneHeaderRevealed,
-                title: widget.metadata.displayTitle,
-                onBack: _popMediaDetail,
-                backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                backFocusNode: _backButtonFocusNode,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!InputModeTracker.shouldBlockSystemBack(context)) return loading;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) _handleMediaDetailSystemBack();
-      },
-      child: loading,
-    );
-  }
-
-  Widget _buildPhoneDetail(BuildContext context, MediaItem metadata) {
+  /// The page. While [loading] (the full metadata is still on its way, or it
+  /// arrived mid-flight) it is the same tree with a spinner for the hero
+  /// content and no rows: the hero artwork keeps its state when the content
+  /// arrives, so the backdrop that faded in during the card → detail flight is
+  /// not requested or faded a second time.
+  Widget _buildPhoneDetail(BuildContext context, MediaItem metadata, {bool loading = false}) {
     final size = MediaQuery.sizeOf(context);
     final heroHeight = _kinoraHeroHeight(size);
     _phoneHeroHeight = heroHeight;
@@ -93,16 +43,15 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                     child: CustomScrollView(
                       primary: true,
                       slivers: [
-                        SliverToBoxAdapter(child: _buildPhoneHero(context, metadata, size.width, heroHeight)),
-                        // Built once the route has landed: rows, cast and info
-                        // are off screen during the flight anyway.
-                        if (_phoneRouteSettled)
-                          SliverList(
-                            delegate: SliverChildListDelegate(
-                              _buildPhoneSections(context, metadata),
-                              addAutomaticKeepAlives: false,
-                            ),
-                          ),
+                        SliverToBoxAdapter(
+                          child: _buildPhoneHero(context, metadata, size.width, heroHeight, loading: loading),
+                        ),
+                        // Built once the route has landed (rows, cast and info
+                        // are off screen during the flight anyway), and then
+                        // over a few frames: the hero content first, the first
+                        // row next, the rest after it.
+                        if (!loading && _phoneRouteSettled)
+                          KStagedSliverList(children: _buildPhoneSections(context, metadata)),
                         SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 48)),
                       ],
                     ),
@@ -117,7 +66,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                       onBack: _popMediaDetail,
                       backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
                       backFocusNode: _backButtonFocusNode,
-                      trailing: !widget.isOffline && canLinkItem(metadata)
+                      trailing: !loading && !widget.isOffline && canLinkItem(metadata)
                           ? KGlassIconButton(
                               icon: Symbols.ios_share_rounded,
                               size: 42,
@@ -139,12 +88,23 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
 
   // ---------------------------------------------------------------- hero ---
 
-  Widget _buildPhoneHero(BuildContext context, MediaItem metadata, double width, double height) {
+  Widget _buildPhoneHero(
+    BuildContext context,
+    MediaItem metadata,
+    double width,
+    double height, {
+    bool loading = false,
+  }) {
     return KDetailHero(
       height: height,
       scrollController: _scrollController,
       artwork: _buildPhoneHeroArtwork(context, metadata, width, height),
-      content: _buildPhoneHeroContent(context, metadata, width - 40),
+      content: loading
+          ? const SizedBox(
+              height: 150,
+              child: Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4)),
+            )
+          : _buildPhoneHeroContent(context, metadata, width - 40),
     );
   }
 
@@ -163,31 +123,31 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       rotation = [poster];
     }
     if (flightArt != null) {
-      // Grown out of a card: its (already decoded) artwork holds the hero
-      // during the flight; the backdrop is requested once the route has
-      // landed and fades in over it.
+      // Grown out of a card: its (already decoded) artwork is the hero's base
+      // layer. The backdrop is requested as soon as the page is pushed and
+      // cross-fades in over it when it has a frame: inside the growing frame
+      // if it is cached or quick, softly after landing if not. Never a cut
+      // from the card's poster to the backdrop.
       return Stack(
         fit: StackFit.expand,
         children: [
           _phoneFlightArtworkImage(flightArt),
-          if (_phoneRouteSettled)
-            blurArtwork(
-              CyclingMediaBackdrop(
-                mediaKey: metadata.globalKey,
-                imagePaths: rotation.isEmpty ? fallbacks : rotation,
-                fallbackImagePaths: fallbacks,
-                client: _getArtworkMediaClient(context),
-                localArtworkPathResolver: widget.isOffline
-                    ? (path) => _offlineArtworkCandidatePath(context, path)
-                    : null,
-                allowNetwork: !widget.isOffline,
-                width: width,
-                height: height,
-                alignment: const Alignment(0, -0.6),
-                fallbackColor: const Color(0x00000000),
-                fadeInInitial: true,
-              ),
+          blurArtwork(
+            CyclingMediaBackdrop(
+              mediaKey: metadata.globalKey,
+              imagePaths: rotation.isEmpty ? fallbacks : rotation,
+              fallbackImagePaths: fallbacks,
+              client: _getArtworkMediaClient(context),
+              localArtworkPathResolver: widget.isOffline ? (path) => _offlineArtworkCandidatePath(context, path) : null,
+              allowNetwork: !widget.isOffline,
+              width: width,
+              height: height,
+              alignment: const Alignment(0, -0.6),
+              fallbackColor: const Color(0x00000000),
+              fadeInInitial: true,
+              fadeDuration: const Duration(milliseconds: 360),
             ),
+          ),
         ],
       );
     }
@@ -494,7 +454,8 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     if (metadata.isShow && !_showEpisodesDirectly) {
       gap(26);
       if (_isLoadingSeasons) {
-        sections.add(_phoneLoadingRow());
+        // As tall as the season header and episode row it turns into.
+        sections.add(_phoneLoadingRow(height: 40 + kEpisodeRowHeight(context)));
       } else if (_seasonsLoadFailed) {
         sections.add(_phonePadded(_sectionError(t.messages.seasonsLoadFailed, () => unawaited(_loadSeasons()))));
       } else if (_seasons.isEmpty) {
@@ -509,29 +470,17 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
             ),
           ),
         );
-        if (_isLoadingSeasonEpisodes) {
-          sections.add(_phoneLoadingRow());
-        } else if (_seasonEpisodesFirstPageError && _episodes.isEmpty) {
-          sections.add(
-            _phonePadded(
-              _sectionError(t.messages.episodesLoadFailed, () => unawaited(_fetchSeasonEpisodes(_selectedSeasonIndex))),
-            ),
-          );
-        } else if (_episodes.isNotEmpty) {
-          sections.add(_buildPhoneEpisodeRow(context));
-        } else {
-          sections.add(_phonePadded(_sectionEmpty(context, t.messages.noEpisodesFoundGeneral)));
-        }
+        sections.add(_buildPhoneSeasonEpisodes(context));
       }
     } else if ((metadata.isShow && _showEpisodesDirectly) || metadata.isSeason) {
       gap(26);
       sections.add(KeyedSubtree(key: _seasonsSectionKey, child: KSectionTitle(t.libraries.groupings.episodes)));
       if (_isLoadingSeasons || _isLoadingEpisodes) {
-        sections.add(_phoneLoadingRow());
+        sections.add(_phoneLoadingRow(height: kEpisodeRowHeight(context)));
       } else if (_allEpisodesPageError && _episodes.isEmpty) {
         sections.add(_phonePadded(_sectionError(t.messages.episodesLoadFailed, () => unawaited(_fetchAllEpisodes()))));
       } else if (_episodes.isNotEmpty) {
-        sections.add(_buildPhoneEpisodeRow(context));
+        sections.add(_buildPhoneEpisodeRow(context, rowKey: 'episodes'));
       } else {
         sections.add(_phonePadded(_sectionEmpty(context, t.messages.noEpisodesFoundGeneral)));
       }
@@ -617,10 +566,48 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     child: child,
   );
 
-  Widget _phoneLoadingRow() => const SizedBox(
-    height: 120,
-    child: Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4)),
+  Widget _phoneLoadingRow({double height = 120}) => SizedBox(
+    height: height,
+    child: const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4)),
   );
+
+  /// The selected season's episodes, in a slot that is always one episode row
+  /// tall: picking another season must not move anything below (or above) it.
+  ///
+  /// While the new season loads, the previous season's cards stay where they
+  /// are, dimmed and inert; the new row then replaces them in place, scrolled
+  /// back to its first episode (it is a new list), and the dim fades away.
+  /// The spinner, the error and the empty message sit in the same slot.
+  Widget _buildPhoneSeasonEpisodes(BuildContext context) {
+    final seasonId = _seasons[_selectedSeasonIndex.clamp(0, _seasons.length - 1)].id;
+    final Widget child;
+    var busy = false;
+    if (_isLoadingSeasonEpisodes) {
+      final held = _phoneHeldEpisodes;
+      final heldKey = _phoneHeldSeasonId;
+      if (held.isEmpty || heldKey == null) {
+        child = const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4));
+      } else {
+        busy = true;
+        child = _buildPhoneEpisodeRow(context, rowKey: heldKey, held: held);
+      }
+    } else if (_seasonEpisodesFirstPageError && _episodes.isEmpty) {
+      _phoneHeldEpisodes = const [];
+      child = Center(
+        child: _phonePadded(
+          _sectionError(t.messages.episodesLoadFailed, () => unawaited(_fetchSeasonEpisodes(_selectedSeasonIndex))),
+        ),
+      );
+    } else if (_episodes.isNotEmpty) {
+      _phoneHeldEpisodes = _episodes;
+      _phoneHeldSeasonId = seasonId;
+      child = _buildPhoneEpisodeRow(context, rowKey: seasonId);
+    } else {
+      _phoneHeldEpisodes = const [];
+      child = Center(child: _phonePadded(_sectionEmpty(context, t.messages.noEpisodesFoundGeneral)));
+    }
+    return KRowSwapSlot(height: kEpisodeRowHeight(context), busy: busy, child: child);
+  }
 
   Widget _buildPhoneSeasonHeader(BuildContext context) {
     final index = _selectedSeasonIndex.clamp(0, _seasons.length - 1);
@@ -669,17 +656,24 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     );
   }
 
-  Widget _buildPhoneEpisodeRow(BuildContext context) {
+  /// The horizontal episode row. [rowKey] names the list it shows (a season):
+  /// another key is another list, which starts at its first episode. [held]
+  /// shows a previous season's episodes as a still, with no paging or focus,
+  /// while the selected one loads.
+  Widget _buildPhoneEpisodeRow(BuildContext context, {required Object rowKey, List<MediaItem>? held}) {
     final client = _getMediaClientForMetadata(context);
-    final hasPinnedLastEpisode = _hasPinnedLastEpisodeInList;
-    final hasTail = _episodeListHasMore || _episodeListLoadingMore || _episodeListPageError;
+    final live = held == null;
+    final episodes = held ?? _episodes;
+    final hasPinnedLastEpisode = live && _hasPinnedLastEpisodeInList;
+    final hasTail = live && (_episodeListHasMore || _episodeListLoadingMore || _episodeListPageError);
     return SettingValueBuilder<bool>(
       pref: SettingsService.hideSpoilers,
       builder: (context, hideSpoilers, _) => SizedBox(
         height: kEpisodeRowHeight(context),
         child: NotificationListener<ScrollUpdateNotification>(
           onNotification: (n) {
-            if (n.metrics.axis == Axis.horizontal &&
+            if (live &&
+                n.metrics.axis == Axis.horizontal &&
                 n.metrics.extentAfter < kEpisodeTileWidth * 2 &&
                 _episodeListHasMore &&
                 !_episodeListLoadingMore &&
@@ -690,14 +684,15 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
           },
           child: RepaintBoundary(
             child: ListView.separated(
+              key: ValueKey<Object>(rowKey),
               addAutomaticKeepAlives: false,
               addSemanticIndexes: false,
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
-              itemCount: _episodes.length + (hasTail ? 1 : 0),
+              itemCount: episodes.length + (hasTail ? 1 : 0),
               separatorBuilder: (_, _) => const SizedBox(width: KSpace.rowGap),
               itemBuilder: (context, index) {
-                if (index == _episodes.length) {
+                if (index == episodes.length) {
                   return SizedBox(
                     key: _episodeTailKey,
                     width: 96,
@@ -713,7 +708,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                     ),
                   );
                 }
-                final episode = _episodes[index];
+                final episode = episodes[index];
                 String? localPosterPath;
                 if (widget.isOffline && episode.serverId != null) {
                   final artworkRef = context.read<DownloadProvider>().getArtworkPaths(episode.globalKey);
@@ -728,11 +723,13 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                   isOffline: widget.isOffline,
                   localPosterPath: localPosterPath,
                   hideSpoilers: hideSpoilers,
-                  focusNode: _episodeListFocusNode(
-                    episode: episode,
-                    index: index,
-                    hasPinnedLastEpisode: hasPinnedLastEpisode,
-                  ),
+                  focusNode: live
+                      ? _episodeListFocusNode(
+                          episode: episode,
+                          index: index,
+                          hasPinnedLastEpisode: hasPinnedLastEpisode,
+                        )
+                      : null,
                   onNavigateUp: () => _playButtonFocusNode.requestFocus(),
                   onTap: () => unawaited(
                     navigateToVideoPlayerWithRefresh(

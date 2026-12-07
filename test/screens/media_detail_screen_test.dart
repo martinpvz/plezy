@@ -2515,10 +2515,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
 
       Finder inPage(Finder f) => find.descendant(of: find.byType(MediaDetailScreen), matching: f);
-      // Mid-flight: the hero shows the card's own artwork, no backdrop is
-      // requested and nothing below the hero is built.
+      // Mid-flight: the hero holds the card's own artwork with the backdrop
+      // already requested over it (it cross-fades in inside the growing frame
+      // when it has a frame), and nothing below the hero is built.
       expect(find.byType(KDetailHero), findsOneWidget);
-      expect(inPage(find.byType(CyclingMediaBackdrop)), findsNothing);
+      expect(inPage(find.byType(CyclingMediaBackdrop)), findsOneWidget);
+      final backdropInFlight = tester.state(inPage(find.byType(CyclingMediaBackdrop)));
       expect(
         inPage(find.byWidgetPredicate((w) => w is Image && w.image == art)),
         findsWidgets,
@@ -2535,8 +2537,131 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
       }
       expect(find.byType(KDetailHero), findsOneWidget);
-      expect(inPage(find.byType(CyclingMediaBackdrop)), findsOneWidget, reason: 'the backdrop fades in once landed');
+      expect(
+        tester.state(inPage(find.byType(CyclingMediaBackdrop))),
+        same(backdropInFlight),
+        reason: 'landing keeps the hero artwork: the backdrop is not requested or faded in a second time',
+      );
+      expect(
+        inPage(find.byWidgetPredicate((w) => w is Image && w.image == art)),
+        findsWidgets,
+        reason: 'the card artwork stays under the backdrop: nothing is cut to',
+      );
       expect(inPage(find.byType(SliverList)), findsOneWidget, reason: 'rows are built once the route has landed');
+      expect(find.byType(KPlayPill), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Kinora phone layout builds the page over several frames after landing', (tester) async {
+      final show = buildShow(summary: 'A show.');
+      final season1 = buildSeason(show, 1);
+      final client = _FakeMediaServerClient(
+        show: show,
+        childrenByParent: {
+          show.id: [season1],
+          season1.id: [buildEpisode(show, season1, 1), buildEpisode(show, season1, 2)],
+        },
+      );
+      await pumpPhoneDetail(
+        tester,
+        client,
+        show,
+        pushedFromCard: KHeroSnapshot(
+          id: show.id,
+          rect: const Rect.fromLTWH(20, 300, 100, 150),
+          borderRadius: BorderRadius.circular(10),
+          image: MemoryImage(_transparentPixel),
+        ),
+      );
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pump();
+      // As over a network: the item arrives while the page is in the air.
+      final metadataGate = client.metadataGate = Completer<void>();
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 48));
+      expect(find.byType(KPlayPill), findsNothing);
+      metadataGate.complete();
+
+      // Fly until the route has landed, one frame at a time, and note the
+      // frame in which each part of the page first exists.
+      int? heroFrame;
+      int? listFrame;
+      int? rowFrame;
+      for (var i = 0; i < 120 && rowFrame == null; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        if (find.byType(KPlayPill).evaluate().isNotEmpty) heroFrame ??= i;
+        // Still empty, so not on stage for a finder yet.
+        if (find.byType(KStagedSliverList, skipOffstage: false).evaluate().isNotEmpty) listFrame ??= i;
+        if (find.byType(KEpisodeTile).evaluate().isNotEmpty) rowFrame ??= i;
+      }
+      expect(heroFrame, isNotNull);
+      expect(rowFrame, isNotNull);
+      expect(listFrame, heroFrame, reason: 'the list is mounted (empty) with the hero content');
+      expect(rowFrame, greaterThan(heroFrame!), reason: 'the first row is not built in the hero content frame');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Kinora phone layout: changing season keeps the episode row in place', (tester) async {
+      final show = buildShow(summary: 'A show.');
+      final season1 = buildSeason(show, 1);
+      final season2 = buildSeason(show, 2);
+      final season2Episodes = Completer<List<MediaItem>>();
+      final client = _FakeMediaServerClient(
+        show: show,
+        childrenByParent: {
+          show.id: [season1, season2],
+          season1.id: [for (var i = 1; i <= 6; i++) buildEpisode(show, season1, i)],
+          season2.id: [buildEpisode(show, season2, 1)],
+        },
+        childrenPageFutures: {season2.id: season2Episodes.future},
+      );
+
+      await pumpPhoneDetail(tester, client, show);
+      await toPhone(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final slot = find.byType(KRowSwapSlot);
+      expect(slot, findsOneWidget);
+      final before = tester.getRect(slot);
+      expect(tester.widget<KRowSwapSlot>(slot).busy, isFalse);
+
+      // Scroll the first season's row away from its first episode.
+      final row = find.descendant(of: slot, matching: find.byType(Scrollable));
+      await tester.drag(row, const Offset(-300, 0));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.state<ScrollableState>(row).position.pixels, greaterThan(100));
+
+      await tester.tap(find.byType(KSeasonHeader));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Season 2').last);
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.getRect(slot), before, reason: 'frame $i while the new season loads');
+      }
+
+      // Loading: the previous season's cards hold the row, dimmed and inert.
+      expect(find.byType(KSeasonHeader), findsOneWidget);
+      expect(tester.widget<KRowSwapSlot>(slot).busy, isTrue);
+      expect(find.text('Episode S1E2'), findsWidgets);
+      expect(find.descendant(of: slot, matching: find.byType(CircularProgressIndicator)), findsNothing);
+
+      season2Episodes.complete([buildEpisode(show, season2, 1)]);
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.getRect(slot), before, reason: 'frame $i after the new season arrived');
+      }
+      expect(tester.widget<KRowSwapSlot>(slot).busy, isFalse);
+      expect(find.text('Episode S2E1'), findsWidgets);
+      expect(find.text('Episode S1E2'), findsNothing);
+      final newRow = find.descendant(of: slot, matching: find.byType(Scrollable));
+      expect(
+        tester.state<ScrollableState>(newRow).position.pixels,
+        0,
+        reason: 'the new season starts at its first episode',
+      );
       expect(tester.takeException(), isNull);
     });
 
