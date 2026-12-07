@@ -26,12 +26,13 @@ class KinoraTabItem {
 ///
 /// A glass capsule with the tabs plus a separate glass circle for Search on
 /// the end side. A lighter pill slides between tabs on a spring
-/// ([KMotion.snappy]) and is interruptible. The active tab is the only orange
-/// ([KColors.accent]) in the UI; every icon has the same size.
+/// ([KMotion.snappy]) and is interruptible. The active tab is pure white
+/// ([KColors.tabActive]) on that pill, idle tabs white at 55 %
+/// ([KColors.tabIdle]); every icon has the same size.
 ///
 /// * [collapsed]: the capsule springs down to a [KShellGeometry.circle] that
 ///   shows only the active tab's icon (tap it → [onExpand]).
-/// * [searchSelected]: the capsule becomes the Home circle (accent house, tap
+/// * [searchSelected]: the capsule becomes the Home circle (white house, tap
 ///   → [onHome]) and the Search circle leaves; the Search screen draws its own
 ///   field beside it.
 ///
@@ -309,8 +310,8 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
             alignment: Alignment.center,
             children: [
               if (active != null && s < 1)
-                Opacity(opacity: 1 - s, child: _icon(active.icon, KColors.accent, filled: true)),
-              if (home != null && s > 0) Opacity(opacity: s, child: _icon(home.icon, KColors.accent, filled: true)),
+                Opacity(opacity: 1 - s, child: _icon(active.icon, KColors.tabActive, filled: true)),
+              if (home != null && s > 0) Opacity(opacity: s, child: _icon(home.icon, KColors.tabActive, filled: true)),
             ],
           ),
         ),
@@ -344,7 +345,7 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
             bottom: pillInset,
             child: const DecoratedBox(
               decoration: ShapeDecoration(
-                color: Color(0x21FFFFFF), // rgba(255,255,255,.13)
+                color: Color(0x2EFFFFFF), // rgba(255,255,255,.18): carries the white active tab
                 shape: StadiumBorder(side: BorderSide(color: Color(0x14FFFFFF), width: 1)),
                 shadows: [BoxShadow(color: Color(0x14FFFFFF), blurRadius: 0, offset: Offset(0, 1), spreadRadius: -1)],
               ),
@@ -371,8 +372,8 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
     final item = widget.items[i];
     final selected = i == widget.selectedIndex;
     final color = highlight >= 0.99
-        ? KColors.accent
-        : (highlight <= 0.01 ? KColors.text : Color.lerp(KColors.text, KColors.accent, highlight)!);
+        ? KColors.tabActive
+        : (highlight <= 0.01 ? KColors.tabIdle : Color.lerp(KColors.tabIdle, KColors.tabActive, highlight)!);
     return Semantics(
       button: true,
       selected: selected,

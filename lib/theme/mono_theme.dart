@@ -91,8 +91,8 @@ class MonoPalette {
 
   /// Kinora's phone look (Apple TV app): pure black, white text, and white
   /// as Material primary so switches, sliders and progress are white with
-  /// dark thumbs/labels. The orange accent lives only in the tab bar
-  /// (`KColors.accent`), never in the theme.
+  /// dark thumbs/labels. There is no colour accent (the active tab is white
+  /// too); the only colour is the red live label (`KColors.live`).
   static const kinora = MonoPalette(
     bg: Color(0xFF000000),
     surface: Color(0xFF111113),

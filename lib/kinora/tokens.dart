@@ -1,13 +1,22 @@
 import 'package:flutter/widgets.dart';
 
 /// Kinora design tokens (Apple TV / iOS 26 look). Mirrors the design canvas.
-/// The only coloured element in the UI is [accent] (active tab); progress
-/// bars, toggles and primary buttons are white.
+/// Monochrome: white on black. The active tab, progress bars, toggles and
+/// primary buttons are white; the only colour is the red [live] label.
 class KColors {
   KColors._();
   static const Color bg = Color(0xFF000000);
   static const Color surface = Color(0xFF111113);
-  static const Color accent = Color(0xFFD2602C);
+
+  /// Formerly Kinora's orange; the UI has no colour accent any more, so it is
+  /// white. Prefer [tabActive] / [text].
+  static const Color accent = Color(0xFFFFFFFF);
+
+  /// Active tab icon and label (on the lighter glass pill).
+  static const Color tabActive = Color(0xFFFFFFFF);
+
+  /// Idle tab icons and labels: white at 55 %.
+  static const Color tabIdle = Color(0x8CFFFFFF);
   static const Color text = Color(0xFFFFFFFF);
   static const Color textSecondary = Color(0xB3FFFFFF); // .70
   static const Color textTertiary = Color(0x8CFFFFFF); // .55
