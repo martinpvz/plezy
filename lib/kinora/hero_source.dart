@@ -7,7 +7,8 @@ import 'package:flutter/widgets.dart';
 ///
 /// Cards wrap their artwork in [KHeroSource]. On pointer-down the source
 /// records itself as the last touched source; `mediaDetailRoute` then reads
-/// [KHeroRegistry.takePending] to grow the detail page out of that card, and on
+/// [KHeroRegistry.takePending] (naming the items its page may grow out of) to
+/// grow the detail page out of that card, and on
 /// dismiss asks [KHeroRegistry.rectFor] where the card is now (it may have
 /// scrolled) so the page can shrink back into it. If nothing matches, the
 /// route falls back to a plain iOS-style transition.
@@ -44,11 +45,16 @@ class KHeroSource extends StatefulWidget {
 }
 
 class KHeroSnapshot {
-  const KHeroSnapshot({required this.id, required this.rect, required this.borderRadius, this.image});
+  const KHeroSnapshot({required this.id, required this.rect, required this.borderRadius, this.image, this.source});
   final Object id;
   final Rect rect; // global coordinates
   final BorderRadius borderRadius;
   final ImageProvider? image;
+
+  /// The card that was touched (opaque; see [KHeroRegistry]). An item can be
+  /// on screen in several rows at once: the page grows out of, hides and
+  /// lands on this one, not on whichever card shares its [id].
+  final Object? source;
 }
 
 class KHeroRegistry {
@@ -57,32 +63,63 @@ class KHeroRegistry {
   static KHeroSnapshot? _pending;
   static DateTime _pendingAt = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// The source touched within the last 2 s, consumed once.
-  static KHeroSnapshot? takePending() {
+  /// How long a touch stays claimable by the page it opens.
+  static const Duration pendingLife = Duration(seconds: 2);
+
+  /// The source touched within the last [pendingLife], consumed once.
+  ///
+  /// With [ids], only a card for one of those items is handed over: a page
+  /// opened from somewhere else (a context menu's "go to series", a button)
+  /// within that window must not grow out of, or shrink back into, a card
+  /// that merely happened to be touched last. A touch that does not match is
+  /// dropped.
+  static KHeroSnapshot? takePending({Iterable<Object>? ids}) {
     final p = _pending;
     _pending = null;
-    if (p == null || DateTime.now().difference(_pendingAt) > const Duration(seconds: 2)) return null;
+    if (p == null || DateTime.now().difference(_pendingAt) > pendingLife) return null;
+    if (ids != null && !ids.contains(p.id)) return null;
     return p;
   }
 
-  /// Current on-screen rect of a mounted source for [id], or null. Also null
-  /// while a frame is being built/laid out (geometry is not readable then);
-  /// callers fall back to the rect captured on pointer-down.
-  static Rect? rectFor(Object id) {
-    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) return null;
-    for (final s in _live[id] ?? const <_KHeroSourceState>{}) {
-      final r = s._globalRect();
-      if (r != null) return r;
+  /// The mounted card [hero] stands for: the very card that was touched while
+  /// it is still there, otherwise (its row was rebuilt meanwhile) a mounted
+  /// card for the same item.
+  static _KHeroSourceState? _resolve(KHeroSnapshot hero) {
+    final live = _live[hero.id];
+    if (live == null || live.isEmpty) return null;
+    final source = hero.source;
+    if (source is _KHeroSourceState && live.contains(source)) return source;
+    for (final s in live) {
+      if (s._globalRect() != null) return s;
     }
     return null;
   }
 
-  /// Hide/show the live card while its flying copy is on screen.
-  static void setHidden(Object id, bool hidden) {
-    for (final s in _live[id] ?? const <_KHeroSourceState>{}) {
-      s._setHidden(hidden);
+  /// Current on-screen rect of [hero]'s card, or null. Also null while a
+  /// frame is being built/laid out (geometry is not readable then); callers
+  /// fall back to the rect captured on pointer-down.
+  static Rect? rectFor(KHeroSnapshot hero) {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) return null;
+    return _resolve(hero)?._globalRect();
+  }
+
+  /// Hide/show [hero]'s card while its flying copy is on screen. Only that
+  /// one card is hidden; showing clears every card of the item, so a card
+  /// that replaced the touched one mid-flight is never left blank.
+  static void setHidden(KHeroSnapshot hero, bool hidden) {
+    if (hidden) {
+      _resolve(hero)?._setHidden(true);
+      return;
+    }
+    final source = hero.source;
+    if (source is _KHeroSourceState) source._setHidden(false);
+    for (final s in _live[hero.id] ?? const <_KHeroSourceState>{}) {
+      s._setHidden(false);
     }
   }
+
+  @visibleForTesting
+  static void debugSetPendingAge(Duration age) => _pendingAt = DateTime.now().subtract(age);
 }
 
 class _KHeroSourceState extends State<KHeroSource> {
@@ -135,6 +172,7 @@ class _KHeroSourceState extends State<KHeroSource> {
           rect: r,
           borderRadius: widget.borderRadius,
           image: widget.image,
+          source: this,
         );
         KHeroRegistry._pendingAt = DateTime.now();
         widget.onPress?.call();
@@ -145,12 +183,12 @@ class _KHeroSourceState extends State<KHeroSource> {
         final down = _downAt;
         if (down == null || (event.position - down).distance <= kTouchSlop) return;
         _downAt = null;
-        if (KHeroRegistry._pending?.id == widget.id) KHeroRegistry._pending = null;
+        if (identical(KHeroRegistry._pending?.source, this)) KHeroRegistry._pending = null;
         widget.onPressCancel?.call();
       },
       onPointerCancel: (_) {
         _downAt = null;
-        if (KHeroRegistry._pending?.id == widget.id) KHeroRegistry._pending = null;
+        if (identical(KHeroRegistry._pending?.source, this)) KHeroRegistry._pending = null;
         widget.onPressCancel?.call();
       },
       child: KPaintHidden(hidden: _hidden, child: widget.child),

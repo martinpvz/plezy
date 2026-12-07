@@ -114,8 +114,8 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
   /// the user. It does not rotate either. Its provider is the one the card
   /// warmed when it was touched ([KDetailHeroImage.warm]), so it is normally
   /// decoded already and painted at once; only an image that still has to be
-  /// loaded fades in, once, over the page's surface colour. Nothing else (the
-  /// card's poster, a second backdrop) is ever shown in its place.
+  /// loaded fades in, once, over the card's blurred artwork. No second
+  /// backdrop is ever shown in its place.
   Widget _buildPhoneHeroArtwork(BuildContext context, MediaItem metadata, double width, double height) {
     final candidates = KDetailHeroImage.candidatesFor(metadata, Size(width, height));
     final key = metadata.globalKey;
@@ -129,7 +129,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     // backdrop fades in over it, once. The stand-in then stays underneath (a
     // 40 px texture: cheaper than rebuilding the page to remove it).
     const alignment = Alignment(0, -0.6);
-    final standIn = KDetailHeroPlaceholder(source: KDetailRoute.of(context)?.heroArtImage, alignment: alignment);
+    final standIn = KDetailHeroPlaceholder(source: KDetailRoute.of(context)?.heroArt, alignment: alignment);
     if (pinned == null) return standIn;
     final backdrop = blurArtwork(
       CyclingMediaBackdrop(

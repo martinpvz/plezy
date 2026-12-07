@@ -320,6 +320,7 @@ PageRoute<bool> mediaDetailRoute({
   int? initialSeasonIndex,
   String? initialSeasonId,
   String? initialEpisodeId,
+  Iterable<Object>? heroIds,
 }) {
   final page = MediaDetailScreen(
     metadata: metadata,
@@ -334,7 +335,13 @@ PageRoute<bool> mediaDetailRoute({
     // The page paints its own backdrop from its first frame (warmed when the
     // card was touched), so the card's artwork never flies over it: the user
     // must not see one picture turn into another.
-    return KDetailRoute<bool>.fromPendingCard(builder: (_) => page, artworkOnOpen: false);
+    // Only out of a card for this item (or the one the caller names, an
+    // episode's card for its show): opened any other way it slides in.
+    return KDetailRoute<bool>.fromPendingCard(
+      builder: (_) => page,
+      artworkOnOpen: false,
+      heroIds: heroIds ?? [metadata.globalKey],
+    );
   }
   if (!PlatformDetector.isTV()) return MaterialPageRoute<bool>(builder: (_) => page);
 

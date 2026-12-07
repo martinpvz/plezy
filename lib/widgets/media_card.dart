@@ -698,6 +698,9 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
       final borderRadius = BorderRadius.circular(radius);
       // The card→detail route grows out of this artwork (see KHeroSource).
       final warms = !(widget.isOffline || item.isCatalogItem);
+      // The page a tap opens (an episode card opens its show): its artwork is
+      // what gets warmed and prefetched, under its key.
+      final heroItem = warms ? mediaDetailHeroItemFor(item) : item;
       final source = KHeroSource(
         id: item.globalKey,
         image: _heroImage,
@@ -708,17 +711,17 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
             ? null
             : () => KDetailHeroImage.warm(
                 context,
-                item,
+                heroItem,
                 context.tryGetMediaClientWithFallback(serverIdOrNull(item.serverId)),
               ),
-        onPressCancel: () => KDetailHeroImage.cancel(item.globalKey),
+        onPressCancel: () => KDetailHeroImage.cancel(heroItem.globalKey),
         child: _isArtist(item) ? clipped : _KinoraHairline(borderRadius: borderRadius, child: clipped),
       );
       if (!warms || !useKinoraPhoneLayout(context)) return source;
       // ...and have its file on the device before that: a card that stays on
       // screen downloads the backdrop (no decode), so the touch only decodes.
       return KDetailHeroPrefetch(
-        item: item,
+        item: heroItem,
         client: (context) => context.tryGetMediaClientWithFallback(serverIdOrNull(item.serverId)),
         child: source,
       );

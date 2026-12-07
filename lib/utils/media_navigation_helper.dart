@@ -124,6 +124,15 @@ MediaDetailNavigationTarget mediaDetailNavigationTargetFor(MediaItem item, {Medi
   return MediaDetailNavigationTarget(metadata: metadataOverride ?? item);
 }
 
+/// The item whose detail page a tap on [item]'s card opens: the show for an
+/// episode or a season, [item] itself otherwise.
+///
+/// Whatever prepares that page's hero artwork ahead of the tap
+/// (`KDetailHeroImage.warm` / `prefetch`) has to be given this item, not the
+/// card's: the page picks its artwork from this record, and an episode's own
+/// record lists other pictures.
+MediaItem mediaDetailHeroItemFor(MediaItem item) => mediaDetailNavigationTargetFor(item).metadata;
+
 bool shouldOpenEpisodeDetailsForActivation({
   required bool playDirectly,
   required ContinueWatchingAction continueWatchingAction,
@@ -258,6 +267,7 @@ Future<MediaNavigationResult> navigateToMediaItem(
       final result = await Navigator.push<bool>(
         context,
         kinoraDetailPageRoute(
+          heroIds: [mi.globalKey],
           builder: (context) => CollectionDetailScreen(collection: mi, isOffline: isOffline),
         ),
       );
@@ -331,11 +341,14 @@ Future<MediaNavigationResult> navigateToMediaItemDetails(
 
   final target = mediaDetailNavigationTargetFor(mi, metadataOverride: metadataOverride);
   // Kinora phones: the card started decoding the page's hero artwork when it
-  // was touched. If it is not there yet, give it a moment (a fraction of a
-  // second, the press feedback is still settling) so the page opens with its
-  // picture instead of fading it in.
+  // was touched. If its file is on the device and only the decode is missing,
+  // give it a moment (a few frames, the press feedback is still settling) so
+  // the page opens with its picture instead of fading it in. Artwork that
+  // still has to be downloaded is not waited for: the page opens at once over
+  // the card's blurred artwork.
+  final heroIds = {target.metadata.globalKey, mi.globalKey};
   if (!isOffline && kinoraPhoneLayout(context)) {
-    final ids = {target.metadata.globalKey, mi.globalKey};
+    final ids = heroIds;
     if (!ids.any(KDetailHeroImage.isReady)) {
       // A second tap while the first is held opens nothing more.
       if (_holdingForHero) return MediaNavigationResult.navigated;
@@ -356,6 +369,8 @@ Future<MediaNavigationResult> navigateToMediaItemDetails(
       initialSeasonIndex: target.initialSeasonIndex,
       initialSeasonId: target.initialSeasonId,
       initialEpisodeId: target.initialEpisodeId,
+      // An episode card opens its show: the page grows out of that card.
+      heroIds: heroIds,
     ),
   );
   if (result == true && context.mounted) {

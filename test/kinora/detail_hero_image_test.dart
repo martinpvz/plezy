@@ -31,7 +31,11 @@ void main() {
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
-        child: SizedBox(width: 300, height: 400, child: KDetailHeroPlaceholder(source: source)),
+        child: SizedBox(
+          width: 300,
+          height: 400,
+          child: KDetailHeroPlaceholder(source: ValueNotifier<ui.Image?>(source)),
+        ),
       ),
     );
     final raw = tester.widget<RawImage>(find.byType(RawImage));
@@ -52,21 +56,39 @@ void main() {
     expect(tester.widget<ColoredBox>(find.byType(ColoredBox)).color, KColors.surface);
   });
 
+  test('a tap never waits for artwork that still has to be downloaded', () async {
+    // Nothing marked as on the device: whenReady returns at once (covered for
+    // an unknown id above; the warm path needs a BuildContext and a client,
+    // see the media card tests).
+    expect(KDetailHeroImage.tapHold, lessThanOrEqualTo(const Duration(milliseconds: 120)));
+  });
+
   testWidgets('a source that arrives late fills a missing stand-in, and is never swapped afterwards', (tester) async {
     final first = (await tester.runAsync(() => createTestImage(width: 20, height: 30)))!;
     final second = (await tester.runAsync(() => createTestImage(width: 30, height: 30)))!;
     addTearDown(first.dispose);
     addTearDown(second.dispose);
-    Widget host(ui.Image? source) => Directionality(
-      textDirection: TextDirection.ltr,
-      child: SizedBox(width: 300, height: 400, child: KDetailHeroPlaceholder(source: source)),
+    final source = ValueNotifier<ui.Image?>(null);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: SizedBox(width: 300, height: 400, child: KDetailHeroPlaceholder(source: source)),
+      ),
     );
-    await tester.pumpWidget(host(null));
     expect(find.byType(RawImage), findsNothing);
-    await tester.pumpWidget(host(first));
-    final shown = tester.widget<RawImage>(find.byType(RawImage)).image;
+
+    // The listenable alone brings it in: nobody rebuilds the placeholder.
+    source.value = first;
+    await tester.pump();
+    final raw = tester.widget<RawImage>(find.byType(RawImage));
+    final shown = raw.image;
     expect(shown, isNotNull);
-    await tester.pumpWidget(host(second));
+    expect(raw.opacity!.value, 0, reason: 'fades in, it does not pop');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<RawImage>(find.byType(RawImage)).opacity!.value, 1);
+
+    source.value = second;
+    await tester.pump();
     expect(tester.widget<RawImage>(find.byType(RawImage)).image, same(shown));
   });
 }

@@ -36,7 +36,10 @@ NavigatorState _contentNavigatorOf(BuildContext context) {
 /// Push the artist detail screen for [artist] on the profile navigator.
 Future<void> navigateToArtist(BuildContext context, MediaItem artist) async {
   await _contentNavigatorOf(context).push(
-    kinoraDetailPageRoute<void>(builder: (context) => ArtistDetailScreen(artist: artist)),
+    kinoraDetailPageRoute<void>(
+      heroIds: [artist.globalKey],
+      builder: (context) => ArtistDetailScreen(artist: artist),
+    ),
   );
 }
 

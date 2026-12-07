@@ -12,6 +12,7 @@ import '../../media/ids.dart';
 import '../../utils/provider_extensions.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../../widgets/placeholder_container.dart';
+import '../../utils/media_navigation_helper.dart';
 import '../detail/detail_hero_image.dart';
 import '../hero_source.dart';
 import '../pressable.dart';
@@ -306,12 +307,14 @@ class _FeaturedPosterState extends State<_FeaturedPoster> {
     const h = KFeaturedCollection.posterHeight;
     final client = context.tryGetMediaClientWithFallback(serverIdOrNull(item.serverId));
     final warms = !item.isCatalogItem;
+    // The page a tap opens (an episode opens its show).
+    final heroItem = warms ? mediaDetailHeroItemFor(item) : item;
     Widget card = KHeroSource(
       id: item.globalKey,
       image: _slot,
       borderRadius: _radius,
-      onPress: warms ? () => KDetailHeroImage.warm(context, item, client) : null,
-      onPressCancel: () => KDetailHeroImage.cancel(item.globalKey),
+      onPress: warms ? () => KDetailHeroImage.warm(context, heroItem, client) : null,
+      onPressCancel: () => KDetailHeroImage.cancel(heroItem.globalKey),
       child: ClipRRect(
         borderRadius: _radius,
         child: SizedBox(
@@ -396,7 +399,7 @@ class _FeaturedPosterState extends State<_FeaturedPoster> {
     );
     if (warms) {
       card = KDetailHeroPrefetch(
-        item: item,
+        item: heroItem,
         client: (context) => context.tryGetMediaClientWithFallback(serverIdOrNull(item.serverId)),
         child: card,
       );

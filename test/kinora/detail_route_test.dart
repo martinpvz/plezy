@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/detail/detail_hero_image.dart';
 import 'package:plezy/kinora/detail_route.dart';
 import 'package:plezy/kinora/hero_source.dart';
 
@@ -23,6 +24,30 @@ class _DecodedImage extends ImageProvider<_DecodedImage> {
 }
 
 late _DecodedImage _pixel;
+
+/// Card artwork that is decoded only when the test says so (an image the
+/// cache dropped, or one the card was still loading when it was touched).
+class _LateImage extends ImageProvider<_LateImage> {
+  final Completer<ImageInfo> decoded = Completer<ImageInfo>();
+
+  @override
+  Future<_LateImage> obtainKey(ImageConfiguration configuration) => SynchronousFuture<_LateImage>(this);
+
+  @override
+  ImageStreamCompleter loadImage(_LateImage key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(decoded.future);
+}
+
+bool _hidden(WidgetTester tester, Key card) => tester
+    .widget<KPaintHidden>(
+      find
+          .ancestor(
+            of: find.byKey(card, skipOffstage: false),
+            matching: find.byType(KPaintHidden, skipOffstage: false),
+          )
+          .first,
+    )
+    .hidden;
 
 const _cardRect = Rect.fromLTWH(40, 300, 100, 150);
 const _screen = Size(400, 800);
@@ -537,5 +562,173 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(await h.result, isTrue);
+  });
+
+  group('an item on screen in two rows', () {
+    const first = Rect.fromLTWH(40, 100, 100, 150);
+    const second = Rect.fromLTWH(220, 500, 100, 150);
+
+    Future<_Harness> pumpTwo(WidgetTester tester) async {
+      _pixel = _DecodedImage((await tester.runAsync(() => createTestImage(width: 2, height: 3)))!);
+      addTearDown(() {
+        imageCache.clear();
+        imageCache.clearLiveImages();
+      });
+      tester.view.physicalSize = _screen;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final h = _Harness();
+      Widget card(BuildContext context, Rect rect, String key) => Positioned.fromRect(
+        rect: rect,
+        child: KHeroSource(
+          id: 'item-1',
+          image: _pixel,
+          child: GestureDetector(
+            onTap: () {
+              final route = KDetailRoute<bool>.fromPendingCard(
+                builder: (context) => const _DetailPage(),
+                heroIds: const ['item-1'],
+              );
+              h.route = route;
+              h.result = Navigator.of(context).push(route);
+            },
+            child: ColoredBox(key: ValueKey(key), color: Colors.red),
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              backgroundColor: Colors.black,
+              body: Stack(children: [card(context, first, 'first'), card(context, second, 'second')]),
+            ),
+          ),
+        ),
+      );
+      return h;
+    }
+
+    testWidgets('only the touched card is hidden, and the page grows out of it', (tester) async {
+      final h = await pumpTwo(tester);
+      await tester.tap(find.byKey(const ValueKey('second')));
+      await tester.pump();
+      expect(h.route!.hero!.rect, second);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(_hidden(tester, const ValueKey('second')), isTrue);
+      expect(_hidden(tester, const ValueKey('first')), isFalse, reason: 'the other row keeps its card');
+      await tester.pumpAndSettle();
+      expect(_hidden(tester, const ValueKey('second')), isFalse);
+    });
+
+    testWidgets('the way back lands on the touched card, not on the first one for that item', (tester) async {
+      await pumpTwo(tester);
+      await tester.tap(find.byKey(const ValueKey('second')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('pop true'));
+      await tester.pump();
+      expect(_hidden(tester, const ValueKey('second')), isTrue);
+      expect(_hidden(tester, const ValueKey('first')), isFalse);
+      Rect? last;
+      for (var i = 0; i < 80 && find.byKey(const ValueKey('detail')).evaluate().isNotEmpty; i++) {
+        last = _pageRect(tester);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(last, isNotNull);
+      expect((last!.center - second.center).distance, lessThan(40), reason: 'landed on the second card');
+      expect((last.center - first.center).distance, greaterThan(300));
+      await tester.pumpAndSettle();
+      expect(_hidden(tester, const ValueKey('second')), isFalse, reason: 'shown again as the page lands');
+      expect(_hidden(tester, const ValueKey('first')), isFalse);
+    });
+  });
+
+  group('a touched card is only used by a page for its item', () {
+    Future<void> touchCard(WidgetTester tester) async {
+      await _pumpHome(tester);
+      final gesture = await tester.startGesture(_cardRect.center);
+      await gesture.cancel(); // pointer cancel clears; press again without lifting
+      await tester.startGesture(_cardRect.center);
+    }
+
+    testWidgets('another item\'s page slides in instead of growing out of that card', (tester) async {
+      await touchCard(tester);
+      final route = KDetailRoute<bool>.fromPendingCard(builder: (_) => const _DetailPage(), heroIds: const ['other']);
+      expect(route.hero, isNull);
+      expect(KHeroRegistry.takePending(), isNull, reason: 'the mismatched touch is dropped, not kept for later');
+    });
+
+    testWidgets('its own page gets it; a stale touch is not handed over', (tester) async {
+      await touchCard(tester);
+      final route = KDetailRoute<bool>.fromPendingCard(
+        builder: (_) => const _DetailPage(),
+        heroIds: const ['other', 'item-1'],
+      );
+      expect(route.hero?.id, 'item-1');
+
+      await tester.startGesture(_cardRect.center);
+      KHeroRegistry.debugSetPendingAge(KHeroRegistry.pendingLife + const Duration(milliseconds: 1));
+      expect(KHeroRegistry.takePending(ids: const ['item-1']), isNull);
+    });
+  });
+
+  testWidgets('card artwork decoded after the page is built reaches the hero stand-in', (tester) async {
+    final decoded = (await tester.runAsync(() => createTestImage(width: 20, height: 30)))!;
+    addTearDown(() {
+      imageCache.clear();
+      imageCache.clearLiveImages();
+    });
+    tester.view.physicalSize = _screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final late = _LateImage();
+    late KDetailRoute<bool> route;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Stack(
+              children: [
+                Positioned.fromRect(
+                  rect: _cardRect,
+                  child: KHeroSource(
+                    id: 'item-1',
+                    image: late,
+                    child: GestureDetector(
+                      onTap: () {
+                        route = KDetailRoute<bool>.fromPendingCard(
+                          artworkOnOpen: false,
+                          builder: (context) => Scaffold(
+                            key: const ValueKey('detail'),
+                            body: KDetailHeroPlaceholder(source: KDetailRoute.of(context)?.heroArt),
+                          ),
+                        );
+                        Navigator.of(context).push(route);
+                      },
+                      child: const ColoredBox(key: ValueKey('card'), color: Colors.red),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(route.heroArt.value, isNull);
+    expect(find.byType(RawImage), findsNothing, reason: 'nothing decoded yet: the surface colour');
+
+    late.decoded.complete(ImageInfo(image: decoded));
+    await tester.pump();
+    await tester.pump();
+    expect(route.heroArt.value, isNotNull);
+    final standIn = tester.widget<RawImage>(find.byType(RawImage));
+    expect(standIn.image, isNotNull, reason: 'the stand-in appears without waiting for anything else');
+    expect(standIn.image!.width, 40);
+    await tester.pumpAndSettle();
+    expect(tester.widget<RawImage>(find.byType(RawImage)).opacity!.value, 1);
   });
 }

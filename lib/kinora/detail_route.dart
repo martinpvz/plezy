@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -73,13 +74,19 @@ class KDetailRoute<T> extends PageRoute<T> {
   KDetailRoute({required this.builder, this.hero, this.artworkOnOpen = true, super.settings});
 
   /// Grows out of the card the user just touched, if any ([KHeroRegistry.takePending]).
+  ///
+  /// [heroIds] names the items whose card this page may grow out of (its own
+  /// item, and the item the user touched when that differs: an episode card
+  /// opening its show). A card touched for anything else is not used, and the
+  /// page slides in. Null accepts whichever card was touched last.
   factory KDetailRoute.fromPendingCard({
     required WidgetBuilder builder,
     bool artworkOnOpen = true,
+    Iterable<Object>? heroIds,
     RouteSettings? settings,
   }) => KDetailRoute<T>(
     builder: builder,
-    hero: KHeroRegistry.takePending(),
+    hero: KHeroRegistry.takePending(ids: heroIds),
     artworkOnOpen: artworkOnOpen,
     settings: settings,
   );
@@ -165,21 +172,31 @@ class KDetailRoute<T> extends PageRoute<T> {
   ImageStream? _heroStream;
   ImageStreamListener? _heroListener;
   ImageInfo? _heroArt;
+  final ValueNotifier<ui.Image?> _heroArtImage = ValueNotifier<ui.Image?>(null);
 
   void _holdHeroArt() {
     final image = hero?.image;
     final nav = navigator;
     if (image == null || nav == null || _heroStream != null) return;
     final listener = ImageStreamListener((info, _) {
-      _heroArt?.dispose();
+      final old = _heroArt;
       _heroArt = info;
+      // The card's image is usually still in the image cache and arrives
+      // inside this very call; when it is not (evicted, or the card was still
+      // loading it) it arrives frames later, and whoever shows it has to hear.
+      _heroArtImage.value = info.image;
+      old?.dispose();
     }, onError: (_, _) {});
     _heroListener = listener;
     _heroStream = image.resolve(createLocalImageConfiguration(nav.context))..addListener(listener);
   }
 
   /// The card's decoded artwork, for the page to derive a stand-in from while
-  /// its own artwork loads (owned by the route: do not dispose).
+  /// its own artwork loads (owned by the route: do not dispose). Null until
+  /// it is decoded, which may be after the page's first frame: listen.
+  ValueListenable<ui.Image?> get heroArt => _heroArtImage;
+
+  /// [heroArt]'s current value.
   ui.Image? get heroArtImage => _heroArt?.image;
 
   void _dropHeroArt() {
@@ -187,6 +204,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     if (listener != null) _heroStream?.removeListener(listener);
     _heroStream = null;
     _heroListener = null;
+    _heroArtImage.value = null;
     _heroArt?.dispose();
     _heroArt = null;
   }
@@ -278,10 +296,10 @@ class KDetailRoute<T> extends PageRoute<T> {
       // Read the card's rect now, between frames: during a build the tree
       // above it may hold render objects that are not laid out yet.
       _origin = _overlayOrigin();
-      _openFrom = (KHeroRegistry.rectFor(hero.id) ?? hero.rect).shift(-_origin);
+      _openFrom = (KHeroRegistry.rectFor(hero) ?? hero.rect).shift(-_origin);
       _holdHeroArt();
       if (!_reduced) {
-        KHeroRegistry.setHidden(hero.id, true);
+        KHeroRegistry.setHidden(hero, true);
         if (artworkOnOpen) {
           _art!
             ..value = 1
@@ -349,7 +367,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     final hero = this.hero;
     if (hero != null) {
       // Disposal can land while the tree is locked; unhide after the frame.
-      SchedulerBinding.instance.addPostFrameCallback((_) => KHeroRegistry.setHidden(hero.id, false));
+      SchedulerBinding.instance.addPostFrameCallback((_) => KHeroRegistry.setHidden(hero, false));
       SchedulerBinding.instance.ensureVisualUpdate();
     }
     if (_underSnapshot.allowSnapshotting) {
@@ -359,6 +377,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     }
     controller?.removeStatusListener(_handleStatus);
     _dropHeroArt();
+    _heroArtImage.dispose();
     _dragK?.dispose();
     _art?.dispose();
     _pageSnapshot.dispose();
@@ -454,10 +473,10 @@ class KDetailRoute<T> extends PageRoute<T> {
           // A drag is holding the page off full screen: keep the page below painted.
           if (overlayEntries.isNotEmpty) overlayEntries.first.opaque = false;
         } else if (hero != null) {
-          KHeroRegistry.setHidden(hero.id, false);
+          KHeroRegistry.setHidden(hero, false);
         }
       case AnimationStatus.dismissed:
-        if (hero != null) KHeroRegistry.setHidden(hero.id, false);
+        if (hero != null) KHeroRegistry.setHidden(hero, false);
       case AnimationStatus.forward:
       case AnimationStatus.reverse:
         break;
@@ -499,7 +518,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     if (c.isAnimating) c.stop(); // grabbed mid-open
     if (overlayEntries.isNotEmpty) overlayEntries.first.opaque = false;
     final hero = this.hero;
-    if (hero != null && !_reduced) KHeroRegistry.setHidden(hero.id, true);
+    if (hero != null && !_reduced) KHeroRegistry.setHidden(hero, true);
     // Grabbed mid-open: the page, not the card artwork, follows the finger.
     final art = _art!;
     if (art.value > 0) art.animateTo(0, duration: _artIn, curve: Curves.easeOut);
@@ -549,7 +568,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     if (c.isCompleted && isActive) {
       if (overlayEntries.isNotEmpty) overlayEntries.first.opaque = opaque;
       final hero = this.hero;
-      if (hero != null) KHeroRegistry.setHidden(hero.id, false);
+      if (hero != null) KHeroRegistry.setHidden(hero, false);
     }
     _syncSnapshots();
   }
@@ -606,7 +625,7 @@ class KDetailRoute<T> extends PageRoute<T> {
       _dragActive = false;
       nav?.didStopUserGesture();
     }
-    if (hero != null && !_reduced) KHeroRegistry.setHidden(hero.id, true);
+    if (hero != null && !_reduced) KHeroRegistry.setHidden(hero, true);
     // The card artwork covers the page before the frame gets small.
     final art = _art!;
     if (style == _KClose.card) {
@@ -647,7 +666,7 @@ class KDetailRoute<T> extends PageRoute<T> {
   Rect? _cardRectNow(Size size) {
     final hero = this.hero;
     if (hero == null) return null;
-    final global = KHeroRegistry.rectFor(hero.id);
+    final global = KHeroRegistry.rectFor(hero);
     if (global == null || global.isEmpty) return null;
     final r = global.shift(-_origin);
     final visible = r.intersect(Offset.zero & size);

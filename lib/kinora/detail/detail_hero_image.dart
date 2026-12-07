@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image_ce/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../media/media_item.dart';
@@ -20,12 +21,19 @@ double kinoraDetailHeroHeight(Size viewport) => math.min(640.0, math.max(viewpor
 /// The one artwork a phone detail page shows in its hero, and how to have it
 /// decoded before the page is on screen.
 ///
-/// The page must show its final image from its first frame: no card artwork
-/// standing in, no cross-fade from one picture to another. So the artwork is
-/// chosen from what the card already knows about the item ([candidatesFor]), a
-/// card asks for it the moment a finger lands on it ([warm]), and the page
-/// builds the very same provider ([providerFor]): a cache hit paints in the
-/// page's first frame.
+/// The page should show its final image from its first frame, and must never
+/// show black or swap one picture for another. So the artwork is chosen from
+/// what the card already knows about the item ([candidatesFor]), a card asks
+/// for it the moment a finger lands on it ([warm]), and the page builds the
+/// very same provider ([providerFor]): a cache hit paints in the page's first
+/// frame. Where the image is not there in time (a first visit on a slow
+/// network) the hero shows the card's own artwork, blurred
+/// ([KDetailHeroPlaceholder]), and the backdrop fades in over it, once.
+///
+/// [warm], [prefetch] and the page must all be given the same item: the one
+/// whose page opens (for an episode card that is its show, see
+/// `mediaDetailHeroItemFor`), or they would build different URLs and the page
+/// would open cold.
 class KDetailHeroImage {
   KDetailHeroImage._();
 
@@ -72,7 +80,33 @@ class KDetailHeroImage {
     while (_warming.length >= _maxWarm) {
       _warming.remove(_warming.keys.first)!.dispose();
     }
-    _warming[id] = _Warm(provider, createLocalImageConfiguration(context));
+    final key = _diskKeyOf(provider);
+    _warming[id] = _Warm(
+      provider,
+      createLocalImageConfiguration(context),
+      // Not a network image (a local file): always a moment away.
+      local: key == null || _onDisk.contains(key),
+      onDecoded: key == null ? null : () => _markOnDisk(key),
+    );
+  }
+
+  static CachedNetworkImageProvider? _networkOf(ImageProvider? provider) {
+    final inner = provider is ResizeImage ? provider.imageProvider : provider;
+    return inner is CachedNetworkImageProvider ? inner : null;
+  }
+
+  static String? _diskKeyOf(ImageProvider? provider) {
+    final network = _networkOf(provider);
+    return network == null ? null : (network.cacheKey ?? network.url);
+  }
+
+  // Artwork files known to be on the device (prefetched, or decoded once this
+  // session): a touch on their card only has a file to decode.
+  static final Set<String> _onDisk = <String>{};
+
+  static void _markOnDisk(String key) {
+    _onDisk.add(key);
+    if (_onDisk.length > 600) _onDisk.remove(_onDisk.first);
   }
 
   /// The touch on [id]'s card became a scroll, or was cancelled.
@@ -82,23 +116,27 @@ class KDetailHeroImage {
   /// way there is nothing left to wait for).
   static bool isReady(Object id) => _warming[id]?.done ?? false;
 
-  /// How long a tap may hold its page back for artwork that is still loading.
-  static const Duration tapHold = Duration(milliseconds: 240);
+  /// How long a tap may hold its page back for artwork that is being decoded
+  /// from a file already on the device.
+  static const Duration tapHold = Duration(milliseconds: 120);
 
   /// Completes when the artwork warmed for one of [ids] is decoded, or after
-  /// [limit], whichever comes first; at once when nothing is being warmed.
+  /// [limit], whichever comes first; at once when nothing is being warmed, and
+  /// at once when the artwork still has to come from the server.
   ///
-  /// A tap waits on this before pushing the page, so the page still opens
-  /// with its final picture when the image was a moment away (in the disk
-  /// cache but not decoded yet, or a fast server). Past the limit the page
-  /// opens anyway, over a blurred stand-in ([KDetailHeroPlaceholder]).
+  /// A tap waits on this before pushing the page. The wait is only worth its
+  /// lag when it is short and sure to pay: the file is on the device (it was
+  /// prefetched, or shown before) and only its decode, a few frames, is
+  /// missing. The page then opens with its final picture. Artwork that has to
+  /// be downloaded is not waited for at all: the page opens at once over the
+  /// blurred stand-in ([KDetailHeroPlaceholder]) and the backdrop fades in.
   static Future<void> whenReady(Iterable<Object> ids, {Duration limit = tapHold}) {
     _Warm? warm;
     for (final id in ids) {
       warm = _warming[id];
       if (warm != null) break;
     }
-    if (warm == null || warm.done) return Future<void>.value();
+    if (warm == null || warm.done || !warm.local) return Future<void>.value();
     return warm.ready.timeout(limit, onTimeout: () {});
   }
 
@@ -127,8 +165,8 @@ class KDetailHeroImage {
     final path = candidatesFor(item, box).firstOrNull;
     if (path == null) return null;
     final provider = providerFor(context, client: client, path: path, box: box);
-    final network = provider is ResizeImage ? provider.imageProvider : provider;
-    if (network is! CachedNetworkImageProvider) return null;
+    final network = _networkOf(provider);
+    if (network == null) return null;
     final key = network.cacheKey ?? network.url;
     if (_fetched.contains(key)) return null;
     final token = Object();
@@ -154,6 +192,7 @@ class KDetailHeroImage {
       if (_fetched.length > 600) _fetched.remove(_fetched.first);
       _running++;
       _download(job.provider)
+          .then((_) => _markOnDisk(job.key))
           .catchError((Object error) {
             _fetched.remove(job.key);
             appLogger.d('Hero prefetch failed', error: error);
@@ -178,6 +217,10 @@ class KDetailHeroImage {
   @visibleForTesting
   static int get debugQueued => _queue.length;
 
+  /// Marks the artwork [item]'s page would show as being on the device.
+  @visibleForTesting
+  static void debugMarkOnDisk(String key) => _markOnDisk(key);
+
   /// The page for [id] is showing (or has given up on) its hero artwork.
   static void release(Object id) => _warming.remove(id)?.dispose();
 
@@ -192,6 +235,7 @@ class KDetailHeroImage {
     _warming.clear();
     _queue.clear();
     _fetched.clear();
+    _onDisk.clear();
     _running = 0;
     debugDownload = null;
   }
@@ -204,15 +248,19 @@ class _Prefetch {
 }
 
 class _Warm {
-  _Warm(ImageProvider provider, ImageConfiguration configuration) : _stream = provider.resolve(configuration) {
+  _Warm(ImageProvider provider, ImageConfiguration configuration, {required this.local, VoidCallback? onDecoded})
+    : _stream = provider.resolve(configuration) {
     // Errors are the page's to handle (it falls back to the next candidate).
     _listener = ImageStreamListener((info, _) {
       info.dispose();
+      onDecoded?.call();
       _finish();
     }, onError: (_, _) => _finish());
     _stream.addListener(_listener);
   }
 
+  /// Whether the file was already on the device when the touch landed.
+  final bool local;
   final ImageStream _stream;
   late final ImageStreamListener _listener;
   final Completer<void> _ready = Completer<void>();
@@ -231,18 +279,25 @@ class _Warm {
 }
 
 /// Asks for [item]'s detail hero artwork to be downloaded once the card under
-/// it has stayed on screen for a moment and nothing is scrolling fast
-/// ([KDetailHeroImage.prefetch]); forgets it when the card goes away.
+/// it has rested on screen for a moment ([KDetailHeroImage.prefetch]);
+/// forgets it when the card goes away.
+///
+/// Nothing is asked for while a list the card is in is moving (the row, or
+/// the page around it), nor for a card that is mounted but not on screen (the
+/// rows below the fold are all built). The download would compete with the
+/// posters being loaded for the cards scrolling in, for the network and for
+/// the disk cache.
 class KDetailHeroPrefetch extends StatefulWidget {
   const KDetailHeroPrefetch({super.key, required this.item, required this.client, required this.child});
 
+  /// The item whose page the card opens (see `mediaDetailHeroItemFor`).
   final MediaItem item;
 
   /// Read when the download is queued, not on every build.
   final MediaServerClient? Function(BuildContext context) client;
   final Widget child;
 
-  /// How long a card has to stay mounted before its artwork is fetched.
+  /// How long a card has to rest on screen before its artwork is fetched.
   static const Duration dwell = Duration(milliseconds: 700);
 
   @override
@@ -252,12 +307,19 @@ class KDetailHeroPrefetch extends StatefulWidget {
 class _KDetailHeroPrefetchState extends State<KDetailHeroPrefetch> {
   Timer? _timer;
   Object? _token;
-  int _retries = 0;
+  bool _asked = false;
+  List<ValueNotifier<bool>> _scrolling = const [];
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(KDetailHeroPrefetch.dwell, _run);
+    _arm();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _watchScrollables();
   }
 
   @override
@@ -265,19 +327,75 @@ class _KDetailHeroPrefetchState extends State<KDetailHeroPrefetch> {
     super.didUpdateWidget(old);
     if (old.item.globalKey != widget.item.globalKey) {
       _forget();
-      _retries = 0;
-      _timer = Timer(KDetailHeroPrefetch.dwell, _run);
+      _asked = false;
+      _arm();
     }
+  }
+
+  /// Listens to the lists this card moves with: its row and the page.
+  void _watchScrollables() {
+    final found = <ValueNotifier<bool>>[];
+    // Depends on the nearest one, so a replaced scroll position comes back here.
+    var scrollable = Scrollable.maybeOf(context);
+    for (var depth = 0; scrollable != null && depth < 3; depth++) {
+      found.add(scrollable.position.isScrollingNotifier);
+      scrollable = scrollable.context.findAncestorStateOfType<ScrollableState>();
+    }
+    if (found.length == _scrolling.length) {
+      var same = true;
+      for (var i = 0; i < found.length; i++) {
+        same = same && identical(found[i], _scrolling[i]);
+      }
+      if (same) return;
+    }
+    _unwatch();
+    _scrolling = found;
+    for (final notifier in found) {
+      notifier.addListener(_onScrollChanged);
+    }
+  }
+
+  void _unwatch() {
+    for (final notifier in _scrolling) {
+      notifier.removeListener(_onScrollChanged);
+    }
+    _scrolling = const [];
+  }
+
+  bool get _moving => _scrolling.any((notifier) => notifier.value);
+
+  void _onScrollChanged() {
+    if (_asked) return;
+    if (_moving) {
+      _timer?.cancel();
+      _timer = null;
+    } else {
+      // Came to rest: the cards now on screen are the ones worth fetching.
+      _arm();
+    }
+  }
+
+  void _arm() {
+    _timer?.cancel();
+    _timer = Timer(KDetailHeroPrefetch.dwell, _run);
+  }
+
+  bool get _onScreen {
+    if (!TickerMode.valuesOf(context).enabled) return false; // a hidden tab
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    final view = View.maybeOf(context);
+    if (view == null) return true;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    return rect.overlaps(Offset.zero & (view.physicalSize / view.devicePixelRatio));
   }
 
   void _run() {
     _timer = null;
-    if (!mounted) return;
-    if (Scrollable.recommendDeferredLoadingForContext(context)) {
-      // Still flying past: look again shortly, a few times.
-      if (_retries++ < 4) _timer = Timer(const Duration(milliseconds: 400), _run);
-      return;
-    }
+    // Still moving, or built but out of sight: the next time its lists come
+    // to rest asks again.
+    if (!mounted || _asked || _moving || !_onScreen) return;
+    _asked = true;
     _token = KDetailHeroImage.prefetch(context, widget.item, widget.client(context));
   }
 
@@ -290,6 +408,7 @@ class _KDetailHeroPrefetchState extends State<KDetailHeroPrefetch> {
 
   @override
   void dispose() {
+    _unwatch();
     _forget();
     super.dispose();
   }
@@ -305,11 +424,18 @@ class _KDetailHeroPrefetchState extends State<KDetailHeroPrefetch> {
 /// The blur is not a live filter: the card's decoded image is drawn once into
 /// a few dozen pixels, and that texture is stretched over the hero. It costs
 /// one textured quad per frame however long it stays.
+///
+/// [source] is listened to: the card's artwork is normally decoded when the
+/// page is built, but when it is not (the image cache dropped it, or the card
+/// was still loading it) the stand-in appears as soon as it is, with a short
+/// fade, instead of the hero staying on the page's surface colour until the
+/// backdrop arrives.
 class KDetailHeroPlaceholder extends StatefulWidget {
   const KDetailHeroPlaceholder({super.key, required this.source, this.alignment = Alignment.center});
 
-  /// The card's decoded artwork (owned by the caller), or null for none.
-  final ui.Image? source;
+  /// The card's decoded artwork (owned by the caller), null while there is
+  /// none; see `KDetailRoute.heroArt`.
+  final ValueListenable<ui.Image?>? source;
   final Alignment alignment;
 
   /// Draws [source] into a tiny, softly blurred image.
@@ -337,25 +463,46 @@ class KDetailHeroPlaceholder extends StatefulWidget {
   State<KDetailHeroPlaceholder> createState() => _KDetailHeroPlaceholderState();
 }
 
-class _KDetailHeroPlaceholderState extends State<KDetailHeroPlaceholder> {
+class _KDetailHeroPlaceholderState extends State<KDetailHeroPlaceholder> with SingleTickerProviderStateMixin {
   ui.Image? _thumb;
+
+  // 1 from the start when the artwork was there for the first frame; a short
+  // fade when it arrives later.
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    value: 1,
+  );
 
   @override
   void initState() {
     super.initState();
+    widget.source?.addListener(_onSource);
     _make();
   }
 
   @override
   void didUpdateWidget(KDetailHeroPlaceholder old) {
     super.didUpdateWidget(old);
+    if (!identical(old.source, widget.source)) {
+      old.source?.removeListener(_onSource);
+      widget.source?.addListener(_onSource);
+      _onSource();
+    }
+  }
+
+  void _onSource() {
     // One stand-in per page: a source that arrives later is not swapped in
     // under the user, only a missing one is filled.
-    if (_thumb == null && widget.source != null) _make();
+    if (_thumb != null || !mounted || widget.source?.value == null) return;
+    _make();
+    if (_thumb == null) return;
+    _fade.forward(from: 0);
+    setState(() {});
   }
 
   void _make() {
-    final source = widget.source;
+    final source = widget.source?.value;
     if (source == null) return;
     try {
       _thumb = KDetailHeroPlaceholder.blurredThumb(source);
@@ -366,6 +513,8 @@ class _KDetailHeroPlaceholderState extends State<KDetailHeroPlaceholder> {
 
   @override
   void dispose() {
+    widget.source?.removeListener(_onSource);
+    _fade.dispose();
     _thumb?.dispose();
     super.dispose();
   }
@@ -374,14 +523,18 @@ class _KDetailHeroPlaceholderState extends State<KDetailHeroPlaceholder> {
   Widget build(BuildContext context) {
     final thumb = _thumb;
     if (thumb == null) return const ColoredBox(color: KColors.surface);
-    return RawImage(
-      image: thumb,
-      fit: BoxFit.cover,
-      alignment: widget.alignment,
-      filterQuality: FilterQuality.medium,
-      // Darkened: it is a stand-in, and the title sits on it.
-      color: const Color(0x66000000),
-      colorBlendMode: BlendMode.srcATop,
+    return ColoredBox(
+      color: KColors.surface,
+      child: RawImage(
+        image: thumb,
+        fit: BoxFit.cover,
+        alignment: widget.alignment,
+        filterQuality: FilterQuality.medium,
+        // Darkened: it is a stand-in, and the title sits on it.
+        color: const Color(0x66000000),
+        colorBlendMode: BlendMode.srcATop,
+        opacity: _fade,
+      ),
     );
   }
 }

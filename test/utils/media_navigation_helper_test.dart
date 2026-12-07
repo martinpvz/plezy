@@ -1,4 +1,7 @@
+import 'dart:ui' show Size;
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/detail/detail_hero_image.dart';
 import 'package:plezy/media/media_backend.dart';
 
 import 'package:plezy/media/media_kind.dart';
@@ -7,6 +10,37 @@ import 'package:plezy/utils/media_navigation_helper.dart';
 import '../test_helpers/media_items.dart';
 
 void main() {
+  test('an episode card prepares the hero artwork of the page it opens: its show', () {
+    final episode = testMediaItem(
+      id: 'episode-1',
+      backend: MediaBackend.plex,
+      kind: MediaKind.episode,
+      title: 'Episode 1',
+      thumbPath: '/episode/thumb',
+      artPath: '/episode/art',
+      parentId: 'season-2',
+      parentIndex: 2,
+      grandparentId: 'show-1',
+      grandparentTitle: 'The Show',
+      grandparentThumbPath: '/show/thumb',
+      grandparentArtPath: '/show/art',
+      serverId: 'server-1',
+    );
+
+    final hero = mediaDetailHeroItemFor(episode);
+    final page = mediaDetailNavigationTargetFor(episode).metadata;
+    expect(hero.kind, MediaKind.show);
+    expect(hero.globalKey, page.globalKey, reason: 'warmed under the key the page releases');
+    expect(hero.globalKey, isNot(episode.globalKey));
+
+    const box = Size(400, 640);
+    expect(KDetailHeroImage.candidatesFor(hero, box), KDetailHeroImage.candidatesFor(page, box));
+    expect(KDetailHeroImage.candidatesFor(hero, box).first, '/show/art');
+
+    final movie = testMediaItem(id: 'movie-1', backend: MediaBackend.plex, kind: MediaKind.movie, title: 'Movie');
+    expect(identical(mediaDetailHeroItemFor(movie), movie), isTrue);
+  });
+
   test('episode detail target opens parent show and focuses season episode', () {
     final episode = testMediaItem(
       id: 'episode-1',
