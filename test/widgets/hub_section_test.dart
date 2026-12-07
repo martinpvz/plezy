@@ -13,7 +13,9 @@ import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/utils/platform_detector.dart';
+import 'package:plezy/kinora/home/card_overlays.dart';
 import 'package:plezy/widgets/media_card.dart';
+import 'package:plezy/widgets/media_progress_bar.dart';
 import 'package:plezy/widgets/hub_section.dart';
 import 'package:plezy/utils/layout_constants.dart';
 import 'package:plezy/widgets/media_grid_delegate.dart';
@@ -330,7 +332,14 @@ void main() {
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
-    final movie = testMediaItem(id: 'movie_cw', backend: MediaBackend.plex, kind: MediaKind.movie, title: 'Movie');
+    final movie = testMediaItem(
+      id: 'movie_cw',
+      backend: MediaBackend.plex,
+      kind: MediaKind.movie,
+      title: 'Movie',
+      durationMs: 100 * 60000,
+      viewOffsetMs: 40 * 60000,
+    );
     await tester.pumpWidget(
       _TestApp(
         child: HubSection(
@@ -343,7 +352,29 @@ void main() {
     );
 
     final card = tester.widget<MediaCard>(find.byType(MediaCard));
-    expect(card.height, closeTo((card.width! - 6) * 9 / 16, 0.01));
+    expect(card.height, closeTo((card.width! - 6) * 168 / 244, 0.01), reason: 'the canvas card: 244×168');
+
+    // Title and progress sit inside the artwork (Apple TV "Up Next"), over a
+    // scrim; nothing hangs under the card.
+    final overlay = find.byType(KContinueCardOverlay);
+    expect(overlay, findsOneWidget);
+    final title = find.descendant(of: overlay, matching: find.text('Movie'));
+    expect(title, findsOneWidget);
+    expect(find.text('Movie'), findsOneWidget, reason: 'no second caption under the card');
+    final art = tester.getRect(overlay);
+    expect(art.height, closeTo(card.height!, 0.01));
+    expect(art.contains(tester.getRect(title).bottomLeft), isTrue);
+    expect(find.descendant(of: overlay, matching: find.byType(KProgressBar)), findsOneWidget);
+    expect(
+      find.descendant(
+        of: overlay,
+        matching: find.text(t.discover.minutesLeft(minutes: '60')),
+      ),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: overlay, matching: find.byType(BackdropFilter)), findsNothing);
+    final row = tester.getRect(find.byType(HubSection));
+    expect(row.bottom - art.bottom, lessThan(16), reason: 'no caption band reserved under the row');
     expect(card.mixedHubContext, isTrue, reason: 'movies show their backdrop, not a cropped poster');
     expect(card.episodePosterModeOverride, EpisodePosterMode.episodeThumbnail);
   });

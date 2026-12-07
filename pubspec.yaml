@@ -192,6 +192,12 @@ flutter:
     - family: Inter
       fonts:
         - asset: assets/fonts/InterVariable.ttf
+    # Kinora display serif (featured collection title). OFL, see
+    # assets/fonts/PlayfairDisplay-OFL.txt.
+    - family: Playfair Display
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay-Italic.ttf
+          style: italic
     - family: Go Noto Current
       fonts:
         - asset: assets/go-noto-current-regular.ttf

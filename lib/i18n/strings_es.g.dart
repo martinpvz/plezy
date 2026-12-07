@@ -66,6 +66,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$connections$es connections = _Translations$connections$es._(_root);
 	@override late final _Translations$accountPreferences$es accountPreferences = _Translations$accountPreferences$es._(_root);
 	@override late final _Translations$discover$es discover = _Translations$discover$es._(_root);
+	@override late final _Translations$kinoraHome$es kinoraHome = _Translations$kinoraHome$es._(_root);
 	@override late final _Translations$kinoraDetail$es kinoraDetail = _Translations$kinoraDetail$es._(_root);
 	@override late final _Translations$errors$es errors = _Translations$errors$es._(_root);
 	@override late final _Translations$libraries$es libraries = _Translations$libraries$es._(_root);
@@ -1370,6 +1371,24 @@ class _Translations$discover$es extends Translations$discover$en {
 		other: '${n} títulos',
 	);
 	@override late final _Translations$discover$person$es person = _Translations$discover$person$es._(_root);
+}
+
+// Path: kinoraHome
+class _Translations$kinoraHome$es extends Translations$kinoraHome$en {
+	_Translations$kinoraHome$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get featuredCollection => 'Colección destacada';
+	@override String get exploreAll => 'Explorar todo';
+	@override String seasonalCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n,
+		one: '${n} título de tu servidor.',
+		other: '${n} películas y especiales de tu servidor.',
+	);
+	@override String get christmasTitle => 'Noches de\nNavidad';
+	@override String get halloweenTitle => 'Noches de\nTerror';
+	@override String get recentlyAddedBadge => 'Recién agregado';
 }
 
 // Path: kinoraDetail
@@ -4648,6 +4667,12 @@ extension on TranslationsEs {
 			'discover.person.birthplace' => 'Lugar de nacimiento',
 			'discover.person.dateWithAge' => ({required Object date, required Object age}) => '${date} (${age} años)',
 			'discover.person.dateWithAgeAtDeath' => ({required Object date, required Object age}) => '${date} (a los ${age} años)',
+			'kinoraHome.featuredCollection' => 'Colección destacada',
+			'kinoraHome.exploreAll' => 'Explorar todo',
+			'kinoraHome.seasonalCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} título de tu servidor.', other: '${n} películas y especiales de tu servidor.', ), 
+			'kinoraHome.christmasTitle' => 'Noches de\nNavidad',
+			'kinoraHome.halloweenTitle' => 'Noches de\nTerror',
+			'kinoraHome.recentlyAddedBadge' => 'Recién agregado',
 			'kinoraDetail.more' => 'MÁS',
 			'kinoraDetail.newBadge' => 'Nuevo',
 			'kinoraDetail.information' => 'Información',
@@ -5043,14 +5068,14 @@ extension on TranslationsEs {
 			'liveTv.morning' => 'Mañana',
 			'liveTv.daytime' => 'Día',
 			'liveTv.evening' => 'Noche',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.lateNight' => 'Trasnoche',
 			'liveTv.whatsOn' => 'En emisión',
 			'liveTv.watchChannel' => 'Ver canal',
 			'liveTv.favorites' => 'Favoritos',
 			'liveTv.reorderFavorites' => 'Reordenar favoritos',
 			'liveTv.noFavoriteChannels' => 'No hay canales favoritos',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.noFavoriteChannelsHint' => 'Muestra todos los canales y mantén pulsado uno para añadirlo a tus favoritos.',
 			'liveTv.showAllChannels' => 'Mostrar todos los canales',
 			'liveTv.favoritesLoadFailed' => 'No se pudieron cargar los favoritos. Comprueba tu conexión e inténtalo de nuevo.',
@@ -5557,14 +5582,14 @@ extension on TranslationsEs {
 			'videoSettings.hdrToneMappingPlayer' => 'Reproductor',
 			'videoSettings.hdrToneMappingPlayerDescription' => 'Realiza en el reproductor el mapeo al brillo máximo de la pantalla y luego comunica el resultado al compositor.',
 			'videoSettings.hdrToneMappingFailed' => 'No se pudo cambiar el mapeo de tonos HDR; el modo anterior sigue activo.',
+			_ => null,
+		} ?? switch (path) {
 			'videoSettings.audioOutput' => 'Salida de audio',
 			'videoSettings.performanceOverlay' => 'Indicador de rendimiento',
 			'videoSettings.audioOutputDolbyAtmos' => 'Dolby Atmos',
 			'videoSettings.audioOutputDolbyAudio' => 'Dolby Audio',
 			'videoSettings.audioOutputSurround' => 'Envolvente',
 			'videoSettings.audioOutputSpatial' => 'Audio espacial',
-			_ => null,
-		} ?? switch (path) {
 			'videoSettings.audioOutputStereo' => 'Estéreo',
 			'videoSettings.audioNormalization' => 'Normalizar volumen',
 			'videoSettings.audioNormalizationDisablesPassthrough' => 'Decodifica el audio a PCM; la transferencia directa está desactivada mientras esta opción esté activa',

@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../media/media_item.dart';
 import '../../media/media_item_types.dart';
+import '../../i18n/strings.g.dart';
 import '../../media/media_kind.dart';
 import '../../services/settings_service.dart';
 import '../../widgets/app_icon.dart';
@@ -79,6 +80,104 @@ class KCardWatchOverlay extends StatelessWidget {
             bottom: inset,
             child: KProgressBar(value: item.leafWatchFraction ?? 0, height: 4),
           ),
+      ],
+    );
+  }
+}
+
+/// What a Kinora phone "Continue Watching" card carries inside its artwork,
+/// as on the canvas and in the Apple TV app's Up Next: the title, and under
+/// it a short progress bar with what is left ("T1E3 · quedan 21 min"), over a
+/// gradient scrim. Nothing sits under the card.
+class KContinueCardOverlay extends StatelessWidget {
+  const KContinueCardOverlay({super.key, required this.item});
+
+  final MediaItem item;
+
+  static String? metaFor(MediaItem item) {
+    final parts = <String>[];
+    final season = item.parentIndex;
+    final episode = item.index;
+    if (item.isEpisode && season != null && episode != null) {
+      parts.add(t.discover.playEpisode(season: season.toString(), episode: episode.toString()));
+    }
+    final duration = item.durationMs;
+    final offset = item.viewOffsetMs ?? 0;
+    if (duration != null && duration > 0 && offset > 0 && offset < duration) {
+      parts.add(t.discover.minutesLeft(minutes: ((duration - offset) / 60000).ceil().toString()));
+    }
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = item.durationMs;
+    final offset = item.viewOffsetMs ?? 0;
+    final progress = duration != null && duration > 0 && offset > 0 ? (offset / duration).clamp(0.0, 1.0) : null;
+    final meta = metaFor(item);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x00000000), Color(0x00000000), Color(0x66000000), Color(0xB3000000)],
+              stops: [0, 0.42, 0.72, 1],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 12,
+          right: 12,
+          bottom: 10,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                item.displayTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.2,
+                  height: 1.2,
+                  color: KColors.text,
+                ),
+              ),
+              if (progress != null || meta != null) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    if (progress != null) ...[
+                      SizedBox(width: 30, child: KProgressBar(value: progress < 0.06 ? 0.06 : progress)),
+                      const SizedBox(width: 7),
+                    ],
+                    if (meta != null)
+                      Expanded(
+                        child: Text(
+                          meta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            height: 1.2,
+                            color: Color(0xD9FFFFFF),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }

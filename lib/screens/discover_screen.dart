@@ -32,6 +32,7 @@ import '../providers/multi_server_provider.dart';
 import '../providers/watch_state_store.dart';
 import '../widgets/hub_section.dart';
 import '../kinora/glass.dart';
+import '../kinora/home/featured_collection.dart';
 import '../kinora/home/home_header.dart';
 import '../kinora/home/home_hero.dart';
 import '../kinora/home/home_refresh.dart';
@@ -63,6 +64,7 @@ import '../utils/dialogs.dart';
 import '../utils/formatters.dart';
 import '../utils/hub_icons.dart';
 import '../utils/media_navigation_helper.dart';
+import 'hub_detail_screen.dart';
 import '../utils/provider_extensions.dart';
 import '../utils/snackbar_helper.dart';
 import '../utils/video_player_navigation.dart';
@@ -1253,20 +1255,41 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                       ),
                     ),
                   for (int i = 0; i < _hubs.length; i++)
-                    row(
-                      first: i == 0 && continueWatchingHub == null,
-                      HubSection(
-                        key: i < _orderedHubKeys.length ? _orderedHubKeys[i] : null,
-                        hub: _hubs[i],
-                        focusMemory: _hubFocusMemory,
-                        icon: hubIconFor(_hubs[i]),
-                        showServerName: showServerName,
-                        onRefresh: _discover.updateItem,
-                        onVerticalNavigation: (isUp) => _handleVerticalNavigation(_onDeck.isNotEmpty ? i + 1 : i, isUp),
-                        onNavigateUp: (i == 0 && _onDeck.isEmpty) ? _focusTopBoundary : null,
-                        onNavigateToSidebar: _navigateToSidebar,
+                    // A seasonal collection gets the canvas's featured
+                    // section instead of a plain row.
+                    if (KSeasonTheme.forHub(_hubs[i]) case final seasonTheme? when _hubs[i].items.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: KFeaturedCollection(
+                            key: ValueKey('featured:${_hubs[i].id}'),
+                            hub: _hubs[i],
+                            theme: seasonTheme,
+                            onItemTap: (item) =>
+                                unawaited(navigateToMediaItem(context, item, onRefresh: _discover.updateItem)),
+                            onExplore: () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(builder: (context) => HubDetailScreen(hub: _hubs[i])),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      row(
+                        first: i == 0 && continueWatchingHub == null,
+                        HubSection(
+                          key: i < _orderedHubKeys.length ? _orderedHubKeys[i] : null,
+                          hub: _hubs[i],
+                          focusMemory: _hubFocusMemory,
+                          icon: hubIconFor(_hubs[i]),
+                          showServerName: showServerName,
+                          onRefresh: _discover.updateItem,
+                          onVerticalNavigation: (isUp) =>
+                              _handleVerticalNavigation(_onDeck.isNotEmpty ? i + 1 : i, isUp),
+                          onNavigateUp: (i == 0 && _onDeck.isEmpty) ? _focusTopBoundary : null,
+                          onNavigateToSidebar: _navigateToSidebar,
+                        ),
                       ),
-                    ),
                   if (_areHubsLoading && _hubs.isEmpty)
                     for (int i = 0; i < 3; i++)
                       SliverPadding(

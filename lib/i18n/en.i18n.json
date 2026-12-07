@@ -1239,6 +1239,17 @@
       "dateWithAgeAtDeath": "${date} (aged ${age})"
     }
   },
+  "kinoraHome": {
+    "featuredCollection": "Featured Collection",
+    "exploreAll": "Explore All",
+    "seasonalCount": {
+      "one": "${n} title from your server.",
+      "other": "${n} movies and specials from your server."
+    },
+    "christmasTitle": "Christmas\nNights",
+    "halloweenTitle": "Fright\nNights",
+    "recentlyAddedBadge": "Recently Added"
+  },
   "kinoraDetail": {
     "more": "MORE",
     "newBadge": "New",

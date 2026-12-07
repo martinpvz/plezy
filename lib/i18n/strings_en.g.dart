@@ -67,6 +67,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$connections$en connections = Translations$connections$en.internal(_root);
 	late final Translations$accountPreferences$en accountPreferences = Translations$accountPreferences$en.internal(_root);
 	late final Translations$discover$en discover = Translations$discover$en.internal(_root);
+	late final Translations$kinoraHome$en kinoraHome = Translations$kinoraHome$en.internal(_root);
 	late final Translations$kinoraDetail$en kinoraDetail = Translations$kinoraDetail$en.internal(_root);
 	late final Translations$errors$en errors = Translations$errors$en.internal(_root);
 	late final Translations$libraries$en libraries = Translations$libraries$en.internal(_root);
@@ -3404,6 +3405,36 @@ class Translations$discover$en {
 	);
 
 	late final Translations$discover$person$en person = Translations$discover$person$en.internal(_root);
+}
+
+// Path: kinoraHome
+class Translations$kinoraHome$en {
+	Translations$kinoraHome$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Featured Collection'
+	String get featuredCollection => 'Featured Collection';
+
+	/// en: 'Explore All'
+	String get exploreAll => 'Explore All';
+
+	/// en: '(one) {${n} title from your server.} (other) {${n} movies and specials from your server.}'
+	String seasonalCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} title from your server.',
+		other: '${n} movies and specials from your server.',
+	);
+
+	/// en: 'Christmas Nights'
+	String get christmasTitle => 'Christmas\nNights';
+
+	/// en: 'Fright Nights'
+	String get halloweenTitle => 'Fright\nNights';
+
+	/// en: 'Recently Added'
+	String get recentlyAddedBadge => 'Recently Added';
 }
 
 // Path: kinoraDetail
@@ -9527,6 +9558,12 @@ extension on Translations {
 			'discover.person.birthplace' => 'Birthplace',
 			'discover.person.dateWithAge' => ({required Object date, required Object age}) => '${date} (age ${age})',
 			'discover.person.dateWithAgeAtDeath' => ({required Object date, required Object age}) => '${date} (aged ${age})',
+			'kinoraHome.featuredCollection' => 'Featured Collection',
+			'kinoraHome.exploreAll' => 'Explore All',
+			'kinoraHome.seasonalCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} title from your server.', other: '${n} movies and specials from your server.', ), 
+			'kinoraHome.christmasTitle' => 'Christmas\nNights',
+			'kinoraHome.halloweenTitle' => 'Fright\nNights',
+			'kinoraHome.recentlyAddedBadge' => 'Recently Added',
 			'kinoraDetail.more' => 'MORE',
 			'kinoraDetail.newBadge' => 'New',
 			'kinoraDetail.information' => 'Information',
@@ -9917,14 +9954,14 @@ extension on Translations {
 			'liveTv.searchHint' => 'Search channels & programs',
 			'liveTv.searchNoResults' => ({required Object query}) => 'No matches for "${query}"',
 			'liveTv.channelsSection' => 'Channels',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.programsSection' => 'Programs',
 			'liveTv.now' => 'Now',
 			'liveTv.today' => 'Today',
 			'liveTv.tomorrow' => 'Tomorrow',
 			'liveTv.midnight' => 'Midnight',
 			'liveTv.overnight' => 'Overnight',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.morning' => 'Morning',
 			'liveTv.daytime' => 'Daytime',
 			'liveTv.evening' => 'Evening',
@@ -10431,14 +10468,14 @@ extension on Translations {
 			'videoSettings.zoom' => 'Zoom',
 			'videoSettings.sleepTimer' => 'Sleep Timer',
 			'videoSettings.audioSync' => 'Audio Sync',
+			_ => null,
+		} ?? switch (path) {
 			'videoSettings.subtitleSync' => 'Subtitle Sync',
 			'videoSettings.hdr' => 'HDR',
 			'videoSettings.hdrUnsupported' => 'HDR isn\'t available here — this desktop compositor or video output can\'t carry it.',
 			'videoSettings.hdrToneMapping' => 'HDR Tone Mapping',
 			'videoSettings.hdrToneMappingCompositor' => 'Compositor',
 			'videoSettings.hdrToneMappingCompositorDescription' => 'Pass the source\'s HDR metadata through and let the desktop compositor map it.',
-			_ => null,
-		} ?? switch (path) {
 			'videoSettings.hdrToneMappingPlayer' => 'Player',
 			'videoSettings.hdrToneMappingPlayerDescription' => 'Map to the display\'s peak brightness in the player, then tell the compositor the result.',
 			'videoSettings.hdrToneMappingFailed' => 'Couldn\'t change HDR tone mapping — the previous mode is still active.',

@@ -684,8 +684,11 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
     final phone = useKinoraPhoneLayout(context);
     final shape = phone ? _shapeFor(item) : null;
     final radius = shape == null ? null : _kinoraRadiusFor(shape);
+    final continueCard = phone && item is MediaItem && _kinoraContinueCard(item);
     final overlays = <Widget>[
-      if (item is MediaItem && _showsWatchedIndicator(item))
+      if (continueCard)
+        ...const <Widget>[]
+      else if (item is MediaItem && _showsWatchedIndicator(item))
         phone ? KCardWatchOverlay(item: item, wide: shape == CardShape.wide) : WatchedIndicator(item: item),
       if (badgeLabels.isNotEmpty) _CatalogBadges(labels: badgeLabels),
     ];
@@ -694,13 +697,14 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
       if (radius == null || item is! MediaItem) return clipped;
       final borderRadius = BorderRadius.circular(radius);
       // The card→detail route grows out of this artwork (see KHeroSource).
-      return KHeroSource(
+      final warms = !(widget.isOffline || item.isCatalogItem);
+      final source = KHeroSource(
         id: item.globalKey,
         image: _heroImage,
         borderRadius: borderRadius,
         // The detail page shows its backdrop from its first frame: start
         // decoding it as soon as a finger lands on the card.
-        onPress: widget.isOffline || item.isCatalogItem
+        onPress: !warms
             ? null
             : () => KDetailHeroImage.warm(
                 context,
@@ -710,6 +714,14 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
         onPressCancel: () => KDetailHeroImage.cancel(item.globalKey),
         child: _isArtist(item) ? clipped : _KinoraHairline(borderRadius: borderRadius, child: clipped),
       );
+      if (!warms || !useKinoraPhoneLayout(context)) return source;
+      // ...and have its file on the device before that: a card that stays on
+      // screen downloads the backdrop (no decode), so the touch only decodes.
+      return KDetailHeroPrefetch(
+        item: item,
+        client: (context) => context.tryGetMediaClientWithFallback(serverIdOrNull(item.serverId)),
+        child: source,
+      );
     }
 
     return ExcludeSemantics(
@@ -718,6 +730,16 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
         borderRadius: _posterFocusRadius(context, item, radius: radius),
         child: fullBleed
             ? clip(Stack(fit: StackFit.expand, children: [image, ...overlays]))
+            : continueCard
+            // Captions inside the artwork, under its rounded clip.
+            ? clip(
+                Stack(
+                  children: [
+                    image,
+                    Positioned.fill(child: KContinueCardOverlay(item: item)),
+                  ],
+                ),
+              )
             : Stack(children: [clip(image), ...overlays]),
       ),
     );
@@ -765,39 +787,46 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
               // [MediaCard.gridCaptionBandHeight] so the poster keeps its
               // shape. Fixed-height hub-row cards keep 2px — their fixed text
               // band cannot absorb more.
-              SizedBox(
-                height: posterHeight != null ? 2 : context.settingsRead(SettingsService.gridSpacing).posterTitleGap,
-              ),
-              if (widget.onTap == null && item is MediaItem && !_impliesShowTitle(item) && _hasClickableTitle(item))
-                _ClickableText(
-                  text: item.displayTitle,
-                  style: MediaCard._titleStyleFor(context),
-                  onTap: () => _navigateToFocusedDetail(context, item, isOffline: widget.isOffline),
-                )
-              else
-                ExcludeSemantics(
-                  child: Text(
-                    switch (item) {
-                      MediaPlaylist(:final title) => title,
-                      final MediaItem episode when _impliesShowTitle(episode) => episode.title ?? episode.displayTitle,
-                      _ => (item as MediaItem).displayTitle,
-                    },
-                    maxLines: 1,
-                    overflow: .ellipsis,
+              // Kinora phone Continue Watching: title and progress live in
+              // the artwork (KContinueCardOverlay), nothing under the card.
+              if (item is MediaItem && useKinoraPhoneLayout(context) && _kinoraContinueCard(item))
+                const SizedBox.shrink()
+              else ...[
+                SizedBox(
+                  height: posterHeight != null ? 2 : context.settingsRead(SettingsService.gridSpacing).posterTitleGap,
+                ),
+                if (widget.onTap == null && item is MediaItem && !_impliesShowTitle(item) && _hasClickableTitle(item))
+                  _ClickableText(
+                    text: item.displayTitle,
                     style: MediaCard._titleStyleFor(context),
+                    onTap: () => _navigateToFocusedDetail(context, item, isOffline: widget.isOffline),
+                  )
+                else
+                  ExcludeSemantics(
+                    child: Text(
+                      switch (item) {
+                        MediaPlaylist(:final title) => title,
+                        final MediaItem episode when _impliesShowTitle(episode) =>
+                          episode.title ?? episode.displayTitle,
+                        _ => (item as MediaItem).displayTitle,
+                      },
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: MediaCard._titleStyleFor(context),
+                    ),
                   ),
-                ),
-              if (item is MediaPlaylist)
-                _MediaCardHelpers.buildPlaylistMeta(context, item)
-              else if (item is MediaItem)
-                _MediaCardHelpers.buildMetadataSubtitle(
-                  context,
-                  item,
-                  isOffline: widget.isOffline,
-                  enableDetailLinks: widget.onTap == null,
-                  showTitleImplied: _impliesShowTitle(item),
-                  catalogItem: _catalogItem,
-                ),
+                if (item is MediaPlaylist)
+                  _MediaCardHelpers.buildPlaylistMeta(context, item)
+                else if (item is MediaItem)
+                  _MediaCardHelpers.buildMetadataSubtitle(
+                    context,
+                    item,
+                    isOffline: widget.isOffline,
+                    enableDetailLinks: widget.onTap == null,
+                    showTitleImplied: _impliesShowTitle(item),
+                    catalogItem: _catalogItem,
+                  ),
+              ],
             ],
           ),
         ),
@@ -806,6 +835,10 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
   }
 
   bool _impliesShowTitle(MediaItem item) => widget.showTitleImplied && item.isEpisode;
+
+  /// A landscape card of a Kinora phone Continue Watching row.
+  bool _kinoraContinueCard(MediaItem item) =>
+      widget.isInContinueWatching && widget.height != null && _shapeFor(item) == CardShape.wide;
 }
 
 class _MediaCardList extends StatelessWidget {

@@ -697,7 +697,10 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                             useWideAspectRatio: useWideLayout,
                           );
                     final posterWidth = cardWidth - 6; // 3px padding on each side
-                    final posterHeight = useWideLayout
+                    final posterHeight = kinoraWideRow
+                        ? posterWidth *
+                              (168 / 244) // canvas: taller, captions inside
+                        : useWideLayout
                         ? posterWidth *
                               (9 / 16) // 16:9 for wide layout
                         : isSquareHub
@@ -713,7 +716,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                         ? EdgeInsets.only(right: cardGap)
                         : EdgeInsets.symmetric(horizontal: cardGap / 2);
 
-                    final containerHeight = posterHeight + (isTv ? 48 : 33);
+                    final containerHeight = posterHeight + (isTv ? 48 : (kinoraWideRow ? 6 : 33));
                     final focusBorderWidth = FocusTheme.focusBorderWidth;
                     final focusExtra = focusBorderWidth * 2; // border on both sides
                     _itemExtent = cardWidth + focusExtra + cardGap;
