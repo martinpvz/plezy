@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
@@ -8,12 +10,24 @@ import '../motion.dart';
 ///
 /// Unlike [Pressable] it never enters the gesture arena: it only listens to
 /// raw pointer events, so the child's own [GestureDetector]s keep winning
-/// taps and long-presses exactly as before. The card sinks on touch-down and
-/// springs back on release, on cancel, or as soon as the finger starts to
-/// scroll the row. The spring controller is created on the first press, so
-/// a grid of idle cards costs nothing beyond a [ScaleTransition] at 1.0.
+/// taps and long-presses exactly as before. The card sinks once the finger has
+/// rested on it for [pressDelay] and springs back on release, on cancel, or as
+/// soon as the finger starts to scroll the row. The spring controller is
+/// created on the first press, so a grid of idle cards costs nothing beyond a
+/// [ScaleTransition] at 1.0.
+///
+/// The delay (as iOS delays highlights inside scroll views) keeps scrolling
+/// free of it: nearly every scroll starts with a finger on a card, and
+/// sinking it for the few frames before the drag is recognised ran a scale
+/// spring on that card for the first ~300 ms of the scroll. Besides the
+/// animation itself, scaled text is rasterised again at every new scale, so
+/// each scroll also left a few hundred one-off glyphs in the glyph atlas.
 class KPressScale extends StatefulWidget {
   const KPressScale({super.key, required this.child, this.enabled = true, this.pressedScale = 0.96});
+
+  /// How long the finger rests before the card sinks. Scrolls and quick taps
+  /// (which leave the screen anyway) end before it.
+  static const Duration pressDelay = Duration(milliseconds: 90);
 
   final Widget child;
   final bool enabled;
@@ -26,6 +40,7 @@ class KPressScale extends StatefulWidget {
 class _KPressScaleState extends State<KPressScale> with SingleTickerProviderStateMixin {
   AnimationController? _controller;
   Offset? _downAt;
+  Timer? _pressTimer;
 
   AnimationController _ensureController() {
     final existing = _controller;
@@ -48,7 +63,11 @@ class _KPressScaleState extends State<KPressScale> with SingleTickerProviderStat
   void _onDown(PointerDownEvent event) {
     if (!widget.enabled || (event.buttons & kPrimaryButton) == 0) return;
     _downAt = event.position;
-    _to(widget.pressedScale);
+    _pressTimer?.cancel();
+    _pressTimer = Timer(KPressScale.pressDelay, () {
+      _pressTimer = null;
+      if (mounted && _downAt != null) _to(widget.pressedScale);
+    });
   }
 
   void _onMove(PointerMoveEvent event) {
@@ -61,11 +80,19 @@ class _KPressScaleState extends State<KPressScale> with SingleTickerProviderStat
   void _release() {
     if (_downAt == null) return;
     _downAt = null;
+    final pending = _pressTimer;
+    _pressTimer = null;
+    if (pending != null) {
+      // Never sank: nothing to spring back.
+      pending.cancel();
+      return;
+    }
     _to(1);
   }
 
   @override
   void dispose() {
+    _pressTimer?.cancel();
     _controller?.dispose();
     super.dispose();
   }

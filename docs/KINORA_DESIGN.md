@@ -48,7 +48,15 @@ Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas 
 - Recargar jalando hacia abajo: `KinoraRefreshSliver` como primer sliver.
 - Tarjeta → ficha: envuelve el arte de cada tarjeta en `KHeroSource(id:, image:, borderRadius:)`.
   La ruta de la ficha crece desde esa tarjeta y al deslizar a la derecha o hacia abajo se encoge de vuelta.
-- Botones/tarjetas tocables: `Pressable` (se hunden 4 % y regresan con resorte).
+  El marco va redondeado todo el vuelo (solo se cuadra al tocar los bordes de la pantalla) y aterriza con el
+  radio exacto de la tarjeta, en el mismo cuadro en que la tarjeta real vuelve a pintarse.
+- Entrar a una ficha: el arte de la tarjeta se funde (por reloj, ~280 ms) hacia la ficha dentro del marco que
+  crece. El héroe pide el fondo desde que se empuja la ruta y lo funde sobre el arte de la tarjeta cuando
+  está decodificado (≥300 ms); nunca hay corte de póster a fondo.
+- Cambiar de temporada: la fila de episodios mide siempre lo mismo (`KRowSwapSlot`). Las tarjetas anteriores
+  quedan atenuadas hasta que llegan las nuevas, que empiezan en el primer episodio. Nada salta en vertical.
+- Botones/tarjetas tocables: `Pressable` (se hunden 4 % y regresan con resorte). Las tarjetas de las filas
+  (`KPressScale`) esperan 90 ms antes de hundirse, para que un desplazamiento no arranque la animación.
 - Hojas ("MÁS", audio, subtítulos): suben con resorte, se cierran arrastrando hacia abajo.
 - Imágenes: aparecen con fundido corto, nunca de golpe.
 - `KMotion.reduced(context)` → solo fundidos; el vidrio cae a un tinte sin desenfoque.
@@ -62,7 +70,11 @@ Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas 
 - Todo `CustomScrollView`/lista con controles de vidrio va dentro de `FlatGlassScope`: ahí `GlassSurface`
   pinta un tinte más denso y el borde, sin leer el fondo.
 - Transición tarjeta → ficha: nunca `Opacity` sobre la página entera; solo transform/clip y el arte de la
-  tarjeta (una imagen) se desvanece encima. La ficha difiere filas y el fondo en alta hasta que la ruta aterriza.
+  tarjeta (una imagen) se desvanece encima. La ficha difiere el contenido del héroe y las filas hasta que la
+  ruta aterriza, y entonces los construye en cuadros distintos (`KStagedSliverList`).
+- **Lo que se mueve con escala va como textura** (`SnapshotWidget`): la página de abajo durante todo el vuelo y
+  la ficha al arrastrarla o salir. Escalar contenido vivo vuelve a rasterizar cada letra en cada escala nueva
+  (y llena el atlas de glifos) y repite el desenfoque de la barra en cada cuadro.
 - `RepaintBoundary` alrededor de carruseles y de lo que se anima seguido.
 - Imágenes con tamaño de caché acorde (`cacheWidth`/`memCacheWidth`), como ya hace Plezy.
 - No reconstruyas pantallas completas en cada tick de animación: `AnimatedBuilder` con `child`.
