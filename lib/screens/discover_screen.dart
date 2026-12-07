@@ -587,11 +587,28 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     }
   }
 
+  bool _tickersEnabled = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final enabled = TickerMode.valuesOf(context).enabled;
+    if (enabled == _tickersEnabled) return;
+    _tickersEnabled = enabled;
+    if (!enabled) {
+      _autoScrollTimer?.cancel();
+      _stopIndicatorProgress();
+    } else if (_isTabVisible && !_isAutoScrollPaused && !_heroTouching) {
+      _startAutoScroll();
+    }
+  }
+
   void _startAutoScroll() {
     _autoScrollTimer?.cancel();
     if (PlatformDetector.isTV()) return;
     if (_isAutoScrollPaused) return;
     if (_heroTouching) return;
+    if (!_isTabVisible || !_tickersEnabled) return;
     // Kinora: reduced motion / the reduced device tier get a still hero.
     if (_phoneLayout && mounted && KMotion.reduced(context)) return;
 
@@ -612,7 +629,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       }
       // Wait for page transition to complete before resetting progress
       Future.delayed(const Duration(milliseconds: 500), () {
-        if (mounted && !_isAutoScrollPaused && !_heroTouching) {
+        if (mounted && _isTabVisible && _tickersEnabled && !_isAutoScrollPaused && !_heroTouching) {
           _startIndicatorProgress();
         }
       });
@@ -620,9 +637,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   /// The hero is not visible: another route covers Home (detail page, the
-  /// player) or the page has scrolled past it.
+  /// player), another tab is active, or the page has scrolled past it.
   bool get _heroOutOfSight {
     if (!mounted) return true;
+    if (!_isTabVisible || !_tickersEnabled) return true;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return true;
     if (!_scrollController.hasClients || _scrollController.positions.length != 1) return false;
     final position = _scrollController.position;

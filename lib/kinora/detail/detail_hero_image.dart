@@ -141,6 +141,10 @@ class KDetailHeroImage {
   /// way there is nothing left to wait for).
   static bool isReady(Object id) => _warming[id]?.done ?? false;
 
+  /// Whether the artwork warmed for [id] decoded successfully into the image
+  /// cache (false on error or while still loading).
+  static bool isDecoded(Object id) => _warming[id]?.decoded ?? false;
+
   /// How long a tap may hold its page back for artwork that is being decoded
   /// from a file already on the device.
   static const Duration tapHold = Duration(milliseconds: 120);
@@ -277,6 +281,7 @@ class _Warm {
     // Errors are the page's to handle (it falls back to the next candidate).
     _listener = ImageStreamListener((info, _) {
       info.dispose();
+      decoded = true;
       onDecoded?.call();
       _finish();
     }, onError: (_, _) => _finish());
@@ -285,6 +290,7 @@ class _Warm {
 
   /// Whether the file is on the device: only its decode is missing.
   bool local;
+  bool decoded = false;
   final ImageStream _stream;
   late final ImageStreamListener _listener;
   final Completer<void> _ready = Completer<void>();

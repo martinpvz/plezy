@@ -996,6 +996,49 @@ void main() {
 
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'tv_browse_rail');
   });
+
+  testWidgets('Kinora phone hero stops scheduling idle progress frames when Home tab is hidden', (tester) async {
+    final items = [
+      testMediaItem(
+        id: 'cw_1',
+        backend: MediaBackend.plex,
+        kind: MediaKind.movie,
+        title: 'First',
+        serverId: 'server_1',
+        serverName: 'Server',
+      ),
+      testMediaItem(
+        id: 'cw_2',
+        backend: MediaBackend.plex,
+        kind: MediaKind.movie,
+        title: 'Second',
+        serverId: 'server_1',
+        serverName: 'Server',
+      ),
+    ];
+    await _pumpDiscoverShell(tester, isTv: false, size: const Size(390, 844), continueWatching: items);
+
+    final hero = tester.widget<KinoraHomeHero>(find.byType(KinoraHomeHero));
+    // Active tab: progress advances over 600ms.
+    final before = hero.indicatorProgress.value;
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(
+      hero.indicatorProgress.value,
+      greaterThan(before),
+      reason: 'visible Home tab advances the hero progress bar',
+    );
+
+    // Hidden tab: progress must freeze (0 idle frames requested).
+    final discoverState = tester.state(find.byType(DiscoverScreen)) as TabVisibilityAware;
+    discoverState.onTabHidden();
+    final frozen = hero.indicatorProgress.value;
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(
+      hero.indicatorProgress.value,
+      frozen,
+      reason: 'hidden Home tab does not advance hero progress or request frames',
+    );
+  });
 }
 
 class _GatedDiscover {

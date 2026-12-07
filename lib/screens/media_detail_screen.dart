@@ -341,6 +341,7 @@ PageRoute<bool> mediaDetailRoute({
     return KDetailRoute<bool>.fromPendingCard(
       builder: (_) => page,
       artworkOnOpen: false,
+      bitmapScaleOnOpen: false,
       heroIds: heroIds ?? [metadata.globalKey],
     );
   }
@@ -438,15 +439,40 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   // rows below it are not built, and a metadata arrival does not swap the
   // loading view for the full page mid-flight (see phone_layout.dart).
   bool _phoneRouteSettled = false;
+
+  // True only once the route's animation has fully reached 1.0 (at rest,
+  // Clip.none, scale == 1.0). Keeps live BackdropFilters on KDetailTopBar flat
+  // throughout the entire opening flight.
+  bool _phoneRouteCompleted = false;
   bool _phoneWaitedToRevealHero = false;
   Animation<double>? _phoneRouteAnimation;
   bool _phoneShowingLoading = false;
+  bool _didInitialDependencies = false;
+  bool _deferringPhoneSupplemental = false;
+  bool _startedWatchlistAndRatings = false;
+  bool _extrasAndHubsStartedForLoad = false;
+
+  /// True while a Kinora phone card→detail route is mid-flight and showing the
+  /// lightweight loading shell. Mutating state silently avoids pointless
+  /// full-tree rebuilds on Android's merged UI thread during the spring; the
+  /// single [setState] in [_onPhoneRouteLanded] paints everything together.
+  bool get _deferPhoneFlightRebuild => _phoneShowingLoading && !_phoneRouteSettled;
+
+  void _applyStateOrDeferInFlight(VoidCallback fn) {
+    if (!mounted) return;
+    if (_deferPhoneFlightRebuild) {
+      fn();
+    } else {
+      setState(fn);
+    }
+  }
 
   /// The hero artwork path the phone page settled on for [_phoneHeroKey]
   /// (see `_buildPhoneHeroArtwork`): pinned so a metadata refresh never swaps
   /// the picture.
   String? _phoneHeroPath;
   Object? _phoneHeroKey;
+  bool _phoneHeroSkipStandIn = false;
 
   /// The episodes the phone season row last showed, and their season: kept on
   /// screen (dimmed) while another season loads, so the row never collapses.
@@ -953,8 +979,34 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     _libraryContentSubscription = LibraryContentNotifier().stream.listen(_onLibraryContentChanged);
     _loadFullMetadata();
     unawaited(_listenForPlaybackVersionChanges());
+  }
+
+  void _startWatchlistAndRatingsOnce() {
+    if (_startedWatchlistAndRatings || !_canUseDetail) return;
+    _startedWatchlistAndRatings = true;
     _initWatchlistState();
     _initCommunityRatings();
+  }
+
+  void _startExtrasAndRelatedHubsOnce() {
+    if (_extrasAndHubsStartedForLoad || !_canUseDetail || widget.isOffline) return;
+    _extrasAndHubsStartedForLoad = true;
+    unawaited(_loadExtras());
+    unawaited(_loadRelatedHubs());
+  }
+
+  /// Starts supplemental fetches that are safe to run immediately on TV/desktop
+  /// or settled routes, but deferred on Kinora phone until the opening flight
+  /// lands so their HTTP/JSON work does not compete on Android's UI thread.
+  void _startDeferredSupplementalLoadsIfReady() {
+    if (!_canUseDetail || _deferringPhoneSupplemental) return;
+    _startWatchlistAndRatingsOnce();
+    if (!_extrasAndHubsStartedForLoad && !_hasLoadedExtras && !widget.isOffline) {
+      final client = getServerBoundMediaClient(context);
+      if (client != null && (client.backend == MediaBackend.plex || !_isLoadingMetadata)) {
+        _startExtrasAndRelatedHubsOnce();
+      }
+    }
   }
 
   /// Ask the connected trackers for this title's scores. They resolve the
@@ -967,7 +1019,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     _communityRatingsSubscription = catalogSources
         .communityRatingsForLibraryItem(_metadata, client: _getMediaClientForMetadata(context))
         .listen((ratings) {
-          if (_canUseDetail) setState(() => _communityRatings = ratings);
+          if (_canUseDetail) _applyStateOrDeferInFlight(() => _communityRatings = ratings);
         });
   }
 
@@ -1001,7 +1053,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         client: _getMediaClientForMetadata(context),
       );
       if (!_canUseDetail || candidates.isEmpty) return;
-      setState(() => _watchlistCandidates = candidates);
+      _applyStateOrDeferInFlight(() => _watchlistCandidates = candidates);
     } catch (e) {
       appLogger.d('Watchlist external-id resolution failed', error: e);
     }
@@ -1009,7 +1061,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   void _onWatchlistSourceChanged() {
     // ignore: no-empty-block - membership state lives in the source
-    setStateIfMounted(() {});
+    _applyStateOrDeferInFlight(() {});
   }
 
   void _onScroll() {
@@ -1027,6 +1079,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final route = ModalRoute.of(context);
     _trackTvDetailRouteSettled(route);
     _trackPhoneRouteSettled(route);
+    _didInitialDependencies = true;
+    _deferringPhoneSupplemental = _usesKinoraPhoneLayout(context) && !_phoneRouteSettled;
+    _startDeferredSupplementalLoadsIfReady();
     if (route is! PageRoute<dynamic>) return;
     if (route == _route && routeObserver == _routeObserver) return;
     _routeObserver?.unsubscribe(this);
@@ -1036,7 +1091,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   }
 
   void _trackPhoneRouteSettled(ModalRoute<dynamic>? route) {
-    if (_phoneRouteSettled) return;
+    if (_phoneRouteCompleted) return;
     final animation = PlatformDetector.isTV() ? null : route?.animation;
     if (identical(animation, _phoneRouteAnimation)) return;
     _untrackPhoneRoute();
@@ -1044,6 +1099,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     // its animation reads as complete: that is not a landing.
     if (animation == null || (animation.isCompleted && !(route?.offstage ?? false))) {
       _phoneRouteSettled = true;
+      _phoneRouteCompleted = true;
       return;
     }
     _phoneRouteAnimation = animation
@@ -1052,11 +1108,11 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   }
 
   /// Route progress past which the page counts as landed. The opening spring
-  /// is visually there after ~0.4 s (the frame is within a few pixels of full
-  /// size and barely moving) but only reports completion ~0.25 s later, once
-  /// its tail is inside the tolerance; waiting for that would hold the hero
-  /// content and the rows back for no visible reason.
-  static const double _phoneRouteLandedAt = 0.92;
+  /// (`KMotion.smooth`, 420 ms) is within ~1–2 px of full screen at `0.985`
+  /// (~415 ms), well past the fast zoom frames yet still ~230 ms ahead of
+  /// completion tolerance. Live `BackdropFilter`s on the top bar wait for
+  /// full completion ([_phoneRouteCompleted]) so they never run while moving.
+  static const double _phoneRouteLandedAt = 0.985;
 
   void _untrackPhoneRoute() {
     _phoneRouteAnimation
@@ -1072,16 +1128,35 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   }
 
   void _onPhoneRouteStatus(AnimationStatus status) {
-    if (status.isCompleted) _onPhoneRouteLanded();
+    if (status.isCompleted) _onPhoneRouteCompleted();
   }
 
   void _onPhoneRouteLanded() {
-    _untrackPhoneRoute();
+    _phoneRouteAnimation?.removeListener(_onPhoneRouteTick);
     if (!mounted) return;
     // Called inside one of the flight's ticks: build the deferred content in
     // the next frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_phoneRouteSettled) setState(() => _phoneRouteSettled = true);
+      if (!mounted) return;
+      _deferringPhoneSupplemental = false;
+      if (!_phoneRouteSettled) setState(() => _phoneRouteSettled = true);
+      _startDeferredSupplementalLoadsIfReady();
+    });
+  }
+
+  void _onPhoneRouteCompleted() {
+    _untrackPhoneRoute();
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _deferringPhoneSupplemental = false;
+      if (!_phoneRouteSettled || !_phoneRouteCompleted) {
+        setState(() {
+          _phoneRouteSettled = true;
+          _phoneRouteCompleted = true;
+        });
+      }
+      _startDeferredSupplementalLoadsIfReady();
     });
   }
 
@@ -1796,7 +1871,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   Future<void> _loadFullMetadata() async {
     if (!_canUseDetail) return;
     _invalidatePlaybackProbes(refreshItems: true);
-    setState(() {
+    _extrasAndHubsStartedForLoad = false;
+    _applyStateOrDeferInFlight(() {
       _isLoadingMetadata = true;
       _hasLoadedExtras = false;
       _hasLoadedRelatedHubs = false;
@@ -1809,7 +1885,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
           ? null
           : await context.read<DownloadProvider>().lookupOfflineMetadata(serverId, _metadata.id);
       if (!_canUseDetail) return;
-      setState(() {
+      _applyStateOrDeferInFlight(() {
         _fullMetadata = cachedMetadata ?? _metadata;
         _isLoadingMetadata = false;
         _hasLoadedExtras = true;
@@ -1837,7 +1913,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       if (client == null) {
         // Truly orphaned item (server gone) — fall back to widget metadata
         // and let downstream loaders no-op gracefully.
-        setState(() {
+        _applyStateOrDeferInFlight(() {
           _fullMetadata = _metadata;
           _isLoadingMetadata = false;
           _hasLoadedSeasons = true;
@@ -1876,7 +1952,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                 base,
               );
 
-        setState(() {
+        _applyStateOrDeferInFlight(() {
           _fullMetadata = base;
           if (onDeckSettled) _onDeckEpisode = onDeckWithServerId;
           _isLoadingMetadata = false;
@@ -1892,15 +1968,13 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       // settles: starting them at the early paint measured *worse*, because
       // they contend with the on-deck request rather than overlapping it.
       //
-      // Plex has no such second round trip (on-deck comes in the item's own
-      // response), and extras and related hubs need nothing but the id the
-      // card already had. There they start now, with the item's request,
-      // instead of one round trip later: the trailers row and "more like
-      // this" are then usually in hand by the time the page has flown in.
+      // On Plex, extras and related hubs start with the item's request once
+      // dependencies are known — except during a Kinora phone opening flight,
+      // where they wait for landing so their JSON parses do not contend with
+      // the spring on Android's merged UI thread.
       final supplementalWithItem = client.backend == MediaBackend.plex;
-      if (supplementalWithItem) {
-        unawaited(_loadExtras());
-        unawaited(_loadRelatedHubs());
+      if (supplementalWithItem && _didInitialDependencies && !_deferringPhoneSupplemental) {
+        _startExtrasAndRelatedHubsOnce();
       }
       final result = await client.fetchItemWithOnDeck(
         _metadata.id,
@@ -1922,15 +1996,14 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       }
 
       // [_loadExtras] and [_loadRelatedHubs] short-circuit for non-Plex
-      // backends; safe to call unconditionally.
-      if (!supplementalWithItem) {
-        unawaited(_loadExtras());
-        unawaited(_loadRelatedHubs());
+      // backends; safe to call unconditionally once not mid-flight.
+      if (!supplementalWithItem && !_deferringPhoneSupplemental) {
+        _startExtrasAndRelatedHubsOnce();
       }
     } catch (e) {
       // Fallback to passed metadata on error
       if (!_canUseDetail) return;
-      setState(() {
+      _applyStateOrDeferInFlight(() {
         _fullMetadata = _metadata;
         _isLoadingMetadata = false;
         _hasLoadedExtras = true;
@@ -1950,7 +2023,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   Future<void> _loadSeasons() async {
     if (!_canUseDetail) return;
     _seasonsCompleter = Completer<void>();
-    setStateIfMounted(() {
+    _applyStateOrDeferInFlight(() {
       _isLoadingSeasons = true;
       _seasonsLoadFailed = false;
       _hasLoadedSeasons = false;
@@ -1959,7 +2032,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final serverId = _metadata.serverId;
     final client = serverId == null ? null : context.tryGetMediaClientForServer(ServerId(serverId));
     if (client == null) {
-      setStateIfMounted(() {
+      _applyStateOrDeferInFlight(() {
         _isLoadingSeasons = false;
         _hasLoadedSeasons = true;
       });
@@ -2014,7 +2087,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       // Auto-select the on-deck season
       final onDeckSeasonIndex = _findOnDeckSeasonIndex(seasonsWithServerId);
 
-      setStateIfMounted(() {
+      _applyStateOrDeferInFlight(() {
         _seasons = seasonsWithServerId;
         _isLoadingSeasons = false;
         _hasLoadedSeasons = true;
@@ -2039,7 +2112,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     } catch (e, st) {
       appLogger.w('Seasons load failed', error: e, stackTrace: st);
       if (!_canUseDetail) return;
-      setStateIfMounted(() {
+      _applyStateOrDeferInFlight(() {
         _isLoadingSeasons = false;
         _seasonsLoadFailed = true;
         _hasLoadedSeasons = true;
@@ -2165,7 +2238,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final cached = _seasonEpisodePager.stateFor(seasonId);
     if (_seasonEpisodePager.hasState(seasonId) && !cached.isInitialLoading && !cached.initialLoadFailed) {
       _seasonEpisodePager.completeFirstPage(seasonId, cached.items, cached.totalCount);
-      setStateIfMounted(() => _syncSelectedSeasonEpisodes(seasonIndex, seasonId));
+      _applyStateOrDeferInFlight(() => _syncSelectedSeasonEpisodes(seasonIndex, seasonId));
       unawaited(_prefetchAdjacentSeasonEpisodePages(seasonIndex));
       return;
     }
@@ -2173,7 +2246,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     // Whether this call owns the fetch or another caller already does, the
     // selected season shows its loading state.
     final ownsLoad = _seasonEpisodePager.beginFirstPageLoad(seasonId);
-    setStateIfMounted(() {
+    _applyStateOrDeferInFlight(() {
       if (_isSelectedSeason(seasonIndex, seasonId)) {
         _seasonEpisodePager.markFirstPageLoading(seasonId);
       }
@@ -2229,7 +2302,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     } catch (e, st) {
       appLogger.w('Season episodes load failed', error: e, stackTrace: st);
       if (isCurrent() && _isSelectedSeason(seasonIndex, seasonId)) {
-        setStateIfMounted(() {
+        _applyStateOrDeferInFlight(() {
           _seasonEpisodePager.failFirstPage(seasonId);
         });
       }
@@ -2393,7 +2466,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     required int generation,
   }) {
     if (generation != _episodesLoadGeneration) return;
-    setStateIfMounted(() {
+    _applyStateOrDeferInFlight(() {
       _seasonEpisodePager.completeFirstPage(seasonId, episodes, total);
       _syncSelectedSeasonEpisodes(seasonIndex, seasonId);
     });
@@ -2413,7 +2486,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     if (!_canUseDetail) return;
     void markLoadedIfLive() {
       if (!_canUseDetail) return;
-      setStateIfMounted(markLoaded);
+      _applyStateOrDeferInFlight(markLoaded);
     }
 
     if (!_metadata.isMovie && !_metadata.isShow) {
@@ -2436,7 +2509,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       final result = await fetch(client);
       if (!_canUseDetail) return;
 
-      setStateIfMounted(() {
+      _applyStateOrDeferInFlight(() {
         apply(result);
         markLoaded();
       });
@@ -3192,7 +3265,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     if (!_canUseDetail) return;
     final generation = ++_episodesLoadGeneration;
     void markEmpty() {
-      setStateIfMounted(() {
+      _applyStateOrDeferInFlight(() {
         _allEpisodes = const PagedMediaListState<MediaItem>();
         _episodes = const <MediaItem>[];
         _hasLoadedEpisodes = true;
@@ -3213,7 +3286,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       markEmpty();
       return;
     }
-    setStateIfMounted(() {
+    _applyStateOrDeferInFlight(() {
       _allEpisodes = const PagedMediaListState<MediaItem>().startInitialLoad();
       _episodes = const <MediaItem>[];
       _hasLoadedEpisodes = false;
@@ -3221,7 +3294,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     try {
       final firstPage = await _fetchFlattenedEpisodePage(client, ServerId(serverId), start: 0, size: _episodesPageSize);
       if (!mounted || generation != _episodesLoadGeneration) return;
-      setStateIfMounted(() {
+      _applyStateOrDeferInFlight(() {
         _allEpisodes = _allEpisodes.completeInitialLoad(firstPage.items, firstPage.totalCount);
         _episodes = _allEpisodes.items;
         _hasLoadedEpisodes = true;
@@ -3229,7 +3302,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     } catch (e, st) {
       appLogger.w('Failed to load episodes for all seasons', error: e, stackTrace: st);
       if (!_canUseDetail || generation != _episodesLoadGeneration) return;
-      setStateIfMounted(() {
+      _applyStateOrDeferInFlight(() {
         _allEpisodes = _allEpisodes.failInitialLoad();
         _hasLoadedEpisodes = true;
       });
@@ -3440,7 +3513,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     if (_onDeckEpisode != null) return;
     final next = firstUnwatchedEpisode(_freshAll(_episodes));
     if (next == null) return;
-    setStateIfMounted(() {
+    _applyStateOrDeferInFlight(() {
       _onDeckEpisode = next;
     });
   }
@@ -3573,12 +3646,13 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final theme = Theme.of(context);
     final sectionTitleStyle = theme.textTheme.titleLarge?.copyWith(fontWeight: .bold, fontSize: isTv ? 28 : null);
 
-    // Show loading state while fetching full metadata
+    // Show loading state while fetching full metadata or while flying in
     if (_usesKinoraPhoneLayout(context)) {
-      // Mid-flight, keep showing the loading view even if the metadata has
-      // arrived: swapping in the full page would build it during the
-      // animation. It is swapped in on the frame after the route lands.
-      if (_isLoadingMetadata || (_phoneShowingLoading && !_phoneRouteSettled)) {
+      // Mid-flight, always keep the lightweight artwork-only shell even if the
+      // metadata arrived before frame 1 (e.g. from cache): building hero text,
+      // clear logo, SVGs, or rows during the spring would contend with the
+      // animation and scale live text. Swapped in on the frame after landing.
+      if (_isLoadingMetadata || !_phoneRouteSettled) {
         _phoneShowingLoading = true;
         _phoneWaitedToRevealHero = true;
         return _buildPhoneDetail(context, metadata, loading: true);

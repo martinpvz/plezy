@@ -2549,6 +2549,67 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('Kinora phone flight keeps KDetailTopBar flat until completion and defers supplemental fetches', (
+      tester,
+    ) async {
+      final movie = testMediaItem(
+        id: 'kinora_defer',
+        backend: MediaBackend.plex,
+        kind: MediaKind.movie,
+        title: 'Norte',
+        thumbPath: '/poster.jpg',
+        summary: 'A mountain guide crosses the valley.',
+        year: 2024,
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+      final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+      await pumpPhoneDetail(
+        tester,
+        client,
+        movie,
+        pushedFromCard: KHeroSnapshot(
+          id: 'kinora_defer',
+          rect: const Rect.fromLTWH(20, 300, 100, 150),
+          borderRadius: BorderRadius.circular(10),
+          image: MemoryImage(_transparentPixel),
+        ),
+      );
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pump();
+
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 64));
+
+      Finder topBarBlur() => find.descendant(of: find.byType(KDetailTopBar), matching: find.byType(BackdropFilter));
+      expect(topBarBlur(), findsNothing, reason: 'no live BackdropFilter while the route is flying in');
+      expect(client.relatedHubReads, 0, reason: 'supplemental related-hub fetches wait until the opening flight lands');
+
+      // Pump until the hero content lands (at ~0.985) before full spring completion.
+      bool sawLandedWithoutBlur = false;
+      for (var i = 0; i < 80; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (find.byType(KPlayPill).evaluate().isNotEmpty && topBarBlur().evaluate().isEmpty) {
+          sawLandedWithoutBlur = true;
+          break;
+        }
+      }
+      expect(
+        sawLandedWithoutBlur,
+        isTrue,
+        reason: 'hero content lands at 0.985 while KDetailTopBar stays flat until full completion',
+      );
+      expect(client.relatedHubReads, greaterThan(0), reason: 'supplemental fetches start once the route has landed');
+
+      // Let the spring finish completely so KDetailTopBar upgrades to real glass at rest.
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(topBarBlur(), findsWidgets, reason: 'KDetailTopBar regains real glass once the route is at rest');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('Kinora phone hero keeps one picture: pinned, no rotation', (tester) async {
       final movie = testMediaItem(
         id: 'kinora_hero',
@@ -3811,6 +3872,7 @@ class _FakeMediaServerClient implements MediaServerClient {
   Completer<void>? sourceGate;
   int itemReads = 0;
   int sourceReads = 0;
+  int relatedHubReads = 0;
   final childrenPageCalls = <({String parentId, int? start, int? size})>[];
   final thumbnailPaths = <String?>[];
 
@@ -3947,7 +4009,10 @@ class _FakeMediaServerClient implements MediaServerClient {
   }
 
   @override
-  Future<List<MediaHub>> fetchRelatedHubs(String id, {int count = 10}) async => const [];
+  Future<List<MediaHub>> fetchRelatedHubs(String id, {int count = 10}) async {
+    relatedHubReads++;
+    return const [];
+  }
 
   @override
   String thumbnailUrl(String? path, {int? width, int? height, bool cover = true}) {

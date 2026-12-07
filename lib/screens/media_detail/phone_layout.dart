@@ -53,7 +53,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                     left: 0,
                     right: 0,
                     child: FlatGlassScope(
-                      flat: !_phoneRouteSettled,
+                      flat: !_phoneRouteCompleted,
                       child: KDetailTopBar(
                         revealed: _phoneHeaderRevealed,
                         title: metadata.displayTitle,
@@ -128,14 +128,19 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     if (_phoneHeroKey != key) {
       _phoneHeroKey = key;
       _phoneHeroPath = null;
+      _phoneHeroSkipStandIn = KDetailHeroImage.isDecoded(key);
     }
     final pinned = _phoneHeroPath ??= candidates.firstOrNull;
     // Never black: until the backdrop is decoded the hero shows the card's
     // artwork, blurred and darkened (see [KDetailHeroPlaceholder]); the
-    // backdrop fades in over it, once. The stand-in then stays underneath (a
-    // 40 px texture: cheaper than rebuilding the page to remove it).
+    // backdrop fades in over it, once. When the real backdrop is already
+    // decoded in the cache from warming, skip baking the hidden stand-in on
+    // frame 1.
     const alignment = Alignment(0, -0.6);
-    final standIn = KDetailHeroPlaceholder(source: KDetailRoute.of(context)?.heroArt, alignment: alignment);
+    final standIn = KDetailHeroPlaceholder(
+      source: _phoneHeroSkipStandIn && pinned != null ? null : KDetailRoute.of(context)?.heroArt,
+      alignment: alignment,
+    );
     if (pinned == null) return standIn;
     final backdrop = blurArtwork(
       CyclingMediaBackdrop(

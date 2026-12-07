@@ -74,7 +74,13 @@ class _KGeom {
 /// at every new scale, which fills the glyph atlas until it has to be rebuilt,
 /// and re-runs the tab bar's backdrop blur on each frame.
 class KDetailRoute<T> extends PageRoute<T> {
-  KDetailRoute({required this.builder, this.hero, this.artworkOnOpen = true, super.settings});
+  KDetailRoute({
+    required this.builder,
+    this.hero,
+    this.artworkOnOpen = true,
+    this.bitmapScaleOnOpen = true,
+    super.settings,
+  });
 
   /// Grows out of the card the user just touched, if any ([KHeroRegistry.takePending]).
   ///
@@ -85,12 +91,14 @@ class KDetailRoute<T> extends PageRoute<T> {
   factory KDetailRoute.fromPendingCard({
     required WidgetBuilder builder,
     bool artworkOnOpen = true,
+    bool bitmapScaleOnOpen = true,
     Iterable<Object>? heroIds,
     RouteSettings? settings,
   }) => KDetailRoute<T>(
     builder: builder,
     hero: KHeroRegistry.takePending(ids: heroIds),
     artworkOnOpen: artworkOnOpen,
+    bitmapScaleOnOpen: bitmapScaleOnOpen,
     settings: settings,
   );
 
@@ -105,6 +113,16 @@ class KDetailRoute<T> extends PageRoute<T> {
   /// picture turn into another one. The way back still lands on the card's
   /// artwork either way.
   final bool artworkOnOpen;
+
+  /// Whether the live incoming page is scaled through a bitmap filter
+  /// (`Transform.filterQuality`) while growing into place.
+  ///
+  /// True by default so pages with live text do not re-rasterise glyphs at
+  /// every intermediate scale. Set to false for pages that paint only artwork
+  /// during the opening flight (such as the media detail screen, whose text
+  /// and rows are withheld until landing) to avoid a full-screen offscreen
+  /// `ImageFilterLayer` pass on every opening frame.
+  final bool bitmapScaleOnOpen;
 
   /// The card this page grew out of, if any (usually [KHeroRegistry.takePending]).
   final KHeroSnapshot? hero;
@@ -452,13 +470,7 @@ class KDetailRoute<T> extends PageRoute<T> {
         onPointerDown: _handleUnderPointerDown,
         child: RepaintBoundary(
           child: allowSnapshotting
-              ? SnapshotWidget(
-                  controller: _underSnapshot,
-                  mode: SnapshotMode.permissive,
-                  autoresize: true,
-                  painter: _snapshotPainter,
-                  child: child,
-                )
+              ? _KCappedSnapshot(controller: _underSnapshot, painter: _snapshotPainter, child: child)
               : child,
         ),
       ),
@@ -833,7 +845,8 @@ class KDetailRoute<T> extends PageRoute<T> {
     final matrix = Matrix4.diagonal3Values(s, s, 1)
       ..setTranslationRaw(f.left - visible.left * s, f.top - visible.top * s, 0);
     final needsClip = g.radius > 0.5 || vw < w - 0.5 || vh < h - 0.5;
-    final liveScaled = !_pageSnapshot.allowSnapshotting && (s - 1).abs() > 1e-3;
+    final isOpening = _close == null && !_dragActive && _dragOffset == Offset.zero;
+    final liveScaled = !_pageSnapshot.allowSnapshotting && (s - 1).abs() > 1e-3 && (bitmapScaleOnOpen || !isOpening);
 
     // The page is never faded: it stays opaque under the flying artwork, and
     // the artwork (one image) fades out on top of it. An opacity layer over
@@ -1113,10 +1126,8 @@ class _KDetailFrameState extends State<_KDetailFrame> {
                     child: AnimatedBuilder(
                       animation: route._visual!,
                       builder: (context, page) => route._buildFrame(size, page!),
-                      child: SnapshotWidget(
+                      child: _KCappedSnapshot(
                         controller: route._pageSnapshot,
-                        mode: SnapshotMode.permissive,
-                        autoresize: true,
                         painter: KDetailRoute._snapshotPainter,
                         child: RepaintBoundary(child: widget.child),
                       ),
@@ -1131,6 +1142,48 @@ class _KDetailFrameState extends State<_KDetailFrame> {
           ),
         );
       },
+    );
+  }
+}
+
+/// [SnapshotWidget] whose offscreen capture pixel ratio is capped at
+/// [_maxPixelRatio], while restoring the enclosing [MediaQuery] for [child] so
+/// layout, text scaling, and image resolution inside the page stay identical.
+///
+/// The snapshot is only shown while the route is moving or dimmed underneath
+/// (`0.94×`). On a 3× DPR phone, capping the transient capture to `1.5×` cuts
+/// offscreen pixels and synchronous `toImageSync` raster work by 4×.
+class _KCappedSnapshot extends StatelessWidget {
+  const _KCappedSnapshot({required this.controller, required this.painter, required this.child});
+
+  static const double _maxPixelRatio = 1.5;
+
+  final SnapshotController controller;
+  final SnapshotPainter painter;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context);
+    if (dpr == null || dpr <= _maxPixelRatio) {
+      return SnapshotWidget(
+        controller: controller,
+        mode: SnapshotMode.permissive,
+        autoresize: true,
+        painter: painter,
+        child: child,
+      );
+    }
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(devicePixelRatio: _maxPixelRatio),
+      child: SnapshotWidget(
+        controller: controller,
+        mode: SnapshotMode.permissive,
+        autoresize: true,
+        painter: painter,
+        child: MediaQuery(data: media, child: child),
+      ),
     );
   }
 }

@@ -845,4 +845,122 @@ void main() {
     expect(_hidden(tester, const ValueKey('card')), isFalse);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('bitmapScaleOnOpen: false skips the full-screen open filter layer', (tester) async {
+    _pixel = _DecodedImage((await tester.runAsync(() => createTestImage(width: 2, height: 3)))!);
+    addTearDown(() {
+      imageCache.clear();
+      imageCache.clearLiveImages();
+    });
+    tester.view.physicalSize = _screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            backgroundColor: Colors.black,
+            body: Stack(
+              children: [
+                Positioned.fromRect(
+                  rect: _cardRect,
+                  child: KHeroSource(
+                    id: 'item-1',
+                    image: _pixel,
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.of(context).push(
+                          KDetailRoute<bool>.fromPendingCard(
+                            builder: (_) => const _DetailPage(),
+                            artworkOnOpen: false,
+                            bitmapScaleOnOpen: false,
+                          ),
+                        );
+                      },
+                      child: const ColoredBox(key: ValueKey('card'), color: Colors.red),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+
+    final flightFilter = tester
+        .widgetList<Transform>(
+          find.ancestor(of: find.byKey(const ValueKey('detail')), matching: find.byType(Transform)),
+        )
+        .first
+        .filterQuality;
+    expect(flightFilter, isNull, reason: 'textless opening flight skips the full-screen ImageFilterLayer');
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('high-DPR snapshots cap capture DPR at 1.5 while preserving the page MediaQuery', (tester) async {
+    double? detailDpr;
+    _pixel = _DecodedImage((await tester.runAsync(() => createTestImage(width: 2, height: 3)))!);
+    addTearDown(() {
+      imageCache.clear();
+      imageCache.clearLiveImages();
+    });
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            backgroundColor: Colors.black,
+            body: Stack(
+              children: [
+                Positioned.fromRect(
+                  rect: _cardRect,
+                  child: KHeroSource(
+                    id: 'item-1',
+                    image: _pixel,
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.of(context).push(
+                          KDetailRoute<bool>.fromPendingCard(
+                            builder: (ctx) {
+                              detailDpr = MediaQuery.devicePixelRatioOf(ctx);
+                              return const _DetailPage();
+                            },
+                          ),
+                        );
+                      },
+                      child: const ColoredBox(key: ValueKey('card'), color: Colors.red),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+
+    final pageSnapshotElement = tester.element(
+      find.ancestor(of: find.byKey(const ValueKey('detail')), matching: find.byType(SnapshotWidget)),
+    );
+    expect(
+      MediaQuery.devicePixelRatioOf(pageSnapshotElement),
+      1.5,
+      reason: 'transient flight snapshot is capped to 1.5x to cut toImageSync raster cost by 4x on 3x phones',
+    );
+    expect(detailDpr, 3.0, reason: 'the detail page itself still sees the full device pixel ratio');
+    await tester.pumpAndSettle();
+  });
 }
