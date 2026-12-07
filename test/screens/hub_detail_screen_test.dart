@@ -345,6 +345,37 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('touch: one system back leaves the hub (no stop at the app bar first)', (tester) async {
+      final harness = await _createHarness(items, backend: MediaBackend.plex);
+      await tester.pumpWidget(
+        harness.wrap(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => HubDetailScreen(
+                    hub: MediaHub(id: 'hub_1', title: 'Hub', type: 'movie', items: items, size: items.length),
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HubDetailScreen), findsOneWidget);
+
+      // The system back gesture or button, with no D-pad session.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HubDetailScreen), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+
     testWidgets('a tap on the app-bar arrow leaves at once, wherever D-pad focus was', (tester) async {
       await pushHubFocusingMike(tester);
 

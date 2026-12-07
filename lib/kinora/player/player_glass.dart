@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../widgets/app_icon.dart';
@@ -7,6 +8,16 @@ import '../kinora.dart';
 /// every frame, so the shared backdrop read is re-sampled every frame while
 /// the chrome is up; a lower sigma keeps that pass cheap on mid-range GPUs.
 const double kPlayerGlassBlur = 9;
+
+/// Whether the player's glass has anything to blur.
+///
+/// On Android the video is not in Flutter's scene: it plays on a native
+/// surface underneath a transparent Flutter view. A backdrop filter over it
+/// reads transparent pixels, so it shows the tint alone, yet each one costs a
+/// backdrop pass (a nested offscreen layer inside the chrome's fade) on a GPU
+/// that is busy with the video. There the glass is its tint, rim and shadow:
+/// the same picture, without the passes.
+bool get kPlayerGlassReadsVideo => defaultTargetPlatform != TargetPlatform.android;
 
 /// Glass circle for the player (close, ±seek, play/pause).
 class PlayerGlassCircle extends StatelessWidget {
@@ -20,6 +31,7 @@ class PlayerGlassCircle extends StatelessWidget {
     return GlassSurface(
       shape: BoxShape.circle,
       blur: kPlayerGlassBlur,
+      backdrop: kPlayerGlassReadsVideo,
       child: SizedBox.square(
         dimension: size,
         child: Center(child: child),
@@ -45,6 +57,7 @@ class PlayerGlassCapsule extends StatelessWidget {
   Widget build(BuildContext context) {
     return GlassSurface(
       blur: kPlayerGlassBlur,
+      backdrop: kPlayerGlassReadsVideo,
       child: SizedBox(
         height: height,
         child: Padding(
@@ -191,7 +204,7 @@ class PlayerPill extends StatelessWidget {
             ),
             child: padded,
           )
-        : GlassSurface(blur: kPlayerGlassBlur, child: padded);
+        : GlassSurface(blur: kPlayerGlassBlur, backdrop: kPlayerGlassReadsVideo, child: padded);
     return Semantics(
       button: true,
       enabled: onPressed != null,

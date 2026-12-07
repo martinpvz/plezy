@@ -38,6 +38,7 @@ class GlassSurface extends StatelessWidget {
     this.rim = true,
     this.shadow = true,
     this.padding,
+    this.backdrop = true,
   });
 
   /// More transparent variant used by the tab bar (canvas `.gn`).
@@ -51,7 +52,8 @@ class GlassSurface extends StatelessWidget {
        saturation = navSaturation,
        tint = KColors.glassTintNav,
        rim = true,
-       shadow = true;
+       shadow = true,
+       backdrop = true;
 
   /// The tab bar's glass (canvas `.gn`). Floating chrome that shares the
   /// screen with the tab bar uses the same values.
@@ -79,6 +81,13 @@ class GlassSurface extends StatelessWidget {
   final bool rim;
   final bool shadow;
   final EdgeInsetsGeometry? padding;
+
+  /// Whether the surface blurs what is behind it. False where nothing Flutter
+  /// draws is behind it (the Android player: the video is a native surface
+  /// under a transparent Flutter view, so the filter would blur transparent
+  /// pixels at the full price of a backdrop pass). The tint, rim and shadow
+  /// are the same either way.
+  final bool backdrop;
 
   static ui.ColorFilter _saturate(double s) {
     const r = 0.2126, g = 0.7152, b = 0.0722;
@@ -118,7 +127,7 @@ class GlassSurface extends StatelessWidget {
           : content,
     );
 
-    if (!reduced && !flat) {
+    if (!reduced && !flat && backdrop) {
       final filter = filterFor(blur, saturation);
       final hasGroup = BackdropGroup.of(context) != null;
       content = hasGroup

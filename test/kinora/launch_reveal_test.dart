@@ -62,7 +62,9 @@ void main() {
 
   // The transform the reveal scales the app with.
   Transform appTransform(WidgetTester tester) => tester
-      .widgetList<Transform>(find.ancestor(of: find.text('splash', skipOffstage: false), matching: find.byType(Transform)))
+      .widgetList<Transform>(
+        find.ancestor(of: find.text('splash', skipOffstage: false), matching: find.byType(Transform)),
+      )
       .last;
 
   testWidgets('the cover stays up, still, until the first screen has its content', (tester) async {

@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../widgets/app_icon.dart';
 import '../glass.dart';
 import '../motion.dart';
+import '../motion/bitmap_scale.dart';
 import '../pressable.dart';
 import '../tokens.dart';
 
@@ -113,9 +114,10 @@ class _SeasonMenuRoute extends PopupRoute<int> {
           width: width,
           child: FadeTransition(
             opacity: fade,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.6, end: 1).animate(curve),
-              alignment: Alignment.topLeft,
+            // As a bitmap while it grows (it is inside the fade's layer
+            // anyway): the labels are not rasterised once per scale.
+            child: _MenuGrow(
+              animation: curve,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: maxHeight),
                 // Flat glass: the menu fades and scales in, and a backdrop
@@ -204,5 +206,18 @@ class _SeasonMenuItem extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Grows the menu from 0.6 out of its top-left corner, as a bitmap.
+class _MenuGrow extends AnimatedWidget {
+  const _MenuGrow({required Animation<double> animation, required this.child}) : super(listenable: animation);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = (listenable as Animation<double>).value;
+    return KBitmapScale(scale: 0.6 + 0.4 * value, alignment: Alignment.topLeft, child: child);
   }
 }

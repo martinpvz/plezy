@@ -29,6 +29,7 @@ import '../widgets/cast_member_strip.dart';
 import '../widgets/focus_builders.dart';
 import '../media/library_query.dart';
 import '../media/library_change_event.dart';
+import '../media/media_backend.dart';
 import '../media/media_hub.dart';
 import '../utils/provider_extensions.dart';
 import '../utils/plex_season_display.dart';
@@ -1890,6 +1891,17 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       // Seasons/extras deliberately still start after the whole lookup
       // settles: starting them at the early paint measured *worse*, because
       // they contend with the on-deck request rather than overlapping it.
+      //
+      // Plex has no such second round trip (on-deck comes in the item's own
+      // response), and extras and related hubs need nothing but the id the
+      // card already had. There they start now, with the item's request,
+      // instead of one round trip later: the trailers row and "more like
+      // this" are then usually in hand by the time the page has flown in.
+      final supplementalWithItem = client.backend == MediaBackend.plex;
+      if (supplementalWithItem) {
+        unawaited(_loadExtras());
+        unawaited(_loadRelatedHubs());
+      }
       final result = await client.fetchItemWithOnDeck(
         _metadata.id,
         onItemReady: (item) {
@@ -1911,8 +1923,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
       // [_loadExtras] and [_loadRelatedHubs] short-circuit for non-Plex
       // backends; safe to call unconditionally.
-      unawaited(_loadExtras());
-      unawaited(_loadRelatedHubs());
+      if (!supplementalWithItem) {
+        unawaited(_loadExtras());
+        unawaited(_loadRelatedHubs());
+      }
     } catch (e) {
       // Fallback to passed metadata on error
       if (!_canUseDetail) return;

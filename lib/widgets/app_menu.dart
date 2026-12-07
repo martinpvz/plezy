@@ -105,6 +105,9 @@ Future<T?> showAppMenu<T>(
           child: child,
           builder: (context, child) => Transform.scale(
             scale: 0.96 + curved.value * 0.04,
+            // As a bitmap while it grows (it is inside the fade's layer
+            // anyway): the menu's text is not rasterised once per scale.
+            filterQuality: curved.value == 1 ? null : FilterQuality.low,
             alignment: alignment,
             transformHitTests: false,
             child: child,
@@ -155,6 +158,9 @@ Future<T?> showAnchoredPanel<T>(
           child: child,
           builder: (context, child) => Transform.scale(
             scale: 0.96 + curved.value * 0.04,
+            // As a bitmap while it grows (it is inside the fade's layer
+            // anyway): the menu's text is not rasterised once per scale.
+            filterQuality: curved.value == 1 ? null : FilterQuality.low,
             alignment: _transitionAlignment(dialogContext, anchorRect: anchorRect),
             transformHitTests: false,
             child: child,

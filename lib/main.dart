@@ -101,6 +101,7 @@ import 'widgets/app_system_ui_style.dart';
 import 'focus/input_mode_tracker.dart';
 import 'focus/key_event_utils.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'utils/framework_back_sync.dart';
 import 'utils/navigation_transitions.dart';
 import 'utils/log_redaction_manager.dart';
 import 'utils/app_version.dart';
@@ -1686,6 +1687,7 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
+        FrameworkBackSync.invalidate();
         // App came back to foreground - trigger sync check
         _offlineWatchSyncService.onAppResumed();
         unawaited(TrackerCoordinator.instance.flushWriteQueue());
@@ -1997,6 +1999,9 @@ class _AppShell extends StatelessWidget {
                       themeMode: themeProvider.materialThemeMode,
                       navigatorKey: rootNavigatorKey,
                       navigatorObservers: [BackKeySuppressorObserver(), KinoraLaunchObserver()],
+                      // One platform message when the answer changes, not one per
+                      // navigator and PopScope update.
+                      onNavigationNotification: FrameworkBackSync.onNavigationNotification,
                       scrollBehavior: const KinoraScrollBehavior(),
                       home: SetupScreen(databaseRecoveryOutcome: databaseRecoveryOutcome),
                       // Siri Remote select + gamepad A report as

@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
 import '../motion.dart';
+import '../motion/bitmap_scale.dart';
+import 'player_glass.dart';
 
 /// Show/hide transition for the touch player chrome.
 ///
@@ -119,9 +121,16 @@ class PlayerRevealMotion extends StatelessWidget {
         // Always the same two wrappers so the child never re-parents; an
         // identity/translation-only Transform paints without a layer.
         final hidden = 1 - reveal.value;
+        // Exactly 1 next to rest: the spring stops within its tolerance.
+        final raw = 1 + (scale - 1) * hidden;
+        final s = (raw - 1).abs() < 0.001 ? 1.0 : raw;
         return Transform.translate(
           offset: offset * hidden,
-          child: Transform.scale(scale: 1 + (scale - 1) * hidden, child: child),
+          // As a bitmap while it moves (it is inside the chrome's fade layer
+          // anyway), so labels and icons are not rasterised at every scale
+          // of the spring each time the chrome shows or hides. Not where the
+          // glass reads the video behind it: the filter's layer has none.
+          child: KBitmapScale(scale: s, bitmap: !kPlayerGlassReadsVideo, child: child),
         );
       },
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/focus/focusable_action_bar.dart';
+import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/focus/key_event_utils.dart';
 import 'package:plezy/mixins/grid_focus_node_mixin.dart';
 import 'package:plezy/screens/focusable_detail_screen_mixin.dart';
@@ -122,8 +123,22 @@ void main() {
     expect(find.text('Open actor detail'), findsOneWidget);
   });
 
-  testWidgets('collection surface system Back focuses its action bar before popping the route', (tester) async {
+  testWidgets('touch: one system Back pops a surface with actions (no stop at the action bar)', (tester) async {
     await _pushDetailSurface(tester, surfaceName: 'collection', hasActions: true);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(_TestDetailScreen), findsNothing);
+    expect(find.text('Open collection detail'), findsOneWidget);
+  });
+
+  testWidgets('D-pad: collection surface system Back focuses its action bar before popping the route', (tester) async {
+    await _pushDetailSurface(tester, surfaceName: 'collection', hasActions: true);
+    // A D-pad session.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(InputModeTracker.currentMode, InputMode.keyboard);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -143,6 +158,7 @@ Future<void> _pushDetailSurface(WidgetTester tester, {required String surfaceNam
   await tester.pumpWidget(
     MaterialApp(
       theme: monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.android),
+      builder: (context, child) => InputModeTracker(child: child!),
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(

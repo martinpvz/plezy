@@ -133,6 +133,12 @@ mixin FocusableDetailScreenMixin<T extends StatefulWidget> on State<T>, GridFocu
       return false;
     }
 
+    // "Back goes to the app bar first" is D-pad navigation (TV, keyboard,
+    // gamepad): there the app bar is one step up from the grid. On a touch
+    // screen nothing is focused, so that first back only scrolled the page to
+    // the top and the user had to go back twice to leave.
+    if (InputModeTracker.currentMode != InputMode.keyboard) return true;
+
     if (isAppBarFocused || getAppBarActions().isEmpty) {
       return true;
     } else {
