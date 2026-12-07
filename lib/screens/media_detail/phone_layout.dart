@@ -8,14 +8,39 @@ bool _usesKinoraPhoneLayout(BuildContext context) => kinoraPhoneLayout(context);
 double _kinoraHeroHeight(Size size) => math.min(640.0, math.max(size.height * 0.76, 500.0));
 
 extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
+  /// The card artwork the route grew out of (already decoded for the card),
+  /// shown in the hero until the flight lands and the backdrop fades in.
+  ImageProvider? _phoneFlightArtwork(BuildContext context) => KDetailRoute.of(context)?.hero?.image;
+
   Widget _buildPhoneLoading(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final heroHeight = _kinoraHeroHeight(size);
+    final flightArt = _phoneFlightArtwork(context);
     final loading = Focus(
       onKeyEvent: _handleMediaDetailBackKey,
       child: Scaffold(
         backgroundColor: KColors.bg,
         body: Stack(
           children: [
-            const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4)),
+            // Same hero as the full page (the card's artwork under the scrim),
+            // so the flight cross-fades into it and the swap to the full page
+            // keeps the top of the screen still.
+            if (flightArt != null)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: KDetailHero(
+                  height: heroHeight,
+                  scrollController: _scrollController,
+                  artwork: _phoneFlightArtworkImage(flightArt),
+                  content: const SizedBox.shrink(),
+                ),
+              ),
+            Positioned.fill(
+              top: flightArt != null ? heroHeight * 0.5 : 0,
+              child: const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4)),
+            ),
             Positioned(
               top: 0,
               left: 0,
@@ -61,18 +86,26 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
               // Below the OverlaySheetHost: sheets ("MÁS", rating…) need it.
               builder: (context) => Stack(
                 children: [
-                  CustomScrollView(
-                    primary: true,
-                    slivers: [
-                      SliverToBoxAdapter(child: _buildPhoneHero(context, metadata, size.width, heroHeight)),
-                      SliverList(
-                        delegate: SliverChildListDelegate(
-                          _buildPhoneSections(context, metadata),
-                          addAutomaticKeepAlives: false,
-                        ),
-                      ),
-                      SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 48)),
-                    ],
+                  // Glass in the scrolling page (action row, MÁS) stays flat:
+                  // no backdrop reads while scrolling or during the route
+                  // flight. The fixed top bar keeps real glass.
+                  FlatGlassScope(
+                    child: CustomScrollView(
+                      primary: true,
+                      slivers: [
+                        SliverToBoxAdapter(child: _buildPhoneHero(context, metadata, size.width, heroHeight)),
+                        // Built once the route has landed: rows, cast and info
+                        // are off screen during the flight anyway.
+                        if (_phoneRouteSettled)
+                          SliverList(
+                            delegate: SliverChildListDelegate(
+                              _buildPhoneSections(context, metadata),
+                              addAutomaticKeepAlives: false,
+                            ),
+                          ),
+                        SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 48)),
+                      ],
+                    ),
                   ),
                   Positioned(
                     top: 0,
@@ -119,12 +152,44 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     final aspect = width / height;
     var fallbacks = metadata.heroArtCandidates(containerAspectRatio: aspect);
     var rotation = metadata.heroRotationPaths(containerAspectRatio: aspect);
+    final flightArt = _phoneFlightArtwork(context);
     if (fallbacks.isEmpty) {
       // No backdrop at all: crop the poster (the show's for an episode).
       final poster = metadata.isEpisode ? (metadata.grandparentThumbPath ?? metadata.thumbPath) : metadata.thumbPath;
-      if (poster == null || poster.isEmpty) return const ColoredBox(color: KColors.surface);
+      if (poster == null || poster.isEmpty) {
+        return flightArt != null ? _phoneFlightArtworkImage(flightArt) : const ColoredBox(color: KColors.surface);
+      }
       fallbacks = [poster];
       rotation = [poster];
+    }
+    if (flightArt != null) {
+      // Grown out of a card: its (already decoded) artwork holds the hero
+      // during the flight; the backdrop is requested once the route has
+      // landed and fades in over it.
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          _phoneFlightArtworkImage(flightArt),
+          if (_phoneRouteSettled)
+            blurArtwork(
+              CyclingMediaBackdrop(
+                mediaKey: metadata.globalKey,
+                imagePaths: rotation.isEmpty ? fallbacks : rotation,
+                fallbackImagePaths: fallbacks,
+                client: _getArtworkMediaClient(context),
+                localArtworkPathResolver: widget.isOffline
+                    ? (path) => _offlineArtworkCandidatePath(context, path)
+                    : null,
+                allowNetwork: !widget.isOffline,
+                width: width,
+                height: height,
+                alignment: const Alignment(0, -0.6),
+                fallbackColor: const Color(0x00000000),
+                fadeInInitial: true,
+              ),
+            ),
+        ],
+      );
     }
     return blurArtwork(
       CyclingMediaBackdrop(
@@ -141,6 +206,18 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       ),
     );
   }
+
+  Widget _phoneFlightArtworkImage(ImageProvider image) => ColoredBox(
+    color: KColors.surface,
+    child: Image(
+      image: image,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      excludeFromSemantics: true,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (context, _, _) => const SizedBox.shrink(),
+    ),
+  );
 
   String _phoneKindLabel(MediaItem metadata) {
     final added = metadata.addedAt;

@@ -22,6 +22,8 @@ import 'package:plezy/media/media_rating.dart';
 import 'package:plezy/media/media_version.dart';
 import 'package:plezy/media/media_part.dart';
 import 'package:plezy/media/media_stream.dart';
+import 'package:plezy/kinora/detail_route.dart';
+import 'package:plezy/kinora/hero_source.dart';
 import 'package:plezy/kinora/detail/detail.dart';
 import 'package:plezy/media/media_source_info.dart';
 import 'package:plezy/media/media_server_client.dart';
@@ -1805,6 +1807,7 @@ void main() {
       String? initialEpisodeId,
       NavigatorObserver? observer,
       ThemeData? theme,
+      KHeroSnapshot? pushedFromCard,
     }) async {
       TvDetectionService.debugSetAppleTVOverride(false);
       await SettingsService.getInstance();
@@ -1854,18 +1857,33 @@ void main() {
               navigatorObservers: [?observer],
               theme: theme ?? monoTheme(MonoPalette.dark),
               home: withProfileNavigationScope(
-                child: MediaDetailScreen(
-                  metadata: show,
-                  initialSeasonId: initialSeasonId,
-                  initialSeasonIndex: initialSeasonIndex,
-                  initialEpisodeId: initialEpisodeId,
-                ),
+                child: pushedFromCard == null
+                    ? MediaDetailScreen(
+                        metadata: show,
+                        initialSeasonId: initialSeasonId,
+                        initialSeasonIndex: initialSeasonIndex,
+                        initialEpisodeId: initialEpisodeId,
+                      )
+                    : Builder(
+                        builder: (context) => Center(
+                          child: TextButton(
+                            onPressed: () => Navigator.of(context).push(
+                              KDetailRoute<bool>(
+                                hero: pushedFromCard,
+                                builder: (_) => withProfileNavigationScope(child: MediaDetailScreen(metadata: show)),
+                              ),
+                            ),
+                            child: const Text('open'),
+                          ),
+                        ),
+                      ),
               ),
             ),
           ),
         ),
       );
 
+      if (pushedFromCard != null) return;
       await tester.pump();
       await tester.pump();
       await tester.pump();
@@ -2424,6 +2442,19 @@ void main() {
 
       expect(find.byType(KDetailHero), findsOneWidget);
       expect(find.byType(KDetailTopBar), findsOneWidget);
+      // Nothing in the scrolling page reads the backdrop (the action row's
+      // glass circles are flat there); the fixed top bar keeps real glass.
+      expect(find.byType(KGlassIconButton), findsWidgets);
+      expect(
+        find.descendant(of: find.byType(CustomScrollView), matching: find.byType(BackdropFilter)),
+        findsNothing,
+        reason: 'a backdrop read inside scrolling content re-runs on every scroll and route frame',
+      );
+      expect(
+        find.descendant(of: find.byType(KDetailTopBar), matching: find.byType(BackdropFilter)),
+        findsWidgets,
+        reason: 'the floating back/share circles stay glass',
+      );
       // The wide hero's chip strip and M3 action bar are gone.
       expect(find.byType(FocusableActionBar), findsNothing);
       final pill = tester.widget<KPlayPill>(find.byType(KPlayPill));
@@ -2446,6 +2477,66 @@ void main() {
       );
       expect(find.text('Ventisca Films'), findsWidgets);
       expect(find.text('© 2024 Ventisca Films'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Kinora phone layout stays cheap while the card flight is in the air', (tester) async {
+      final movie = testMediaItem(
+        id: 'kinora_flight',
+        backend: MediaBackend.jellyfin,
+        kind: MediaKind.movie,
+        title: 'Norte',
+        thumbPath: '/poster.jpg',
+        summary: 'A mountain guide crosses the valley.',
+        year: 2024,
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+      final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+      final art = MemoryImage(_transparentPixel);
+      await pumpPhoneDetail(
+        tester,
+        client,
+        movie,
+        pushedFromCard: KHeroSnapshot(
+          id: 'kinora_flight',
+          rect: const Rect.fromLTWH(20, 300, 100, 150),
+          borderRadius: BorderRadius.circular(10),
+          image: art,
+        ),
+      );
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pump();
+
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+
+      Finder inPage(Finder f) => find.descendant(of: find.byType(MediaDetailScreen), matching: f);
+      // Mid-flight: the hero shows the card's own artwork, no backdrop is
+      // requested and nothing below the hero is built.
+      expect(find.byType(KDetailHero), findsOneWidget);
+      expect(inPage(find.byType(CyclingMediaBackdrop)), findsNothing);
+      expect(
+        inPage(find.byWidgetPredicate((w) => w is Image && w.image == art)),
+        findsWidgets,
+        reason: 'the hero holds the card artwork during the flight',
+      );
+      expect(inPage(find.byType(SliverList)), findsNothing);
+      expect(
+        find.ancestor(of: find.byType(MediaDetailScreen), matching: find.byType(Opacity)),
+        findsNothing,
+        reason: 'the page is never faded through an opacity layer',
+      );
+
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(find.byType(KDetailHero), findsOneWidget);
+      expect(inPage(find.byType(CyclingMediaBackdrop)), findsOneWidget, reason: 'the backdrop fades in once landed');
+      expect(inPage(find.byType(SliverList)), findsOneWidget, reason: 'rows are built once the route has landed');
       expect(tester.takeException(), isNull);
     });
 
@@ -3701,3 +3792,12 @@ class _RecordingNavigatorObserver extends NavigatorObserver {
     }
   }
 }
+
+// 1x1 transparent PNG.
+final Uint8List _transparentPixel = Uint8List.fromList(const [
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, //
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+  0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+  0x42, 0x60, 0x82,
+]);

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -40,9 +41,9 @@ class _KGeom {
 /// * Open: if a [KHeroSnapshot] is given (see [KHeroRegistry.takePending]),
 ///   the page grows out of the card with [KMotion.smooth]: a rounded frame
 ///   springs from the card rect to full screen showing the card artwork, and
-///   the real page fades in over it during the second half. Without a
-///   snapshot the page slides in from the trailing edge. The page underneath
-///   scales to ~0.94 and dims (through [delegatedTransition]).
+///   during the second half that artwork fades out over the (always opaque)
+///   page. Without a snapshot the page slides in from the trailing edge. The
+///   page underneath scales to ~0.94 and dims (through [delegatedTransition]).
 /// * Interactive dismiss: drag toward the trailing edge from anywhere nothing
 ///   horizontal is scrolling (edge swipes always win), or drag down while the
 ///   page is scrolled to the top. The page follows the finger, shrinks toward
@@ -54,8 +55,11 @@ class _KGeom {
 ///   shrink-into-card animation and still return the result.
 /// * [KMotion.reduced]: plain fades.
 ///
-/// Only transforms, a clip and opacity are animated; the page itself is laid
-/// out once at full size and is never rebuilt per frame.
+/// Per frame only a transform, a clip, the artwork's paint alpha and a dim
+/// colour change; the page itself is laid out once at full size, is never
+/// rebuilt per frame and is never put in an opacity layer (except the rare
+/// card-less fade exits and reduced motion). Pages must not contain backdrop
+/// filters outside small floating chrome: the frame moves every frame.
 class KDetailRoute<T> extends PageRoute<T> {
   KDetailRoute({required this.builder, this.hero, super.settings});
 
@@ -120,7 +124,6 @@ class KDetailRoute<T> extends PageRoute<T> {
   bool _rtl = false;
   bool _reduced = false;
   Rect? _openFrom;
-  Widget? _art;
 
   @override
   bool get opaque => true;
@@ -238,6 +241,8 @@ class KDetailRoute<T> extends PageRoute<T> {
       builder: (context, child) {
         final e = _underExposure(secondaryAnimation.value);
         final scale = _reduced ? 1.0 : 1 - _underScale * e;
+        // A plain transform of a cached layer plus a translucent box: no
+        // opacity layer, and the page below is not repainted per frame.
         return Transform.scale(
           scale: scale,
           alignment: const Alignment(0, -0.2),
@@ -252,7 +257,7 @@ class KDetailRoute<T> extends PageRoute<T> {
           ),
         );
       },
-      child: child,
+      child: RepaintBoundary(child: child),
     );
   }
 
@@ -541,18 +546,16 @@ class KDetailRoute<T> extends PageRoute<T> {
       ..setTranslationRaw(f.left - visible.left * s, f.top - visible.top * s, 0);
     final needsClip = g.radius > 0.5 || vw < w - 0.5 || vh < h - 0.5;
 
+    // The page is never faded: it stays opaque under the flying artwork, and
+    // the artwork (one image) fades out on top of it. An opacity layer over
+    // the whole page would be a full-screen offscreen pass on every frame.
     final hero = this.hero;
-    final Widget art;
-    if (hero == null) {
-      art = const SizedBox.shrink();
-    } else {
-      art = Positioned.fromRect(
-        rect: visible,
-        child: g.showImage ? (_art ??= _buildHeroArt(hero)) : const SizedBox.shrink(),
-      );
-    }
+    final artOpacity = hero != null && g.showImage ? (1 - g.pageOpacity).clamp(0.0, 1.0) : 0.0;
 
-    return Opacity(
+    return _KFade(
+      // Only the rare exits without a card to land in (and reduced motion)
+      // fade the whole frame; card flights, slides and drags never do, and
+      // at 1 this adds no layer at all.
       opacity: g.opacity,
       child: Transform(
         transform: matrix,
@@ -562,21 +565,97 @@ class KDetailRoute<T> extends PageRoute<T> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              art,
-              Opacity(opacity: g.pageOpacity, child: page),
+              page,
+              Positioned.fromRect(
+                rect: visible,
+                child: hero == null || artOpacity <= 0
+                    ? const SizedBox.shrink()
+                    : IgnorePointer(
+                        child: _KHeroArt(image: hero.image, opacity: artOpacity),
+                      ),
+              ),
             ],
           ),
         ),
       ),
     );
   }
+}
 
-  static Widget _buildHeroArt(KHeroSnapshot hero) {
-    final image = hero.image;
-    if (image == null) return const ColoredBox(color: KColors.surface);
-    return ColoredBox(
-      color: KColors.surface,
-      child: Image(image: image, fit: BoxFit.cover, gaplessPlayback: true, filterQuality: FilterQuality.low),
+/// [Opacity] that adds no compositing layer while fully opaque (the
+/// framework's [RenderOpacity] is a repaint boundary with an opacity layer at
+/// any alpha above 0). The tree shape never changes with [opacity], so the
+/// page below keeps its state.
+class _KFade extends SingleChildRenderObjectWidget {
+  const _KFade({required this.opacity, super.child});
+  final double opacity;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderKFade(opacity);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderKFade).opacity = opacity;
+  }
+}
+
+class _RenderKFade extends RenderProxyBox {
+  _RenderKFade(double opacity) : _alpha = Color.getAlphaFromOpacity(opacity.clamp(0.0, 1.0));
+
+  int _alpha;
+
+  set opacity(double value) {
+    final alpha = Color.getAlphaFromOpacity(value.clamp(0.0, 1.0));
+    if (alpha == _alpha) return;
+    final wasLayered = _layered;
+    _alpha = alpha;
+    if (wasLayered != _layered) markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  bool get _layered => _alpha > 0 && _alpha < 255;
+
+  @override
+  bool get alwaysNeedsCompositing => child != null && _layered;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null || _alpha == 0) {
+      layer = null;
+      return;
+    }
+    if (_alpha == 255) {
+      layer = null;
+      context.paintChild(child, offset);
+      return;
+    }
+    layer = context.pushOpacity(offset, _alpha, super.paint, oldLayer: layer as OpacityLayer?);
+  }
+}
+
+/// The card's artwork flying over the page: [opacity] is applied to the image
+/// paint itself (no layer). Until the image has a frame, a surface-coloured
+/// box of the same opacity stands in.
+class _KHeroArt extends StatelessWidget {
+  const _KHeroArt({required this.image, required this.opacity});
+  final ImageProvider? image;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = ColoredBox(color: KColors.surface.withValues(alpha: opacity));
+    final image = this.image;
+    if (image == null) return placeholder;
+    return Image(
+      image: image,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      excludeFromSemantics: true,
+      filterQuality: FilterQuality.low,
+      opacity: AlwaysStoppedAnimation<double>(opacity),
+      frameBuilder: (context, child, frame, sync) => frame == null && !sync ? placeholder : child,
+      errorBuilder: (context, _, _) => placeholder,
     );
   }
 }

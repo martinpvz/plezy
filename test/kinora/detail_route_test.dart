@@ -87,15 +87,15 @@ class _DetailPage extends StatelessWidget {
 Rect _pageRect(WidgetTester tester) => tester.getRect(find.byKey(const ValueKey('detail')));
 
 double _cardOpacity(WidgetTester tester) {
-  final opacity = tester.widget<Opacity>(
+  final hidden = tester.widget<KPaintHidden>(
     find
         .ancestor(
           of: find.byKey(const ValueKey('card'), skipOffstage: false),
-          matching: find.byType(Opacity, skipOffstage: false),
+          matching: find.byType(KPaintHidden, skipOffstage: false),
         )
         .first,
   );
-  return opacity.opacity;
+  return hidden.hidden ? 0 : 1;
 }
 
 /// A slow, deliberate drag: [steps] moves of [step], one frame apart.
