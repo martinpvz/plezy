@@ -30,6 +30,10 @@ double kinoraHeroHeight(Size viewport) => math.min(600.0, viewport.height * 0.74
 ///
 /// Only the page dots and the backdrop layer listen to [pageIndex]; the
 /// surrounding Home rows are never rebuilt by paging or the auto-advance.
+///
+/// What changes on its own is kept in its own layer, so it never repaints the
+/// rest of the hero: the artwork (moved by the parallax on every scroll
+/// frame) and the dots (whose fill advances continuously).
 class KinoraHomeHero extends StatelessWidget {
   const KinoraHomeHero({
     super.key,
@@ -78,21 +82,28 @@ class KinoraHomeHero extends StatelessWidget {
             children: [
               Positioned.fill(
                 child: IgnorePointer(
-                  child: ClipRect(
-                    child: AnimatedBuilder(
-                      animation: scrollController,
-                      builder: (context, child) {
-                        final offset = scrollController.hasClients ? scrollController.offset : 0.0;
-                        // Slower than the page (parallax); stretches on pull-down.
-                        return Transform.translate(offset: Offset(0, math.max(0.0, offset) * 0.3), child: child);
-                      },
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: pageIndex,
-                        builder: (context, index, _) => HeroCarouselBackdrop(
-                          controller: controller,
-                          currentIndex: index,
-                          itemCount: itemCount,
-                          backdropBuilder: artworkBuilder,
+                  // Two boundaries: scrolling the page changes only the
+                  // offset between them. The artwork inside is not painted
+                  // again, and neither is the rest of the hero outside.
+                  child: RepaintBoundary(
+                    child: ClipRect(
+                      child: AnimatedBuilder(
+                        animation: scrollController,
+                        builder: (context, child) {
+                          final offset = scrollController.hasClients ? scrollController.offset : 0.0;
+                          // Slower than the page (parallax); stretches on pull-down.
+                          return Transform.translate(offset: Offset(0, math.max(0.0, offset) * 0.3), child: child);
+                        },
+                        child: RepaintBoundary(
+                          child: ValueListenableBuilder<int>(
+                            valueListenable: pageIndex,
+                            builder: (context, index, _) => HeroCarouselBackdrop(
+                              controller: controller,
+                              currentIndex: index,
+                              itemCount: itemCount,
+                              backdropBuilder: artworkBuilder,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -155,12 +166,17 @@ class KinoraHomeHero extends StatelessWidget {
                   right: 0,
                   bottom: 22,
                   child: Center(
-                    child: _HeroDots(
-                      count: itemCount,
-                      pageIndex: pageIndex,
-                      progress: indicatorProgress,
-                      onSelect: (i) =>
-                          controller.animateToPage(i, duration: KMotion.slow, curve: Curves.easeInOutCubicEmphasized),
+                    // The active dot's fill animates all the time the hero is
+                    // on screen: without its own layer every one of those
+                    // frames would paint the whole hero again.
+                    child: RepaintBoundary(
+                      child: _HeroDots(
+                        count: itemCount,
+                        pageIndex: pageIndex,
+                        progress: indicatorProgress,
+                        onSelect: (i) =>
+                            controller.animateToPage(i, duration: KMotion.slow, curve: Curves.easeInOutCubicEmphasized),
+                      ),
                     ),
                   ),
                 ),

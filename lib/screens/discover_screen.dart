@@ -606,7 +606,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return true;
     if (!_scrollController.hasClients || _scrollController.positions.length != 1) return false;
     final position = _scrollController.position;
-    return position.hasPixels && position.hasViewportDimension && position.pixels > position.viewportDimension;
+    if (!position.hasPixels || !position.hasViewportDimension) return false;
+    // The phone hero is shorter than the screen: it is gone once the page has
+    // scrolled its height, not a whole viewport.
+    final heroExtent = _phoneLayout ? kinoraHeroHeight(MediaQuery.sizeOf(context)) : position.viewportDimension;
+    return position.pixels > heroExtent;
   }
 
   void _startIndicatorProgress() {
@@ -1214,9 +1218,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final continueWatchingHub = _onDeck.isEmpty ? null : _continueWatchingHub;
     final showHero = _onDeck.isNotEmpty && showHeroSection;
 
+    // Each row is its own layer: scrolling the page moves the rows instead
+    // of painting their titles and cards into the page's picture again.
     Widget row(Widget hub, {bool first = false}) => SliverPadding(
       padding: EdgeInsets.only(top: first && !showHero ? 0 : KSpace.sectionGap - 10),
-      sliver: SliverToBoxAdapter(child: hub),
+      sliver: SliverToBoxAdapter(child: RepaintBoundary(child: hub)),
     );
 
     return Material(
@@ -1259,17 +1265,19 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                     // section instead of a plain row.
                     if (KSeasonTheme.forHub(_hubs[i]) case final seasonTheme? when _hubs[i].items.isNotEmpty)
                       SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: KFeaturedCollection(
-                            key: ValueKey('featured:${_hubs[i].id}'),
-                            hub: _hubs[i],
-                            theme: seasonTheme,
-                            onItemTap: (item) =>
-                                unawaited(navigateToMediaItem(context, item, onRefresh: _discover.updateItem)),
-                            onExplore: () => Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(builder: (context) => HubDetailScreen(hub: _hubs[i])),
+                        child: RepaintBoundary(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: KFeaturedCollection(
+                              key: ValueKey('featured:${_hubs[i].id}'),
+                              hub: _hubs[i],
+                              theme: seasonTheme,
+                              onItemTap: (item) =>
+                                  unawaited(navigateToMediaItem(context, item, onRefresh: _discover.updateItem)),
+                              onExplore: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(builder: (context) => HubDetailScreen(hub: _hubs[i])),
+                              ),
                             ),
                           ),
                         ),
