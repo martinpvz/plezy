@@ -85,6 +85,18 @@ Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas 
 - **Lo que se mueve con escala va como textura** (`SnapshotWidget`): la página de abajo durante todo el vuelo y
   la ficha al arrastrarla o salir. Escalar contenido vivo vuelve a rasterizar cada letra en cada escala nueva
   (y llena el atlas de glifos) y repite el desenfoque de la barra en cada cuadro.
+- **Texto nunca bajo una escala animada.** Impeller guarda cada glifo por escala (pasos de 1/200): una escala
+  animada sobre texto vivo rasteriza todo de nuevo en casi cada cuadro y llena el atlas hasta que hay que
+  reconstruirlo (paradas de 40-160 ms). Si el contenido no se puede congelar como textura, escálalo como mapa de
+  bits con `KBitmapScale` (filtro de matriz: se rasteriza a tamaño real y se escala la imagen; sin capa en reposo).
+  Así van la ficha al entrar, la app bajo la K del arranque, `Pressable` / `KPressScale` y los menús. Excepción:
+  lo que lleva vidrio real (lee su fondo) conserva la transformación normal; `Pressable` lo detecta solo.
+- Arranque: la K cubre la primera pantalla (opaca, quieta) hasta que su ruta terminó, Inicio tiene sus filas
+  (`KinoraLaunchReveal.holdForContent`, con tope) y tres cuadros seguidos llegaron a tiempo; solo entonces se
+  anima. Bajo la K quieta se abren las fuentes (`KFontWarmup`). Nada pesado en los cuadros de la animación.
+- Reproductor en Android: el vídeo es una superficie nativa bajo Flutter transparente, así que el vidrio del
+  reproductor no lee el fondo (`GlassSurface(backdrop: false)` vía `kPlayerGlassReadsVideo`): mismo tinte, sin
+  pasadas de desenfoque sobre nada.
 - `RepaintBoundary` alrededor de carruseles y de lo que se anima seguido (los puntos del héroe, el arte con
   paralaje, cada fila de Inicio). Atenuar algo pequeño que se anima: por el alfa de sus colores, no con `Opacity`.
 - Imágenes con tamaño de caché acorde (`cacheWidth`/`memCacheWidth`), como ya hace Plezy.

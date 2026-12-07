@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
+import 'frame_request_trace.dart';
 import 'memory_pressure_breadcrumbs.dart';
 import 'semantics_tree_gate.dart';
 
@@ -58,7 +59,7 @@ mixin PointerScrollAxisLock on GestureBinding {
 /// The app's binding: installs [PointerScrollAxisLock], [SemanticsTreeGate] and
 /// [MemoryPressureBreadcrumbs].
 class PlezyWidgetsBinding extends WidgetsFlutterBinding
-    with PointerScrollAxisLock, SemanticsTreeGate, MemoryPressureBreadcrumbs {
+    with PointerScrollAxisLock, SemanticsTreeGate, MemoryPressureBreadcrumbs, FrameRequestTrace {
   static bool _initialized = false;
 
   /// Creates the binding on first call and returns it afterwards, mirroring

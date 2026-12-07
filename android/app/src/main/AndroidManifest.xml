@@ -43,6 +43,11 @@
         <!-- Driver-distraction state on Android Automotive OS. Optional: the platform library is
              absent on every other form factor, and CarRestrictionsMonitor falls back silently. -->
         <uses-library android:name="android.car" android:required="false" />
+        <!-- Do NOT add io.flutter.embedding.android.DisableMergedPlatformUIThread here (nor
+             MergedPlatformUIThread=disabled). Since Flutter 3.4x the Android embedding rejects it:
+             FlutterLoader throws IllegalArgumentException ("is disabled and no longer allowed")
+             while loading, and the engine aborts on a non-merged thread configuration, so the
+             app would not start. Dart runs on Android's main thread; keep its frames short. -->
         <!-- The activity itself has no launcher entry: the launcher components are the aliases
              below, so the app icon can be switched by enabling one alias and disabling the rest.
              Deep links stay here so they resolve whichever alias is enabled.
