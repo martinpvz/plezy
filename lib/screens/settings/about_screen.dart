@@ -6,6 +6,7 @@ import '../../widgets/focusable_list_tile.dart';
 import '../../widgets/settings_section.dart';
 import '../../i18n/strings.g.dart';
 import '../../theme/mono_tokens.dart';
+import '../../services/settings_service.dart';
 import '../../utils/app_version.dart';
 import 'licenses_screen.dart';
 
@@ -13,6 +14,25 @@ class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
   static final Future<AppVersion> _appVersionFuture = AppVersion.current();
+
+  /// Taps on the version line in a row; seven toggle the frame-time overlay.
+  static int _versionTaps = 0;
+  static DateTime _lastVersionTap = DateTime.fromMillisecondsSinceEpoch(0);
+
+  static Future<void> _onVersionTap(BuildContext context) async {
+    final now = DateTime.now();
+    if (now.difference(_lastVersionTap) > const Duration(seconds: 2)) _versionTaps = 0;
+    _lastVersionTap = now;
+    if (++_versionTaps < 7) return;
+    _versionTaps = 0;
+    final settings = SettingsService.instance;
+    final enabled = !settings.read(SettingsService.appPerformanceOverlay);
+    await settings.write(SettingsService.appPerformanceOverlay, enabled);
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(enabled ? 'Rendimiento: activado' : 'Rendimiento: desactivado')));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,10 +57,14 @@ class AboutScreen extends StatelessWidget {
                         const SizedBox(height: 16),
                         Text(appName, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: .bold)),
                         const SizedBox(height: 8),
-                        Text(
-                          // Blank while loading or when the platform can't report it; the line keeps its height.
-                          appVersion == null ? '' : t.about.versionLabel(version: appVersion),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens(context).textMuted),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _onVersionTap(context),
+                          child: Text(
+                            // Blank while loading or when the platform can't report it; the line keeps its height.
+                            appVersion == null ? '' : t.about.versionLabel(version: appVersion),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens(context).textMuted),
+                          ),
                         ),
                         const SizedBox(height: 24),
                         Text(

@@ -739,6 +739,11 @@ class SettingsService extends BaseSharedPreferencesService {
   static const autoCheckUpdatesOnStartup = BoolPref('auto_check_updates_on_startup', defaultValue: true);
   static const showPerformanceOverlay = BoolPref('show_performance_overlay');
   static const autoHidePerformanceOverlay = BoolPref('auto_hide_performance_overlay', defaultValue: true);
+
+  /// Hidden diagnostics switch: Flutter's frame-time overlay over the whole
+  /// app (MaterialApp.showPerformanceOverlay). Toggled by tapping the version
+  /// in Settings > About seven times. Device-local, never exported.
+  static const appPerformanceOverlay = BoolPref('app_performance_overlay');
   static const enableDiscordRPC = BoolPref('enable_discord_rpc');
   static const enableTraktWatchedSync = BoolPref('enable_trakt_watched_sync', defaultValue: true);
   static const matchContentFrameRate = BoolPref('match_content_frame_rate');
@@ -1643,6 +1648,7 @@ class SettingsService extends BaseSharedPreferencesService {
     rememberedBrightnessLevel,
     refusedVideoCodecs,
     audioOutputDevice,
+    appPerformanceOverlay,
   ];
 
   /// Settings that "Reset All Settings" actually resets.
