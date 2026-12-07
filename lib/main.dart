@@ -1974,45 +1974,52 @@ class _AppShell extends StatelessWidget {
                 },
                 behavior: HitTestBehavior.translucent,
                 child: InputModeTracker(
-                  child: MaterialApp(
-                    title: t.app.title,
-                    debugShowCheckedModeBanner: false,
-                    // The app language, not Flutter's en-US default: every
-                    // Text inherits it as the locale that selects CJK glyph
-                    // forms, and Material's own strings follow it.
-                    locale: TranslationProvider.of(context).locale.localizationsLocale,
-                    supportedLocales: supportedLocalizationsLocales,
-                    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-                    theme: themeProvider.lightTheme,
-                    darkTheme: themeProvider.darkTheme,
-                    themeMode: themeProvider.materialThemeMode,
-                    navigatorKey: rootNavigatorKey,
-                    navigatorObservers: [BackKeySuppressorObserver(), KinoraLaunchObserver()],
-                    scrollBehavior: const KinoraScrollBehavior(),
-                    home: SetupScreen(databaseRecoveryOutcome: databaseRecoveryOutcome),
-                    // Siri Remote select + gamepad A report as
-                    // LogicalKeyboardKey.{select,gameButtonA} which aren't
-                    // in Flutter's default shortcut set — Material-level
-                    // widgets (menu items, showModalBottomSheet actions)
-                    // ignore them. Map both to ActivateIntent so tapping
-                    // select on tvOS activates the focused widget.
-                    shortcuts: <ShortcutActivator, Intent>{
-                      ...WidgetsApp.defaultShortcuts,
-                      const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),
-                      const SingleActivator(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
-                      const SingleActivator(LogicalKeyboardKey.goBack): const DismissIntent(),
-                      const SingleActivator(LogicalKeyboardKey.browserBack): const DismissIntent(),
-                      const SingleActivator(LogicalKeyboardKey.gameButtonB): const DismissIntent(),
-                    },
-                    builder: (context, child) {
-                      // One shared backdrop for every Liquid Glass surface.
-                      final shell = KinoraLaunchReveal(child: BackdropGroup(child: rootShell(child)));
-                      if (!agentControlEnabled) return shell;
-                      return AgentControlScope(
-                        commandContext: () => rootNavigatorKey.currentState?.overlay?.context,
-                        child: shell,
-                      );
-                    },
+                  child: ValueListenableBuilder<bool>(
+                    // Hidden diagnostics switch (Settings > About, tap the
+                    // version seven times): frame-time graphs for device
+                    // screenshots.
+                    valueListenable: SettingsService.instance.listenable(SettingsService.appPerformanceOverlay),
+                    builder: (context, showPerformanceOverlay, _) => MaterialApp(
+                      title: t.app.title,
+                      showPerformanceOverlay: showPerformanceOverlay,
+                      debugShowCheckedModeBanner: false,
+                      // The app language, not Flutter's en-US default: every
+                      // Text inherits it as the locale that selects CJK glyph
+                      // forms, and Material's own strings follow it.
+                      locale: TranslationProvider.of(context).locale.localizationsLocale,
+                      supportedLocales: supportedLocalizationsLocales,
+                      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                      theme: themeProvider.lightTheme,
+                      darkTheme: themeProvider.darkTheme,
+                      themeMode: themeProvider.materialThemeMode,
+                      navigatorKey: rootNavigatorKey,
+                      navigatorObservers: [BackKeySuppressorObserver(), KinoraLaunchObserver()],
+                      scrollBehavior: const KinoraScrollBehavior(),
+                      home: SetupScreen(databaseRecoveryOutcome: databaseRecoveryOutcome),
+                      // Siri Remote select + gamepad A report as
+                      // LogicalKeyboardKey.{select,gameButtonA} which aren't
+                      // in Flutter's default shortcut set — Material-level
+                      // widgets (menu items, showModalBottomSheet actions)
+                      // ignore them. Map both to ActivateIntent so tapping
+                      // select on tvOS activates the focused widget.
+                      shortcuts: <ShortcutActivator, Intent>{
+                        ...WidgetsApp.defaultShortcuts,
+                        const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),
+                        const SingleActivator(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
+                        const SingleActivator(LogicalKeyboardKey.goBack): const DismissIntent(),
+                        const SingleActivator(LogicalKeyboardKey.browserBack): const DismissIntent(),
+                        const SingleActivator(LogicalKeyboardKey.gameButtonB): const DismissIntent(),
+                      },
+                      builder: (context, child) {
+                        // One shared backdrop for every Liquid Glass surface.
+                        final shell = KinoraLaunchReveal(child: BackdropGroup(child: rootShell(child)));
+                        if (!agentControlEnabled) return shell;
+                        return AgentControlScope(
+                          commandContext: () => rootNavigatorKey.currentState?.overlay?.context,
+                          child: shell,
+                        );
+                      },
+                    ),
                   ),
                 ),
               );

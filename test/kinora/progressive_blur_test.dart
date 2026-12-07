@@ -52,16 +52,28 @@ void main() {
     return data.getUint8((y * image.width + 50) * 4);
   }
 
-  testWidgets('ProgressiveBlur really blurs what is behind it, progressively', (tester) async {
-    final image = await capture(tester, const ProgressiveBlur(tint: Color(0x00000000)));
-    // Top: untouched stripes (white row 0-9, black row 10-19).
-    expect(await red(tester, image, 4), greaterThan(240));
-    expect(await red(tester, image, 14), lessThan(40));
-    // Bottom: stripes are blurred into grey.
-    final a = await red(tester, image, 284);
-    final b = await red(tester, image, 294);
-    expect((a - b).abs(), lessThan(40));
-    expect(a, inInclusiveRange(60, 200));
+  testWidgets('ProgressiveBlur is a smooth scrim toward the tint, with no backdrop read', (tester) async {
+    final image = await capture(tester, const ProgressiveBlur(tint: Color(0xFF000000)));
+    expect(find.byType(BackdropFilter), findsNothing, reason: 'must stay cheap over scrolling content');
+    // Top: untouched stripes (white row 0-9).
+    expect(await red(tester, image, 4), greaterThan(235));
+    // Middle: white rows darkened, but not gone.
+    final mid = await red(tester, image, 144);
+    expect(mid, inInclusiveRange(60, 220));
+    // Bottom: the tint wins.
+    expect(await red(tester, image, 294), lessThan(15));
+    expect(await red(tester, image, 284), lessThan(40));
+  });
+
+  test('the ramp is monotonic, clear at begin and full at end', () {
+    expect(ProgressiveBlur.ease(0), 0);
+    expect(ProgressiveBlur.ease(1), 1);
+    var last = -1.0;
+    for (final t in ProgressiveBlur.stops) {
+      final v = ProgressiveBlur.ease(t);
+      expect(v, greaterThanOrEqualTo(last));
+      last = v;
+    }
   });
 
   testWidgets('strength 0 paints nothing', (tester) async {

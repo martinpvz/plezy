@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../fades.dart';
 
 /// Full-bleed detail hero (Apple TV style): [artwork] fills [height]; the
-/// lower part gets a tinted [ProgressiveBlur]; [content] sits centred at the
-/// bottom.
+/// lower part gets a tinted scrim ([ProgressiveBlur], gradient only);
+/// [content] sits centred at the bottom.
 ///
 /// Pulling down past the top of [scrollController] stretches the artwork
 /// from its bottom edge (Apple's zoom-on-overscroll). The stretch is a single
@@ -24,7 +24,7 @@ class KDetailHero extends StatelessWidget {
   final Widget artwork;
   final Widget content;
 
-  /// Darkest colour of the blur band (bottom). Apple tints it with the
+  /// Darkest colour of the scrim (bottom). Apple tints it with the
   /// artwork's palette; Plezy has no palette extraction, so neutral by default.
   final Color tint;
 
@@ -50,14 +50,14 @@ class KDetailHero extends StatelessWidget {
               child: RepaintBoundary(child: ClipRect(child: artwork)),
             ),
           ),
-          // The only heavy layer of the page: kept in its own boundary so the
-          // content above it repaints independently.
+          // Legibility scrim under the title (a gradient: nothing here reads
+          // the backdrop, so scrolling and the route flight stay cheap).
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             height: height * 0.66,
-            child: RepaintBoundary(child: ProgressiveBlur(maxBlur: 22, tint: tint)),
+            child: ProgressiveBlur(tint: tint),
           ),
           // Bottom seam: fade into the page's black so the hero has no edge.
           const Positioned(

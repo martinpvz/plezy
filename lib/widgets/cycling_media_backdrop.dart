@@ -34,6 +34,7 @@ class CyclingMediaBackdrop extends StatefulWidget {
     this.alignment = Alignment.center,
     this.rotationInterval = const Duration(seconds: 10),
     this.fadeDuration = const Duration(milliseconds: 280),
+    this.fadeInInitial = false,
   });
 
   final Object? mediaKey;
@@ -58,6 +59,12 @@ class CyclingMediaBackdrop extends StatefulWidget {
   final Color fallbackColor;
   final Duration rotationInterval;
   final Duration fadeDuration;
+
+  /// Fade the first artwork in over whatever is painted below (with a
+  /// transparent [fallbackColor]) instead of showing it as soon as it decodes.
+  /// The Kinora detail hero uses it to swap the card's low-res artwork for the
+  /// backdrop once the card -> detail flight has landed.
+  final bool fadeInInitial;
 
   @override
   State<CyclingMediaBackdrop> createState() => _CyclingMediaBackdropState();
@@ -275,6 +282,7 @@ class _CyclingMediaBackdropState extends State<CyclingMediaBackdrop> with Widget
       fit: widget.fit,
       alignment: widget.alignment,
       fallbackColor: widget.fallbackColor,
+      fadeInInitial: widget.fadeInInitial,
       onImageError: _handleImageError,
     );
   }
@@ -312,6 +320,7 @@ class _BackdropArtworkCrossfade extends StatefulWidget {
     required this.alignment,
     required this.fallbackColor,
     required this.onImageError,
+    this.fadeInInitial = false,
   });
 
   final Object? artworkKey;
@@ -323,6 +332,7 @@ class _BackdropArtworkCrossfade extends StatefulWidget {
   final Alignment alignment;
   final Color fallbackColor;
   final ValueChanged<Object?> onImageError;
+  final bool fadeInInitial;
 
   @override
   State<_BackdropArtworkCrossfade> createState() => _BackdropArtworkCrossfadeState();
@@ -337,7 +347,7 @@ class _BackdropArtworkCrossfadeState extends State<_BackdropArtworkCrossfade> wi
   /// state has already transitioned away from, which would restart a finished
   /// fade and leave both layers painted.
   late Object? _currentKey = widget.artworkKey;
-  late ImageProvider? _base = widget.pending ? null : widget.image;
+  late ImageProvider? _base = widget.pending || widget.fadeInInitial ? null : widget.image;
   late Object? _baseErrorKey = widget.imageErrorKey;
   ImageProvider? _incoming;
   Object? _incomingErrorKey;
@@ -348,6 +358,10 @@ class _BackdropArtworkCrossfadeState extends State<_BackdropArtworkCrossfade> wi
   void initState() {
     super.initState();
     _fade = AnimationController(vsync: this, duration: widget.duration);
+    if (widget.fadeInInitial && !widget.pending && widget.image != null) {
+      _incoming = widget.image;
+      _incomingErrorKey = widget.imageErrorKey;
+    }
   }
 
   @override

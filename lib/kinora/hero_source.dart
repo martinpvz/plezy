@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -13,7 +14,13 @@ import 'package:flutter/widgets.dart';
 ///
 /// The route side is owned by lib/kinora/detail_route.dart.
 class KHeroSource extends StatefulWidget {
-  const KHeroSource({super.key, required this.id, required this.child, this.image, this.borderRadius = const BorderRadius.all(Radius.circular(10))});
+  const KHeroSource({
+    super.key,
+    required this.id,
+    required this.child,
+    this.image,
+    this.borderRadius = const BorderRadius.all(Radius.circular(10)),
+  });
 
   /// Stable id of the item (e.g. the media item's id/ratingKey).
   final Object id;
@@ -114,7 +121,12 @@ class _KHeroSourceState extends State<KHeroSource> {
         final r = _globalRect();
         if (r == null) return;
         _downAt = event.position;
-        KHeroRegistry._pending = KHeroSnapshot(id: widget.id, rect: r, borderRadius: widget.borderRadius, image: widget.image);
+        KHeroRegistry._pending = KHeroSnapshot(
+          id: widget.id,
+          rect: r,
+          borderRadius: widget.borderRadius,
+          image: widget.image,
+        );
         KHeroRegistry._pendingAt = DateTime.now();
       },
       // A touch that turns into a scroll is not a tap on this card: forget
@@ -129,7 +141,43 @@ class _KHeroSourceState extends State<KHeroSource> {
         _downAt = null;
         if (KHeroRegistry._pending?.id == widget.id) KHeroRegistry._pending = null;
       },
-      child: Opacity(opacity: _hidden ? 0 : 1, child: widget.child),
+      child: KPaintHidden(hidden: _hidden, child: widget.child),
     );
+  }
+}
+
+/// Skips painting [child] while [hidden] (layout, hit testing and state stay).
+///
+/// Unlike `Opacity(opacity: hidden ? 0 : 1)` it adds no compositing layer:
+/// an [Opacity] above 0 is its own repaint boundary with an opacity layer,
+/// i.e. one extra layer per card in every row while nothing is hidden.
+class KPaintHidden extends SingleChildRenderObjectWidget {
+  const KPaintHidden({super.key, required this.hidden, super.child});
+
+  final bool hidden;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderPaintHidden(hidden);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderPaintHidden).hidden = hidden;
+  }
+}
+
+class _RenderPaintHidden extends RenderProxyBox {
+  _RenderPaintHidden(this._hidden);
+
+  bool _hidden;
+  bool get hidden => _hidden;
+  set hidden(bool value) {
+    if (value == _hidden) return;
+    _hidden = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (!_hidden) super.paint(context, offset);
   }
 }

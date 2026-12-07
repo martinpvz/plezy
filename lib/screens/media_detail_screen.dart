@@ -403,6 +403,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final route = _route;
     if (value && route is KDetailRoute<bool>) route.dismissResult = true;
   }
+
   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
 
   // Kinora phone layout: the compact glass header shows once the hero has
@@ -420,6 +421,14 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   // still warms the rows' artwork before the reveal.
   bool _tvDetailRouteSettled = false;
   Animation<double>? _tvDetailRouteAnimation;
+
+  // Kinora phone: whether the card -> detail flight has landed. Until then the
+  // page stays cheap: the hero shows the card's already-decoded artwork, the
+  // rows below it are not built, and a metadata arrival does not swap the
+  // loading view for the full page mid-flight (see phone_layout.dart).
+  bool _phoneRouteSettled = false;
+  Animation<double>? _phoneRouteAnimation;
+  bool _phoneShowingLoading = false;
   bool _hasLoadedSeasons = false;
   bool _hasLoadedEpisodes = false;
   double? _tvDetailPendingRailHeight;
@@ -994,12 +1003,40 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final routeObserver = ProfileNavigationScope.of(context).routeObserver;
     final route = ModalRoute.of(context);
     _trackTvDetailRouteSettled(route);
+    _trackPhoneRouteSettled(route);
     if (route is! PageRoute<dynamic>) return;
     if (route == _route && routeObserver == _routeObserver) return;
     _routeObserver?.unsubscribe(this);
     _route = route;
     _routeObserver = routeObserver;
     routeObserver.subscribe(this, route);
+  }
+
+  void _trackPhoneRouteSettled(ModalRoute<dynamic>? route) {
+    if (_phoneRouteSettled) return;
+    final animation = PlatformDetector.isTV() ? null : route?.animation;
+    if (identical(animation, _phoneRouteAnimation)) return;
+    _phoneRouteAnimation?.removeStatusListener(_onPhoneRouteStatus);
+    _phoneRouteAnimation = null;
+    // While the route is offstage (the push frame where heroes are measured)
+    // its animation reads as complete: that is not a landing.
+    if (animation == null || (animation.isCompleted && !(route?.offstage ?? false))) {
+      _phoneRouteSettled = true;
+      return;
+    }
+    _phoneRouteAnimation = animation..addStatusListener(_onPhoneRouteStatus);
+  }
+
+  void _onPhoneRouteStatus(AnimationStatus status) {
+    if (!status.isCompleted) return;
+    _phoneRouteAnimation?.removeStatusListener(_onPhoneRouteStatus);
+    _phoneRouteAnimation = null;
+    if (!mounted) return;
+    // The status flips inside the flight's last tick: build the deferred
+    // content in the next frame, when nothing moves.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_phoneRouteSettled) setState(() => _phoneRouteSettled = true);
+    });
   }
 
   void _trackTvDetailRouteSettled(ModalRoute<dynamic>? route) {
@@ -1163,6 +1200,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     }
     _routeObserver?.unsubscribe(this);
     _tvDetailRouteAnimation?.removeStatusListener(_onTvDetailRouteStatus);
+    _phoneRouteAnimation?.removeStatusListener(_onPhoneRouteStatus);
     _scrollController.dispose();
     _scrollOffset.dispose();
     _phoneHeaderRevealed.dispose();
@@ -3476,7 +3514,16 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final sectionTitleStyle = theme.textTheme.titleLarge?.copyWith(fontWeight: .bold, fontSize: isTv ? 28 : null);
 
     // Show loading state while fetching full metadata
-    if (_isLoadingMetadata && _usesKinoraPhoneLayout(context)) return _buildPhoneLoading(context);
+    if (_usesKinoraPhoneLayout(context)) {
+      // Mid-flight, keep showing the loading view even if the metadata has
+      // arrived: swapping in the full page would build it during the
+      // animation. It is swapped in on the frame after the route lands.
+      if (_isLoadingMetadata || (_phoneShowingLoading && !_phoneRouteSettled)) {
+        _phoneShowingLoading = true;
+        return _buildPhoneLoading(context);
+      }
+      _phoneShowingLoading = false;
+    }
     if (_isLoadingMetadata) {
       // A bare AppBar's auto-implied back button ignores the macOS traffic
       // lights; route the leading through the shared desktop padding logic.

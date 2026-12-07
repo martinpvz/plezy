@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/kinora/glass.dart';
+import 'package:plezy/kinora/home/home_header.dart';
+import 'package:plezy/kinora/home/home_hero.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -740,6 +743,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Kinora phone Home: nothing inside the scroll view reads the backdrop', (tester) async {
+    final onDeck = [
+      for (var i = 0; i < 3; i++)
+        testMediaItem(
+          id: 'movie_$i',
+          backend: MediaBackend.plex,
+          kind: MediaKind.movie,
+          title: 'Movie $i',
+          serverId: 'server_1',
+          serverName: 'Server',
+        ),
+    ];
+    await _pumpDiscoverShell(tester, isTv: false, size: const Size(390, 844), continueWatching: onDeck);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(KinoraHomeHero), findsOneWidget);
+    expect(find.byType(GlassCircle), findsWidgets, reason: 'the hero still carries its glass info circle');
+    expect(
+      find.descendant(of: find.byType(CustomScrollView), matching: find.byType(BackdropFilter)),
+      findsNothing,
+      reason: 'a backdrop read inside scrolling content re-runs on every scroll frame',
+    );
+    expect(
+      find.descendant(of: find.byType(KinoraHomeHeader), matching: find.byType(BackdropFilter)),
+      findsOneWidget,
+      reason: 'only the small floating avatar ring keeps real glass; the header strip is a gradient',
+    );
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the home clock is TV-only chrome', (tester) async {
     await _pumpDiscoverShell(tester, isTv: false);
     expect(find.text(t.discover.title), findsOneWidget);
@@ -1161,17 +1195,23 @@ Future<_GatedDiscover> _pumpGatedDiscover(
 /// Mounts [DiscoverScreen] in the smallest graph both layout branches need, so
 /// one test can compare the TV and non-TV chrome without rebuilding it twice.
 /// Takes ownership of [watchTogether].
-Future<void> _pumpDiscoverShell(WidgetTester tester, {required bool isTv, WatchTogetherProvider? watchTogether}) async {
+Future<void> _pumpDiscoverShell(
+  WidgetTester tester, {
+  required bool isTv,
+  WatchTogetherProvider? watchTogether,
+  Size size = const Size(1280, 720),
+  List<MediaItem> continueWatching = const [],
+}) async {
   TvDetectionService.debugSetAppleTVOverride(isTv);
   await SettingsService.getInstance();
   tester.view.devicePixelRatio = 1.0;
-  tester.view.physicalSize = const Size(1280, 720);
+  tester.view.physicalSize = size;
   addTearDown(() {
     tester.view.resetDevicePixelRatio();
     tester.view.resetPhysicalSize();
   });
 
-  final client = _FakeMediaServerClient(hubs: const []);
+  final client = _FakeMediaServerClient(hubs: const [], continueWatching: continueWatching);
   final manager = MultiServerManager()..debugRegisterClientForTesting(client);
   final multiServerProvider = testMultiServerProvider(manager);
   final hiddenLibrariesProvider = HiddenLibrariesProvider();
@@ -1236,8 +1276,8 @@ Future<void> _pumpDiscoverShell(WidgetTester tester, {required bool isTv, WatchT
               sideNavigationWidth: SideNavigationRailState.expandedWidth,
               reservedSideNavigationWidth: SideNavigationRailState.tvCollapsedWidth,
               foregroundLeft: 0,
-              foregroundWidth: 1280,
-              viewportWidth: 1280,
+              foregroundWidth: size.width,
+              viewportWidth: size.width,
               child: const DiscoverScreen(),
             ),
           ),

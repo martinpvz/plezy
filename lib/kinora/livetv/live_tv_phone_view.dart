@@ -311,7 +311,11 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
         ),
       );
     }
-    return Scaffold(backgroundColor: KColors.bg, body: body);
+    // Glass chips and buttons scroll with the list: keep them flat.
+    return Scaffold(
+      backgroundColor: KColors.bg,
+      body: FlatGlassScope(child: body),
+    );
   }
 
   Widget _message(String text, {String? actionLabel, VoidCallback? onAction, IconData? icon}) {
