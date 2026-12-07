@@ -10,7 +10,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/focus/focusable_action_bar.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
-import 'package:plezy/kinora/glass.dart';
+import 'package:plezy/kinora/large_title.dart';
+import 'package:plezy/kinora/tokens.dart';
+import 'package:plezy/widgets/desktop_app_bar.dart';
+import 'package:plezy/widgets/focusable_tab_chip.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/library_filter_result.dart';
 import 'package:plezy/media/library_genre.dart';
@@ -46,7 +49,6 @@ import 'package:plezy/utils/media_server_http_client.dart';
 import 'package:plezy/utils/library_content_notifier.dart';
 import 'package:plezy/media/library_change_event.dart';
 import 'package:plezy/widgets/backend_badge.dart';
-import 'package:plezy/widgets/focusable_tab_chip.dart';
 import 'package:plezy/widgets/hub_section.dart';
 import 'package:plezy/widgets/overlay_sheet.dart';
 import 'package:plezy/utils/platform_detector.dart';
@@ -734,11 +736,33 @@ void main() {
       expect(storage.getSelectedLibraryKey(), _libraryB.globalKey);
     });
 
-    testWidgets('one library of the kind shows its name; several get the glass switcher', (tester) async {
+    testWidgets('large title: the tab name for one library of the kind; several get a title that switches', (
+      tester,
+    ) async {
       final single = await _Harness.create(_GatedPreferences({}), libraryOrder: const [_libraryA, _libraryB]);
       addTearDown(single.dispose);
       await single.pump(tester, viewport: _phoneViewport, libraryKind: MediaKind.movie);
-      expect(find.text(_libraryA.title), findsOneWidget);
+      final header = find.byType(KLargeTitleHeader);
+      expect(header, findsOneWidget);
+      final title = find.descendant(of: header, matching: find.text(t.navigation.movies));
+      expect(title, findsOneWidget);
+      final style = tester.renderObject<RenderParagraph>(title).text.style!;
+      expect(style.fontSize, KText.largeTitle.fontSize, reason: 'an iOS large title');
+      expect(style.fontWeight, FontWeight.w700);
+      expect(tester.getRect(title).left, KSpace.screenH, reason: 'on the page inset');
+      expect(find.byType(DesktopSliverAppBar), findsNothing, reason: "not Plezy's toolbar");
+
+      // The tab selector sits under the title, on the same inset; the active
+      // chip is white with black text (no accent colour).
+      final chips = find.descendant(of: header, matching: find.byType(FocusableTabChip));
+      expect(chips, findsWidgets);
+      expect(tester.getRect(chips.first).left, KSpace.screenH);
+      expect(tester.getRect(chips.first).top, greaterThan(tester.getRect(title).bottom));
+      final active = tester.widgetList<FocusableTabChip>(chips).toList().indexWhere((chip) => chip.isSelected);
+      final activeLabel = find.descendant(of: chips.at(active), matching: find.byType(Text));
+      expect(tester.renderObject<RenderParagraph>(activeLabel).text.style!.color, const Color(0xFF000000));
+      expect(Theme.of(tester.element(chips.at(active))).colorScheme.primary, KColors.text);
+
       expect(find.byTooltip(t.libraries.selectLibrary), findsNothing);
       expect(find.text(_libraryB.title), findsNothing, reason: 'other kinds are not offered');
 
@@ -757,7 +781,11 @@ void main() {
       );
       final picker = find.byTooltip(t.libraries.selectLibrary);
       expect(picker, findsOneWidget);
-      expect(find.descendant(of: picker, matching: find.byType(GlassCapsule)), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(KLargeTitleHeader), matching: find.text(_libraryA.title)),
+        findsOneWidget,
+        reason: 'with several, the title names the library on screen',
+      );
 
       await tester.tap(picker);
       await tester.pumpAndSettle();

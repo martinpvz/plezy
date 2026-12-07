@@ -31,7 +31,8 @@ import '../../services/media_list_playback_launcher.dart';
 import '../../services/storage_service.dart';
 import '../../mixins/refreshable.dart';
 import '../../i18n/strings.g.dart';
-import '../../kinora/glass.dart';
+import '../../kinora/large_title.dart';
+import '../../kinora/phone_layout.dart';
 import '../../kinora/tokens.dart';
 import 'library_server_label.dart';
 import 'state_messages.dart';
@@ -814,10 +815,6 @@ class _LibrariesScreenState extends State<LibrariesScreen>
       );
     }
 
-    // Kinora Movies / Shows: a small glass menu, or just the name when there
-    // is only one library to show.
-    if (widget.libraryKind != null) return _buildKindLibraryTitle(visibleLibraries, groupByServer: groupByServer);
-
     // On mobile, show the dropdown
     return _buildLibraryDropdownTitle(visibleLibraries, groupByServer: groupByServer);
   }
@@ -829,45 +826,39 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     _ => t.libraries.title,
   };
 
-  Widget _buildKindLibraryTitle(List<MediaLibrary> visibleLibraries, {required bool groupByServer}) {
-    final selectedLibrary =
-        visibleLibraries.where((lib) => lib.globalKey == _selectedLibraryGlobalKey).firstOrNull ??
-        visibleLibraries.firstOrNull;
-    if (selectedLibrary == null) return Text(_screenTitle);
-    final title = Text(
-      selectedLibrary.title,
-      style: Theme.of(context).textTheme.titleLarge,
-      maxLines: 1,
-      softWrap: false,
-      overflow: .ellipsis,
-    );
-    if (visibleLibraries.length < 2) return title;
+  /// The words of the Kinora phone header's title: the tab's name ("Películas",
+  /// "Series") while it stands for a single library, the library on screen
+  /// when there are several of that kind to switch between.
+  String _kinoraTitleText(List<MediaLibrary> visibleLibraries, MediaLibrary? selectedLibrary) {
+    if (selectedLibrary == null || visibleLibraries.length < 2) return _screenTitle;
+    return selectedLibrary.title;
+  }
 
+  /// Kinora phone large title; with several libraries to choose from it opens
+  /// the library menu (a chevron marks it).
+  Widget _buildKinoraLargeTitle(
+    List<MediaLibrary> visibleLibraries,
+    MediaLibrary? selectedLibrary, {
+    required bool groupByServer,
+  }) {
+    final text = Text(_kinoraTitleText(visibleLibraries, selectedLibrary));
+    if (selectedLibrary == null || visibleLibraries.length < 2) return text;
     return AppMenuButton<String>(
       key: _libraryDropdownKey,
       tooltip: t.libraries.selectLibrary,
       adaptiveSheet: true,
       onSelected: _loadLibraryContent,
       entriesBuilder: (context) => _buildGroupedLibraryMenuItems(visibleLibraries, groupByServer: groupByServer),
-      child: GlassCapsule(
-        height: 38,
-        padding: const EdgeInsets.only(left: 16, right: 10),
-        child: Row(
-          mainAxisSize: .min,
-          children: [
-            Flexible(
-              child: Text(
-                selectedLibrary.title,
-                style: KText.callout.copyWith(color: KColors.text, fontWeight: FontWeight.w600),
-                maxLines: 1,
-                softWrap: false,
-                overflow: .ellipsis,
-              ),
-            ),
-            const SizedBox(width: 4),
-            const AppIcon(Symbols.keyboard_arrow_down_rounded, fill: 1, size: 20, color: KColors.text),
-          ],
-        ),
+      child: Row(
+        mainAxisSize: .min,
+        children: [
+          Flexible(child: text),
+          const SizedBox(width: 6),
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: AppIcon(Symbols.keyboard_arrow_down_rounded, fill: 1, size: 26, color: KColors.textSecondary),
+          ),
+        ],
       ),
     );
   }
@@ -981,6 +972,10 @@ class _LibrariesScreenState extends State<LibrariesScreen>
 
     final useSideNavigation = PlatformDetector.shouldUseSideNavigation(context);
     final showMobileTabsRow = selectedLibrary != null && !useSideNavigation;
+    // Kinora phones: an iOS large title with the tab selector under it, on
+    // the same inset as the content, instead of Plezy's toolbar.
+    // (Plezy's own Libraries page keeps its toolbar and server-aware picker.)
+    final kinoraPhone = kind != null && !useSideNavigation && kinoraPhoneLayout(context);
     final currentTabIndex = _visibleTabs.isEmpty ? 0 : tabController.index.clamp(0, _visibleTabs.length - 1).toInt();
     final currentTabType = _visibleTabs.isEmpty ? null : _visibleTabs[currentTabIndex];
     final useTvRecommendedBackdrop = PlatformDetector.isTV() && currentTabType == LibraryTabType.recommended;
@@ -1084,11 +1079,50 @@ class _LibrariesScreenState extends State<LibrariesScreen>
       ],
     );
 
+    Widget tabChips() => Row(
+      children: [
+        for (int i = 0; i < _visibleTabs.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          buildTabChip(
+            _getTabLabel(_visibleTabs[i]),
+            i,
+            onSelectWhenActive: _focusCurrentTab,
+            onNavigateDown: _focusCurrentTabFromTabBar,
+            onNavigateToActions: () => _actionBarKey.currentState?.requestFocusOnFirst(),
+          ),
+        ],
+      ],
+    );
+
+    Widget kinoraHeader({required bool tabs}) => KLargeTitleHeader(
+      title: _buildKinoraLargeTitle(visibleLibraries, selectedLibrary, groupByServer: groupByServerSetting),
+      trailing: FocusableActionBar(
+        key: _actionBarKey,
+        onNavigateLeft: () => getTabChipFocusNode(_visibleTabs.length - 1).requestFocus(),
+        onNavigateDown: _focusCurrentTab,
+        actions: appBarActions(),
+      ),
+      bottom: tabs
+          ? KLargeTitleChipTheme(
+              // Horizontal-only SafeArea: the chips clear a landscape notch.
+              child: SafeArea(
+                top: false,
+                bottom: false,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+                  child: tabChips(),
+                ),
+              ),
+            )
+          : null,
+    );
+
     Widget buildSimpleScroll({required Widget body}) {
       return CustomScrollView(
         controller: _outerScrollController,
         slivers: [
-          appBar(floating: false),
+          if (kinoraPhone) SliverToBoxAdapter(child: kinoraHeader(tabs: false)) else appBar(floating: false),
           SliverFillRemaining(child: body),
         ],
       );
@@ -1184,12 +1218,20 @@ class _LibrariesScreenState extends State<LibrariesScreen>
               controller: _outerScrollController,
               floatHeaderSlivers: true,
               headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                if (!useTvRecommendedBackdrop)
+                if (kinoraPhone)
+                  // Scrolls away with the content and floats back in on the
+                  // way up (floatHeaderSlivers); KCollapsedTitleBar stands in
+                  // for it at the top meanwhile.
+                  SliverOverlapAbsorber(
+                    handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+                    sliver: SliverToBoxAdapter(child: kinoraHeader(tabs: showMobileTabsRow)),
+                  )
+                else if (!useTvRecommendedBackdrop)
                   SliverOverlapAbsorber(
                     handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
                     sliver: appBar(floating: true),
                   ),
-                if (showMobileTabsRow && !useTvRecommendedBackdrop)
+                if (showMobileTabsRow && !useTvRecommendedBackdrop && !kinoraPhone)
                   SliverToBoxAdapter(
                     child: Container(
                       color: Theme.of(context).scaffoldBackgroundColor,
@@ -1200,23 +1242,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
                       child: SafeArea(
                         top: false,
                         bottom: false,
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              for (int i = 0; i < _visibleTabs.length; i++) ...[
-                                if (i > 0) const SizedBox(width: 8),
-                                buildTabChip(
-                                  _getTabLabel(_visibleTabs[i]),
-                                  i,
-                                  onSelectWhenActive: _focusCurrentTab,
-                                  onNavigateDown: _focusCurrentTabFromTabBar,
-                                  onNavigateToActions: () => _actionBarKey.currentState?.requestFocusOnFirst(),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
+                        child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: tabChips()),
                       ),
                     ),
                   ),
@@ -1225,6 +1251,16 @@ class _LibrariesScreenState extends State<LibrariesScreen>
             ),
             if (useTvRecommendedBackdrop)
               Positioned(top: 0, left: 0, right: 0, child: ExcludeFocusTraversal(child: buildTransparentTvTopBar())),
+            if (kinoraPhone)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: KCollapsedTitleBar(
+                  controller: _outerScrollController,
+                  title: _kinoraTitleText(visibleLibraries, selectedLibrary),
+                ),
+              ),
           ],
         ),
       );

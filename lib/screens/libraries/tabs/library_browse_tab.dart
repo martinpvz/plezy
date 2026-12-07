@@ -65,6 +65,8 @@ import '../../../utils/deletion_notifier.dart';
 import '../../../utils/global_key_utils.dart';
 import '../../../utils/watch_state_notifier.dart';
 import '../../../utils/platform_detector.dart';
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/tokens.dart';
 import '../../../i18n/strings.g.dart';
 import '../../main_screen.dart';
 import 'base_library_tab.dart';
@@ -2154,12 +2156,15 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
     }
 
     final hasAlphaBarReservation = rightPadding > 8.0;
+    // Kinora phones: the grid starts on the page inset, like the hub rows of
+    // the Recommended tab and the header above (cards pad themselves by 3).
+    final sidePadding = kinoraPhoneLayout(context) ? KSpace.screenH - 3 : 8.0;
     return MediaCardSliverLayout(
       findChildIndexCallback: (key) => _loadedIndexOfId((key as ValueKey<String>).value),
       viewMode: viewMode,
       itemCount: itemCount,
       density: libraryDensity,
-      padding: EdgeInsets.fromLTRB(8, topPadding, rightPadding, 8),
+      padding: EdgeInsets.fromLTRB(sidePadding, topPadding, hasAlphaBarReservation ? rightPadding : sidePadding, 8),
       useWideAspectRatio: useWideRatio,
       shape: browseShape,
       fullBleedImage: useFullCardLayout,

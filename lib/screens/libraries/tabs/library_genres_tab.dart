@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/tokens.dart';
 import '../../../focus/focusable_wrapper.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../media/ids.dart';
@@ -113,7 +115,12 @@ class _LibraryGenresTabState extends BaseLibraryTabState<LibraryGenre, LibraryGe
         slivers: [
           SliverOverlapInjector(handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context)),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(_horizontalInset, _focusDecorationPadding, _horizontalInset, 16),
+            padding: EdgeInsets.fromLTRB(
+              kinoraPhoneLayout(context) ? KSpace.screenH : _horizontalInset,
+              _focusDecorationPadding,
+              kinoraPhoneLayout(context) ? KSpace.screenH : _horizontalInset,
+              16,
+            ),
             sliver: SliverLayoutBuilder(
               builder: (context, constraints) {
                 final width = constraints.crossAxisExtent;

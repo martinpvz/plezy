@@ -9,6 +9,8 @@ import '../../../services/settings_service.dart';
 import '../../../utils/error_message_utils.dart';
 import '../../../utils/layout_constants.dart';
 import '../../../utils/platform_detector.dart';
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/tokens.dart';
 import '../../../widgets/card_inflation_budget.dart';
 import '../../../widgets/focusable_media_card.dart';
 import '../../../widgets/media_card_sliver_layout.dart';
@@ -127,7 +129,10 @@ abstract class PaginatedCardGridTabState<T extends Object, W extends BaseLibrary
 
   EdgeInsets get _effectivePadding {
     final base = GridLayoutConstants.gridPadding;
-    return base.copyWith(top: base.top + _focusDecorationPadding);
+    // Kinora phones: on the page inset, like every other library section
+    // (cards pad themselves by 3).
+    final side = kinoraPhoneLayout(context) ? KSpace.screenH - 3 : null;
+    return base.copyWith(top: base.top + _focusDecorationPadding, left: side, right: side);
   }
 
   Widget _buildItemsSliver(ViewMode viewMode, int density, {required bool fullCardLayout}) {
