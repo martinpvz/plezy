@@ -9,6 +9,7 @@ import '../focus/dpad_navigator.dart';
 import '../focus/input_mode_tracker.dart';
 import '../focus/key_event_utils.dart';
 import '../kinora/motion.dart';
+import '../kinora/scroll.dart';
 import '../kinora/sheet.dart';
 import '../utils/iphone_duo.dart';
 import '../utils/platform_detector.dart';
@@ -346,6 +347,9 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
   double _kCloseVelocity = 0;
   final _sheetKey = GlobalKey();
 
+  // The scrim follows the sheet's spring and its drag.
+  late final Listenable _kScrimTicks = Listenable.merge([_kProgress, _drag]);
+
   @override
   void initState() {
     super.initState();
@@ -609,7 +613,10 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
       onPointerHover: _rememberPointerPosition,
       child: Stack(
         children: [
-          widget.child,
+          // Its own layer: the scrim above changes colour on every frame of
+          // a sheet's spring or drag, and would otherwise have the whole
+          // screen behind it painted again each time.
+          RepaintBoundary(child: widget.child),
           // Barrier + sheet only when open
           if (_isOpen) ...[
             Positioned.fill(
@@ -622,15 +629,17 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
               child: BlockSemantics(
                 child: _kStyle
                     // Kinora: the scrim follows the sheet, drag included.
-                    ? AnimatedBuilder(
-                        animation: Listenable.merge([_kProgress, _drag]),
-                        builder: (context, child) {
-                          final progress = _kProgress.value - _kDisplayedDrag / _getSheetHeight();
-                          return GestureDetector(
-                            onTap: _barrierDismissible ? () => _close() : null,
-                            child: ColoredBox(color: KSheet.scrim(progress)),
-                          );
-                        },
+                    ? GestureDetector(
+                        onTap: _barrierDismissible ? () => _close() : null,
+                        child: RepaintBoundary(
+                          child: AnimatedBuilder(
+                            animation: _kScrimTicks,
+                            builder: (context, child) {
+                              final progress = _kProgress.value - _kDisplayedDrag / _getSheetHeight();
+                              return ColoredBox(color: KSheet.scrim(progress));
+                            },
+                          ),
+                        ),
                       )
                     : AnimatedBuilder(
                         animation: _barrierAnimation,
@@ -680,6 +689,26 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
     }
 
     return _OverlaySheetScope(controller: _controller, child: content);
+  }
+
+  /// Moves the sheet between hidden and at rest.
+  ///
+  /// Kinora sheets are spring-driven in units of their own height, measured
+  /// in the frame's own layout ([KSheetSlide]); with reduced motion they
+  /// fade. Other sheets slide by the screen height on a curve.
+  Widget _slide({required bool kStyle, required bool reduced, required double offScreen, required Widget child}) {
+    if (kStyle && !reduced) return KSheetSlide(progress: _kProgress, child: child);
+    return AnimatedBuilder(
+      animation: kStyle ? _kProgress : _slideCurve,
+      builder: (context, child) {
+        if (kStyle) return Opacity(opacity: _kProgress.value.clamp(0.0, 1.0), child: child);
+        // A pixel transform instead of FractionalTranslation so mouse-tracker
+        // hit testing never depends on the sheet child's just-invalidated
+        // layout.
+        return Transform.translate(offset: Offset(0, offScreen * (1 - _slideCurve.value)), child: child);
+      },
+      child: child,
+    );
   }
 
   double _getSheetHeight() => _sheetHeightOrNull() ?? 300;
@@ -877,13 +906,20 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
     );
     if (spansWidth) content = SafeArea(top: false, bottom: false, child: content);
 
+    // A pull down at the top of a list in the sheet drags the sheet, and a
+    // list that fits does not scroll at all: see [KSheetScrollPhysics].
+    if (kStyle) content = ScrollConfiguration(behavior: const KinoraSheetScrollBehavior(), child: content);
+
     // Wrap content in NotificationListener for scroll-aware drag-to-dismiss
     if (showHandle) {
       content = NotificationListener<ScrollNotification>(
         onNotification: (notification) {
           if (notification is OverscrollNotification) {
-            // Android (ClampingScrollPhysics): overscroll fires reliably
-            if (notification.overscroll < 0) {
+            // Android (ClampingScrollPhysics): overscroll fires reliably.
+            // Kinora sheets stop their lists at the top the same way
+            // ([KSheetScrollPhysics]); there only the finger moves the sheet,
+            // not a fling that runs into the top of the list.
+            if (notification.overscroll < 0 && (!kStyle || notification.dragDetails != null)) {
               _dragOffset += -notification.overscroll;
               return true;
             }
@@ -965,22 +1001,10 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
             horizontalAnchor: _sheetHorizontalAnchor,
             edgePadding: isDesktop ? _OverlaySheetLayoutDelegate.desktopEdgePadding : 0,
           ),
-          child: AnimatedBuilder(
-            animation: kStyle ? _kProgress : _slideCurve,
-            builder: (context, child) {
-              if (kStyle) {
-                // Spring-driven, in units of the sheet's own height (from the
-                // last layout; the screen height before the first one, which
-                // is safely off screen). A pixel transform, not
-                // FractionalTranslation, for the mouse-tracker reason above.
-                final p = _kProgress.value;
-                if (KMotion.reduced(context)) return Opacity(opacity: p.clamp(0.0, 1.0), child: child);
-                final height = _sheetHeightOrNull() ?? slideDistance;
-                return Transform.translate(offset: Offset(0, (1 - p) * height), child: child);
-              }
-              final dy = slideDirection * slideDistance * (1 - _slideCurve.value);
-              return Transform.translate(offset: Offset(0, dy), child: child);
-            },
+          child: _slide(
+            kStyle: kStyle,
+            reduced: kStyle && KMotion.reduced(context),
+            offScreen: slideDirection * slideDistance,
             child: ValueListenableBuilder<double>(
               valueListenable: _drag,
               builder: (context, drag, child) => Transform.translate(

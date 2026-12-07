@@ -300,6 +300,28 @@ void main() {
       expect(probes.single.queryParameters['ids'], 'movie-1');
     });
 
+    testWidgets('a finger resting on the card asks ahead of the press; the press does not ask again', (tester) async {
+      final requests = <Uri>[];
+      final menuKey = await _pumpJellyfinMovieMenu(
+        tester,
+        isAdministrator: false,
+        requests: requests,
+        handler: (_) async => _canDeleteResponse('movie-1', true),
+      );
+      Iterable<Uri> probes() => requests.where((uri) => uri.queryParameters['Fields'] == 'CanDelete');
+
+      menuKey.currentState!.warmMenu();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(probes(), isEmpty, reason: 'a tap or a scroll start asks nothing');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(probes(), hasLength(1));
+
+      await _openMenu(tester, menuKey);
+      expect(find.text(t.mediaMenu.deleteMovieFromServer), findsOneWidget);
+      expect(probes(), hasLength(1), reason: 'the menu opened on the answer it already had');
+    });
+
     testWidgets('shows delete for a library-granted user inside the grant', (tester) async {
       final menuKey = await _pumpJellyfinMovieMenu(
         tester,

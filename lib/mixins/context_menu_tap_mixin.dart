@@ -10,6 +10,9 @@ mixin ContextMenuTapMixin<T extends StatefulWidget> on State<T> {
 
   void storeTapPosition(TapDownDetails details) {
     _tapPosition = details.globalPosition;
+    // A finger on the card may become a long press: have the menu's contents
+    // ready by then (see [MediaContextMenuState.warmMenu]).
+    contextMenuKey.currentState?.warmMenu();
   }
 
   /// Last stored tap position, for menus shown outside [MediaContextMenu]

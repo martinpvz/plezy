@@ -41,10 +41,7 @@ class _LateImage extends ImageProvider<_LateImage> {
 bool _hidden(WidgetTester tester, Key card) => tester
     .widget<KPaintHidden>(
       find
-          .ancestor(
-            of: find.byKey(card, skipOffstage: false),
-            matching: find.byType(KPaintHidden, skipOffstage: false),
-          )
+          .ancestor(of: find.byKey(card, skipOffstage: false), matching: find.byType(KPaintHidden, skipOffstage: false))
           .first,
     )
     .hidden;

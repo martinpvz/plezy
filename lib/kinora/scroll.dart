@@ -15,6 +15,49 @@ class KinoraScrollBehavior extends MaterialScrollBehavior {
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
 }
 
+/// Scroll behaviour for lists inside a bottom sheet that is dragged away from
+/// its content (`OverlaySheetHost` on phones): see [KSheetScrollPhysics].
+class KinoraSheetScrollBehavior extends KinoraScrollBehavior {
+  const KinoraSheetScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const KSheetScrollPhysics();
+}
+
+/// iOS bounce at the bottom of a sheet's list, a hard stop at its top, and no
+/// scrolling at all when the content fits.
+///
+/// A pull down at the top of the list belongs to the sheet (drag to dismiss).
+/// With the app-wide bounce the list rubber-bands under the finger while the
+/// sheet moves with it, both give back on release, and the sheet is never
+/// dismissed; a list too short to scroll swallows the drag the same way.
+/// Stopped at the top, the list reports the pull as overscroll and the sheet
+/// alone follows the finger.
+class KSheetScrollPhysics extends BouncingScrollPhysics {
+  const KSheetScrollPhysics({super.parent});
+
+  @override
+  KSheetScrollPhysics applyTo(ScrollPhysics? ancestor) => KSheetScrollPhysics(parent: buildParent(ancestor));
+
+  @override
+  double applyBoundaryConditions(ScrollMetrics position, double value) {
+    // Already at the top and asked to go above it.
+    if (value < position.pixels && position.pixels <= position.minScrollExtent) return value - position.pixels;
+    // Would cross the top.
+    if (value < position.minScrollExtent && position.minScrollExtent < position.pixels) {
+      return value - position.minScrollExtent;
+    }
+    return 0;
+  }
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    // Released at the top while pulling down: nothing to settle.
+    if (position.pixels <= position.minScrollExtent && velocity <= 0) return null;
+    return super.createBallisticSimulation(position, velocity);
+  }
+}
+
 /// Physics to pass explicitly where a widget hard-codes its own physics.
 const ScrollPhysics kBouncingPhysics = BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 

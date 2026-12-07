@@ -285,6 +285,63 @@ class MediaContextMenuState extends State<MediaContextMenu> {
 
   bool get isContextMenuOpen => _isContextMenuOpen;
 
+  // What the menu will show, resolved ahead of the long press that opens it.
+  Timer? _menuWarmTimer;
+  Future<_MenuContext>? _menuWarm;
+  DateTime _menuWarmAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// How long a finger has to rest on the card before the menu is prepared.
+  static const Duration _menuWarmDelay = Duration(milliseconds: 250);
+
+  /// How long a prepared menu stays valid for the press that follows.
+  static const Duration _menuWarmLife = Duration(seconds: 2);
+
+  /// A finger landed on the card. If it is still there a moment later (it did
+  /// not tap through to another page and is not scrolling), resolve what the
+  /// menu depends on now.
+  ///
+  /// The menu waits for the server's answer on whether the item may be
+  /// deleted before it opens. Asked only when the long press is recognised,
+  /// that round trip is felt as a frozen press; asked while the finger is
+  /// still resting, the answer is usually there when the press fires.
+  void warmMenu() {
+    if (_isContextMenuOpen || _menuWarmTimer != null) return;
+    _menuWarmTimer = Timer(_menuWarmDelay, () {
+      _menuWarmTimer = null;
+      if (!mounted || _isContextMenuOpen) return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return; // the touch was a tap
+      for (
+        ScrollableState? scrollable = Scrollable.maybeOf(context);
+        scrollable != null;
+        scrollable = scrollable.context.findAncestorStateOfType<ScrollableState>()
+      ) {
+        if (scrollable.position.isScrollingNotifier.value) return; // ...or a scroll
+      }
+      try {
+        _menuWarmAt = DateTime.now();
+        _menuWarm = _resolveMenuContext(context)..ignore();
+      } catch (_) {
+        _menuWarm = null;
+      }
+    });
+  }
+
+  /// The menu context prepared by [warmMenu] for this press, if any.
+  Future<_MenuContext>? _takeWarmMenu() {
+    _menuWarmTimer?.cancel();
+    _menuWarmTimer = null;
+    final warm = _menuWarm;
+    _menuWarm = null;
+    if (warm == null || DateTime.now().difference(_menuWarmAt) > _menuWarmLife) return null;
+    return warm;
+  }
+
+  @override
+  void dispose() {
+    _menuWarmTimer?.cancel();
+    super.dispose();
+  }
+
   void _notifyRefresh(MediaItem source) {
     if (!mounted) return;
     widget.onRefresh?.call(source);
@@ -404,7 +461,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
 
     final previousFocus = FocusManager.instance.primaryFocus;
 
-    final menu = await _resolveMenuContext(context);
+    final menu = await (_takeWarmMenu() ?? _resolveMenuContext(context));
     if (!mounted || !context.mounted) {
       // The awaited probe outlived the widget; the try/finally that normally
       // clears this flag only starts once the menu is on screen.

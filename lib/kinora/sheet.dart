@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 
 import 'motion.dart';
 import 'motion/directional_drag.dart';
@@ -63,6 +64,86 @@ class KSheet {
 
   /// Scrim colour for a sheet at [progress] (0 hidden, 1 at rest).
   static Color scrim(double progress) => Color.fromRGBO(0, 0, 0, scrimOpacity * progress.clamp(0.0, 1.0));
+}
+
+/// Slides a sheet down by `(1 - progress)` of its own height: 0 is fully below
+/// its resting place, 1 at rest, above 1 a bounce upward.
+///
+/// The height is the child's own, from the layout of the same frame. So the
+/// sheet is exactly off screen at 0 whatever it measures (a height looked up
+/// before the build knows nothing in a sheet's first frame, and is the
+/// previous sheet's when one replaces another), and each frame of the spring
+/// only repaints: nothing is rebuilt and no render object is looked up.
+class KSheetSlide extends SingleChildRenderObjectWidget {
+  const KSheetSlide({super.key, required this.progress, super.child});
+
+  final Animation<double> progress;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderKSheetSlide(progress);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderKSheetSlide).progress = progress;
+  }
+}
+
+class _RenderKSheetSlide extends RenderProxyBox {
+  _RenderKSheetSlide(this._progress);
+
+  Animation<double> _progress;
+  set progress(Animation<double> value) {
+    if (identical(value, _progress)) return;
+    if (attached) _progress.removeListener(markNeedsPaint);
+    _progress = value;
+    if (attached) _progress.addListener(markNeedsPaint);
+    markNeedsPaint();
+  }
+
+  // From the last layout: hit tests between frames never read a size that a
+  // pending layout is about to change.
+  double _height = 0;
+
+  double get _dy => (1 - _progress.value) * _height;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _progress.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _progress.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    _height = size.height;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child != null) context.paintChild(child, offset + Offset(0, _dy));
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) => transform.translateByDouble(0, _dy, 0, 1);
+
+  // Like RenderTransform: the child is hit where it is painted, whatever
+  // this box's own (resting) bounds are.
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) => hitTestChildren(result, position: position);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => result.addWithPaintOffset(
+    offset: Offset(0, _dy),
+    position: position,
+    hitTest: (result, position) => super.hitTestChildren(result, position: position),
+  );
 }
 
 /// Ends a closing spring the moment the sheet is fully off screen (progress
@@ -511,20 +592,17 @@ class _KSheetFrameState extends State<_KSheetFrame> {
           child: _maybeSafeArea(
             Padding(
               padding: EdgeInsets.only(bottom: viewInsets.bottom),
-              child: AnimatedBuilder(
-                animation: animation,
-                builder: (context, child) {
-                  final p = animation.value;
-                  // Reduced motion: fade only (a drag down fades it out).
-                  if (reduced) return Opacity(opacity: p.clamp(0.0, 1.0), child: child);
-                  // A pixel transform from the last layout (screen height before
-                  // the first, i.e. off screen): FractionalTranslation would
-                  // make hit tests depend on a layout that may be pending.
-                  final height = _heightOrNull ?? MediaQuery.sizeOf(context).height;
-                  return Transform.translate(offset: Offset(0, (1 - p) * height), child: child);
-                },
-                child: RepaintBoundary(child: sheet),
-              ),
+              // Reduced motion: fade only (a drag down fades it out).
+              child: reduced
+                  ? AnimatedBuilder(
+                      animation: animation,
+                      builder: (context, child) => Opacity(opacity: animation.value.clamp(0.0, 1.0), child: child),
+                      child: RepaintBoundary(child: sheet),
+                    )
+                  : KSheetSlide(
+                      progress: animation,
+                      child: RepaintBoundary(child: sheet),
+                    ),
             ),
           ),
         ),
