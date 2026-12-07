@@ -70,6 +70,13 @@ class AboutScreen extends StatelessWidget {
                   ),
 
                   const SizedBox(height: 24),
+                  // TMDB attribution (the welcome poster wall uses TMDB artwork).
+                  Text(
+                    t.about.tmdbNotice,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens(context).textMuted),
+                  ),
+                  const SizedBox(height: 24),
                 ]),
               ),
             ),

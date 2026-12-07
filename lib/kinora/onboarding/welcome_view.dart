@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -8,11 +6,12 @@ import '../motion.dart';
 import '../pressable.dart';
 import '../splash/kinora_logo.dart';
 import '../tokens.dart';
+import 'poster_wall.dart';
 
 /// First-run welcome (docs/design/Bienvenida.dc.html): a slowly drifting,
-/// tilted wall of poster frames behind the logo, tagline and "Get started".
-/// No artwork exists before a server is connected, so the frames are painted
-/// glass tiles carrying a faint K.
+/// tilted wall of trending posters ([KPosterWall], from the bundled TMDB list)
+/// behind the logo, tagline and "Get started". The bottom fade is a plain
+/// gradient scrim, never a blur, so the drifting wall stays cheap.
 class KWelcomeView extends StatelessWidget {
   const KWelcomeView({super.key, required this.onStart, this.footer});
 
@@ -28,7 +27,7 @@ class KWelcomeView extends StatelessWidget {
       color: KColors.bg,
       child: Stack(
         children: [
-          const Positioned.fill(child: RepaintBoundary(child: _PosterWall())),
+          const Positioned.fill(child: RepaintBoundary(child: KPosterWall())),
           const Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
@@ -144,114 +143,4 @@ class KWorksWith extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Tilted grid of poster frames drifting diagonally, very slowly. The grid is
-/// painted once (RepaintBoundary) and only translated per frame.
-class _PosterWall extends StatefulWidget {
-  const _PosterWall();
-
-  @override
-  State<_PosterWall> createState() => _PosterWallState();
-}
-
-class _PosterWallState extends State<_PosterWall> with SingleTickerProviderStateMixin {
-  static const double _cellW = 150;
-  static const double _cellH = 225;
-  static const double _gap = 18;
-
-  late final AnimationController _drift = AnimationController(vsync: this, duration: const Duration(seconds: 40));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (KMotion.reduced(context)) {
-      _drift.stop();
-    } else if (!_drift.isAnimating) {
-      _drift.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _drift.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: ClipRect(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final size = constraints.biggest;
-            final span = math.max(size.width, size.height) * 1.9;
-            final wall = RepaintBoundary(
-              child: CustomPaint(size: Size(span, span), painter: const _WallPainter(_cellW, _cellH, _gap)),
-            );
-            return OverflowBox(
-              maxWidth: span,
-              maxHeight: span,
-              child: Transform.rotate(
-                angle: -0.2,
-                child: AnimatedBuilder(
-                  animation: _drift,
-                  // One cell period, so the loop is seamless.
-                  builder: (context, child) =>
-                      Transform.translate(offset: Offset(0, -_drift.value * (_cellH + _gap)), child: child),
-                  child: wall,
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _WallPainter extends CustomPainter {
-  const _WallPainter(this.w, this.h, this.gap);
-  final double w;
-  final double h;
-  final double gap;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final fill = Paint();
-    final rim = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final logo = Paint()..color = const Color(0x0FFFFFFF);
-    final cols = (size.width / (w + gap)).ceil() + 1;
-    final rows = (size.height / (h + gap)).ceil() + 1;
-    for (var c = 0; c < cols; c++) {
-      // Alternate columns are offset half a cell, like a staggered wall.
-      final dy = c.isOdd ? -(h + gap) / 2 : 0.0;
-      for (var r = 0; r < rows; r++) {
-        final rect = Rect.fromLTWH(c * (w + gap), r * (h + gap) + dy, w, h);
-        final rr = RRect.fromRectAndRadius(rect, const Radius.circular(12));
-        final shade = ((c * 7 + r * 13) % 5) / 5;
-        fill.shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color.lerp(const Color(0xFF1A1A1E), const Color(0xFF26262C), shade)!, const Color(0xFF0A0A0B)],
-        ).createShader(rect);
-        canvas.drawRRect(rr, fill);
-        rim.shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0x40FFFFFF), Color(0x0AFFFFFF), Color(0x00FFFFFF), Color(0x1AFFFFFF)],
-          stops: [0, 0.35, 0.7, 1],
-        ).createShader(rect);
-        canvas.drawRRect(rr.deflate(0.5), rim);
-        final lh = h * 0.18;
-        final lw = lh * KinoraLogoPath.aspectRatio;
-        canvas.drawPath(KinoraLogoPath.fitted(Rect.fromCenter(center: rect.center, width: lw, height: lh)), logo);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WallPainter old) => false;
 }
