@@ -4,4 +4,13 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <application>
+        <!-- Profile builds only: lets the on-device System Tracing tool
+             (Developer options) capture the app and Flutter's build/raster
+             timeline events, for diagnosing jank without a computer. -->
+        <profileable android:shell="true" />
+        <meta-data
+            android:name="io.flutter.embedding.android.TraceSystrace"
+            android:value="true" />
+    </application>
 </manifest>

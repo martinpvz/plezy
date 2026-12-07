@@ -158,6 +158,9 @@ void main() {
   // Keep the accessibility tree available to Maestro and other UI automation
   // without adding release-build overhead.
   if (kDebugMode) binding.ensureSemantics();
+  // Profile builds: name the app's own widgets in the timeline, so a system
+  // trace recorded on the phone shows which widget a slow frame was building.
+  if (kProfileMode) debugProfileBuildsEnabledUserWidgets = true;
   // Android: skip the per-frame semantics pass when the only bound
   // accessibility service cannot read it (launcher hooks, key remappers).
   AssistiveTechnologyService.instance.ensureStarted();
