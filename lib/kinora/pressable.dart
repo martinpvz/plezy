@@ -1,9 +1,14 @@
 import 'package:flutter/widgets.dart';
 
 import 'motion.dart';
+import 'motion/bitmap_scale.dart';
 
 /// Tap target that sinks slightly while pressed and springs back (iOS feel).
 /// Interruptible: each press/release starts a spring from the current value.
+///
+/// The child is scaled as a bitmap ([KBitmapScale]), so its text is not
+/// rasterised again at every scale of the spring. A child that contains real
+/// glass keeps the plain transform: it has to go on reading what is behind it.
 class Pressable extends StatefulWidget {
   const Pressable({super.key, required this.child, this.onTap, this.onLongPress, this.pressedScale = 0.96});
   final Widget child;
@@ -17,6 +22,7 @@ class Pressable extends StatefulWidget {
 
 class _PressableState extends State<Pressable> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController.unbounded(vsync: this, value: 1);
+  bool _bitmap = false;
 
   void _to(double v) {
     if (KMotion.reduced(context)) {
@@ -24,6 +30,12 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
       return;
     }
     KMotion.animateTo(_c, v, spring: KMotion.snappy, velocity: _c.velocity);
+  }
+
+  void _press() {
+    // Looked up once per press, while the child is still at rest.
+    _bitmap = !kReadsBackdrop(context.findRenderObject());
+    _to(widget.pressedScale);
   }
 
   @override
@@ -36,14 +48,14 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _to(widget.pressedScale),
+      onTapDown: (_) => _press(),
       onTapUp: (_) => _to(1),
       onTapCancel: () => _to(1),
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
       child: AnimatedBuilder(
         animation: _c,
-        builder: (context, child) => Transform.scale(scale: _c.value, child: child),
+        builder: (context, child) => KBitmapScale(scale: kRestingScale(_c), bitmap: _bitmap, child: child),
         child: widget.child,
       ),
     );

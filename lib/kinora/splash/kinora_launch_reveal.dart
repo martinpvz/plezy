@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../utils/platform_detector.dart';
 import '../motion.dart';
@@ -28,14 +29,32 @@ class KinoraLaunchLogo extends StatelessWidget {
 
 /// Cold-start hand-off between the launch screen and the app (X/Twitter style).
 ///
-/// Until [release] is called nothing is drawn: the startup screens show
-/// [KinoraLaunchLogo] on black, continuing the native splash. On release the
-/// overlay paints black everywhere except a K-shaped hole covered by the white
-/// mark; the mark holds, dips to 0.88, then grows exponentially (constant
-/// perceived speed) from inside its middle block while fading out during the
-/// first third of the growth, so the hole reveals the app through the logo.
-/// The app settles from 1.1 to 1.0 underneath. One [AnimationController]
-/// drives everything; the overlay is removed from the tree when done.
+/// Three steps:
+///
+/// * **Waiting.** Nothing is drawn: the startup screens show
+///   [KinoraLaunchLogo] on black, continuing the native splash.
+/// * **Covering.** When the first real screen is pushed ([arm], through
+///   [KinoraLaunchObserver]) the overlay paints the very same picture, opaque:
+///   black and the white mark. The screen builds, lays out and paints
+///   underneath for as long as it needs (its first frames are the heaviest of
+///   the session: every glyph of Home enters the glyph atlas, every image is
+///   decoded and uploaded). The mark is still, so a long frame here is
+///   invisible. It ends once the route's own transition is over, whoever asked
+///   for time ([holdForContent]) is done or [contentCap] has passed, and
+///   [quietFrames] frames in a row came on time.
+/// * **Revealing.** The mark holds, dips to 0.88, then grows exponentially
+///   (constant perceived speed) from inside its middle block while fading out
+///   during the first third of the growth, so the hole reveals the app
+///   through the logo. The app settles from 1.1 to 1.0 underneath. One
+///   [AnimationController] (a ticker: one step per vsync) drives everything;
+///   the overlay is removed from the tree when done.
+///
+/// The app is scaled as a bitmap while it settles (a matrix image filter: it
+/// is rasterised at its real size and the picture is scaled). A plain
+/// transform would rasterise every glyph on the screen again at each new
+/// scale, some fifty times over the settle on a 2.8x panel: that overflows
+/// the glyph atlas and stalls the raster thread in the middle of the
+/// animation, and again later each time the bloated atlas has to be rebuilt.
 ///
 /// Phone/tablet only and once per process; TV and desktop get [child] as is.
 /// With reduced motion the overlay simply fades out.
@@ -44,17 +63,63 @@ class KinoraLaunchReveal extends StatefulWidget {
 
   final Widget child;
 
-  static final ValueNotifier<bool> _released = ValueNotifier<bool>(false);
+  /// How long the cover waits for [holdForContent] holders.
+  static const Duration contentCap = Duration(milliseconds: 1200);
+
+  /// The cover never outlasts this, whatever the frames look like.
+  static const Duration coverCap = Duration(milliseconds: 2200);
+
+  /// Frames in a row that must come on time before the reveal starts.
+  static const int quietFrames = 3;
+
+  /// Two frame timestamps further apart than this mean a frame was late.
+  static const Duration lateFrame = Duration(milliseconds: 34);
+
+  static final ValueNotifier<bool> _armed = ValueNotifier<bool>(false);
+  static Route<dynamic>? _route;
+  static int _holds = 0;
+  static bool _started = false;
   static bool _played = false;
 
-  /// Starts the reveal (no-op after the first call). Called when the first
-  /// real screen is pushed, see [KinoraLaunchObserver].
-  static void release() => _released.value = true;
+  /// Covers the screen and starts the reveal as soon as what is underneath is
+  /// ready (no-op after the first call). [route] is the screen being shown:
+  /// the reveal waits for its transition to finish.
+  static void arm([Route<dynamic>? route]) {
+    if (_armed.value || _played) return;
+    _route = route;
+    _armed.value = true;
+  }
+
+  /// Same as [arm] without a route.
+  static void release() => arm();
+
+  /// Whether the launch reveal has yet to play on this device: the screen
+  /// pushed next is covered until it is ready, so it needs no transition of
+  /// its own.
+  static bool willPlay(BuildContext context) =>
+      !_played && !_started && PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive();
+
+  /// Asks the cover to stay until the returned callback is called (the first
+  /// content is on screen) or [contentCap] passes. The first screen calls it
+  /// when it mounts; a call after the reveal has started does nothing.
+  static VoidCallback holdForContent() {
+    if (_played || _started) return () {};
+    _holds++;
+    var held = true;
+    return () {
+      if (!held) return;
+      held = false;
+      if (_holds > 0) _holds--;
+    };
+  }
 
   /// Re-arms the reveal so each test starts from a cold launch.
   @visibleForTesting
   static void debugReset() {
-    _released.value = false;
+    _armed.value = false;
+    _route = null;
+    _holds = 0;
+    _started = false;
     _played = false;
   }
 
@@ -62,22 +127,22 @@ class KinoraLaunchReveal extends StatefulWidget {
   State<KinoraLaunchReveal> createState() => _KinoraLaunchRevealState();
 }
 
-/// Releases the launch reveal as soon as the root navigator pushes or replaces
+/// Arms the launch reveal as soon as the root navigator pushes or replaces
 /// a route over the startup screen (main screen, onboarding, profile picker,
 /// or a startup dialog such as a PIN prompt).
 class KinoraLaunchObserver extends NavigatorObserver {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (previousRoute != null) KinoraLaunchReveal.release();
+    if (previousRoute != null) KinoraLaunchReveal.arm(route);
   }
 
   @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) => KinoraLaunchReveal.release();
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) => KinoraLaunchReveal.arm(newRoute);
 }
 
-enum _Phase { waiting, revealing, done }
+enum _Phase { waiting, covering, revealing, done }
 
-/// Timeline (ms after release), from docs/design/Arranque.dc.html.
+/// Timeline (ms after the reveal starts), from docs/design/Arranque.dc.html.
 abstract final class _S {
   static const double hold = 180;
   static const double dip = 290;
@@ -94,78 +159,151 @@ abstract final class _S {
 }
 
 class _KinoraLaunchRevealState extends State<KinoraLaunchReveal> with SingleTickerProviderStateMixin {
-  AnimationController? _controller;
+  // Created up front (an idle controller costs nothing) so the tree under the
+  // builder never changes shape.
+  late final AnimationController _controller = AnimationController(vsync: this);
   bool? _active;
   bool _reduced = false;
   _Phase _phase = _Phase.waiting;
+
+  // Covering: frames seen, when the cover went up and how many frames in a
+  // row were on time. Frame timestamps, so tests need no wall clock.
+  int _coverFrames = 0;
+  int _quiet = 0;
+  Duration? _coverSince;
+  Duration? _lastFrame;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_active != null) return;
-    _active = !KinoraLaunchReveal._played && PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive();
+    _active = KinoraLaunchReveal.willPlay(context);
     if (_active!) {
-      KinoraLaunchReveal._released.addListener(_onRelease);
-      if (KinoraLaunchReveal._released.value) WidgetsBinding.instance.addPostFrameCallback((_) => _onRelease());
+      KinoraLaunchReveal._armed.addListener(_onArmed);
+      if (KinoraLaunchReveal._armed.value) WidgetsBinding.instance.addPostFrameCallback((_) => _onArmed());
     }
   }
 
-  void _onRelease() {
-    if (!mounted || _phase != _Phase.waiting || !KinoraLaunchReveal._released.value) return;
-    KinoraLaunchReveal._released.removeListener(_onRelease);
-    KinoraLaunchReveal._played = true;
+  void _onArmed() {
+    if (!mounted || _phase != _Phase.waiting || !KinoraLaunchReveal._armed.value) return;
+    KinoraLaunchReveal._armed.removeListener(_onArmed);
     _reduced = KMotion.reduced(context);
+    // A navigator may tell its observers while the tree is being built.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _phase == _Phase.waiting) _cover();
+      });
+      SchedulerBinding.instance.ensureVisualUpdate();
+    } else {
+      _cover();
+    }
+  }
+
+  void _cover() {
+    setState(() => _phase = _Phase.covering);
+    _awaitCoverFrame();
+  }
+
+  void _awaitCoverFrame() {
+    WidgetsBinding.instance.addPostFrameCallback(_onCoverFrame);
+    // Nothing under a still cover has to ask for frames: keep them coming,
+    // they are how the cover learns that the screen underneath has calmed
+    // down.
+    SchedulerBinding.instance.scheduleFrame();
+  }
+
+  bool get _routeSettled {
+    final route = KinoraLaunchReveal._route;
+    if (route is! TransitionRoute<dynamic> || !route.isActive) return true;
+    final animation = route.animation;
+    return animation == null || animation.isCompleted || animation.isDismissed;
+  }
+
+  void _onCoverFrame(Duration _) {
+    if (!mounted || _phase != _Phase.covering) return;
+    final now = SchedulerBinding.instance.currentFrameTimeStamp;
+    final since = _coverSince ??= now;
+    final last = _lastFrame;
+    _lastFrame = now;
+    _coverFrames++;
+    final elapsed = now - since;
+    final onTime = last == null || now - last <= KinoraLaunchReveal.lateFrame;
+    // Two frames first: the screen under the cover mounts in the first one
+    // (and takes its hold there).
+    final ready =
+        _coverFrames >= 2 &&
+        _routeSettled &&
+        (KinoraLaunchReveal._holds == 0 || elapsed >= KinoraLaunchReveal.contentCap);
+    _quiet = ready && onTime ? _quiet + 1 : 0;
+    if (_quiet >= KinoraLaunchReveal.quietFrames || elapsed >= KinoraLaunchReveal.coverCap) {
+      _reveal();
+    } else {
+      _awaitCoverFrame();
+    }
+  }
+
+  void _reveal() {
+    KinoraLaunchReveal._started = true;
+    KinoraLaunchReveal._played = true;
+    KinoraLaunchReveal._route = null;
     final total = _reduced ? _S.reducedTotal : _S.total;
-    final controller = AnimationController(
-      vsync: this,
-      duration: Duration(milliseconds: total.round()),
-    );
-    _controller = controller;
+    _controller.duration = Duration(milliseconds: total.round());
     setState(() => _phase = _Phase.revealing);
-    controller.forward().whenCompleteOrCancel(() {
+    _controller.forward().whenCompleteOrCancel(() {
       if (mounted) setState(() => _phase = _Phase.done);
     });
   }
 
   @override
   void dispose() {
-    KinoraLaunchReveal._released.removeListener(_onRelease);
-    _controller?.dispose();
+    KinoraLaunchReveal._armed.removeListener(_onArmed);
+    _controller.dispose();
     super.dispose();
   }
 
-  double get _ms => (_controller?.value ?? 0) * (_reduced ? _S.reducedTotal : _S.total);
+  double get _ms => _controller.value * (_reduced ? _S.reducedTotal : _S.total);
 
   double _appScale() {
     if (_phase != _Phase.revealing || _reduced) return 1;
-    final t = ((_ms - _S.hold - _S.dip) / _S.settle).clamp(0.0, 1.0);
+    final afterDip = _ms - _S.hold - _S.dip;
+    // Until the mark starts to grow the app is fully covered: leave it alone.
+    if (afterDip < 0) return 1;
+    final t = (afterDip / _S.settle).clamp(0.0, 1.0);
     return ui.lerpDouble(_S.appStartScale, 1, _S.settleCurve.transform(t))!;
   }
 
   @override
   Widget build(BuildContext context) {
     if (_active != true) return widget.child;
-    final controller = _controller;
-    final revealing = _phase == _Phase.revealing && controller != null;
+    final covered = _phase == _Phase.covering || _phase == _Phase.revealing;
     return Stack(
       fit: StackFit.expand,
       textDirection: TextDirection.ltr,
       children: [
         IgnorePointer(
-          ignoring: revealing,
+          ignoring: covered,
           // Same widget shape before, during and after the reveal: swapping
-          // the wrapper in when the controller appears would remount the
-          // whole app under it at the moment it is revealed.
+          // the wrapper in for the animation would remount the whole app
+          // under it at the moment it is revealed.
           child: AnimatedBuilder(
-            animation: controller ?? kAlwaysCompleteAnimation,
-            builder: (context, child) => Transform.scale(scale: _appScale(), child: child),
+            animation: _controller,
+            builder: (context, child) {
+              final scale = _appScale();
+              return Transform.scale(
+                scale: scale,
+                // As a bitmap while it moves (see the class comment); a plain
+                // transform, and no layer at all, once it is at rest.
+                filterQuality: scale == 1 ? null : FilterQuality.low,
+                child: child,
+              );
+            },
             child: widget.child,
           ),
         ),
-        if (revealing)
+        if (covered)
           Positioned.fill(
             child: IgnorePointer(
-              child: RepaintBoundary(child: CustomPaint(painter: _RevealPainter(controller, this))),
+              child: RepaintBoundary(child: CustomPaint(painter: _RevealPainter(_controller, this))),
             ),
           ),
       ],
@@ -183,7 +321,9 @@ class _RevealPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ms = state._ms;
+    // While covering: the still picture of the launch screen, which is also
+    // the first frame of the timeline.
+    final ms = state._phase == _Phase.revealing ? state._ms : 0.0;
     final screen = Offset.zero & size;
     final box = Rect.fromCenter(center: screen.center, width: kLaunchLogoWidth, height: kLaunchLogoHeight);
 

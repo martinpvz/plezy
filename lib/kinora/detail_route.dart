@@ -66,10 +66,13 @@ class _KGeom {
 /// colour change; the page itself is laid out once at full size, is never
 /// rebuilt per frame and is never put in an opacity layer (except the rare
 /// card-less fade exits and reduced motion). Whatever is scaled while it
-/// moves is drawn from a snapshot texture: the page underneath for the whole
-/// flight, this page while it is dragged or leaving. Scaling live content
-/// instead re-rasterises every glyph at every new scale and re-runs the tab
-/// bar's backdrop blur on each frame.
+/// moves is drawn as a picture, never as live content under a transform: the
+/// page underneath (for the whole flight) and this page while it is dragged
+/// or leaving come from a snapshot texture; this page on its way in, which
+/// is still changing, goes through a matrix image filter (rasterised at full
+/// size, then scaled). Scaling live content instead re-rasterises every glyph
+/// at every new scale, which fills the glyph atlas until it has to be rebuilt,
+/// and re-runs the tab bar's backdrop blur on each frame.
 class KDetailRoute<T> extends PageRoute<T> {
   KDetailRoute({required this.builder, this.hero, this.artworkOnOpen = true, super.settings});
 
@@ -427,6 +430,12 @@ class KDetailRoute<T> extends PageRoute<T> {
         return Transform.scale(
           scale: scale,
           alignment: const Alignment(0, -0.2),
+          // Live under the scale only once the user has touched it mid-exit
+          // (or its route does not allow snapshots): as a bitmap then, so
+          // its text is not rasterised again at every scale.
+          filterQuality: scale != 1 && !(allowSnapshotting && _underSnapshot.allowSnapshotting)
+              ? FilterQuality.low
+              : null,
           child: Stack(
             fit: StackFit.passthrough,
             children: [
@@ -824,6 +833,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     final matrix = Matrix4.diagonal3Values(s, s, 1)
       ..setTranslationRaw(f.left - visible.left * s, f.top - visible.top * s, 0);
     final needsClip = g.radius > 0.5 || vw < w - 0.5 || vh < h - 0.5;
+    final liveScaled = !_pageSnapshot.allowSnapshotting && (s - 1).abs() > 1e-3;
 
     // The page is never faded: it stays opaque under the flying artwork, and
     // the artwork (one image) fades out on top of it. An opacity layer over
@@ -840,6 +850,13 @@ class KDetailRoute<T> extends PageRoute<T> {
       opacity: g.opacity,
       child: Transform(
         transform: matrix,
+        // The way in flies the live page (its artwork is still fading in, so
+        // it cannot be a frozen texture as on the way out). Scaled as a
+        // bitmap: the page is rasterised at its real size and the picture is
+        // scaled, so its text and icons are not rasterised again for every
+        // scale of the flight. Not over the snapshot (already a texture) nor
+        // at full size (no layer at rest, nor while sliding in).
+        filterQuality: liveScaled ? FilterQuality.low : null,
         child: ClipRRect(
           clipper: _RRectClipper(RRect.fromRectAndRadius(visible, Radius.circular(g.radius / s))),
           clipBehavior: needsClip ? Clip.antiAlias : Clip.none,

@@ -2136,6 +2136,24 @@ bool shouldBypassSetupForDatabaseRecovery(TvosDatabaseRecoveryOutcome outcome) {
   return outcome == TvosDatabaseRecoveryOutcome.recoveryRequired;
 }
 
+/// Route for the first screen after the startup screen.
+///
+/// Phones cover it with [KinoraLaunchReveal] until it is ready, so it needs
+/// no transition of its own: a fade under the cover would only delay the
+/// reveal, and would put the whole screen in an opacity layer for its first
+/// (and heaviest) frames. Everywhere else it fades in as before.
+Route<T> _startupRoute<T>(BuildContext context, Widget page) {
+  if (!KinoraLaunchReveal.willPlay(context)) return fadeRoute<T>(page);
+  return PageRouteBuilder<T>(
+    // Must stay false, as in [fadeRoute]: routes composite over the video
+    // player layer below the transparent root scaffold.
+    opaque: false,
+    pageBuilder: (context, animation, secondaryAnimation) => page,
+    transitionDuration: Duration.zero,
+    reverseTransitionDuration: Duration.zero,
+  );
+}
+
 class SetupScreen extends StatefulWidget {
   const SetupScreen({
     super.key,
@@ -2183,7 +2201,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
     unawaited(
       Navigator.pushReplacement(
         context,
-        fadeRoute(ProfileSessionScreen(isOfflineMode: true, initialPromptHandled: initialPromptHandled)),
+        _startupRoute(context, ProfileSessionScreen(isOfflineMode: true, initialPromptHandled: initialPromptHandled)),
       ),
     );
   }
@@ -2201,7 +2219,8 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
         unawaited(
           Navigator.pushReplacement(
             context,
-            fadeRoute(
+            _startupRoute(
+              context,
               AuthScreen(
                 initialErrorMessage: message,
                 initializeServices: widget.initializeAuthServices,
@@ -2287,14 +2306,14 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
       appLogger.e('Setup: failed to load connections; returning to auth', error: e, stackTrace: st);
       unawaited(Sentry.captureException(e, stackTrace: st));
       if (mounted) {
-        unawaited(Navigator.pushReplacement(context, fadeRoute(const AuthScreen())));
+        unawaited(Navigator.pushReplacement(context, _startupRoute(context, const AuthScreen())));
       }
       return;
     }
 
     if (allConnections.isEmpty) {
       if (mounted) {
-        unawaited(Navigator.pushReplacement(context, fadeRoute(const AuthScreen())));
+        unawaited(Navigator.pushReplacement(context, _startupRoute(context, const AuthScreen())));
       }
       return;
     }
@@ -2343,7 +2362,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
 
     if (activeProfile.active == null && activeProfile.profiles.isEmpty) {
       appLogger.w('Setup: stored connections exist but no profiles resolved after bootstrap; returning to auth');
-      unawaited(Navigator.pushReplacement(context, fadeRoute(const AuthScreen())));
+      unawaited(Navigator.pushReplacement(context, _startupRoute(context, const AuthScreen())));
       return;
     }
 
@@ -2426,7 +2445,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
       unawaited(
         Navigator.pushReplacement(
           context,
-          fadeRoute(ProfileSessionScreen(initialPromptHandled: shouldPrompt || linkApplied)),
+          _startupRoute(context, ProfileSessionScreen(initialPromptHandled: shouldPrompt || linkApplied)),
         ),
       );
     } finally {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/kinora/home/press_scale.dart';
+import 'package:plezy/kinora/motion/bitmap_scale.dart';
 
 void main() {
   Future<void> pumpCard(WidgetTester tester) => tester.pumpWidget(
@@ -18,7 +19,7 @@ void main() {
     ),
   );
 
-  double scale(WidgetTester tester) => tester.widget<ScaleTransition>(find.byType(ScaleTransition)).scale.value;
+  double scale(WidgetTester tester) => tester.widget<KBitmapScale>(find.byType(KBitmapScale)).scale;
 
   testWidgets('a touch that turns into a scroll never starts the press spring', (tester) async {
     await pumpCard(tester);

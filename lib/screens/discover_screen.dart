@@ -40,6 +40,7 @@ import '../kinora/home/phone_layout.dart';
 import '../kinora/home/press_scale.dart';
 import '../kinora/motion.dart';
 import '../kinora/shell/shell_menu.dart';
+import '../kinora/splash/kinora_launch_reveal.dart';
 import '../kinora/tokens.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/clickable_cursor.dart';
@@ -417,8 +418,24 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _seenLoadGeneration = _discover.loadGeneration;
     _discover.addListener(_onDiscoverChanged);
     _updateHubKeys();
+    // Cold start: the launch cover stays up until Home has its rows, so the
+    // reveal opens on content instead of a spinner (and the frame that builds
+    // the rows is not one of the animation's).
+    _releaseLaunchHold = KinoraLaunchReveal.holdForContent();
     unawaited(_discover.load());
+    _syncLaunchHold();
     _startAutoScroll();
+  }
+
+  VoidCallback? _releaseLaunchHold;
+
+  void _syncLaunchHold() {
+    final release = _releaseLaunchHold;
+    if (release == null) return;
+    final settled = !_isLoading && !_areHubsLoading;
+    if (!settled && _discover.errorMessage == null) return;
+    _releaseLaunchHold = null;
+    release();
   }
 
   /// Mirror provider changes into this state's UI concerns: rebuild, apply
@@ -437,6 +454,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   void _onDiscoverChanged() {
     if (!mounted) return;
+    _syncLaunchHold();
     final generation = _discover.loadGeneration;
     final isNewLoad = generation != _seenLoadGeneration;
     _seenLoadGeneration = generation;
@@ -532,6 +550,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   @override
   void dispose() {
+    _releaseLaunchHold?.call();
+    _releaseLaunchHold = null;
     _discover.removeListener(_onDiscoverChanged);
     WidgetsBinding.instance.removeObserver(this);
     _autoScrollTimer?.cancel();

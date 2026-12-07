@@ -469,13 +469,23 @@ void main() {
         .controller
         .allowSnapshotting;
 
+    // The transform that scales the flying page.
+    FilterQuality? flightFilter() => tester
+        .widgetList<Transform>(
+          find.ancestor(of: find.byKey(const ValueKey('detail')), matching: find.byType(Transform)),
+        )
+        .first
+        .filterQuality;
+
     await tester.tap(find.byKey(const ValueKey('card')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     expect(under(), isTrue, reason: 'the page below is scaled as a texture');
     expect(page(), isFalse, reason: 'the incoming page stays live (its hero is still fading in)');
+    expect(flightFilter(), FilterQuality.low, reason: 'live, so scaled as a bitmap: no glyph is rasterised per scale');
     await tester.pumpAndSettle();
     expect(page(), isFalse);
+    expect(flightFilter(), isNull, reason: 'no filter layer at rest');
 
     // Dragged: both are textures; released early, both go live again.
     await _slowDrag(tester, const Offset(200, 400), const Offset(4, 0));

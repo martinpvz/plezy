@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../motion.dart';
+import '../motion/bitmap_scale.dart';
 
 /// Press feedback for surfaces that already own their gestures (cards with
 /// tap, long-press, context menus and D-pad focus wrappers).
@@ -14,7 +15,7 @@ import '../motion.dart';
 /// rested on it for [pressDelay] and springs back on release, on cancel, or as
 /// soon as the finger starts to scroll the row. The spring controller is
 /// created on the first press, so a grid of idle cards costs nothing beyond a
-/// [ScaleTransition] at 1.0.
+/// transform at 1.0.
 ///
 /// The delay (as iOS delays highlights inside scroll views) keeps scrolling
 /// free of it: nearly every scroll starts with a finger on a card, and
@@ -22,6 +23,11 @@ import '../motion.dart';
 /// spring on that card for the first ~300 ms of the scroll. Besides the
 /// animation itself, scaled text is rasterised again at every new scale, so
 /// each scroll also left a few hundred one-off glyphs in the glyph atlas.
+///
+/// For the same reason a card that does sink is scaled as a bitmap
+/// ([KBitmapScale]): its title, caption and badges are not rasterised again at
+/// each scale of the spring. A child with real glass in it (the avatar ring)
+/// keeps the plain transform, so it goes on reading what is behind it.
 class KPressScale extends StatefulWidget {
   const KPressScale({super.key, required this.child, this.enabled = true, this.pressedScale = 0.96});
 
@@ -39,6 +45,7 @@ class KPressScale extends StatefulWidget {
 
 class _KPressScaleState extends State<KPressScale> with SingleTickerProviderStateMixin {
   AnimationController? _controller;
+  bool _bitmap = false;
   Offset? _downAt;
   Timer? _pressTimer;
 
@@ -46,7 +53,7 @@ class _KPressScaleState extends State<KPressScale> with SingleTickerProviderStat
     final existing = _controller;
     if (existing != null) return existing;
     final created = AnimationController.unbounded(vsync: this, value: 1);
-    // ScaleTransition must start listening to the new controller.
+    // The builder must start listening to the new controller.
     setState(() => _controller = created);
     return created;
   }
@@ -66,7 +73,10 @@ class _KPressScaleState extends State<KPressScale> with SingleTickerProviderStat
     _pressTimer?.cancel();
     _pressTimer = Timer(KPressScale.pressDelay, () {
       _pressTimer = null;
-      if (mounted && _downAt != null) _to(widget.pressedScale);
+      if (!mounted || _downAt == null) return;
+      // Looked up once per press, while the card is still at rest.
+      _bitmap = !kReadsBackdrop(context.findRenderObject());
+      _to(widget.pressedScale);
     });
   }
 
@@ -105,7 +115,16 @@ class _KPressScaleState extends State<KPressScale> with SingleTickerProviderStat
       onPointerMove: _onMove,
       onPointerUp: (_) => _release(),
       onPointerCancel: (_) => _release(),
-      child: ScaleTransition(scale: _controller ?? kAlwaysCompleteAnimation, child: widget.child),
+      // Same widget shape with or without a controller: the card keeps its
+      // state when the first press creates it.
+      child: AnimatedBuilder(
+        animation: _controller ?? kAlwaysCompleteAnimation,
+        builder: (context, child) {
+          final controller = _controller;
+          return KBitmapScale(scale: controller == null ? 1 : kRestingScale(controller), bitmap: _bitmap, child: child);
+        },
+        child: widget.child,
+      ),
     );
   }
 }

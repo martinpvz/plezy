@@ -31,7 +31,14 @@ void main() {
     builder: (context, child) => KinoraLaunchReveal(child: child!),
     home: Builder(
       builder: (context) => TextButton(
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const Text('home'))),
+        // No transition of its own, as the app's first screen on a phone.
+        onPressed: () => Navigator.of(context).push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => const Text('home'),
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+          ),
+        ),
         child: const Text('splash'),
       ),
     ),
@@ -51,6 +58,86 @@ void main() {
     await tester.pumpAndSettle();
     expect(overlay(), findsNothing);
     expect(find.text('home'), findsOneWidget);
+  });
+
+  // The transform the reveal scales the app with.
+  Transform appTransform(WidgetTester tester) => tester
+      .widgetList<Transform>(find.ancestor(of: find.text('splash', skipOffstage: false), matching: find.byType(Transform)))
+      .last;
+
+  testWidgets('the cover stays up, still, until the first screen has its content', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.tap(find.text('splash'));
+    final release = KinoraLaunchReveal.holdForContent();
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(overlay(), findsOneWidget);
+    expect(appTransform(tester).transform.getMaxScaleOnAxis(), 1, reason: 'the reveal has not started');
+    expect(tester.binding.transientCallbackCount, 0, reason: 'no animation runs under the cover');
+
+    release();
+    await tester.pumpAndSettle();
+    expect(overlay(), findsNothing);
+    expect(find.text('home'), findsOneWidget);
+  });
+
+  testWidgets('a screen that never reports its content is revealed after the cap', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.tap(find.text('splash'));
+    KinoraLaunchReveal.holdForContent();
+    await tester.pump();
+    await tester.pump(KinoraLaunchReveal.contentCap - const Duration(milliseconds: 100));
+    expect(appTransform(tester).transform.getMaxScaleOnAxis(), 1);
+    await tester.pumpAndSettle();
+    expect(overlay(), findsNothing);
+  });
+
+  testWidgets('late frames under the cover put the reveal off', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.tap(find.text('splash'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 8));
+    // Every frame is late: the screen underneath is still busy.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(tester.binding.transientCallbackCount, 0, reason: 'frame $i');
+    }
+    // Frames on time again: the reveal starts.
+    for (var i = 0; i < KinoraLaunchReveal.quietFrames + 1; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    expect(tester.binding.transientCallbackCount, 1);
+    await tester.pumpAndSettle();
+    expect(overlay(), findsNothing);
+  });
+
+  testWidgets('the app settles as a bitmap: live text is never under a changing scale', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.tap(find.text('splash'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 8));
+    while (tester.binding.transientCallbackCount == 0) {
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    expect(appTransform(tester).filterQuality, isNull);
+    var scaled = 0;
+    for (var i = 0; i < 200; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      if (overlay().evaluate().isEmpty) break;
+      final transform = appTransform(tester);
+      final scale = transform.transform.getMaxScaleOnAxis();
+      if (scale != 1) {
+        scaled++;
+        expect(transform.filterQuality, FilterQuality.low, reason: 'scale $scale');
+      } else {
+        expect(transform.filterQuality, isNull, reason: 'no layer at rest');
+      }
+    }
+    expect(scaled, greaterThan(20));
+    await tester.pumpAndSettle();
+    expect(appTransform(tester).filterQuality, isNull);
+    expect(appTransform(tester).transform.getMaxScaleOnAxis(), 1);
   });
 
   testWidgets('plays only once per process', (tester) async {
