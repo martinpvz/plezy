@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
@@ -83,7 +82,7 @@ class _UntilGone extends Simulation {
   bool isDone(double time) => _inner.x(time) <= 0 || _inner.isDone(time);
 }
 
-/// Dark Liquid Glass sheet surface: 38 px top corners, grabber, specular top
+/// Dark sheet surface (no backdrop blur, see [_solid]): 38 px top corners, grabber, specular top
 /// rim, and [KSheet.overdrag] of extra surface painted below so a bounce or a
 /// rubber-band pull never reveals a gap at the bottom of the screen.
 class KSheetSurface extends StatelessWidget {
@@ -93,23 +92,26 @@ class KSheetSurface extends StatelessWidget {
   final bool grabber;
   final double radius;
 
-  static const Color _tint = Color(0xC71C1C1F);
-  static const Color _solid = Color(0xF21C1C1F);
+  // Opaque: a sheet is as wide as the screen and up to nearly as tall, and it
+  // moves (spring, drag). A backdrop blur behind it would re-read and re-blur
+  // most of the screen on every frame of the slide (measured: ~77 ms raster
+  // spikes on a 1440p panel). The scrim above the page does the separating.
+  static const Color _solid = Color(0xFF1C1C1F);
   // Plezy still offers light themes; keep their sheet content readable.
-  static const Color _lightTint = Color(0xD9F2F2F7);
-  static const Color _lightSolid = Color(0xF7F2F2F7);
+  static const Color _lightSolid = Color(0xFFF2F2F7);
 
   @override
   Widget build(BuildContext context) {
-    final reduced = KMotion.reduced(context);
     final light = Theme.of(context).brightness == Brightness.light;
-    final tint = light ? _lightTint : _tint;
     final solid = light ? _lightSolid : _solid;
     final shape = BorderRadius.vertical(top: Radius.circular(radius));
 
     // Own group: glass inside the sheet must sample the sheet, not the
     // page-level backdrop captured before the sheet was painted.
-    Widget body = Material(type: MaterialType.transparency, child: BackdropGroup(child: child));
+    Widget body = Material(
+      type: MaterialType.transparency,
+      child: BackdropGroup(child: child),
+    );
     if (grabber) {
       body = Stack(
         children: [
@@ -125,18 +127,16 @@ class KSheetSurface extends StatelessWidget {
         ],
       );
     }
+    // The fill is painted as a rounded rect and only the content is clipped
+    // (hard edge: the antialiased corner comes from the fill), so there is no
+    // antialiased clip layer over a moving, screen-wide surface.
     body = DecoratedBox(
-      decoration: BoxDecoration(color: reduced ? solid : tint, borderRadius: shape),
-      child: CustomPaint(foregroundPainter: _TopRimPainter(radius), child: body),
+      decoration: BoxDecoration(color: solid, borderRadius: shape),
+      child: CustomPaint(
+        foregroundPainter: _TopRimPainter(radius),
+        child: ClipRRect(borderRadius: shape, clipBehavior: Clip.hardEdge, child: body),
+      ),
     );
-    if (!reduced) {
-      // Not grouped: a sheet sits above the other glass and must blur it.
-      body = BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30, tileMode: TileMode.clamp),
-        child: body,
-      );
-    }
-    body = ClipRRect(borderRadius: shape, child: body);
     return CustomPaint(painter: _BelowFillPainter(solid), child: body);
   }
 }

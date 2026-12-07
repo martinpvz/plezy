@@ -118,22 +118,28 @@ class _SeasonMenuRoute extends PopupRoute<int> {
               alignment: Alignment.topLeft,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: maxHeight),
-                child: GlassSurface(
-                  borderRadius: const BorderRadius.all(Radius.circular(22)),
-                  tint: const Color(0x9E2C2C30),
-                  padding: const EdgeInsets.all(6),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final (i, label) in labels.indexed)
-                          _SeasonMenuItem(
-                            label: label,
-                            selected: i == selected,
-                            autofocus: i == selected,
-                            onTap: () => Navigator.of(context).pop(i),
-                          ),
-                      ],
+                // Flat glass: the menu fades and scales in, and a backdrop
+                // read inside that fade is an offscreen pass per frame (and
+                // blurs nothing until the fade ends).
+                child: FlatGlassScope(
+                  child: GlassSurface(
+                    borderRadius: const BorderRadius.all(Radius.circular(22)),
+                    tint: const Color(0xD92C2C30),
+                    shadow: false,
+                    padding: const EdgeInsets.all(6),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final (i, label) in labels.indexed)
+                            _SeasonMenuItem(
+                              label: label,
+                              selected: i == selected,
+                              autofocus: i == selected,
+                              onTap: () => Navigator.of(context).pop(i),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

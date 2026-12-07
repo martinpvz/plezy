@@ -993,7 +993,8 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
                 top: false,
                 bottom: false,
                 child: kStyle
-                    ? KeyedSubtree(
+                    // Its own layer: the spring and the drag only move it.
+                    ? RepaintBoundary(
                         key: _sheetKey,
                         child: KSheetSurface(child: sheetBody),
                       )
