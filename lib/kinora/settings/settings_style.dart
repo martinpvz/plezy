@@ -600,27 +600,31 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
               SafeArea(
                 top: false,
                 bottom: false,
-                child: CustomScrollView(
-                  controller: _controller,
-                  slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(20, barTop + _barHeight + 4, 20, 18),
-                      sliver: SliverToBoxAdapter(
-                        child: Semantics(
-                          header: true,
-                          child: DefaultTextStyle.merge(
-                            style: KText.largeTitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            child: widget.title,
+                // Glass inside the list stays flat (no backdrop reads while
+                // scrolling); the floating bar below keeps real glass.
+                child: FlatGlassScope(
+                  child: CustomScrollView(
+                    controller: _controller,
+                    slivers: [
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(20, barTop + _barHeight + 4, 20, 18),
+                        sliver: SliverToBoxAdapter(
+                          child: Semantics(
+                            header: true,
+                            child: DefaultTextStyle.merge(
+                              style: KText.largeTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              child: widget.title,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    ...widget.slivers,
-                    const SliverToBoxAdapter(child: SizedBox(height: 32)),
-                    const SliverSystemBottomInset(),
-                  ],
+                      ...widget.slivers,
+                      const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                      const SliverSystemBottomInset(),
+                    ],
+                  ),
                 ),
               ),
               // Top edge: content dissolves under the bar.

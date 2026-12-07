@@ -16,6 +16,12 @@ import 'tokens.dart';
 ///   opaque-ish tint with no backdrop sampling at all.
 /// * Never put glass inside a widget that rebuilds every frame; wrap the
 ///   moving content in a RepaintBoundary instead.
+/// * Never sample the backdrop from inside scrolling content: a glass control
+///   that scrolls re-reads (and re-blurs) what is behind it on every scroll
+///   frame. Scrollables are wrapped in [FlatGlassScope], under which glass
+///   paints a denser tint and the rim only. Real backdrop glass is for small
+///   floating chrome (tab bar, search field, back/share circles, sheets,
+///   player controls).
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
@@ -37,11 +43,11 @@ class GlassSurface extends StatelessWidget {
     this.borderRadius = const BorderRadius.all(Radius.circular(KRadii.capsule)),
     this.shape = BoxShape.rectangle,
     this.padding,
-  })  : blur = 18,
-        saturation = 2.2,
-        tint = KColors.glassTintNav,
-        rim = true,
-        shadow = true;
+  }) : blur = 18,
+       saturation = 2.2,
+       tint = KColors.glassTintNav,
+       rim = true,
+       shadow = true;
 
   final Widget child;
   final BorderRadius borderRadius;
@@ -64,26 +70,48 @@ class GlassSurface extends StatelessWidget {
     ]);
   }
 
+  /// Fill used instead of [tint] when there is no backdrop blur behind it
+  /// ([FlatGlassScope]): denser, so controls stay legible over artwork.
+  static Color flatTint(Color tint) => tint.withValues(alpha: (tint.a * 1.5 + 0.12).clamp(0.0, 0.85));
+
   @override
   Widget build(BuildContext context) {
     final reduced = KMotion.reduced(context);
+    final flat = !reduced && FlatGlassScope.of(context);
     final isCircle = shape == BoxShape.circle;
     Widget content = padding != null ? Padding(padding: padding!, child: child) : child;
 
     content = DecoratedBox(
-      decoration: BoxDecoration(color: reduced ? KColors.glassFallback : tint, shape: shape, borderRadius: isCircle ? null : borderRadius),
+      decoration: BoxDecoration(
+        color: reduced
+            ? KColors.glassFallback
+            : flat
+            ? flatTint(tint)
+            : tint,
+        shape: shape,
+        borderRadius: isCircle ? null : borderRadius,
+      ),
       position: DecorationPosition.background,
-      child: rim ? CustomPaint(foregroundPainter: _RimPainter(isCircle ? null : borderRadius), child: content) : content,
+      child: rim
+          ? CustomPaint(foregroundPainter: _RimPainter(isCircle ? null : borderRadius), child: content)
+          : content,
     );
 
-    if (!reduced) {
-      final filter = ui.ImageFilter.compose(outer: _saturate(saturation), inner: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.clamp));
+    if (!reduced && !flat) {
+      final filter = ui.ImageFilter.compose(
+        outer: _saturate(saturation),
+        inner: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.clamp),
+      );
       final hasGroup = BackdropGroup.of(context) != null;
-      content = hasGroup ? BackdropFilter.grouped(filter: filter, child: content) : BackdropFilter(filter: filter, child: content);
+      content = hasGroup
+          ? BackdropFilter.grouped(filter: filter, child: content)
+          : BackdropFilter(filter: filter, child: content);
       content = isCircle ? ClipOval(child: content) : ClipRRect(borderRadius: borderRadius, child: content);
     }
 
-    if (shadow) {
+    // No soft shadow on flat glass: it moves with the scroll, and over the
+    // black page it would hardly show anyway.
+    if (shadow && !flat) {
       content = DecoratedBox(
         decoration: BoxDecoration(
           shape: shape,
@@ -97,6 +125,23 @@ class GlassSurface extends StatelessWidget {
   }
 }
 
+/// Marks a subtree (a scrollable's content) where [GlassSurface] must not
+/// read the backdrop: it paints a denser tint and its rim instead. Wrap every
+/// scroll view that carries glass controls; keep the floating chrome above it
+/// outside the scope.
+class FlatGlassScope extends InheritedWidget {
+  const FlatGlassScope({super.key, required super.child, this.flat = true});
+
+  /// False re-enables backdrop glass below (e.g. a floating overlay inside).
+  final bool flat;
+
+  /// Whether glass at [context] must stay flat.
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<FlatGlassScope>()?.flat ?? false;
+
+  @override
+  bool updateShouldNotify(FlatGlassScope oldWidget) => oldWidget.flat != flat;
+}
+
 /// Glass circle button (back, share, search…). [size] defaults to 44.
 class GlassCircle extends StatelessWidget {
   const GlassCircle({super.key, required this.child, this.size = 44, this.nav = false});
@@ -106,22 +151,38 @@ class GlassCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inner = SizedBox.square(dimension: size, child: Center(child: child));
-    return nav ? GlassSurface.nav(shape: BoxShape.circle, child: inner) : GlassSurface(shape: BoxShape.circle, child: inner);
+    final inner = SizedBox.square(
+      dimension: size,
+      child: Center(child: child),
+    );
+    return nav
+        ? GlassSurface.nav(shape: BoxShape.circle, child: inner)
+        : GlassSurface(shape: BoxShape.circle, child: inner);
   }
 }
 
 /// Glass capsule (chips, "MÁS", pill buttons).
 class GlassCapsule extends StatelessWidget {
-  const GlassCapsule({super.key, required this.child, this.height = 34, this.padding = const EdgeInsets.symmetric(horizontal: 14)});
+  const GlassCapsule({
+    super.key,
+    required this.child,
+    this.height = 34,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14),
+  });
   final Widget child;
   final double height;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) => GlassSurface(
-        child: SizedBox(height: height, child: Padding(padding: padding, child: Center(widthFactor: 1, child: child))),
-      );
+    child: SizedBox(
+      height: height,
+      child: Padding(
+        padding: padding,
+        child: Center(widthFactor: 1, child: child),
+      ),
+    ),
+  );
 }
 
 /// Specular edge: bright top-left, faint bottom-right (canvas inset shadows).
@@ -132,7 +193,9 @@ class _RimPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final rr = radius == null ? RRect.fromRectAndRadius(rect, Radius.circular(size.shortestSide / 2)) : radius!.toRRect(rect);
+    final rr = radius == null
+        ? RRect.fromRectAndRadius(rect, Radius.circular(size.shortestSide / 2))
+        : radius!.toRRect(rect);
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1

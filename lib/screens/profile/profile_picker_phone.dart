@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -12,6 +10,7 @@ import '../../kinora/splash/kinora_logo.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../profiles/profile.dart';
 import '../../profiles/profile_avatar.dart';
+import '../../utils/media_image_helper.dart';
 import '../../widgets/app_icon.dart';
 
 /// A profile action offered by the phone picker's edit mode.
@@ -158,79 +157,82 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> {
             )
           else
             Positioned.fill(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(24, top + 70, 24, MediaQuery.paddingOf(context).bottom + 40),
-                child: Column(
-                  children: [
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 10, offset: Offset(0, 2))],
+              // Glass in the scrolling column stays flat (no backdrop reads).
+              child: FlatGlassScope(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(24, top + 70, 24, MediaQuery.paddingOf(context).bottom + 40),
+                  child: Column(
+                    children: [
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 10, offset: Offset(0, 2))],
+                        ),
+                        child: KinoraLogo(height: 38, semanticLabel: 'Kinora'),
                       ),
-                      child: KinoraLogo(height: 38, semanticLabel: 'Kinora'),
-                    ),
-                    const SizedBox(height: 40),
-                    Text(
-                      t.profiles.whoIsWatching,
-                      textAlign: TextAlign.center,
-                      style: KText.largeTitle.copyWith(fontSize: 30, letterSpacing: -0.5),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _serverLine(),
-                      textAlign: TextAlign.center,
-                      style: KText.callout.copyWith(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w400,
-                        color: const Color(0x99FFFFFF),
+                      const SizedBox(height: 40),
+                      Text(
+                        t.profiles.whoIsWatching,
+                        textAlign: TextAlign.center,
+                        style: KText.largeTitle.copyWith(fontSize: 30, letterSpacing: -0.5),
                       ),
-                    ),
-                    const SizedBox(height: 44),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 26,
-                      runSpacing: 26,
-                      children: [
-                        for (final p in profiles)
-                          _AvatarTile(
-                            key: ValueKey(p.id),
-                            profile: p,
-                            avatarUrl: widget.provider.avatarUrlFor(p.id),
-                            editing: _editing,
-                            selected: widget.switchingId == p.id,
-                            dimmed: widget.switchingId != null && widget.switchingId != p.id,
-                            onTap: widget.switchingId != null
-                                ? null
-                                : () => _editing ? _openActions(p) : widget.onSelect(p),
-                            onLongPress: widget.switchingId != null ? null : () => _openActions(p),
+                      const SizedBox(height: 6),
+                      Text(
+                        _serverLine(),
+                        textAlign: TextAlign.center,
+                        style: KText.callout.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w400,
+                          color: const Color(0x99FFFFFF),
+                        ),
+                      ),
+                      const SizedBox(height: 44),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 26,
+                        runSpacing: 26,
+                        children: [
+                          for (final p in profiles)
+                            _AvatarTile(
+                              key: ValueKey(p.id),
+                              profile: p,
+                              avatarUrl: widget.provider.avatarUrlFor(p.id),
+                              editing: _editing,
+                              selected: widget.switchingId == p.id,
+                              dimmed: widget.switchingId != null && widget.switchingId != p.id,
+                              onTap: widget.switchingId != null
+                                  ? null
+                                  : () => _editing ? _openActions(p) : widget.onSelect(p),
+                              onLongPress: widget.switchingId != null ? null : () => _openActions(p),
+                            ),
+                          if (widget.onAdd != null && !_editing)
+                            _AddTile(onTap: widget.switchingId != null ? null : widget.onAdd!),
+                        ],
+                      ),
+                      const SizedBox(height: 48),
+                      if (widget.switchingId == null)
+                        Pressable(
+                          onTap: () => setState(() => _editing = !_editing),
+                          child: GlassCapsule(
+                            height: 38,
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            child: Text(
+                              _editing ? t.profiles.doneEditing : t.profiles.editProfiles,
+                              style: KText.button.copyWith(fontSize: 14),
+                            ),
                           ),
-                        if (widget.onAdd != null && !_editing)
-                          _AddTile(onTap: widget.switchingId != null ? null : widget.onAdd!),
-                      ],
-                    ),
-                    const SizedBox(height: 48),
-                    if (widget.switchingId == null)
-                      Pressable(
-                        onTap: () => setState(() => _editing = !_editing),
-                        child: GlassCapsule(
+                        )
+                      else
+                        const SizedBox(
                           height: 38,
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          child: Text(
-                            _editing ? t.profiles.doneEditing : t.profiles.editProfiles,
-                            style: KText.button.copyWith(fontSize: 14),
+                          child: Center(
+                            child: SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: KColors.textSecondary),
+                            ),
                           ),
                         ),
-                      )
-                    else
-                      const SizedBox(
-                        height: 38,
-                        child: Center(
-                          child: SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: KColors.textSecondary),
-                          ),
-                        ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -246,6 +248,12 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> {
   }
 }
 
+/// Soft colour glow from a profile picture behind the title.
+///
+/// No blur filter: the picture is decoded at 12×12 px and stretched (bilinear
+/// sampling does the blurring for free), then a radial scrim fades it into
+/// the black page. Costs two draws per frame instead of a large Gaussian pass
+/// while the avatars below animate.
 class _Backdrop extends StatelessWidget {
   const _Backdrop({required this.profile, required this.url});
   final Profile profile;
@@ -253,15 +261,32 @@ class _Backdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final override = url;
+    final thumb = override != null && override.isNotEmpty ? override : profile.avatarThumbUrl;
+    if (thumb == null || thumb.isEmpty) return const SizedBox.shrink();
     return IgnorePointer(
-      child: Opacity(
-        opacity: 0.55,
-        child: ImageFiltered(
-          imageFilter: ui.ImageFilter.blur(sigmaX: 40, sigmaY: 40, tileMode: TileMode.decal),
-          child: Center(
-            child: ProfileAvatar(profile: profile, size: 340, avatarUrl: url, showLockBadge: false),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image(
+            image: MediaImageHelper.serverArtworkProvider(imageUrl: thumb, memWidth: 12, memHeight: 12),
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.medium,
+            opacity: const AlwaysStoppedAnimation(0.55),
+            excludeFromSemantics: true,
+            gaplessPlayback: true,
+            errorBuilder: (context, _, _) => const SizedBox.shrink(),
           ),
-        ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                radius: 0.75,
+                colors: [Color(0x00000000), Color(0x8C000000), KColors.bg],
+                stops: [0.15, 0.55, 1],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

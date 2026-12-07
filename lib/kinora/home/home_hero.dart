@@ -25,8 +25,8 @@ double kinoraHeroHeight(Size viewport) => math.min(600.0, viewport.height * 0.74
 
 /// Kinora phone Home hero (Main board): full-bleed artwork that pages
 /// horizontally with a crossfade + drift parallax ([HeroCarouselBackdrop]),
-/// a progressive blur over the lower half carrying the artwork's own colours
-/// under the title, and page dots.
+/// a dark gradient scrim over the lower half under the title, and page dots.
+/// Nothing in the hero reads the backdrop: it scrolls with the page.
 ///
 /// Only the page dots and the backdrop layer listen to [pageIndex]; the
 /// surrounding Home rows are never rebuilt by paging or the auto-advance.
@@ -117,7 +117,7 @@ class KinoraHomeHero extends StatelessWidget {
                   ),
                 ),
               ),
-              // Progressive blur behind the title (canvas `.pb`, 58%).
+              // Scrim behind the title (canvas `.pb`, 58%; gradient only).
               Positioned(
                 left: 0,
                 right: 0,

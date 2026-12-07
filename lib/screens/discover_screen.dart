@@ -31,6 +31,7 @@ import '../providers/discover_provider.dart';
 import '../providers/multi_server_provider.dart';
 import '../providers/watch_state_store.dart';
 import '../widgets/hub_section.dart';
+import '../kinora/glass.dart';
 import '../kinora/home/home_header.dart';
 import '../kinora/home/home_hero.dart';
 import '../kinora/home/home_refresh.dart';
@@ -1217,65 +1218,69 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       color: KColors.bg,
       child: Stack(
         children: [
-          CustomScrollView(
-            controller: _scrollController,
-            slivers: [
-              KinoraHomeRefreshSliver(onRefresh: _refreshFromToolbar),
-              if (showHero)
-                _buildPhoneHero(context)
-              else
-                SliverToBoxAdapter(child: SizedBox(height: padding.top + KinoraHomeHeader.contentHeight + 8)),
-              if (_isLoading) LoadingIndicatorBox.sliver,
-              if (_errorMessage != null) SliverErrorState(message: _errorMessage!, onRetry: _discover.load),
-              if (!_isLoading && _errorMessage == null) ...[
-                if (continueWatchingHub != null)
-                  row(
-                    first: true,
-                    HubSection(
-                      key: _continueWatchingHubKey,
-                      hub: continueWatchingHub,
-                      focusMemory: _hubFocusMemory,
-                      icon: hubIconFor(continueWatchingHub),
-                      onRefresh: _discover.updateItem,
-                      onRemoveFromContinueWatching: _discover.refreshContinueWatching,
-                      isInContinueWatching: true,
-                      loadMoreItems: _discover.loadAllContinueWatching,
-                      onVerticalNavigation: (isUp) => _handleVerticalNavigation(0, isUp),
-                      onNavigateUp: _focusTopBoundary,
-                      onNavigateToSidebar: _navigateToSidebar,
+          // Glass inside the scroll (the hero's info circle) stays flat: no
+          // backdrop reads while scrolling. The header above keeps real glass.
+          FlatGlassScope(
+            child: CustomScrollView(
+              controller: _scrollController,
+              slivers: [
+                KinoraHomeRefreshSliver(onRefresh: _refreshFromToolbar),
+                if (showHero)
+                  _buildPhoneHero(context)
+                else
+                  SliverToBoxAdapter(child: SizedBox(height: padding.top + KinoraHomeHeader.contentHeight + 8)),
+                if (_isLoading) LoadingIndicatorBox.sliver,
+                if (_errorMessage != null) SliverErrorState(message: _errorMessage!, onRetry: _discover.load),
+                if (!_isLoading && _errorMessage == null) ...[
+                  if (continueWatchingHub != null)
+                    row(
+                      first: true,
+                      HubSection(
+                        key: _continueWatchingHubKey,
+                        hub: continueWatchingHub,
+                        focusMemory: _hubFocusMemory,
+                        icon: hubIconFor(continueWatchingHub),
+                        onRefresh: _discover.updateItem,
+                        onRemoveFromContinueWatching: _discover.refreshContinueWatching,
+                        isInContinueWatching: true,
+                        loadMoreItems: _discover.loadAllContinueWatching,
+                        onVerticalNavigation: (isUp) => _handleVerticalNavigation(0, isUp),
+                        onNavigateUp: _focusTopBoundary,
+                        onNavigateToSidebar: _navigateToSidebar,
+                      ),
                     ),
-                  ),
-                for (int i = 0; i < _hubs.length; i++)
-                  row(
-                    first: i == 0 && continueWatchingHub == null,
-                    HubSection(
-                      key: i < _orderedHubKeys.length ? _orderedHubKeys[i] : null,
-                      hub: _hubs[i],
-                      focusMemory: _hubFocusMemory,
-                      icon: hubIconFor(_hubs[i]),
-                      showServerName: showServerName,
-                      onRefresh: _discover.updateItem,
-                      onVerticalNavigation: (isUp) => _handleVerticalNavigation(_onDeck.isNotEmpty ? i + 1 : i, isUp),
-                      onNavigateUp: (i == 0 && _onDeck.isEmpty) ? _focusTopBoundary : null,
-                      onNavigateToSidebar: _navigateToSidebar,
+                  for (int i = 0; i < _hubs.length; i++)
+                    row(
+                      first: i == 0 && continueWatchingHub == null,
+                      HubSection(
+                        key: i < _orderedHubKeys.length ? _orderedHubKeys[i] : null,
+                        hub: _hubs[i],
+                        focusMemory: _hubFocusMemory,
+                        icon: hubIconFor(_hubs[i]),
+                        showServerName: showServerName,
+                        onRefresh: _discover.updateItem,
+                        onVerticalNavigation: (isUp) => _handleVerticalNavigation(_onDeck.isNotEmpty ? i + 1 : i, isUp),
+                        onNavigateUp: (i == 0 && _onDeck.isEmpty) ? _focusTopBoundary : null,
+                        onNavigateToSidebar: _navigateToSidebar,
+                      ),
                     ),
-                  ),
-                if (_areHubsLoading && _hubs.isEmpty)
-                  for (int i = 0; i < 3; i++)
-                    SliverPadding(
-                      padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),
-                      sliver: const SliverToBoxAdapter(child: _KinoraRowSkeleton()),
+                  if (_areHubsLoading && _hubs.isEmpty)
+                    for (int i = 0; i < 3; i++)
+                      SliverPadding(
+                        padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),
+                        sliver: const SliverToBoxAdapter(child: _KinoraRowSkeleton()),
+                      ),
+                  if (_onDeck.isEmpty && _hubs.isEmpty && !_areHubsLoading)
+                    SliverEmptyState(
+                      message: t.discover.noContentAvailable,
+                      subtitle: t.discover.addMediaToLibraries,
+                      icon: Symbols.movie_rounded,
                     ),
-                if (_onDeck.isEmpty && _hubs.isEmpty && !_areHubsLoading)
-                  SliverEmptyState(
-                    message: t.discover.noContentAvailable,
-                    subtitle: t.discover.addMediaToLibraries,
-                    icon: Symbols.movie_rounded,
-                  ),
+                ],
+                // The shell's padding.bottom already includes the floating tab bar.
+                SliverToBoxAdapter(child: SizedBox(height: padding.bottom + 16)),
               ],
-              // The shell's padding.bottom already includes the floating tab bar.
-              SliverToBoxAdapter(child: SizedBox(height: padding.bottom + 16)),
-            ],
+            ),
           ),
           Positioned(
             top: 0,
@@ -1352,11 +1357,16 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           onTouchEnd: _onHeroTouchEnd,
           pageBuilder: (context, index) {
             final item = _onDeck[index];
-            return KinoraHeroPage(
-              item: context.withFreshWatchState(item),
-              client: _getMediaClientForItem(item),
-              onPlay: () => navigateToVideoPlayer(context, metadata: context.readFreshWatchState(item)),
-              onOpen: () => navigateToMediaItem(context, item, onRefresh: _discover.updateItem),
+            // Own context per page: the watch-state select must rebuild this
+            // page only, not the PageView's whole sliver (provider asserts on
+            // a select made with an item builder's context).
+            return Builder(
+              builder: (context) => KinoraHeroPage(
+                item: context.withFreshWatchState(item),
+                client: _getMediaClientForItem(item),
+                onPlay: () => navigateToVideoPlayer(context, metadata: context.readFreshWatchState(item)),
+                onOpen: () => navigateToMediaItem(context, item, onRefresh: _discover.updateItem),
+              ),
             );
           },
         ),

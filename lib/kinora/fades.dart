@@ -1,16 +1,19 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 
-import 'motion.dart';
 import 'tokens.dart';
 
-/// Progressive blur: blur that ramps from 0 to [maxBlur] along [begin]→[end],
-/// approximated with a few stacked, gradient-masked blur bands (a true
-/// variable blur needs a shader per frame). Every band is a full backdrop
-/// blur pass on each frame the scene changes: keep [bands] at 2 unless the
-/// area is small. Place it over artwork, e.g. the
-/// bottom of a hero image behind its title. [tint] darkens toward [end].
+/// Legibility scrim behind text on artwork (the canvas' "progressive blur").
+///
+/// Gradient only: an eased, many-stop ramp from clear at [begin] to [tint] at
+/// [end], painted as a single gradient rect. It samples nothing behind it, so
+/// it costs the same whether the artwork under it is still, scrolling or
+/// flying in a route transition. (It used to stack backdrop-blur bands: on a
+/// 1440×3120 120 Hz panel each band was a full-width backdrop pass per frame,
+/// which made Home and the detail page stutter while scrolling.)
+///
+/// [maxBlur] and [bands] are kept for API compatibility and ignored. Do not
+/// put a [BackdropFilter] over scrolling content; real glass is reserved for
+/// small floating chrome ([GlassSurface]).
 class ProgressiveBlur extends StatelessWidget {
   const ProgressiveBlur({
     super.key,
@@ -24,90 +27,48 @@ class ProgressiveBlur extends StatelessWidget {
 
   final Alignment begin;
   final Alignment end;
+
+  /// Ignored (the scrim no longer blurs).
   final double maxBlur;
+
+  /// Ignored (the scrim no longer blurs).
   final int bands;
   final Color tint;
 
-  /// 0..1: scales the blur radius and the tint, to fade the effect in and out
-  /// (e.g. with scroll). Don't wrap this widget in [Opacity] for that: a
-  /// backdrop filter inside an opacity layer has nothing to blur.
+  /// 0..1: scales the tint, to fade the scrim in and out (e.g. with scroll).
   final double strength;
+
+  /// Stops of the eased ramp (smoothstep with a soft start): no visible
+  /// "edge" where the scrim begins, and most of the darkening near [end].
+  static const List<double> stops = [0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1];
+
+  /// Alpha factor (0..1) of the ramp at [t] (0..1 along begin→end).
+  static double ease(double t) {
+    final x = t.clamp(0.0, 1.0);
+    // Smoothstep, with the first third flattened a bit more (eased gradients).
+    final s = x * x * (3 - 2 * x);
+    return s * (0.35 + 0.65 * x);
+  }
+
+  /// The gradient colours of a scrim toward [tint] at [strength].
+  static List<Color> colorsFor(Color tint, double strength) {
+    final a = tint.a * strength.clamp(0.0, 1.0);
+    return [for (final t in stops) tint.withValues(alpha: a * ease(t))];
+  }
 
   @override
   Widget build(BuildContext context) {
     final strength = this.strength.clamp(0.0, 1.0);
-    if (strength <= 0) return const SizedBox.shrink();
-    final tint = this.tint.withValues(alpha: this.tint.a * strength);
-    final reduced = KMotion.reduced(context);
-    final layers = <Widget>[];
-    if (!reduced) {
-      for (var i = 0; i < bands; i++) {
-        final start = i / bands;
-        final sigma = maxBlur * strength * (i + 1) / bands;
-        // The mask is painted INSIDE the backdrop layer with dstIn, so it cuts
-        // the blurred copy itself. (A ShaderMask around the BackdropFilter
-        // would give the filter an empty layer to read: no blur at all, for
-        // the price of an extra saveLayer per band.)
-        layers.add(Positioned.fill(
-          child: ClipRect(
-            // Each band only blurs the part of the area it shows in.
-            clipper: _BandClipper(begin, end, start),
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.clamp),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  backgroundBlendMode: BlendMode.dstIn,
-                  gradient: LinearGradient(
-                    begin: begin,
-                    end: end,
-                    colors: const [Color(0x00000000), Color(0xFF000000)],
-                    stops: [start, (start + 1 / bands).clamp(0.0, 1.0)],
-                  ),
-                ),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-        ));
-      }
-    }
-    layers.add(Positioned.fill(
+    if (strength <= 0 || tint.a <= 0) return const SizedBox.shrink();
+    return IgnorePointer(
       child: DecoratedBox(
-        decoration: BoxDecoration(gradient: LinearGradient(begin: begin, end: end, colors: [tint.withValues(alpha: 0), tint])),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: begin, end: end, colors: colorsFor(tint, strength), stops: stops),
+        ),
+        child: const SizedBox.expand(),
       ),
-    ));
-    return IgnorePointer(child: Stack(children: layers));
+    );
   }
-}
-
-/// The part of the area where a band that starts at [start] (0..1 along
-/// [begin]→[end]) is visible. Axis-aligned gradients only; others keep the
-/// whole area.
-class _BandClipper extends CustomClipper<Rect> {
-  const _BandClipper(this.begin, this.end, this.start);
-  final Alignment begin;
-  final Alignment end;
-  final double start;
-
-  @override
-  Rect getClip(Size size) {
-    final full = Offset.zero & size;
-    final at = Alignment.lerp(begin, end, start)!.alongSize(size);
-    if (begin.x == end.x && begin.y != end.y) {
-      return end.y > begin.y
-          ? Rect.fromLTRB(0, at.dy.floorToDouble(), size.width, size.height)
-          : Rect.fromLTRB(0, 0, size.width, at.dy.ceilToDouble());
-    }
-    if (begin.y == end.y && begin.x != end.x) {
-      return end.x > begin.x
-          ? Rect.fromLTRB(at.dx.floorToDouble(), 0, size.width, size.height)
-          : Rect.fromLTRB(0, 0, at.dx.ceilToDouble(), size.height);
-    }
-    return full;
-  }
-
-  @override
-  bool shouldReclip(_BandClipper old) => old.begin != begin || old.end != end || old.start != start;
 }
 
 /// Fades scroll content out at the top/bottom edges (canvas `.edge`/`.edgeb`)
@@ -142,7 +103,11 @@ class ScrollEdgeFade extends StatelessWidget {
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color, clear]),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [color, clear],
+                  ),
                 ),
               ),
             ),
@@ -156,7 +121,11 @@ class ScrollEdgeFade extends StatelessWidget {
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [color, clear]),
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [color, clear],
+                  ),
                 ),
               ),
             ),

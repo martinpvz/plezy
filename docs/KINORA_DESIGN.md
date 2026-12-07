@@ -24,7 +24,8 @@ Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas 
   Barras de progreso, interruptores encendidos y botón principal: blancos (texto negro).
 - Fuente Inter (incluida). Títulos bold con tracking negativo, como iOS.
 - Liquid Glass: `GlassSurface`, `GlassCircle`, `GlassCapsule`. Barra de pestañas: `GlassSurface.nav`.
-- Sobre fotos: `ProgressiveBlur` (desvanecido + desenfoque progresivo) detrás de títulos.
+- Sobre fotos: `ProgressiveBlur` detrás de títulos — hoy es solo un degradado suavizado hacia el tinte
+  (sin desenfoque: no lee el fondo, así que cuesta lo mismo al desplazar o en la transición a la ficha).
 - Contenido que pasa por debajo del encabezado y de la barra: `ScrollEdgeFade`.
 - Logos: `assets/kinora/logo.svg` (K blanca), `assets/kinora/brands/*.svg` (Dolby, Netflix, HBO,
   Apple TV, Paramount+, Crunchyroll, DTS, Plex, Jellyfin, MUBI) — todos blancos y monocromos.
@@ -44,8 +45,15 @@ Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas 
 - `KMotion.reduced(context)` → solo fundidos; el vidrio cae a un tinte sin desenfoque.
 
 ## Fluidez (prioridad)
-- 60/120 fps en un Android de gama media. Nada de `BackdropFilter` dentro de cada tarjeta de una lista.
-- Vidrio solo en piezas flotantes (barra, botones, encabezado, hojas). Se comparte un `BackdropGroup` global.
+- 60/120 fps en un Android de gama media (y en paneles 1440p a 120 Hz).
+- **Nada de `BackdropFilter` en lo que se desplaza ni a todo lo ancho sobre contenido que se desplaza**
+  (encabezados, franjas, héroes). Cada lectura del fondo se repite en cada cuadro del scroll.
+- Vidrio real solo en piezas flotantes pequeñas: barra de pestañas y búsqueda, campo de búsqueda,
+  círculos atrás/compartir de la ficha, hojas, controles del reproductor. Se comparte un `BackdropGroup` global.
+- Todo `CustomScrollView`/lista con controles de vidrio va dentro de `FlatGlassScope`: ahí `GlassSurface`
+  pinta un tinte más denso y el borde, sin leer el fondo.
+- Transición tarjeta → ficha: nunca `Opacity` sobre la página entera; solo transform/clip y el arte de la
+  tarjeta (una imagen) se desvanece encima. La ficha difiere filas y el fondo en alta hasta que la ruta aterriza.
 - `RepaintBoundary` alrededor de carruseles y de lo que se anima seguido.
 - Imágenes con tamaño de caché acorde (`cacheWidth`/`memCacheWidth`), como ya hace Plezy.
 - No reconstruyas pantallas completas en cada tick de animación: `AnimatedBuilder` con `child`.

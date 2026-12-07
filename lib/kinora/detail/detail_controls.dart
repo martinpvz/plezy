@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -434,14 +432,12 @@ class KDetailTopBar extends StatelessWidget {
       height: barHeight,
       child: Stack(
         children: [
-          // Header backdrop: only exists once revealed, so the scroll costs no
-          // backdrop read while the hero is on screen.
+          // Header scrim: only exists once revealed.
           Positioned.fill(
             child: ValueListenableBuilder<bool>(
               valueListenable: revealed,
-              // Fades by strength (blur radius + tint + title), not with an
-              // opacity layer: a backdrop blur inside one blurs nothing and
-              // would pop in when the fade ends.
+              // Fades by strength (tint + title alpha), not with an opacity
+              // layer.
               builder: (context, on, _) => IgnorePointer(
                 child: TweenAnimationBuilder<double>(
                   tween: Tween<double>(end: on ? 1 : 0),
@@ -481,45 +477,30 @@ class _HeaderBackdrop extends StatelessWidget {
   final double top;
   final double height;
 
-  /// 0..1 fade: scales the blur radius, the tint and the title.
+  /// 0..1 fade: scales the tint and the title.
   final double strength;
 
   @override
   Widget build(BuildContext context) {
-    final reduced = KMotion.reduced(context);
-    final mask = const LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFF000000), Color(0xD9000000), Color(0x00000000)],
-      stops: [0, 0.6, 1],
-    );
-    Widget glass = Opacity(
-      opacity: strength,
-      child: const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xB3000000), Color(0x66000000), Color(0x00000000)],
-            stops: [0, 0.6, 1],
-          ),
+    // Gradient only, alpha scaled by [strength]: this strip spans the full
+    // width over the scrolling page, so it must not read the backdrop (a
+    // full-width blur re-runs on every scroll frame) nor fade through an
+    // opacity layer.
+    final glass = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.fromRGBO(0, 0, 0, 0.85 * strength),
+            Color.fromRGBO(0, 0, 0, 0.55 * strength),
+            const Color(0x00000000),
+          ],
+          stops: const [0, 0.6, 1],
         ),
-        child: SizedBox.expand(),
       ),
+      child: const SizedBox.expand(),
     );
-    if (!reduced) {
-      // The mask is painted inside the backdrop layer (dstIn cuts the blurred
-      // copy); a ShaderMask around a BackdropFilter leaves it nothing to blur.
-      glass = ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16 * strength, sigmaY: 16 * strength),
-          child: DecoratedBox(
-            decoration: BoxDecoration(gradient: mask, backgroundBlendMode: BlendMode.dstIn),
-            child: glass,
-          ),
-        ),
-      );
-    }
     return Stack(
       fit: StackFit.expand,
       children: [

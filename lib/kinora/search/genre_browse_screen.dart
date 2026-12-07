@@ -122,24 +122,26 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
             bottom: 40,
             child: NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
-              child: CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(KSpace.screenH, top + 64, KSpace.screenH, 4),
-                      child: Text(widget.entry.genre.title, style: KText.largeTitle),
+              child: FlatGlassScope(
+                child: CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(KSpace.screenH, top + 64, KSpace.screenH, 4),
+                        child: Text(widget.entry.genre.title, style: KText.largeTitle),
+                      ),
                     ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(KSpace.screenH, 0, KSpace.screenH, 16),
-                      child: Text(widget.entry.library.title, style: KText.callout),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(KSpace.screenH, 0, KSpace.screenH, 16),
+                        child: Text(widget.entry.library.title, style: KText.callout),
+                      ),
                     ),
-                  ),
-                  _buildGrid(),
-                  SliverToBoxAdapter(child: _buildFooter()),
-                  SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 24)),
-                ],
+                    _buildGrid(),
+                    SliverToBoxAdapter(child: _buildFooter()),
+                    SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 24)),
+                  ],
+                ),
               ),
             ),
           ),
