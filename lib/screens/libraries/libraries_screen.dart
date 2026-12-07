@@ -31,6 +31,8 @@ import '../../services/media_list_playback_launcher.dart';
 import '../../services/storage_service.dart';
 import '../../mixins/refreshable.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/glass.dart';
+import '../../kinora/tokens.dart';
 import 'library_server_label.dart';
 import 'state_messages.dart';
 import 'tabs/library_browse_tab.dart';
@@ -53,6 +55,13 @@ List<LibraryTabType> visibleLibraryTabs(MediaLibrary library) {
   ];
 }
 
+/// The libraries a Kinora phone Movies / Shows tab offers: the visible
+/// (not hidden) libraries of [kind], in Plezy's library order.
+List<MediaLibrary> visibleLibrariesOfKind(List<MediaLibrary> libraries, Set<String> hiddenKeys, MediaKind kind) => [
+  for (final library in libraries)
+    if (library.kind == kind && !hiddenKeys.contains(library.globalKey)) library,
+];
+
 /// Entries of the narrow-phone toolbar's ⋮ menu.
 enum _LibrariesToolbarAction { manageLibraries, refresh }
 
@@ -60,7 +69,13 @@ class LibrariesScreen extends StatefulWidget {
   final VoidCallback? onLibraryOrderChanged;
   final ValueChanged<String>? onLibrarySelected;
 
-  const LibrariesScreen({super.key, this.onLibraryOrderChanged, this.onLibrarySelected});
+  /// Kinora phone Movies / Shows tab: only libraries of this kind are offered
+  /// (switchable from the title menu when there are several), the screen
+  /// opens on the first one in library order, and it neither reads nor
+  /// writes the Libraries tab's saved selection. Null = Plezy's Libraries.
+  final MediaKind? libraryKind;
+
+  const LibrariesScreen({super.key, this.onLibraryOrderChanged, this.onLibrarySelected, this.libraryKind});
 
   @override
   State<LibrariesScreen> createState() => _LibrariesScreenState();
@@ -190,6 +205,12 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     }
 
     final hiddenKeys = hiddenLibrariesProvider.hiddenLibraryKeys;
+    final kind = widget.libraryKind;
+    if (kind != null) {
+      final ofKind = visibleLibrariesOfKind(allLibraries, hiddenKeys, kind);
+      if (ofKind.isNotEmpty) unawaited(_loadLibraryContent(ofKind.first.globalKey));
+      return;
+    }
     final visibleLibraries = allLibraries.where((lib) => !hiddenKeys.contains(lib.globalKey)).toList();
 
     final storage = await StorageService.getInstance();
@@ -402,6 +423,17 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     super.dispose();
   }
 
+  bool _kindReselectScheduled = false;
+
+  void _scheduleKindReselect(String libraryGlobalKey) {
+    if (_kindReselectScheduled) return;
+    _kindReselectScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _kindReselectScheduled = false;
+      if (mounted) unawaited(_loadLibraryContent(libraryGlobalKey));
+    });
+  }
+
   void _updateState(VoidCallback fn) {
     if (!mounted) return;
     setState(fn);
@@ -543,8 +575,11 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     // Save selected library key and restore saved tab (async — safe after state is consistent)
     final storage = await StorageService.getInstance();
     if (!mounted || _selectedLibraryGlobalKey != libraryGlobalKey) return;
-    await storage.saveSelectedLibraryKey(libraryGlobalKey);
-    if (!mounted || _selectedLibraryGlobalKey != libraryGlobalKey) return;
+    // A Movies / Shows tab leaves the Libraries tab's saved library alone.
+    if (widget.libraryKind == null) {
+      await storage.saveSelectedLibraryKey(libraryGlobalKey);
+      if (!mounted || _selectedLibraryGlobalKey != libraryGlobalKey) return;
+    }
 
     // Restore saved tab by name
     final savedTabName = storage.getLibraryTab(libraryGlobalKey);
@@ -649,9 +684,11 @@ class _LibrariesScreenState extends State<LibrariesScreen>
       if (isCurrentlySelected) {
         // Compute visible libraries after hiding
         final allLibraries = librariesProvider.libraries;
-        final visibleLibraries = allLibraries
-            .where((lib) => !hiddenLibrariesProvider.hiddenLibraryKeys.contains(lib.globalKey))
-            .toList();
+        final kind = widget.libraryKind;
+        final hiddenKeys = hiddenLibrariesProvider.hiddenLibraryKeys;
+        final visibleLibraries = kind != null
+            ? visibleLibrariesOfKind(allLibraries, hiddenKeys, kind)
+            : allLibraries.where((lib) => !hiddenKeys.contains(lib.globalKey)).toList();
 
         if (visibleLibraries.isNotEmpty) {
           unawaited(_loadLibraryContent(visibleLibraries.first.globalKey));
@@ -756,7 +793,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
   }) {
     // No selection at all, or visible list is empty AND we're not browsing a hidden library
     if (_selectedLibraryGlobalKey == null || (visibleLibraries.isEmpty && selectedLibrary == null)) {
-      return Text(t.libraries.title);
+      return Text(_screenTitle);
     }
 
     // On desktop/TV with side nav, show tabs in app bar (library name is in side nav)
@@ -777,8 +814,62 @@ class _LibrariesScreenState extends State<LibrariesScreen>
       );
     }
 
+    // Kinora Movies / Shows: a small glass menu, or just the name when there
+    // is only one library to show.
+    if (widget.libraryKind != null) return _buildKindLibraryTitle(visibleLibraries, groupByServer: groupByServer);
+
     // On mobile, show the dropdown
     return _buildLibraryDropdownTitle(visibleLibraries, groupByServer: groupByServer);
+  }
+
+  /// The title before a library is on screen: the tab's name.
+  String get _screenTitle => switch (widget.libraryKind) {
+    MediaKind.movie => t.navigation.movies,
+    MediaKind.show => t.navigation.shows,
+    _ => t.libraries.title,
+  };
+
+  Widget _buildKindLibraryTitle(List<MediaLibrary> visibleLibraries, {required bool groupByServer}) {
+    final selectedLibrary =
+        visibleLibraries.where((lib) => lib.globalKey == _selectedLibraryGlobalKey).firstOrNull ??
+        visibleLibraries.firstOrNull;
+    if (selectedLibrary == null) return Text(_screenTitle);
+    final title = Text(
+      selectedLibrary.title,
+      style: Theme.of(context).textTheme.titleLarge,
+      maxLines: 1,
+      softWrap: false,
+      overflow: .ellipsis,
+    );
+    if (visibleLibraries.length < 2) return title;
+
+    return AppMenuButton<String>(
+      key: _libraryDropdownKey,
+      tooltip: t.libraries.selectLibrary,
+      adaptiveSheet: true,
+      onSelected: _loadLibraryContent,
+      entriesBuilder: (context) => _buildGroupedLibraryMenuItems(visibleLibraries, groupByServer: groupByServer),
+      child: GlassCapsule(
+        height: 38,
+        padding: const EdgeInsets.only(left: 16, right: 10),
+        child: Row(
+          mainAxisSize: .min,
+          children: [
+            Flexible(
+              child: Text(
+                selectedLibrary.title,
+                style: KText.callout.copyWith(color: KColors.text, fontWeight: FontWeight.w600),
+                maxLines: 1,
+                softWrap: false,
+                overflow: .ellipsis,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const AppIcon(Symbols.keyboard_arrow_down_rounded, fill: 1, size: 20, color: KColors.text),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildLibraryDropdownTitle(List<MediaLibrary> visibleLibraries, {required bool groupByServer}) {
@@ -856,7 +947,13 @@ class _LibrariesScreenState extends State<LibrariesScreen>
 
   Widget _buildContent(BuildContext context, bool groupByServerSetting) {
     final librariesProvider = context.watch<LibrariesProvider>();
-    final allLibraries = librariesProvider.libraries;
+    final kind = widget.libraryKind;
+    final allLibraries = kind == null
+        ? librariesProvider.libraries
+        : [
+            for (final library in librariesProvider.libraries)
+              if (library.kind == kind) library,
+          ];
     final isLoadingLibraries = librariesProvider.isLoading;
     final librariesErrorMessage = librariesProvider.errorMessage;
 
@@ -871,6 +968,16 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     final selectedLibrary = _selectedLibraryGlobalKey != null
         ? allLibraries.where((lib) => lib.globalKey == _selectedLibraryGlobalKey).firstOrNull
         : null;
+
+    // A Movies / Shows tab only shows its visible libraries: when the one on
+    // screen is hidden or gone, move to the first remaining one.
+    if (kind != null &&
+        _selectedLibraryGlobalKey != null &&
+        !isLoadingLibraries &&
+        visibleLibraries.isNotEmpty &&
+        !visibleLibraries.any((lib) => lib.globalKey == _selectedLibraryGlobalKey)) {
+      _scheduleKindReselect(visibleLibraries.first.globalKey);
+    }
 
     final useSideNavigation = PlatformDetector.shouldUseSideNavigation(context);
     final showMobileTabsRow = selectedLibrary != null && !useSideNavigation;

@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/connection/connection_registry.dart';
 import 'package:plezy/database/app_database.dart';
+import 'package:plezy/media/media_backend.dart';
+import 'package:plezy/media/media_kind.dart';
+import 'package:plezy/media/media_library.dart';
 import 'package:plezy/profiles/active_profile_provider.dart';
 import 'package:plezy/profiles/plex_home_service.dart';
 import 'package:plezy/profiles/profile.dart';
@@ -18,6 +21,45 @@ import 'package:plezy/widgets/side_navigation_rail.dart';
 import '../test_helpers/prefs.dart';
 
 void main() {
+  group('Kinora phone Movies / Shows tab availability', () {
+    const movies = MediaLibrary(
+      id: '1',
+      backend: MediaBackend.plex,
+      title: 'Movies',
+      kind: MediaKind.movie,
+      serverId: 'a',
+    );
+    const shows = MediaLibrary(
+      id: 'tv',
+      backend: MediaBackend.jellyfin,
+      title: 'Shows',
+      kind: MediaKind.show,
+      serverId: 'b',
+    );
+    const music = MediaLibrary(
+      id: '3',
+      backend: MediaBackend.plex,
+      title: 'Music',
+      kind: MediaKind.artist,
+      serverId: 'a',
+    );
+
+    test('follows the movie and show libraries across servers', () {
+      expect(kinoraLibraryKindTabs(libraries: const [movies, shows, music], hiddenKeys: const {}), (true, true));
+      expect(kinoraLibraryKindTabs(libraries: const [movies, music], hiddenKeys: const {}), (true, false));
+      expect(kinoraLibraryKindTabs(libraries: const [shows], hiddenKeys: const {}), (false, true));
+      expect(kinoraLibraryKindTabs(libraries: const [music], hiddenKeys: const {}), (false, false));
+    });
+
+    test('hidden libraries do not count', () {
+      expect(kinoraLibraryKindTabs(libraries: const [movies, shows], hiddenKeys: {movies.globalKey}), (false, true));
+    });
+
+    test('an empty (unloaded or reloading) list keeps the tabs as they were', () {
+      expect(kinoraLibraryKindTabs(libraries: const [], hiddenKeys: const {}), isNull);
+    });
+  });
+
   test('side navigation pushes stable foreground off-screen while temporarily expanded', () {
     const viewportWidth = 1280.0;
     const reservedWidth = SideNavigationRailState.tvCollapsedWidth;

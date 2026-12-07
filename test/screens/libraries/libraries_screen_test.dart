@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/focus/focusable_action_bar.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/glass.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/library_filter_result.dart';
 import 'package:plezy/media/library_genre.dart';
@@ -691,6 +692,100 @@ void main() {
     expect(find.text(t.libraries.manageLibraries), findsOneWidget, reason: 'the management sheet opened');
   });
 
+  group('Kinora Movies / Shows tab (libraryKind)', () {
+    test('visibleLibrariesOfKind keeps library order and drops hidden libraries', () {
+      const order = [_libraryB, _libraryA, _otherServerLibrary, _jellyfinMovies];
+      expect(visibleLibrariesOfKind(order, const {}, MediaKind.movie), [
+        _libraryA,
+        _otherServerLibrary,
+        _jellyfinMovies,
+      ]);
+      expect(visibleLibrariesOfKind(order, {_libraryA.globalKey}, MediaKind.movie), [
+        _otherServerLibrary,
+        _jellyfinMovies,
+      ]);
+      expect(visibleLibrariesOfKind(order, const {}, MediaKind.show), [_libraryB]);
+      expect(visibleLibrariesOfKind(const [_libraryB], const {}, MediaKind.movie), isEmpty);
+    });
+
+    testWidgets('opens the first library of its kind and leaves the Libraries tab selection alone', (tester) async {
+      final harness = await _Harness.create(
+        _GatedPreferences({'selected_library_key': _libraryB.globalKey}),
+        libraryOrder: const [_libraryB, _libraryA, _otherServerLibrary],
+      );
+      addTearDown(harness.dispose);
+      final selected = <String>[];
+
+      await harness.pump(
+        tester,
+        viewport: _phoneViewport,
+        libraryKind: MediaKind.movie,
+        onLibrarySelected: selected.add,
+      );
+
+      expect(selected, [_libraryA.globalKey]);
+      final shown = tester
+          .widgetList(find.byWidgetPredicate((widget) => widget is BaseLibraryTab))
+          .cast<BaseLibraryTab>()
+          .map((tab) => tab.library.globalKey)
+          .toSet();
+      expect(shown, {_libraryA.globalKey});
+      final storage = await StorageService.getInstance();
+      expect(storage.getSelectedLibraryKey(), _libraryB.globalKey);
+    });
+
+    testWidgets('one library of the kind shows its name; several get the glass switcher', (tester) async {
+      final single = await _Harness.create(_GatedPreferences({}), libraryOrder: const [_libraryA, _libraryB]);
+      addTearDown(single.dispose);
+      await single.pump(tester, viewport: _phoneViewport, libraryKind: MediaKind.movie);
+      expect(find.text(_libraryA.title), findsOneWidget);
+      expect(find.byTooltip(t.libraries.selectLibrary), findsNothing);
+      expect(find.text(_libraryB.title), findsNothing, reason: 'other kinds are not offered');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      final several = await _Harness.create(
+        _GatedPreferences({}),
+        libraryOrder: const [_libraryA, _libraryB, _otherServerLibrary],
+      );
+      addTearDown(several.dispose);
+      final selected = <String>[];
+      await several.pump(
+        tester,
+        viewport: _phoneViewport,
+        libraryKind: MediaKind.movie,
+        onLibrarySelected: selected.add,
+      );
+      final picker = find.byTooltip(t.libraries.selectLibrary);
+      expect(picker, findsOneWidget);
+      expect(find.descendant(of: picker, matching: find.byType(GlassCapsule)), findsOneWidget);
+
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_otherServerLibrary.title).last);
+      await tester.pumpAndSettle();
+      expect(selected, [_libraryA.globalKey, _otherServerLibrary.globalKey]);
+    });
+
+    testWidgets('hiding the library on screen moves to the next one of the kind', (tester) async {
+      final harness = await _Harness.create(
+        _GatedPreferences({}),
+        libraryOrder: const [_libraryA, _libraryB, _otherServerLibrary],
+      );
+      addTearDown(harness.dispose);
+      final selected = <String>[];
+      await harness.pump(
+        tester,
+        viewport: _phoneViewport,
+        libraryKind: MediaKind.movie,
+        onLibrarySelected: selected.add,
+      );
+
+      await harness.hiddenLibraries.hideLibrary(_libraryA.globalKey);
+      await tester.pumpAndSettle();
+      expect(selected, [_libraryA.globalKey, _otherServerLibrary.globalKey]);
+    });
+  });
+
   testWidgets('a 600 dp phone layout keeps every toolbar action direct', (tester) async {
     final harness = await _Harness.create(
       _GatedPreferences({
@@ -856,6 +951,7 @@ final class _Harness {
     VoidCallback? onFirstPostFrame,
     ValueListenable<bool>? enabled,
     Size viewport = const Size(1280, 720),
+    MediaKind? libraryKind,
   }) async {
     final downloads = NoSyncRulesDownloadProvider();
     addTearDown(downloads.dispose);
@@ -889,10 +985,10 @@ final class _Harness {
               child: OverlaySheetHost(
                 child: FocusScope(
                   child: enabled == null
-                      ? LibrariesScreen(onLibrarySelected: onLibrarySelected)
+                      ? LibrariesScreen(onLibrarySelected: onLibrarySelected, libraryKind: libraryKind)
                       : ValueListenableBuilder<bool>(
                           valueListenable: enabled,
-                          child: LibrariesScreen(onLibrarySelected: onLibrarySelected),
+                          child: LibrariesScreen(onLibrarySelected: onLibrarySelected, libraryKind: libraryKind),
                           builder: (_, value, child) => TickerMode(enabled: value, child: child!),
                         ),
                 ),

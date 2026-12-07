@@ -1493,7 +1493,10 @@
     "libraries": "Libraries",
     "downloads": "Downloads",
     "liveTv": "Live TV",
-    "explore": "Explore"
+    "explore": "Explore",
+    "movies": "Movies",
+    "shows": "Shows",
+    "tv": "TV"
   },
   "explore": {
     "title": "Explore",

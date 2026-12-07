@@ -645,6 +645,10 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         return _kSettings;
       case NavigationTabId.liveTv:
         return 'liveTv';
+      // Kinora phone-only tabs; the rail never selects them.
+      case NavigationTabId.movies:
+      case NavigationTabId.shows:
+        return _kLibraries;
     }
   }
 

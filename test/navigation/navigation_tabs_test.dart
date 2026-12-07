@@ -77,4 +77,93 @@ void main() {
       expect(offline.map((tab) => tab.id), isNot(contains(NavigationTabId.explore)));
     });
   });
+
+  group('Kinora phone bar', () {
+    List<NavigationTabId> barIds({
+      bool isOffline = false,
+      bool hasLiveTv = true,
+      bool hasExplore = true,
+      bool hasMovies = true,
+      bool hasShows = true,
+      NavigationTabId currentTab = NavigationTabId.discover,
+    }) {
+      final visible = NavigationTab.getVisibleTabs(
+        isOffline: isOffline,
+        hasLiveTv: hasLiveTv,
+        hasExplore: hasExplore,
+        hasMovies: hasMovies,
+        hasShows: hasShows,
+      );
+      return kinoraPhoneBarTabs(
+        visibleTabs: visible,
+        isOffline: isOffline,
+        currentTab: currentTab,
+      ).map((tab) => tab.id).toList();
+    }
+
+    test('is exactly Home, Movies, Shows, TV (Search is its own circle)', () {
+      expect(barIds(), [
+        NavigationTabId.discover,
+        NavigationTabId.movies,
+        NavigationTabId.shows,
+        NavigationTabId.liveTv,
+      ]);
+    });
+
+    test('hides Movies / Shows without a library of that type, and TV without Live TV', () {
+      expect(barIds(hasMovies: false), [NavigationTabId.discover, NavigationTabId.shows, NavigationTabId.liveTv]);
+      expect(barIds(hasShows: false), [NavigationTabId.discover, NavigationTabId.movies, NavigationTabId.liveTv]);
+      expect(barIds(hasLiveTv: false), [NavigationTabId.discover, NavigationTabId.movies, NavigationTabId.shows]);
+      expect(barIds(hasMovies: false, hasShows: false, hasLiveTv: false), [NavigationTabId.discover]);
+    });
+
+    test('Libraries, Explore and Downloads are not in the bar', () {
+      expect(
+        barIds(),
+        isNot(
+          anyOf(
+            contains(NavigationTabId.libraries),
+            contains(NavigationTabId.explore),
+            contains(NavigationTabId.downloads),
+          ),
+        ),
+      );
+    });
+
+    test('a menu destination that is open rides at the end until left', () {
+      expect(barIds(currentTab: NavigationTabId.downloads).last, NavigationTabId.downloads);
+      expect(barIds(currentTab: NavigationTabId.libraries).last, NavigationTabId.libraries);
+      expect(barIds(currentTab: NavigationTabId.explore).last, NavigationTabId.explore);
+      // Search is not a bar item even while open.
+      expect(barIds(currentTab: NavigationTabId.search), hasLength(4));
+      // An unavailable tab is never added.
+      expect(barIds(currentTab: NavigationTabId.explore, hasExplore: false), hasLength(4));
+    });
+
+    test('offline keeps Downloads (and Settings) in the bar as Plezy does', () {
+      expect(barIds(isOffline: true, currentTab: NavigationTabId.downloads), [
+        NavigationTabId.downloads,
+        NavigationTabId.settings,
+      ]);
+    });
+
+    test('Movies / Shows are online-only and stay out of Plezy navigation by default', () {
+      final offline = NavigationTab.getVisibleTabs(isOffline: true, hasMovies: true, hasShows: true);
+      expect(offline.where((tab) => tab.isKinoraLibraryTab), isEmpty);
+      final plezy = NavigationTab.getVisibleTabs(isOffline: false, hasLiveTv: true, hasExplore: true);
+      expect(plezy.where((tab) => tab.isKinoraLibraryTab), isEmpty);
+      expect(allNavigationTabs.where((tab) => tab.isKinoraLibraryTab), isEmpty);
+      // Home stays the first (back-to-home) tab.
+      expect(NavigationTab.getVisibleTabs(isOffline: false, hasMovies: true).first.id, NavigationTabId.discover);
+    });
+
+    test('labels: Home, Movies, Shows, TV', () {
+      expect(moviesNavigationTab.getPhoneLabel(), 'Movies');
+      expect(showsNavigationTab.getPhoneLabel(), 'Shows');
+      final liveTv = allNavigationTabs.firstWhere((tab) => tab.id == NavigationTabId.liveTv);
+      expect(liveTv.getPhoneLabel(), 'TV');
+      expect(liveTv.getLabel(), 'Live TV', reason: 'TV / desktop keep Plezy\'s label');
+      expect(allNavigationTabs.first.getPhoneLabel(), 'Home');
+    });
+  });
 }

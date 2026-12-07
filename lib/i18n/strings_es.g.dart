@@ -1617,6 +1617,9 @@ class _Translations$navigation$es extends Translations$navigation$en {
 	@override String get downloads => 'Descargas';
 	@override String get liveTv => 'TV en vivo';
 	@override String get explore => 'Explorar';
+	@override String get movies => 'Películas';
+	@override String get shows => 'Series';
+	@override String get tv => 'TV';
 }
 
 // Path: explore
@@ -4861,6 +4864,9 @@ extension on TranslationsEs {
 			'navigation.downloads' => 'Descargas',
 			'navigation.liveTv' => 'TV en vivo',
 			'navigation.explore' => 'Explorar',
+			'navigation.movies' => 'Películas',
+			'navigation.shows' => 'Series',
+			'navigation.tv' => 'TV',
 			'explore.title' => 'Explorar',
 			'explore.selectSource' => 'Seleccionar fuente',
 			'explore.rows.watchlist' => 'Lista de seguimiento',
@@ -5042,11 +5048,11 @@ extension on TranslationsEs {
 			'liveTv.reorderFavorites' => 'Reordenar favoritos',
 			'liveTv.noFavoriteChannels' => 'No hay canales favoritos',
 			'liveTv.noFavoriteChannelsHint' => 'Muestra todos los canales y mantén pulsado uno para añadirlo a tus favoritos.',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.showAllChannels' => 'Mostrar todos los canales',
 			'liveTv.favoritesLoadFailed' => 'No se pudieron cargar los favoritos. Comprueba tu conexión e inténtalo de nuevo.',
 			'liveTv.favoritesUpdateFailed' => 'No se pudieron actualizar los favoritos. Comprueba tu conexión e inténtalo de nuevo.',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.joinSession' => 'Unirse a sesión en curso',
 			'liveTv.watchFromStart' => ({required Object minutes}) => 'Ver desde el inicio (hace ${minutes} min)',
 			'liveTv.watchLive' => 'Ver en vivo',
@@ -5556,11 +5562,11 @@ extension on TranslationsEs {
 			'videoSettings.audioOutputSurround' => 'Envolvente',
 			'videoSettings.audioOutputSpatial' => 'Audio espacial',
 			'videoSettings.audioOutputStereo' => 'Estéreo',
+			_ => null,
+		} ?? switch (path) {
 			'videoSettings.audioNormalization' => 'Normalizar volumen',
 			'videoSettings.audioNormalizationDisablesPassthrough' => 'Decodifica el audio a PCM; la transferencia directa está desactivada mientras esta opción esté activa',
 			'performanceOverlay.color' => 'Color',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.performance' => 'Rendimiento',
 			'performanceOverlay.buffer' => 'Búfer',
 			'performanceOverlay.app' => 'App',

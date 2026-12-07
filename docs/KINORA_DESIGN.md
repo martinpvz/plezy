@@ -20,10 +20,19 @@ no cargan, son de ejemplo). Léelas para medidas, textos y orden de secciones.
 Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas nuevas.
 
 - Fondo negro puro. Texto blanco; secundario blanco 70 %, terciario 55 %.
-- **El único color es el naranja `KColors.accent` (#D2602C) y solo en la pestaña activa.**
-  Barras de progreso, interruptores encendidos y botón principal: blancos (texto negro).
+- **Sin color de acento: todo es blanco sobre negro.** La única excepción es la etiqueta
+  roja "EN VIVO" (`KColors.live`). Barras de progreso, interruptores encendidos y botón
+  principal: blancos (texto negro). No hay naranja en ninguna parte (`KColors.accent`
+  quedó en blanco solo por compatibilidad; no lo uses).
 - Fuente Inter (incluida). Títulos bold con tracking negativo, como iOS.
 - Liquid Glass: `GlassSurface`, `GlassCircle`, `GlassCapsule`. Barra de pestañas: `GlassSurface.nav`.
+- Barra de pestañas del teléfono (`lib/kinora/shell/`): **Inicio, Películas, Series, TV** y el
+  círculo de Buscar aparte. Pestaña activa: icono y texto blanco puro (`KColors.tabActive`) sobre la
+  píldora de vidrio más clara; inactivas: blanco al 55 % (`KColors.tabIdle`). Películas/Series abren
+  la biblioteca de ese tipo con la pantalla de bibliotecas de Plezy (si hay varias, se cambian con el
+  menú de vidrio del título o manteniendo pulsada la pestaña; sin bibliotecas de ese tipo la pestaña
+  no aparece). TV solo si algún servidor tiene TV en vivo. Bibliotecas, Explorar y Descargas están en
+  el menú del avatar de Inicio; sin conexión la barra muestra Descargas (y Ajustes) como Plezy.
 - Sobre fotos: `ProgressiveBlur` (desvanecido + desenfoque progresivo) detrás de títulos.
 - Contenido que pasa por debajo del encabezado y de la barra: `ScrollEdgeFade`.
 - Logos: `assets/kinora/logo.svg` (K blanca), `assets/kinora/brands/*.svg` (Dolby, Netflix, HBO,

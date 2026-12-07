@@ -37,6 +37,7 @@ import '../kinora/home/home_refresh.dart';
 import '../kinora/home/phone_layout.dart';
 import '../kinora/home/press_scale.dart';
 import '../kinora/motion.dart';
+import '../kinora/shell/shell_menu.dart';
 import '../kinora/tokens.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/clickable_cursor.dart';
@@ -855,6 +856,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       if (switchable.isNotEmpty) const AppMenuDivider(),
       // Kinora phone: the header has no toolbar, so its actions live here.
       if (_phoneLayout) ...[
+        ...kinoraShellMenuEntries(this.context),
         AppMenuItem<String>(value: 'watch_together', icon: Symbols.group_rounded, label: t.watchTogether.title),
         AppMenuItem<String>(
           value: 'companion_remote',
@@ -871,6 +873,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   Future<void> _handleUserMenuAction(BuildContext context, String value) async {
     if (_switchingProfile) return;
+    if (openKinoraShellMenuEntry(context, value)) return;
     if (value == 'logout') {
       unawaited(_handleLogout());
       return;

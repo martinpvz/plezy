@@ -9,11 +9,12 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/kinora/shell/kinora_shell.dart';
 import 'package:plezy/kinora/tokens.dart';
 
+// The phone bar: Inicio, Películas, Series, TV (+ the Search circle).
 const _items = [
   KinoraTabItem(icon: Symbols.home_rounded, label: 'Home'),
-  KinoraTabItem(icon: Symbols.video_library_rounded, label: 'Libraries'),
-  KinoraTabItem(icon: Symbols.live_tv_rounded, label: 'Live TV'),
-  KinoraTabItem(icon: Symbols.download_rounded, label: 'Downloads'),
+  KinoraTabItem(icon: Symbols.movie_rounded, label: 'Movies'),
+  KinoraTabItem(icon: Symbols.tv_gen_rounded, label: 'Shows'),
+  KinoraTabItem(icon: Symbols.live_tv_rounded, label: 'TV'),
 ];
 
 /// Minimal MainScreen stand-in: four list tabs plus Search, same wiring as the
@@ -134,29 +135,29 @@ void main() {
     if (symbols != null) await _loadFont('packages/material_symbols_icons/MaterialSymbolsRounded', symbols);
   });
 
-  testWidgets('switches tabs: accent moves, icons keep one size, tab state survives', (tester) async {
+  testWidgets('switches tabs: white highlight moves, icons keep one size, tab state survives', (tester) async {
     await _pumpHarness(tester);
     await _shot(tester, 'shell_home');
 
-    expect(_labelColor(tester, 'Home'), KColors.accent);
-    expect(_labelColor(tester, 'Libraries'), KColors.text);
+    expect(_labelColor(tester, 'Home'), KColors.tabActive);
+    expect(_labelColor(tester, 'Movies'), KColors.tabIdle);
 
     // Scroll Home a bit (stays expanded: under the flip distance).
     final state = tester.state<_HarnessState>(find.byType(_Harness));
     state.controllers[0].jumpTo(20);
     await tester.pump();
 
-    await tester.tap(find.text('Libraries'));
+    await tester.tap(find.text('Movies'));
     await tester.pump();
     expect(state.selections, [1]);
     // Mid-spring: the pill is between the two tabs.
     await tester.pump(const Duration(milliseconds: 60));
     await _shot(tester, 'shell_switching');
     await tester.pumpAndSettle();
-    await _shot(tester, 'shell_libraries');
+    await _shot(tester, 'shell_movies');
 
-    expect(_labelColor(tester, 'Libraries'), KColors.accent);
-    expect(_labelColor(tester, 'Home'), KColors.text);
+    expect(_labelColor(tester, 'Movies'), KColors.tabActive);
+    expect(_labelColor(tester, 'Home'), KColors.tabIdle);
 
     // Same size for selected and unselected icons.
     final iconSizes = tester
@@ -166,13 +167,15 @@ void main() {
         .toSet();
     expect(iconSizes, {26.0});
     final selectedIcon = tester.widget<Icon>(
-      find.descendant(of: find.byType(KinoraTabBar), matching: find.byIcon(Symbols.video_library_rounded)),
+      find.descendant(of: find.byType(KinoraTabBar), matching: find.byIcon(Symbols.movie_rounded)),
     );
     expect(selectedIcon.fill, 1);
+    expect(selectedIcon.color, KColors.tabActive);
     final idleIcon = tester.widget<Icon>(
       find.descendant(of: find.byType(KinoraTabBar), matching: find.byIcon(Symbols.home_rounded)),
     );
     expect(idleIcon.fill, 0);
+    expect(idleIcon.color, KColors.tabIdle);
 
     // Back to Home: its scroll offset was kept alive.
     await tester.tap(find.text('Home'));
@@ -204,6 +207,11 @@ void main() {
     await tester.pumpAndSettle();
     await _shot(tester, 'shell_collapsed');
     expect(_capsuleRect(tester).width, closeTo(KShellGeometry.circle, 0.5));
+    // The circle shows the active tab's icon, white.
+    final circleIcon = tester.widget<Icon>(
+      find.descendant(of: find.byType(KinoraTabBar), matching: find.byIcon(Symbols.home_rounded)),
+    );
+    expect(circleIcon.color, KColors.tabActive);
 
     await tester.drag(find.text('Tab 0 row 5'), const Offset(0, 120));
     await tester.pumpAndSettle();
@@ -239,7 +247,32 @@ void main() {
     await tester.tapAt(circle.center);
     await tester.pumpAndSettle();
     expect(tester.state<_HarnessState>(find.byType(_Harness)).tab, 0);
-    expect(_labelColor(tester, 'Home'), KColors.accent);
+    expect(_labelColor(tester, 'Home'), KColors.tabActive);
+  });
+
+  testWidgets('the bar has no orange: active pure white, idle white at 55 %, white Home circle', (tester) async {
+    expect(KColors.tabActive, const Color(0xFFFFFFFF));
+    expect(KColors.tabIdle.toARGB32() & 0xFFFFFF, 0xFFFFFF);
+    expect(KColors.tabIdle.a, closeTo(0.55, 0.01));
+
+    await _pumpHarness(tester, initial: 2);
+    for (final label in ['Home', 'Movies', 'TV']) {
+      expect(_labelColor(tester, label), KColors.tabIdle);
+    }
+    expect(_labelColor(tester, 'Shows'), KColors.tabActive);
+
+    // Search: the Home circle's house is white.
+    await tester.tap(find.bySemanticsLabel('Search'));
+    await tester.pumpAndSettle();
+    final colors = tester
+        .widgetList<Icon>(find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(Icon)))
+        .map((icon) => icon.color)
+        .toSet();
+    expect(colors, isNot(contains(const Color(0xFFD2602C))));
+    final house = tester.widgetList<Icon>(
+      find.descendant(of: find.byType(KinoraTabBar), matching: find.byIcon(Symbols.home_rounded)),
+    );
+    expect(house.map((icon) => icon.color), everyElement(KColors.tabActive));
   });
 
   testWidgets('Search tab with the keyboard up: the circle rides the gap above the keyboard, once', (tester) async {

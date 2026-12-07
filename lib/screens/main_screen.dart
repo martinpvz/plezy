@@ -1,5 +1,7 @@
 import 'dart:async';
 import '../media/ids.dart';
+import '../media/media_kind.dart';
+import '../media/media_library.dart';
 import '../media/media_server_client.dart';
 import '../navigation/main_screen_scope.dart';
 import '../navigation/page_refresh_shortcut.dart';
@@ -10,6 +12,7 @@ export '../navigation/main_screen_scope.dart'
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart'
     show HardwareKeyboard, KeyDownEvent, KeyRepeatEvent, KeyUpEvent, LogicalKeyboardKey;
 import 'package:material_symbols_icons/symbols.dart';
@@ -287,6 +290,19 @@ List<NavigationTab> mainScreenBottomNavigationTabs({
   }).toList();
 }
 
+/// Which Kinora phone library tabs exist, as (movies, shows): whether a
+/// visible library of that kind is loaded. Null while no libraries are loaded
+/// at all (startup, or a reload that cleared the list): the tabs then keep
+/// their last state instead of vanishing and dropping the user on Home.
+@visibleForTesting
+(bool, bool)? kinoraLibraryKindTabs({required List<MediaLibrary> libraries, required Set<String> hiddenKeys}) {
+  if (libraries.isEmpty) return null;
+  return (
+    visibleLibrariesOfKind(libraries, hiddenKeys, MediaKind.movie).isNotEmpty,
+    visibleLibrariesOfKind(libraries, hiddenKeys, MediaKind.show).isNotEmpty,
+  );
+}
+
 @visibleForTesting
 bool shouldPassTvosMenuToSystem({
   required bool isAppleTV,
@@ -443,6 +459,16 @@ class _MainScreenState extends State<MainScreen>
   bool _lastHasLiveTv = false;
   bool _lastHasExplore = false;
 
+  /// Kinora phone Movies / Shows tabs: whether a visible library of that kind
+  /// exists. Synchronized like [_lastHasLiveTv] (see [_handleLibraryKindsChanged]).
+  bool _lastHasMovies = false;
+  bool _lastHasShows = false;
+  LibrariesProvider? _librariesProvider;
+  HiddenLibrariesProvider? _hiddenLibrariesProvider;
+
+  /// Library shown by the Movies / Shows tab (quick-picker highlight).
+  final Map<NavigationTabId, String> _kindTabLibraryKeys = {};
+
   /// Whether a reconnection attempt is in progress
   bool _isReconnecting = false;
 
@@ -566,6 +592,18 @@ class _MainScreenState extends State<MainScreen>
       _lastHasExplore = context.read<CatalogSourcesProvider>().hasAnySource && _showExploreTabSetting;
     } catch (_) {
       _lastHasExplore = false;
+    }
+    try {
+      final kinds = kinoraLibraryKindTabs(
+        libraries: context.read<LibrariesProvider>().libraries,
+        hiddenKeys: context.read<HiddenLibrariesProvider>().hiddenLibraryKeys,
+      );
+      if (kinds != null) {
+        _lastHasMovies = kinds.$1;
+        _lastHasShows = kinds.$2;
+      }
+    } catch (_) {
+      // Providers absent (tests): no Movies / Shows tabs.
     }
     // Re-evaluate Explore tab visibility when the appearance toggle flips
     // mid-session; the catalog-sources listener covers source changes.
@@ -982,6 +1020,20 @@ class _MainScreenState extends State<MainScreen>
       _catalogSourcesProvider!.addListener(_handleCatalogSourcesChanged);
     }
 
+    // Movies / Shows tabs follow the movie and show libraries (and hiding).
+    final libraries = context.read<LibrariesProvider?>();
+    if (libraries != _librariesProvider) {
+      _librariesProvider?.removeListener(_handleLibraryKindsChanged);
+      _librariesProvider = libraries;
+      _librariesProvider?.addListener(_handleLibraryKindsChanged);
+    }
+    final hiddenLibraries = context.read<HiddenLibrariesProvider?>();
+    if (hiddenLibraries != _hiddenLibrariesProvider) {
+      _hiddenLibrariesProvider?.removeListener(_handleLibraryKindsChanged);
+      _hiddenLibrariesProvider = hiddenLibraries;
+      _hiddenLibrariesProvider?.addListener(_handleLibraryKindsChanged);
+    }
+
     // Wire up Companion Remote command routing (host devices only, once)
     if (!_companionRemoteSetup && PlatformDetector.shouldActAsRemoteHost(context)) {
       _companionRemoteSetup = true;
@@ -1071,6 +1123,8 @@ class _MainScreenState extends State<MainScreen>
     _offlineModeProvider?.removeListener(_handleOfflineStatusChanged);
     _multiServerProvider?.removeListener(_handleLiveTvChanged);
     _catalogSourcesProvider?.removeListener(_handleCatalogSourcesChanged);
+    _librariesProvider?.removeListener(_handleLibraryKindsChanged);
+    _hiddenLibrariesProvider?.removeListener(_handleLibraryKindsChanged);
     _showExploreTabListenable?.removeListener(_handleCatalogSourcesChanged);
     if (_bindingSettleListener != null) {
       _activeProfileForListener?.removeListener(_bindingSettleListener!);
@@ -1268,6 +1322,12 @@ class _MainScreenState extends State<MainScreen>
       NavigationTabId.search => SearchScreen(key: _screenKeys[tab]),
       NavigationTabId.downloads => DownloadsScreen(key: _screenKeys[tab]),
       NavigationTabId.settings => SettingsScreen(key: _screenKeys[tab]),
+      NavigationTabId.movies || NavigationTabId.shows => LibrariesScreen(
+        key: _screenKeys[tab],
+        libraryKind: tab == NavigationTabId.movies ? MediaKind.movie : MediaKind.show,
+        onLibraryOrderChanged: _onLibraryOrderChanged,
+        onLibrarySelected: (key) => _kindTabLibraryKeys[tab] = key,
+      ),
     };
   }
 
@@ -1362,6 +1422,27 @@ class _MainScreenState extends State<MainScreen>
     if (pending != null && _getVisibleTabs(_isOffline).any((t) => t.id == pending)) {
       _selectTab(pending);
     }
+  }
+
+  void _handleLibraryKindsChanged() {
+    final libraries = _librariesProvider;
+    if (libraries == null) return;
+    final kinds = kinoraLibraryKindTabs(
+      libraries: libraries.libraries,
+      hiddenKeys: _hiddenLibrariesProvider?.hiddenLibraryKeys ?? const {},
+    );
+    if (kinds == null || kinds == (_lastHasMovies, _lastHasShows)) return;
+    // The providers can notify mid-build (a library screen initializing);
+    // rebuild the navigation after that frame instead.
+    if (WidgetsBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handleLibraryKindsChanged();
+      });
+      return;
+    }
+    _lastHasMovies = kinds.$1;
+    _lastHasShows = kinds.$2;
+    _handleTabAvailabilityChanged();
   }
 
   bool get _showExploreTabSetting => SettingsService.instanceOrNull?.read(SettingsService.showExploreTab) ?? true;
@@ -1904,6 +1985,47 @@ class _MainScreenState extends State<MainScreen>
     setState(() => _selectedLibraryGlobalKey = libraryGlobalKey);
   }
 
+  /// Long-press on the Movies / Shows tab: pick which library of its kind it
+  /// shows (selects the tab too).
+  void _showKindLibraryQuickPicker(BuildContext context, NavigationTabId tab) {
+    if (_isOffline) return;
+    final kind = tab == NavigationTabId.movies ? MediaKind.movie : MediaKind.show;
+    final controller = OverlaySheetController.of(context);
+    final groupByServer = SettingsService.instanceOrNull?.read(SettingsService.groupLibrariesByServer) ?? false;
+
+    controller
+        .show<String>(
+          showDragHandle: true,
+          builder: (sheetContext) => Consumer2<LibrariesProvider, HiddenLibrariesProvider>(
+            builder: (context, librariesProvider, hiddenLibrariesProvider, _) {
+              final libraries = visibleLibrariesOfKind(
+                librariesProvider.libraries,
+                hiddenLibrariesProvider.hiddenLibraryKeys,
+                kind,
+              );
+              return LibraryQuickPickerSheet(
+                libraries: libraries,
+                selectedLibraryKey: _kindTabLibraryKeys[tab] ?? libraries.firstOrNull?.globalKey,
+                isLoading: librariesProvider.isLoading || !hiddenLibrariesProvider.isInitialized,
+                groupByServer: groupByServer,
+                emptyMessage: t.libraries.noLibrariesFound,
+                onSelected: (libraryGlobalKey) => controller.close(libraryGlobalKey),
+              );
+            },
+          ),
+        )
+        .then((libraryGlobalKey) {
+          if (!mounted || libraryGlobalKey == null) return;
+          if (!_getVisibleTabs(_isOffline).any((t) => t.id == tab)) return;
+          _selectTab(tab);
+          // A first visit mounts the screen in _selectTab: wait for its State.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _onScreen<LibraryLoadable>(tab, (screen) => screen.loadLibraryByKey(libraryGlobalKey));
+          });
+        });
+  }
+
   void _showLibraryQuickPicker(BuildContext context) {
     if (_isOffline) return;
 
@@ -1960,12 +2082,23 @@ class _MainScreenState extends State<MainScreen>
   bool get _hasLiveTv => _lastHasLiveTv;
 
   List<NavigationTab> _getVisibleTabs(bool isOffline) {
-    return NavigationTab.getVisibleTabs(isOffline: isOffline, hasLiveTv: _hasLiveTv, hasExplore: _lastHasExplore);
+    return NavigationTab.getVisibleTabs(
+      isOffline: isOffline,
+      hasLiveTv: _hasLiveTv,
+      hasExplore: _lastHasExplore,
+      hasMovies: _lastHasMovies,
+      hasShows: _lastHasShows,
+    );
   }
 
+  /// Plezy's mobile bar / rail tabs (tablets, iPhone Duo, landscape rail).
+  /// The Kinora phone bar is [kinoraPhoneBarTabs].
   List<NavigationTab> _getBottomNavigationTabs(BuildContext context) {
     return mainScreenBottomNavigationTabs(
-      visibleTabs: _getVisibleTabs(_isOffline),
+      visibleTabs: [
+        for (final tab in _getVisibleTabs(_isOffline))
+          if (!tab.isKinoraLibraryTab) tab,
+      ],
       isMobile: PlatformDetector.isMobile(context),
       isOffline: _isOffline,
       currentTab: _currentTab,
@@ -1997,7 +2130,13 @@ class _MainScreenState extends State<MainScreen>
     }
   }
 
-  static const _contentTabs = [NavigationTabId.discover, NavigationTabId.libraries, NavigationTabId.search];
+  static const _contentTabs = [
+    NavigationTabId.discover,
+    NavigationTabId.libraries,
+    NavigationTabId.movies,
+    NavigationTabId.shows,
+    NavigationTabId.search,
+  ];
 
   /// Report the mobile navigation area's rendered extent to the mini-player
   /// inset controller after this frame: the bottom bar's height in portrait,
@@ -2271,7 +2410,13 @@ class _MainScreenState extends State<MainScreen>
 
   /// Phone portrait: Kinora's floating Liquid Glass tab bar over edge-to-edge
   /// content. Search leaves the capsule for its own circle (see [KinoraShell]).
+  ///
+  /// On a Kinora phone the bar is Inicio, Películas, Series, TV
+  /// ([kinoraPhoneBarTabs]) and Libraries / Explore / Downloads open from
+  /// Home's profile menu ([KinoraShellMenu]); elsewhere (tablet portrait) it
+  /// carries Plezy's tabs.
   Widget _buildPortraitShell(BuildContext context) {
+    final phone = kinoraPhoneLayout(context);
     return SettingValueBuilder<bool>(
       pref: SettingsService.showNavBarLabels,
       builder: (context, showNavBarLabels, _) {
@@ -2279,22 +2424,29 @@ class _MainScreenState extends State<MainScreen>
         // reruns on label toggles AND on every MainScreen rebuild (offline
         // reconnect pill appearing/disappearing).
         _scheduleNavBarMeasure(rail: false);
-        final tabs = _getBottomNavigationTabs(context);
-        final barTabs = [
-          for (final tab in tabs)
-            if (tab.id != NavigationTabId.search) tab,
-        ];
-        return KinoraShell(
+        final visibleTabs = _getVisibleTabs(_isOffline);
+        final barTabs = phone
+            ? kinoraPhoneBarTabs(visibleTabs: visibleTabs, isOffline: _isOffline, currentTab: _currentTab)
+            : [
+                for (final tab in _getBottomNavigationTabs(context))
+                  if (tab.id != NavigationTabId.search) tab,
+              ];
+        final shell = KinoraShell(
           measureKey: _navBarKey,
           body: _buildTickerAwareStack(crossFade: true),
           items: [
             for (final tab in barTabs)
               KinoraTabItem(
                 icon: tab.icon,
-                label: tab.getLabel(),
-                onLongPress: tab.id == NavigationTabId.libraries && !_isOffline
-                    ? () => _showLibraryQuickPicker(context)
-                    : null,
+                label: phone ? tab.getPhoneLabel() : tab.getLabel(),
+                onLongPress: _isOffline
+                    ? null
+                    : switch (tab.id) {
+                        NavigationTabId.libraries => () => _showLibraryQuickPicker(context),
+                        NavigationTabId.movies ||
+                        NavigationTabId.shows => () => _showKindLibraryQuickPicker(context, tab.id),
+                        _ => null,
+                      },
               ),
           ],
           selectedIndex: barTabs.indexWhere((tab) => tab.id == _currentTab),
@@ -2302,10 +2454,10 @@ class _MainScreenState extends State<MainScreen>
           onTabSelected: (i) {
             if (i >= 0 && i < barTabs.length) _selectTab(barTabs[i].id);
           },
-          showSearch: tabs.any((tab) => tab.id == NavigationTabId.search),
+          showSearch: visibleTabs.any((tab) => tab.id == NavigationTabId.search),
           // Only the phone Search screen draws the field beside the Home
           // circle; elsewhere (tablet portrait) the bar stays whole.
-          searchSelected: _currentTab == NavigationTabId.search && kinoraPhoneLayout(context),
+          searchSelected: _currentTab == NavigationTabId.search && phone,
           searchLabel: t.common.search,
           onSearch: () => _selectTab(NavigationTabId.search),
           onHome: () {
@@ -2314,6 +2466,19 @@ class _MainScreenState extends State<MainScreen>
           showLabels: showNavBarLabels,
           accessory: _isOffline ? _buildReconnectPill() : null,
           accessoryHeight: _reconnectPillHeight,
+        );
+        if (!phone) return shell;
+        return KinoraShellMenu(
+          destinations: [
+            for (final tab in visibleTabs)
+              if (kinoraPhoneMenuTabIds.contains(tab.id))
+                KinoraShellDestination(id: tab.id.name, icon: tab.icon, label: tab.getLabel()),
+          ],
+          onOpen: (id) {
+            final tab = NavigationTabId.values.where((value) => value.name == id).firstOrNull;
+            if (tab != null) _selectTab(tab);
+          },
+          child: shell,
         );
       },
     );

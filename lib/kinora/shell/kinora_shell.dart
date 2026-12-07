@@ -3,5 +3,6 @@ library;
 
 export 'geometry.dart';
 export 'shell.dart';
+export 'shell_menu.dart';
 export 'tab_bar.dart';
 export 'tab_stack.dart';

@@ -5,8 +5,11 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../i18n/strings.g.dart';
 import '../utils/platform_detector.dart';
 
-/// Navigation tab identifiers
-enum NavigationTabId { discover, explore, libraries, liveTv, search, downloads, settings }
+/// Navigation tab identifiers.
+///
+/// [movies] and [shows] exist only in the Kinora phone tab bar (see
+/// [kinoraPhoneBarTabs]); TV, desktop and tablet navigation never show them.
+enum NavigationTabId { discover, explore, libraries, liveTv, search, downloads, settings, movies, shows }
 
 /// Represents a navigation tab with its configuration
 class NavigationTab {
@@ -16,6 +19,12 @@ class NavigationTab {
   final String Function() getLabel;
 
   const NavigationTab({required this.id, required this.onlineOnly, required this.icon, required this.getLabel});
+
+  /// Kinora phone-only library-type tab (Movies, Shows).
+  bool get isKinoraLibraryTab => id == NavigationTabId.movies || id == NavigationTabId.shows;
+
+  /// Label in the Kinora phone tab bar: Live TV reads just "TV" there.
+  String getPhoneLabel() => id == NavigationTabId.liveTv ? t.navigation.tv : getLabel();
 
   /// A bottom-bar destination whose label is pinned to one line.
   ///
@@ -40,19 +49,29 @@ class NavigationTab {
     );
   }
 
-  /// Get tabs filtered by offline mode and feature availability
+  /// Get tabs filtered by offline mode and feature availability.
+  ///
+  /// [hasMovies] / [hasShows] append the Kinora phone Movies / Shows tabs
+  /// (online only) after Plezy's tabs; they default off so every other caller
+  /// keeps Plezy's set.
   static List<NavigationTab> getVisibleTabs({
     required bool isOffline,
     bool hasLiveTv = false,
     bool hasExplore = false,
+    bool hasMovies = false,
+    bool hasShows = false,
   }) {
-    return allNavigationTabs.where((tab) {
-      if (isOffline && tab.onlineOnly) return false;
-      if (tab.id == NavigationTabId.liveTv && !hasLiveTv) return false;
-      if (tab.id == NavigationTabId.explore && !hasExplore) return false;
-      if (tab.id == NavigationTabId.downloads && PlatformDetector.isAppleTV()) return false;
-      return true;
-    }).toList();
+    return [
+      ...allNavigationTabs.where((tab) {
+        if (isOffline && tab.onlineOnly) return false;
+        if (tab.id == NavigationTabId.liveTv && !hasLiveTv) return false;
+        if (tab.id == NavigationTabId.explore && !hasExplore) return false;
+        if (tab.id == NavigationTabId.downloads && PlatformDetector.isAppleTV()) return false;
+        return true;
+      }),
+      if (!isOffline && hasMovies) moviesNavigationTab,
+      if (!isOffline && hasShows) showsNavigationTab,
+    ];
   }
 
   /// Resolve which tab the app should open to on launch.
@@ -96,6 +115,65 @@ String _getLiveTvLabel() => t.navigation.liveTv;
 String _getSearchLabel() => t.common.search;
 String _getDownloadsLabel() => t.navigation.downloads;
 String _getSettingsLabel() => t.common.settings;
+String _getMoviesLabel() => t.navigation.movies;
+String _getShowsLabel() => t.navigation.shows;
+
+/// Kinora phone: the user's movie libraries (Plex `movie`, Jellyfin `movies`).
+const moviesNavigationTab = NavigationTab(
+  id: NavigationTabId.movies,
+  onlineOnly: true,
+  icon: Symbols.movie_rounded,
+  getLabel: _getMoviesLabel,
+);
+
+/// Kinora phone: the user's TV show libraries (Plex `show`, Jellyfin `tvshows`).
+const showsNavigationTab = NavigationTab(
+  id: NavigationTabId.shows,
+  onlineOnly: true,
+  icon: Symbols.tv_gen_rounded,
+  getLabel: _getShowsLabel,
+);
+
+/// Tabs of the Kinora phone bar, in order (Search is its own circle).
+const kinoraPhoneBarTabIds = [
+  NavigationTabId.discover,
+  NavigationTabId.movies,
+  NavigationTabId.shows,
+  NavigationTabId.liveTv,
+];
+
+/// Destinations that left the Kinora phone bar for Home's profile menu, in
+/// menu order.
+const kinoraPhoneMenuTabIds = [NavigationTabId.libraries, NavigationTabId.explore, NavigationTabId.downloads];
+
+/// The Kinora phone tab bar: Inicio, Películas, Series, TV — each only when
+/// it is in [visibleTabs] (Movies/Shows need a library of that type, TV a
+/// server with Live TV). Search is not included: it is the separate circle.
+///
+/// Offline only Plezy's offline tabs exist (Downloads, Settings) and the bar
+/// shows them, as Plezy's mobile bar does.
+///
+/// A visible tab outside the bar that is currently open (Libraries, Explore
+/// or Downloads opened from the profile menu, Settings) rides at the end
+/// while it is open, like Plezy's mobile Settings tab, so the pill and
+/// re-tap-to-top still have a target.
+List<NavigationTab> kinoraPhoneBarTabs({
+  required List<NavigationTab> visibleTabs,
+  required bool isOffline,
+  required NavigationTabId currentTab,
+}) {
+  if (isOffline) {
+    return [
+      for (final tab in visibleTabs)
+        if (tab.id != NavigationTabId.search) tab,
+    ];
+  }
+  final bar = [for (final id in kinoraPhoneBarTabIds) ...visibleTabs.where((tab) => tab.id == id)];
+  if (currentTab != NavigationTabId.search && !bar.any((tab) => tab.id == currentTab)) {
+    bar.addAll(visibleTabs.where((tab) => tab.id == currentTab));
+  }
+  return bar;
+}
 
 /// All navigation tabs in display order
 const allNavigationTabs = [
