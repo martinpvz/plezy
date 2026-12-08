@@ -11,6 +11,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plezy/connection/connection_registry.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/scroll.dart';
 import 'package:plezy/kinora/page_transitions.dart';
 import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/kinora/staged.dart';
@@ -97,12 +98,17 @@ void main() {
     // with the sections all built at once: 515 builds and 378 layouts in that
     // frame. The sections now follow one a frame while the page is still
     // sliding in from the edge.
-    Future<_SettingsHarness> pumpPhone(WidgetTester tester) async {
+    Future<_SettingsHarness> pumpPhone(
+      WidgetTester tester, {
+      bool bouncing = false,
+      Size size = const Size(390, 844),
+    }) async {
       final harness = await _pumpSettingsScreen(
         tester,
+        bouncingScroll: bouncing,
         pushSettingsRoute: true,
         openLauncher: false,
-        size: const Size(390, 844),
+        size: size,
         dpr: 3,
         kinoraPageTransitions: true,
       );
@@ -172,6 +178,64 @@ void main() {
         expectNoneWaiting('going up, step $i');
       }
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('the bounce back from an overscroll at the bottom is smooth (no section re-made at another height)', (
+      tester,
+    ) async {
+      // A tall page, so that the Downloads section sits at the edge of the
+      // cache extent as the list settles. A real device's download path runs to two lines, the '...' it starts
+      // with to one.
+      await SettingsService.instance.write(
+        SettingsService.customDownloadPath,
+        '/storage/emulated/0/Android/data/com.kinora.app/files/Downloads/Kinora/Movies and Series',
+      );
+      await SettingsService.instance.write(SettingsService.customDownloadPathType, 'file');
+      await pumpPhone(tester, bouncing: true, size: const Size(390, 1150));
+      await tester.tap(find.text('Settings launcher'));
+      await tester.pumpAndSettle();
+
+      final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      // To the bottom, then a hard pull past it, as a fast flick does.
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(const Offset(200, 500));
+      for (var i = 0; i < 40; i++) {
+        await gesture.moveBy(const Offset(0, -20));
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      expect(position.pixels, greaterThan(position.maxScrollExtent), reason: 'overscrolled');
+      await gesture.up();
+
+      // Where the content is on screen, not the scroll offset: a list that
+      // corrects its offset for a child that changed height jumps in one
+      // and not the other. The last group is always built at the bottom.
+      double onScreen() {
+        final last = find.byType(SettingsGroup, skipOffstage: false).evaluate().last;
+        return -(last.renderObject! as RenderBox).localToGlobal(Offset.zero).dy;
+      }
+
+      final samples = <double>[onScreen()];
+      for (var i = 0; i < 300 && (position.pixels - position.maxScrollExtent).abs() > 0.01; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        samples.add(onScreen());
+      }
+      expect(samples.length, greaterThan(20), reason: 'the list bounced back over several frames');
+      // The spring takes a few frames to pick up speed after the release.
+      samples.removeRange(0, 4);
+      var previous = (samples[1] - samples[0]).abs();
+      for (var i = 2; i < samples.length; i++) {
+        final delta = (samples[i] - samples[i - 1]).abs();
+        expect(
+          delta,
+          lessThanOrEqualTo(previous * 2 + 0.5),
+          reason: 'frame $i moved $delta after $previous: the content jumped (samples $samples)',
+        );
+        previous = delta;
+      }
     });
 
     testWidgets('leaving settings builds none of it', (tester) async {
@@ -789,6 +853,7 @@ Future<_SettingsHarness> _pumpSettingsScreen(
   Future<bool> Function(RequireWiFi requirement)? requireWiFiOverride,
   TargetPlatform platform = TargetPlatform.android,
   bool kinoraPageTransitions = false,
+  bool bouncingScroll = false,
   bool openLauncher = true,
   Size size = const Size(1800, 3200),
   double dpr = 1,
@@ -889,6 +954,7 @@ Future<_SettingsHarness> _pumpSettingsScreen(
           ChangeNotifierProvider<AccountPreferencesController>.value(value: accountPreferences),
         ],
         child: MaterialApp(
+          scrollBehavior: bouncingScroll ? const KinoraScrollBehavior() : null,
           theme: monoTheme(MonoPalette.dark).copyWith(
             platform: platform,
             pageTransitionsTheme: kinoraPageTransitions

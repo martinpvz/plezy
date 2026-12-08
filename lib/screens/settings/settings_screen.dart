@@ -497,7 +497,23 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     );
   }
 
+  // The path shown in the Downloads row, kept here and not in a FutureBuilder
+  // under the row: the list drops the section when it scrolls away and makes
+  // it again on the way back, and a fresh FutureBuilder starts at '...' (one
+  // line) before the path (two) arrives, so the row changed height while the
+  // list was moving and the content above the viewport shifted with it.
+  String? _downloadPathDisplay;
+  bool _downloadPathRequested = false;
+
+  void _loadDownloadPathDisplay() {
+    _downloadPathRequested = true;
+    DownloadStorageService.instance.getCurrentDownloadPathDisplay().then((path) {
+      if (mounted && path != _downloadPathDisplay) setState(() => _downloadPathDisplay = path);
+    }, onError: (_) {});
+  }
+
   Widget _buildDownloadsSection() {
+    if (!_downloadPathRequested) _loadDownloadPathDisplay();
     final storageService = DownloadStorageService.instance;
     final isCustom = storageService.isUsingCustomPath();
 
@@ -505,18 +521,12 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
       title: t.settings.downloads,
       children: [
         if (!Platform.isIOS)
-          FutureBuilder<String>(
-            future: storageService.getCurrentDownloadPathDisplay(),
-            builder: (context, snapshot) {
-              final currentPath = snapshot.data ?? '...';
-              return SettingsActionTile(
-                focusNode: _focusTracker.get(_kDownloadLocation),
-                icon: Symbols.folder_rounded,
-                title: Text(isCustom ? t.settings.downloadLocationCustom : t.settings.downloadLocationDefault),
-                subtitle: Text(currentPath, maxLines: 2, overflow: .ellipsis),
-                onTap: () => _showDownloadLocationDialog(),
-              );
-            },
+          SettingsActionTile(
+            focusNode: _focusTracker.get(_kDownloadLocation),
+            icon: Symbols.folder_rounded,
+            title: Text(isCustom ? t.settings.downloadLocationCustom : t.settings.downloadLocationDefault),
+            subtitle: Text(_downloadPathDisplay ?? '...', maxLines: 2, overflow: .ellipsis),
+            onTap: () => _showDownloadLocationDialog(),
           ),
         SettingSwitchTile(
           focusNode: _focusTracker.get(_kDownloadOnWifiOnly),
@@ -873,6 +883,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
         await context.read<DownloadProvider>().setDownloadLocation(path: selectedPath, pathType: pathType);
         if (!mounted) return false;
 
+        _loadDownloadPathDisplay();
         // ignore: no-empty-block - setState triggers rebuild to reflect new download path
         setState(() {});
         showSuccessSnackBar(context, t.settings.downloadLocationChanged);
@@ -886,6 +897,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     await context.read<DownloadProvider>().resetDownloadLocation();
 
     if (mounted) {
+      _loadDownloadPathDisplay();
       // ignore: no-empty-block - setState triggers rebuild to reflect reset path
       setState(() {});
       showAppSnackBar(context, t.settings.downloadLocationReset);
