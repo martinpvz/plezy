@@ -6,7 +6,6 @@ import '../../focus/key_event_utils.dart';
 import '../../utils/platform_detector.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/system_bottom_inset.dart';
-import '../fades.dart';
 import '../glass.dart';
 import '../motion.dart';
 import '../pressable.dart';
@@ -20,37 +19,35 @@ bool useKinoraSettings(BuildContext context) => PlatformDetector.isMobile(contex
 /// Measurements and colours of the canvas `.grp/.row/.ic/.gh` classes.
 abstract final class KSettings {
   static const Color groupFill = Color(0xFF1C1C1E);
-  static const Color separator = Color(0x1AFFFFFF); // .10
-  static const Color header = Color(0x80FFFFFF); // .50
+
+  /// Group fill inside a sheet (the sheet is already #1C1C1F): white 7 %.
+  static const Color sheetGroupFill = Color(0x12FFFFFF);
+  static const Color separator = Color(0x1FFFFFFF); // .12
+  static const Color header = Color(0x8CFFFFFF); // .55
   static const Color footer = Color(0x73FFFFFF); // .45
-  static const Color value = Color(0x80FFFFFF); // .50
-  static const Color chevron = Color(0x59FFFFFF); // .35
+  static const Color value = Color(0x8CFFFFFF); // .55
+  static const Color chevron = Color(0x66FFFFFF); // .40
   static const Color pressed = Color(0x14FFFFFF);
   static const Color destructive = Color(0xFFFF453A);
 
-  static const double groupRadius = 24;
+  static const double groupRadius = 16;
   static const double groupMarginH = 16;
   static const double rowPaddingH = 16;
-  static const double rowMinHeight = 52;
-  static const double iconBox = 30;
-  static const double iconGap = 12;
+  static const double rowMinHeight = 46;
+  static const double iconBox = 20;
+  static const double iconGap = 14;
 
-  /// Separator inset: after the icon square, like iOS.
-  static const double separatorInset = rowPaddingH + iconBox + iconGap;
+  /// Separators run the full width of the group (menu language).
+  static const double separatorInset = 0;
 
   static const TextStyle title = TextStyle(fontFamily: 'Inter', fontSize: 16, color: KColors.text, height: 1.25);
   static const TextStyle subtitle = TextStyle(fontFamily: 'Inter', fontSize: 13, color: KSettings.value, height: 1.3);
   static const TextStyle valueText = TextStyle(fontFamily: 'Inter', fontSize: 15, color: KSettings.value);
-  static const TextStyle headerText = TextStyle(
-    fontFamily: 'Inter',
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.26,
-    color: KSettings.header,
-  );
+  static const TextStyle headerText = TextStyle(fontFamily: 'Inter', fontSize: 13, color: KSettings.header);
 }
 
-/// Monochrome glass square behind a settings row icon (canvas `.ic`).
+/// Plain 20 px line icon at white 80 % in a 20 px box (menu language; the
+/// old glass square is gone, the API stays).
 class SettingsIconBadge extends StatelessWidget {
   const SettingsIconBadge({super.key, required this.icon, this.color});
 
@@ -59,20 +56,9 @@ class SettingsIconBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: KSettings.iconBox,
-      height: KSettings.iconBox,
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.all(Radius.circular(9)),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x24FFFFFF), Color(0x14FFFFFF)],
-        ),
-        border: Border(top: BorderSide(color: Color(0x1FFFFFFF), width: 1)),
-      ),
-      alignment: Alignment.center,
-      child: AppIcon(icon, size: 18, fill: 1, color: color ?? KColors.text),
+    return SizedBox.square(
+      dimension: KSettings.iconBox,
+      child: Center(child: AppIcon(icon, size: 20, color: color ?? const Color(0xCCFFFFFF))),
     );
   }
 }
@@ -431,8 +417,8 @@ class KSettingsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(KSettings.groupMarginH + 16, 28, KSettings.groupMarginH + 16, 8),
-      child: Text(title.toUpperCase(), style: KSettings.headerText),
+      padding: const EdgeInsets.fromLTRB(KSettings.groupMarginH + 16, 28, KSettings.groupMarginH + 16, 7),
+      child: Text(title, style: KSettings.headerText),
     );
   }
 }
@@ -517,6 +503,9 @@ class KGlassBackButton extends StatelessWidget {
   }
 }
 
+/// Key of the opaque top scrim of [KinoraSettingsScaffold] (tests).
+const Key kinoraSettingsTopScrimKey = ValueKey('kinora-settings-top-scrim');
+
 /// Phone settings page: black, iOS large title that hands over to a small
 /// centred title when scrolled away, (flat) glass back button, content
 /// dissolving under a gradient scrim at the top edge.
@@ -550,6 +539,7 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
   final ValueNotifier<bool> _collapsed = ValueNotifier(false);
 
   static const double _barHeight = 56;
+  static const double _scrimFade = 24;
 
   @override
   void initState() {
@@ -632,17 +622,27 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
                   ),
                 ),
               ),
-              // Top edge: content dissolves under the bar.
+              // Top edge: opaque black behind the bar (status bar + back button +
+              // collapsed title), then a short fade, so scrolled rows never show
+              // through or under the title text. A plain gradient: no backdrop
+              // blur over scrolling content.
               Positioned(
                 left: 0,
                 right: 0,
                 top: 0,
-                height: barTop + _barHeight + 24,
-                child: const ProgressiveBlur(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  maxBlur: 16,
-                  tint: Color(0x99000000),
+                height: barTop + _barHeight + _scrimFade,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    key: kinoraSettingsTopScrimKey,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: const [KColors.bg, KColors.bg, Color(0x00000000)],
+                        stops: [0, (barTop + _barHeight) / (barTop + _barHeight + _scrimFade), 1],
+                      ),
+                    ),
+                  ),
                 ),
               ),
               Positioned(

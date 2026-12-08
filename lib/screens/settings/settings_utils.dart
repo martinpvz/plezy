@@ -8,6 +8,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/settings/settings_style.dart' show useKinoraSettings;
+import '../../kinora/settings/value_sheet.dart';
 import '../../services/settings_service.dart' as settings;
 import '../../utils/dialogs.dart';
 import '../../utils/app_logger.dart';
@@ -280,7 +282,8 @@ void showChecklistDialog<T>({
 
 /// Generic numeric input dialog.
 /// On TV/keyboard mode, uses a spinner widget with +/- buttons for D-pad navigation.
-/// On other platforms, uses a TextField with focus management.
+/// On Kinora phones, opens the value sheet ([description], [step] and [presets]
+/// only apply there). Elsewhere, uses a TextField with focus management.
 void showNumericInputDialog({
   required BuildContext context,
   required String title,
@@ -290,8 +293,28 @@ void showNumericInputDialog({
   required int max,
   required int currentValue,
   required Future<void> Function(int value) onSave,
+  String? description,
+  int step = 1,
+  List<int> presets = const [],
 }) {
   final useDpadControls = InputModeTracker.isKeyboardMode(context, listen: false);
+
+  // Kinora phone: the value sheet (slider, -/+, presets) instead of a dialog.
+  if (!useDpadControls && useKinoraSettings(context)) {
+    showKValueSheet(
+      context,
+      title: title,
+      description: description,
+      suffix: suffixText,
+      min: min,
+      max: max,
+      value: currentValue,
+      step: step,
+      presets: presets,
+      onSave: onSave,
+    );
+    return;
+  }
 
   if (useDpadControls) {
     _showNumericInputDialogTV(

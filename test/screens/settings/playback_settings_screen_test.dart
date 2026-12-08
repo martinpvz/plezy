@@ -90,6 +90,11 @@ void main() {
 
     await tester.tap(title);
     await tester.pumpAndSettle();
+    // Kinora value sheet: tap the big value for exact entry.
+    if (find.byKey(const ValueKey('value-sheet-value')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const ValueKey('value-sheet-value')));
+      await tester.pumpAndSettle();
+    }
     await tester.enterText(find.byType(TextField), '0');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

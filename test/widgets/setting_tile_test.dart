@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/kinora/settings/settings_style.dart';
+import 'package:plezy/kinora/settings/value_sheet.dart';
 import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/widgets/focusable_list_tile.dart';
 import 'package:plezy/widgets/setting_tile.dart';
@@ -47,7 +48,7 @@ void main() {
       tester.getSize(find.byKey(const ValueKey('navigation'))).height,
       greaterThanOrEqualTo(KSettings.rowMinHeight),
     );
-    expect(find.byType(KSegmentedControl<String>), findsOneWidget);
+    expect(find.byType(KPillChips<ButtonSegment<String>>), findsOneWidget);
   });
 }
 

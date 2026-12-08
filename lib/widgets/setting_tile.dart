@@ -181,6 +181,12 @@ class SettingNumberTile extends StatelessWidget {
   final String suffixText;
   final FutureOr<void> Function(int)? onAfterWrite;
 
+  /// Value-sheet extras (Kinora phones): one-line description, step of the
+  /// slider and -/+ buttons, and quick-pick chips.
+  final String? description;
+  final int step;
+  final List<int> presets;
+
   const SettingNumberTile({
     super.key,
     required this.pref,
@@ -190,6 +196,9 @@ class SettingNumberTile extends StatelessWidget {
     required this.labelText,
     required this.suffixText,
     this.onAfterWrite,
+    this.description,
+    this.step = 1,
+    this.presets = const [],
   });
 
   @override
@@ -210,6 +219,9 @@ class SettingNumberTile extends StatelessWidget {
           min: bounds.$1.toInt(),
           max: bounds.$2.toInt(),
           currentValue: value,
+          description: description,
+          step: step,
+          presets: presets,
           onSave: (v) => _writeAndNotify(context, pref, v, onAfterWrite),
         ),
       ),

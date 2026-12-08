@@ -1,0 +1,465 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../i18n/strings.g.dart';
+import '../sheet.dart';
+import '../tokens.dart';
+
+/// Opens the numeric value sheet (mockup Valor.dc.html): centred title and
+/// description, a big value between round -/+ buttons, a slider with
+/// min/mid/max labels, optional preset chips and a white "Guardar" capsule.
+Future<void> showKValueSheet(
+  BuildContext context, {
+  required String title,
+  String? description,
+  String suffix = '',
+  required int min,
+  required int max,
+  required int value,
+  int step = 1,
+  List<int> presets = const [],
+  required Future<void> Function(int value) onSave,
+}) {
+  return showKSheet<void>(
+    context,
+    isScrollControlled: true,
+    builder: (sheetContext) => KValueSheetBody(
+      title: title,
+      description: description,
+      suffix: suffix,
+      min: min,
+      max: max,
+      value: value,
+      step: step,
+      presets: presets,
+      onSave: onSave,
+      onClose: () => Navigator.of(sheetContext).maybePop(),
+    ),
+  );
+}
+
+/// Content of [showKValueSheet].
+class KValueSheetBody extends StatefulWidget {
+  const KValueSheetBody({
+    super.key,
+    required this.title,
+    this.description,
+    this.suffix = '',
+    required this.min,
+    required this.max,
+    required this.value,
+    this.step = 1,
+    this.presets = const [],
+    required this.onSave,
+    this.onClose,
+  });
+
+  final String title;
+  final String? description;
+  final String suffix;
+  final int min;
+  final int max;
+  final int value;
+  final int step;
+  final List<int> presets;
+  final Future<void> Function(int value) onSave;
+  final VoidCallback? onClose;
+
+  @override
+  State<KValueSheetBody> createState() => _KValueSheetBodyState();
+}
+
+class _KValueSheetBodyState extends State<KValueSheetBody> {
+  late int _value = _clamp(widget.value);
+  bool _editing = false;
+  bool _saving = false;
+  final TextEditingController _text = TextEditingController();
+  final FocusNode _textFocus = FocusNode();
+
+  static const _sliderMaxSteps = 400;
+
+  int get _step => widget.step < 1 ? 1 : widget.step;
+
+  int _clamp(int v) => v.clamp(widget.min, widget.max);
+
+  bool get _hasSlider => widget.max > widget.min && (widget.max - widget.min) / _step <= _sliderMaxSteps;
+
+  String _label(int v) => widget.suffix.isEmpty ? '$v' : '$v ${widget.suffix}';
+
+  void _set(int v) {
+    v = _clamp(v);
+    if (v == _value) return;
+    HapticFeedback.selectionClick();
+    setState(() => _value = v);
+  }
+
+  void _startEdit() {
+    _text.text = '$_value';
+    _text.selection = TextSelection(baseOffset: 0, extentOffset: _text.text.length);
+    setState(() => _editing = true);
+    _textFocus.requestFocus();
+  }
+
+  void _commitEdit() {
+    final parsed = int.tryParse(_text.text.trim());
+    setState(() {
+      if (parsed != null) _value = _clamp(parsed);
+      _editing = false;
+    });
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    if (_editing) _commitEdit();
+    _saving = true;
+    try {
+      await widget.onSave(_value);
+    } finally {
+      _saving = false;
+    }
+    widget.onClose?.call();
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _textFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desc = widget.description;
+    final divisions = _hasSlider ? ((widget.max - widget.min) / _step).ceil() : null;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 28, 20, 24 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: KColors.text,
+              ),
+            ),
+            if (desc != null && desc.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  desc,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 14, height: 1.4, color: KColors.textSecondary),
+                ),
+              ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _StepButton(
+                  key: const ValueKey('value-sheet-minus'),
+                  icon: Icons.remove_rounded,
+                  label: t.accessibility.decrease,
+                  enabled: _value > widget.min,
+                  onStep: () => _set(_value - _step),
+                ),
+                Flexible(
+                  child: _editing
+                      ? SizedBox(
+                          width: 160,
+                          child: TextField(
+                            key: const ValueKey('value-sheet-field'),
+                            controller: _text,
+                            focusNode: _textFocus,
+                            keyboardType: TextInputType.number,
+                            textAlign: TextAlign.center,
+                            style: _bigStyle,
+                            decoration: const InputDecoration(border: InputBorder.none, isDense: true),
+                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                            onSubmitted: (_) => _commitEdit(),
+                          ),
+                        )
+                      : GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _startEdit,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(_label(_value), key: const ValueKey('value-sheet-value'), style: _bigStyle),
+                          ),
+                        ),
+                ),
+                _StepButton(
+                  key: const ValueKey('value-sheet-plus'),
+                  icon: Icons.add_rounded,
+                  label: t.accessibility.increase,
+                  enabled: _value < widget.max,
+                  onStep: () => _set(_value + _step),
+                ),
+              ],
+            ),
+            if (divisions != null) ...[
+              const SizedBox(height: 20),
+              SliderTheme(
+                data: _sliderTheme,
+                child: Slider(
+                  key: const ValueKey('value-sheet-slider'),
+                  min: widget.min.toDouble(),
+                  max: widget.max.toDouble(),
+                  divisions: divisions,
+                  value: _value.toDouble(),
+                  onChanged: (v) => _set(widget.min + (((v - widget.min) / _step).round() * _step)),
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(_label(widget.min), style: _tickStyle),
+                  Text(_label(widget.min + ((widget.max - widget.min) ~/ 2)), style: _tickStyle),
+                  Text(_label(widget.max), style: _tickStyle),
+                ],
+              ),
+            ],
+            if (widget.presets.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              KPillChips<int>(
+                values: [
+                  for (final p in widget.presets)
+                    if (p >= widget.min && p <= widget.max) p,
+                ],
+                selected: _value,
+                labelOf: _label,
+                onSelected: _set,
+              ),
+            ],
+            const SizedBox(height: 20),
+            GestureDetector(
+              key: const ValueKey('value-sheet-save'),
+              behavior: HitTestBehavior.opaque,
+              onTap: _save,
+              child: Container(
+                height: 50,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFFFFF),
+                  borderRadius: BorderRadius.all(Radius.circular(25)),
+                ),
+                child: Text(
+                  t.common.save,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF000000),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const TextStyle _bigStyle = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 56,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -2,
+    height: 1.1,
+    color: KColors.text,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  static const TextStyle _tickStyle = TextStyle(fontFamily: 'Inter', fontSize: 12, color: KColors.textTertiary);
+
+  static const SliderThemeData _sliderTheme = SliderThemeData(
+    trackHeight: 6,
+    activeTrackColor: Color(0xFFFFFFFF),
+    inactiveTrackColor: Color(0x2EFFFFFF),
+    thumbColor: Color(0xFFFFFFFF),
+    overlayColor: Color(0x00000000),
+    overlayShape: RoundSliderOverlayShape(overlayRadius: 0),
+    thumbShape: _KThumbShape(),
+    trackShape: RoundedRectSliderTrackShape(),
+    showValueIndicator: ShowValueIndicator.never,
+    activeTickMarkColor: Color(0x00000000),
+    inactiveTickMarkColor: Color(0x00000000),
+    tickMarkShape: RoundSliderTickMarkShape(tickMarkRadius: 0),
+  );
+}
+
+class _KThumbShape extends SliderComponentShape {
+  const _KThumbShape();
+
+  static final Paint _shadow = Paint()
+    ..color = const Color(0x80000000)
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+  static final Paint _fill = Paint()..color = const Color(0xFFFFFFFF);
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size.square(28);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final canvas = context.canvas;
+    canvas.drawCircle(center.translate(0, 2), 14, _shadow);
+    canvas.drawCircle(center, 14, _fill);
+  }
+}
+
+/// Row of equal pill chips (selected = white fill, black text): presets of the
+/// value sheet and the options of a segmented settings row.
+class KPillChips<T> extends StatelessWidget {
+  const KPillChips({
+    super.key,
+    required this.values,
+    required this.selected,
+    this.labelOf,
+    this.builder,
+    required this.onSelected,
+  }) : assert(labelOf != null || builder != null);
+
+  final List<T> values;
+  final T? selected;
+  final String Function(T)? labelOf;
+
+  /// Custom label (e.g. a segment's widget); inherits the chip's text style.
+  final Widget Function(T)? builder;
+  final ValueChanged<T>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < values.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: _Chip(
+              label: builder != null ? builder!(values[i]) : Text(labelOf!(values[i])),
+              selected: values[i] == selected,
+              onTap: onSelected == null ? null : () => onSelected!(values[i]),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label, required this.selected, this.onTap});
+  final Widget label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? const Color(0xFF000000) : KColors.text;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 36,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFFFFFFF) : const Color(0x12FFFFFF),
+            borderRadius: const BorderRadius.all(Radius.circular(18)),
+            border: Border.all(color: selected ? const Color(0xFFFFFFFF) : KColors.glassBorder),
+          ),
+          child: DefaultTextStyle.merge(
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600, color: fg),
+            child: IconTheme.merge(
+              data: IconThemeData(size: 16, color: fg),
+              child: label,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 44 px round -/+ button; holding it repeats.
+class _StepButton extends StatefulWidget {
+  const _StepButton({super.key, required this.icon, required this.label, required this.enabled, required this.onStep});
+  final IconData icon;
+  final String label;
+  final bool enabled;
+  final VoidCallback onStep;
+
+  @override
+  State<_StepButton> createState() => _StepButtonState();
+}
+
+class _StepButtonState extends State<_StepButton> {
+  Timer? _timer;
+
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _startRepeat() {
+    _stop();
+    _timer = Timer.periodic(const Duration(milliseconds: 90), (_) => widget.onStep());
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: widget.label,
+      enabled: widget.enabled,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.enabled ? widget.onStep : null,
+        onLongPressStart: widget.enabled ? (_) => _startRepeat() : null,
+        onLongPressEnd: (_) => _stop(),
+        onLongPressCancel: _stop,
+        child: Opacity(
+          opacity: widget.enabled ? 1 : 0.4,
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: const BoxDecoration(color: Color(0x1FFFFFFF), shape: BoxShape.circle),
+            child: Icon(widget.icon, size: 22, color: KColors.text),
+          ),
+        ),
+      ),
+    );
+  }
+}

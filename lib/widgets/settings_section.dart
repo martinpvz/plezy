@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../kinora/settings/settings_style.dart';
+import '../kinora/settings/value_sheet.dart' show KPillChips;
 import '../kinora/staged.dart';
 import '../theme/mono_tokens.dart';
 import '../utils/platform_detector.dart';
@@ -262,17 +263,11 @@ class SegmentedSetting<T> extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            KSegmentedControl<T>(
-              segments: [
-                for (final s in segments)
-                  KSegment<T>(
-                    value: s.value,
-                    label: s.label ?? const SizedBox.shrink(),
-                    icon: s.label == null ? s.icon : null,
-                  ),
-              ],
-              selected: selected,
-              onChanged: onChanged,
+            KPillChips<ButtonSegment<T>>(
+              values: segments,
+              selected: segments.where((s) => s.value == selected).firstOrNull,
+              builder: (s) => s.label ?? (s.icon ?? const SizedBox.shrink()),
+              onSelected: (s) => onChanged(s.value),
             ),
           ],
         ),

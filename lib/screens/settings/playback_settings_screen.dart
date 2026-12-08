@@ -602,6 +602,9 @@ class PlaybackSettingsScreen extends StatelessWidget {
     subtitleBuilder: (v) => t.settings.maxVolumePercent(percent: v.toString()),
     labelText: t.settings.maxVolumeDescription,
     suffixText: '%',
+    description: t.settings.maxVolumeDescription,
+    step: 10,
+    presets: const [100, 150, 200, 300],
   );
 
   // Visibility for this and the tiles around it is decided by the hoisted
