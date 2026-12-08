@@ -281,6 +281,11 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     ].join(' · ');
 
     final synopsis = _phoneSynopsis(metadata);
+    // A clear logo is one image and fades through an opacity of its own; the
+    // title fallback inside it then draws opaque. Without a logo the title
+    // fades its own colours like the rest of the column (see [KRevealAlpha]).
+    final hasLogo = metadata.clearLogoPath != null;
+    Widget logoOrTitle(Widget child) => hasLogo ? KRevealFade(child: child) : child;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -288,35 +293,57 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
         Center(child: KHeroCapsule(_phoneKindLabel(metadata))),
         const SizedBox(height: 10),
         Center(
-          child: _buildDetailLogoOrTitle(
-            context,
-            metadata,
-            // Same slot [_warmPhoneHeroLogo] fetches for (width = page - 40).
-            width: _phoneHeroLogoSlot(width + 40).width,
-            height: _phoneHeroLogoSlot(width + 40).height,
-            availableWidth: width,
-            alignment: Alignment.center,
-            overDarkArtwork: true,
-            titleBuilder: (context, title) => FittingTitleText(
-              title,
-              textAlign: TextAlign.center,
+          child: logoOrTitle(
+            _buildDetailLogoOrTitle(
+              context,
+              metadata,
+              // Same slot [_warmPhoneHeroLogo] fetches for (width = page - 40).
+              width: _phoneHeroLogoSlot(width + 40).width,
+              height: _phoneHeroLogoSlot(width + 40).height,
+              availableWidth: width,
               alignment: Alignment.center,
-              style: KText.largeTitle.copyWith(
-                fontSize: 40,
-                fontWeight: FontWeight.w800,
-                shadows: const [Shadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4))],
+              overDarkArtwork: true,
+              // In a Builder: the builder's own context may be the page's,
+              // above the reveal.
+              titleBuilder: (_, title) => Builder(
+                builder: (context) {
+                  final reveal = KRevealAlpha.of(context);
+                  return FittingTitleText(
+                    title,
+                    textAlign: TextAlign.center,
+                    alignment: Alignment.center,
+                    style: KText.largeTitle.copyWith(
+                      fontSize: 40,
+                      fontWeight: FontWeight.w800,
+                      color: KText.largeTitle.color?.faded(reveal),
+                      shadows: [
+                        Shadow(
+                          color: const Color(0x66000000).faded(reveal),
+                          blurRadius: 24,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ),
         ),
         if (genreLine.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text(
-            genreLine,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 15, color: Color(0xE6FFFFFF)),
+          Builder(
+            builder: (context) => Text(
+              genreLine,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15,
+                color: const Color(0xE6FFFFFF).faded(KRevealAlpha.of(context)),
+              ),
+            ),
           ),
         ],
         const SizedBox(height: 16),
@@ -470,7 +497,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
               tooltip: spec.tooltip,
               onTap: spec.interactive ? () => unawaited(_handleDownloadButtonPressed(context, metadata)) : null,
               child: IconTheme(
-                data: const IconThemeData(color: Colors.white, size: 22),
+                data: IconThemeData(color: Colors.white.faded(KRevealAlpha.of(context)), size: 22),
                 child: spec.icon,
               ),
             );
@@ -1060,10 +1087,14 @@ class _KHeroContentRevealState extends State<_KHeroContentReveal> with SingleTic
 
   @override
   Widget build(BuildContext context) {
+    // No opacity around the column: a group opacity is an offscreen
+    // (multisampled) target the size of the column, allocated on the frame the
+    // page lands and again whenever the slide's fractional offset rounds the
+    // target to another pixel size. The leaves fade their own paint instead.
     return AnimatedBuilder(
       animation: _slide,
       builder: (context, child) => Transform.translate(offset: _slide.value, child: child),
-      child: FadeTransition(opacity: _opacity, child: widget.child),
+      child: KRevealAlpha(opacity: _opacity, child: widget.child),
     );
   }
 }

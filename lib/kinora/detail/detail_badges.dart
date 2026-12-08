@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../media/media_rating.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/media_rating_badge.dart';
+import '../reveal_alpha.dart';
 import '../tokens.dart';
 import 'detail_traits.dart';
 
@@ -20,13 +21,14 @@ class KOutlineBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reveal = KRevealAlpha.of(context);
     return Semantics(
       label: semanticsLabel ?? label,
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: const BorderRadius.all(Radius.circular(3)),
-          border: Border.all(color: const Color(0xB3FFFFFF), width: 1.1),
+          border: Border.all(color: const Color(0xB3FFFFFF).faded(reveal), width: 1.1),
         ),
         child: SizedBox(
           height: kBadgeHeight,
@@ -38,12 +40,12 @@ class KOutlineBadge extends StatelessWidget {
                 label,
                 maxLines: 1,
                 textScaler: TextScaler.noScaling,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 8.5,
                   height: 1,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xCCFFFFFF),
+                  color: const Color(0xCCFFFFFF).faded(reveal),
                 ),
               ),
             ),
@@ -61,8 +63,12 @@ class KSolidBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reveal = KRevealAlpha.of(context);
     return DecoratedBox(
-      decoration: const BoxDecoration(color: Color(0xB8FFFFFF), borderRadius: BorderRadius.all(Radius.circular(3))),
+      decoration: BoxDecoration(
+        color: const Color(0xB8FFFFFF).faded(reveal),
+        borderRadius: const BorderRadius.all(Radius.circular(3)),
+      ),
       child: SizedBox(
         height: kBadgeHeight,
         child: Padding(
@@ -73,12 +79,12 @@ class KSolidBadge extends StatelessWidget {
               label,
               maxLines: 1,
               textScaler: TextScaler.noScaling,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 9,
                 height: 1,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF1A1A1A),
+                color: const Color(0xFF1A1A1A).faded(reveal),
               ),
             ),
           ),
@@ -95,7 +101,7 @@ class KDolbyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = Color(0xBFFFFFFF);
+    final color = const Color(0xBFFFFFFF).faded(KRevealAlpha.of(context));
     return Semantics(
       label: 'Dolby ${caption[0]}${caption.substring(1).toLowerCase()}',
       excludeSemantics: true,
@@ -112,10 +118,10 @@ class KDolbyBadge extends StatelessWidget {
                   'assets/kinora/brands/dolby.svg',
                   width: 8,
                   height: 5.6,
-                  colorFilter: const ColorFilter.mode(color, BlendMode.srcIn),
+                  colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
                 ),
                 const SizedBox(width: 1),
-                const Text(
+                Text(
                   'Dolby',
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
@@ -133,7 +139,7 @@ class KDolbyBadge extends StatelessWidget {
             Text(
               caption,
               textScaler: TextScaler.noScaling,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 4.3,
                 height: 0.95,
@@ -159,20 +165,24 @@ List<Widget> kQualityBadges({
   return [
     if (contentRating != null && contentRating.isNotEmpty) KOutlineBadge(contentRating),
     if (ratings.isNotEmpty)
-      SizedBox(
-        height: kBadgeHeight,
-        child: InlineRatingBadges(
-          ratings: ratings,
-          iconSize: 11,
-          spacing: 3,
-          entrySpacing: 7,
-          foregroundColor: const Color(0xB3FFFFFF),
-          textStyle: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 11,
-            height: 1,
-            fontWeight: FontWeight.w600,
-            color: Color(0xB3FFFFFF),
+      // Source logos are images: the one leaf of the line that fades through
+      // an opacity of its own (a few dozen pixels) rather than its colours.
+      KRevealFade(
+        child: SizedBox(
+          height: kBadgeHeight,
+          child: InlineRatingBadges(
+            ratings: ratings,
+            iconSize: 11,
+            spacing: 3,
+            entrySpacing: 7,
+            foregroundColor: const Color(0xB3FFFFFF),
+            textStyle: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 11,
+              height: 1,
+              fontWeight: FontWeight.w600,
+              color: Color(0xB3FFFFFF),
+            ),
           ),
         ),
       ),
@@ -201,7 +211,12 @@ class KMetaLine extends StatelessWidget {
         Text(
           text!,
           maxLines: 1,
-          style: const TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.1, color: Color(0x9EFFFFFF)),
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            height: 1.1,
+            color: const Color(0x9EFFFFFF).faded(KRevealAlpha.of(context)),
+          ),
         ),
       ...badges,
     ];

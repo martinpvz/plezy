@@ -25,6 +25,7 @@ import 'package:plezy/media/media_part.dart';
 import 'package:plezy/media/media_stream.dart';
 import 'package:plezy/kinora/detail_route.dart';
 import 'package:plezy/kinora/hero_source.dart';
+import 'package:plezy/kinora/reveal_alpha.dart';
 import 'package:plezy/kinora/detail/detail.dart';
 import 'package:plezy/media/media_source_info.dart';
 import 'package:plezy/media/media_server_client.dart';
@@ -2735,14 +2736,31 @@ void main() {
 
         // Let the spring finish completely so KDetailTopBar upgrades to real glass at rest.
         const screen = Size(390, 844);
+        final revealValues = <double>[];
         for (var i = 0; i < 40; i++) {
           await tester.pump(const Duration(milliseconds: 16));
           // From the landing to the page at rest every frame has a backdrop
           // filter (the keep-alive, then the top bar's own glass in the very
           // next frame), and whatever is drawn offscreen is a small part of
-          // the screen: the hero content's 200 ms fade, the glass circles.
+          // the screen: the glass circles, the synopsis' last-line mask.
           final passes = offscreenPasses(tester);
           expect(passes.where((pass) => pass.isBackdrop), isNotEmpty, reason: 'tail frame $i: $passes');
+          // The hero content's 200 ms reveal is not one of them: its leaves
+          // fade their own colours, so no opacity layer (an offscreen target
+          // the size of the column) exists while it runs.
+          expect(passes.where((pass) => pass.layer is OpacityLayer), isEmpty, reason: 'tail frame $i: $passes');
+          final reveal = tester.widget<KRevealAlpha>(find.byType(KRevealAlpha)).notifier!.value;
+          revealValues.add(reveal);
+          final genre = tester.widget<Text>(
+            find.descendant(of: find.byType(KRevealAlpha), matching: find.text('2024')),
+          );
+          expect(genre.style!.color!.a, moreOrLessEquals(0.9 * reveal, epsilon: 0.01), reason: 'tail frame $i');
+          final slide = tester
+              .widget<Transform>(find.ancestor(of: find.byType(KRevealAlpha), matching: find.byType(Transform)).first)
+              .transform
+              .getTranslation()
+              .y;
+          expect(slide, moreOrLessEquals(10 * (1 - reveal), epsilon: 0.01), reason: 'tail frame $i');
           for (final pass in passes) {
             expect(pass.bounds, isNotNull, reason: 'tail frame $i: $pass');
             expect(
@@ -2752,6 +2770,12 @@ void main() {
             );
           }
         }
+        expect(
+          revealValues.where((value) => value > 0 && value < 1).length,
+          greaterThan(5),
+          reason: 'the content still fades in over several frames: $revealValues',
+        );
+        expect(revealValues.last, 1);
         expect(topBarBlur(), findsWidgets, reason: 'KDetailTopBar regains real glass once the route is at rest');
         // At rest: the top bar's circles and nothing else. Each is clipped to
         // its 42pt circle, and they do not share a filter (see

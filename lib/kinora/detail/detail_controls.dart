@@ -7,6 +7,7 @@ import '../../widgets/app_icon.dart';
 import '../glass.dart';
 import '../motion.dart';
 import '../pressable.dart';
+import '../reveal_alpha.dart';
 import '../tokens.dart';
 
 /// Wide white "Reproducir" pill (black label). [progress] (0–1) draws a small
@@ -43,23 +44,25 @@ class KPlayPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = progress;
+    final reveal = KRevealAlpha.of(context);
+    final black = Colors.black.faded(reveal);
     final main = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppIcon(icon, fill: 1, size: 22, color: Colors.black),
+        AppIcon(icon, fill: 1, size: 22, color: black),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 17,
               fontWeight: FontWeight.w600,
               letterSpacing: -0.2,
-              color: Colors.black,
+              color: black,
             ),
           ),
         ),
@@ -68,16 +71,16 @@ class KPlayPill extends StatelessWidget {
           Container(
             width: 34,
             height: 4,
-            decoration: const BoxDecoration(
-              color: Color(0x33000000),
-              borderRadius: BorderRadius.all(Radius.circular(2)),
+            decoration: BoxDecoration(
+              color: const Color(0x33000000).faded(reveal),
+              borderRadius: const BorderRadius.all(Radius.circular(2)),
             ),
             alignment: Alignment.centerLeft,
             child: FractionallySizedBox(
               widthFactor: p.clamp(0.06, 1.0),
-              child: const DecoratedBox(
-                decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.all(Radius.circular(2))),
-                child: SizedBox.expand(),
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: black, borderRadius: const BorderRadius.all(Radius.circular(2))),
+                child: const SizedBox.expand(),
               ),
             ),
           ),
@@ -109,13 +112,16 @@ class KPlayPill extends StatelessWidget {
       borderRadius: height / 2,
       disableScale: true,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: const Color(0xF5FFFFFF), borderRadius: BorderRadius.circular(height / 2)),
+        decoration: BoxDecoration(
+          color: const Color(0xF5FFFFFF).faded(reveal),
+          borderRadius: BorderRadius.circular(height / 2),
+        ),
         child: trailingTap == null
             ? body
             : Row(
                 children: [
                   Expanded(child: body),
-                  Container(width: 1, height: height * 0.5, color: const Color(0x26000000)),
+                  Container(width: 1, height: height * 0.5, color: const Color(0x26000000).faded(reveal)),
                   Tooltip(
                     message: trailingTooltip ?? '',
                     child: Pressable(
@@ -123,9 +129,7 @@ class KPlayPill extends StatelessWidget {
                       child: SizedBox(
                         width: 44,
                         height: height,
-                        child: const Center(
-                          child: AppIcon(Symbols.keyboard_arrow_down_rounded, size: 22, color: Colors.black),
-                        ),
+                        child: Center(child: AppIcon(Symbols.keyboard_arrow_down_rounded, size: 22, color: black)),
                       ),
                     ),
                   ),
@@ -174,7 +178,12 @@ class KGlassIconButton extends StatelessWidget {
       size: size,
       child:
           child ??
-          AppIcon(icon, size: iconSize, fill: fill, color: enabled ? iconColor : iconColor.withValues(alpha: 0.4)),
+          AppIcon(
+            icon,
+            size: iconSize,
+            fill: fill,
+            color: (enabled ? iconColor : iconColor.withValues(alpha: 0.4)).faded(KRevealAlpha.of(context)),
+          ),
     );
     button = Pressable(onTap: onTap, child: button);
     button = Semantics(button: true, enabled: enabled, label: tooltip, child: button);
@@ -215,12 +224,12 @@ class KMoreCapsule extends StatelessWidget {
                 child: Text(
                   label,
                   textScaler: TextScaler.noScaling,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.26,
-                    color: Colors.white,
+                    color: Colors.white.faded(KRevealAlpha.of(context)),
                     height: 1,
                   ),
                 ),
@@ -258,13 +267,14 @@ class KClampedSynopsis extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reveal = KRevealAlpha.of(context);
     final span = TextSpan(
-      style: style,
+      style: reveal >= 1.0 ? style : style.copyWith(color: style.color?.faded(reveal)),
       children: [
         if (lead != null)
           TextSpan(
             text: lead,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            style: TextStyle(color: Colors.white.faded(reveal), fontWeight: FontWeight.w600),
           ),
         TextSpan(text: text),
       ],
@@ -388,12 +398,13 @@ class KHeroCapsule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reveal = KRevealAlpha.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0x66000000),
+        color: const Color(0x66000000).faded(reveal),
         borderRadius: const BorderRadius.all(Radius.circular(9)),
-        border: Border.all(color: const Color(0x4DFFFFFF)),
+        border: Border.all(color: const Color(0x4DFFFFFF).faded(reveal)),
       ),
       child: Text(
         label,

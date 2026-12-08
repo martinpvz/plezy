@@ -280,15 +280,26 @@ class KDetailRoute<T> extends PageRoute<T> {
   bool _warmOffPending = false;
   bool _disposed = false;
 
-  void _setWarm(bool on) {
+  void _setWarm(bool on, {bool now = false}) {
     if (on) {
       _warmOffPending = false;
       _warm.value = true;
       return;
     }
+    if (now) {
+      // The page underneath goes live in this very frame (a close that has
+      // arrived: its texture is dropped by the same tick), so its own glass
+      // is what keeps the target from here on. One more frame of this filter
+      // next to that glass is a third screen-sized target: Home's glass is a
+      // backdrop group, whose pass gives up its second texture once the group
+      // has read it, so another filter in the same pass allocates a new one.
+      _warmOffPending = false;
+      _warm.value = false;
+      return;
+    }
     if (!_warm.value || _warmOffPending) return;
     // One frame late: the frame the flight ends in is built before the page
-    // (or the one underneath) has its own glass back.
+    // has its own glass back.
     _warmOffPending = true;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!_warmOffPending) return;
@@ -499,7 +510,10 @@ class KDetailRoute<T> extends PageRoute<T> {
     _underSnapshot.allowSnapshotting =
         !_reduced && (moving || covering) && !c.isDismissed && !_underTouched && !_arrived;
     _pageSnapshot.allowSnapshotting = !_reduced && (dragging || _close != null) && !c.isDismissed;
-    _setWarm(keepBackdropTargetWarm && !_reduced && moving && !c.isDismissed && !_underTouched && !_arrived);
+    _setWarm(
+      keepBackdropTargetWarm && !_reduced && moving && !c.isDismissed && !_underTouched && !_arrived,
+      now: _arrived,
+    );
   }
 
   @override

@@ -294,7 +294,10 @@ void main() {
     }
     expect(flightFrames, greaterThan(10));
     expect(arrivedFrames, greaterThan(10), reason: 'the landing rings out over a live Home');
-    expect(bothFrames, lessThanOrEqualTo(1), reason: 'the keep-alive goes as soon as Home\'s own glass is back');
+    // Not even for one frame: the keep-alive next to Home's backdrop group is
+    // a third screen-sized target in that frame (the group's pass drops its
+    // second texture after the group has read it).
+    expect(bothFrames, 0, reason: 'the keep-alive goes in the frame Home\'s own glass is back');
     expect(homeFrames, 5);
   });
 

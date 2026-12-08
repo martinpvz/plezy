@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'motion.dart';
+import 'reveal_alpha.dart';
 import 'tokens.dart';
 
 /// Liquid Glass surface.
@@ -159,22 +160,26 @@ class _GlassSurfaceState extends State<GlassSurface> {
     final GlassSurface(:child, :borderRadius, :shape, :tint, :rim, :shadow, :padding, :backdrop) = widget;
     final reduced = KMotion.reduced(context);
     final flat = !reduced && FlatGlassScope.of(context);
+    // Inside a reveal the surface fades its own paint (see [KRevealAlpha]).
+    final reveal = KRevealAlpha.of(context);
     final isCircle = shape == BoxShape.circle;
     Widget content = padding != null ? Padding(padding: padding, child: child) : child;
 
     content = DecoratedBox(
       decoration: BoxDecoration(
-        color: reduced
-            ? KColors.glassFallback
-            : flat
-            ? GlassSurface.flatTint(tint)
-            : tint,
+        color:
+            (reduced
+                    ? KColors.glassFallback
+                    : flat
+                    ? GlassSurface.flatTint(tint)
+                    : tint)
+                .faded(reveal),
         shape: shape,
         borderRadius: isCircle ? null : borderRadius,
       ),
       position: DecorationPosition.background,
       child: rim
-          ? CustomPaint(foregroundPainter: _RimPainter(isCircle ? null : borderRadius), child: content)
+          ? CustomPaint(foregroundPainter: _RimPainter(isCircle ? null : borderRadius, reveal), child: content)
           : content,
     );
 
@@ -265,8 +270,9 @@ class GlassCapsule extends StatelessWidget {
 
 /// Specular edge: bright top-left, faint bottom-right (canvas inset shadows).
 class _RimPainter extends CustomPainter {
-  _RimPainter(this.radius);
+  _RimPainter(this.radius, [this.opacity = 1.0]);
   final BorderRadius? radius;
+  final double opacity;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -277,6 +283,8 @@ class _RimPainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
+      // The paint's alpha modulates the gradient.
+      ..color = Color.fromRGBO(0, 0, 0, opacity)
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
@@ -287,5 +295,5 @@ class _RimPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RimPainter old) => old.radius != radius;
+  bool shouldRepaint(_RimPainter old) => old.radius != radius || old.opacity != opacity;
 }
