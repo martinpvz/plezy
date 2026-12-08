@@ -1254,7 +1254,10 @@
     },
     "christmasTitle": "Christmas\nNights",
     "halloweenTitle": "Fright\nNights",
-    "recentlyAddedBadge": "Recently Added"
+    "recentlyAddedBadge": "Recently Added",
+    "nextEpisode": "Next episode",
+    "nextEpisodeLabel": "S${season} E${episode}",
+    "minutesShort": "${minutes} min"
   },
   "kinoraChannels": {
     "title": "Channels",

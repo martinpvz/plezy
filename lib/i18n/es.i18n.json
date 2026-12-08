@@ -1254,7 +1254,10 @@
     },
     "christmasTitle": "Noches de\nNavidad",
     "halloweenTitle": "Noches de\nTerror",
-    "recentlyAddedBadge": "Recién agregado"
+    "recentlyAddedBadge": "Recién agregado",
+    "nextEpisode": "Siguiente episodio",
+    "nextEpisodeLabel": "T${season} E${episode}",
+    "minutesShort": "${minutes} min"
   },
   "kinoraChannels": {
     "title": "Canales",

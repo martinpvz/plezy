@@ -3454,6 +3454,15 @@ class Translations$kinoraHome$en {
 
 	/// en: 'Recently Added'
 	String get recentlyAddedBadge => 'Recently Added';
+
+	/// en: 'Next episode'
+	String get nextEpisode => 'Next episode';
+
+	/// en: 'S${season} E${episode}'
+	String nextEpisodeLabel({required Object season, required Object episode}) => 'S${season} E${episode}';
+
+	/// en: '${minutes} min'
+	String minutesShort({required Object minutes}) => '${minutes} min';
 }
 
 // Path: kinoraChannels
@@ -9628,6 +9637,9 @@ extension on Translations {
 			'kinoraHome.christmasTitle' => 'Christmas\nNights',
 			'kinoraHome.halloweenTitle' => 'Fright\nNights',
 			'kinoraHome.recentlyAddedBadge' => 'Recently Added',
+			'kinoraHome.nextEpisode' => 'Next episode',
+			'kinoraHome.nextEpisodeLabel' => ({required Object season, required Object episode}) => 'S${season} E${episode}',
+			'kinoraHome.minutesShort' => ({required Object minutes}) => '${minutes} min',
 			'kinoraChannels.title' => 'Channels',
 			'kinoraChannels.subtitle' => 'Your server, sorted by where it comes from',
 			'kinoraChannels.recentlyAdded' => 'Recently Added',
@@ -10009,11 +10021,11 @@ extension on Translations {
 			'explore.totalResults' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} result', other: '${n} results', ), 
 			'liveTv.title' => 'Live TV',
 			'liveTv.guide' => 'Guide',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.noChannels' => 'No channels available',
 			'liveTv.noDvr' => 'No DVR configured on any server',
 			'liveTv.serverUnavailable' => 'Live TV server is not available.',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.serverNotConnected' => 'Live TV server is not connected.',
 			'liveTv.noPrograms' => 'No program data available',
 			'liveTv.liveStreamFailed' => 'Live stream failed',
@@ -10523,11 +10535,11 @@ extension on Translations {
 			'companionRemote.remote.volumeDown' => 'Down',
 			'companionRemote.remote.volumeUp' => 'Up',
 			'companionRemote.remote.fullscreen' => 'Fullscreen',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.remote.subtitles' => 'Subtitles',
 			'companionRemote.remote.audio' => 'Audio',
 			'companionRemote.remote.searchHint' => 'Search on desktop...',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.errors.noNetworkInterface' => 'No network interface found',
 			'companionRemote.errors.authenticationFailed' => 'Authentication failed',
 			'companionRemote.errors.serverStartFailed' => ({required Object error}) => 'Failed to start remote server: ${error}',

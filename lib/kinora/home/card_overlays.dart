@@ -94,6 +94,29 @@ class KContinueCardOverlay extends StatelessWidget {
 
   final MediaItem item;
 
+  /// An episode nobody has started: the next one from On Deck. It gets the
+  /// "Siguiente episodio" capsule instead of a progress bar.
+  static bool isNextEpisode(MediaItem item) {
+    if (!item.isEpisode) return false;
+    final offset = item.viewOffsetMs ?? 0;
+    return offset <= 0;
+  }
+
+  /// The secondary line of an unstarted next episode: "T1 E5 · 48 min".
+  static String? nextEpisodeMetaFor(MediaItem item) {
+    final parts = <String>[];
+    final season = item.parentIndex;
+    final episode = item.index;
+    if (season != null && episode != null) {
+      parts.add(t.kinoraHome.nextEpisodeLabel(season: season.toString(), episode: episode.toString()));
+    }
+    final duration = item.durationMs;
+    if (duration != null && duration > 0) {
+      parts.add(t.kinoraHome.minutesShort(minutes: (duration / 60000).round().clamp(1, 1 << 30).toString()));
+    }
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
   static String? metaFor(MediaItem item) {
     final parts = <String>[];
     final season = item.parentIndex;
@@ -114,7 +137,8 @@ class KContinueCardOverlay extends StatelessWidget {
     final duration = item.durationMs;
     final offset = item.viewOffsetMs ?? 0;
     final progress = duration != null && duration > 0 && offset > 0 ? (offset / duration).clamp(0.0, 1.0) : null;
-    final meta = metaFor(item);
+    final nextEpisode = isNextEpisode(item);
+    final meta = nextEpisode ? nextEpisodeMetaFor(item) : metaFor(item);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -149,11 +173,12 @@ class KContinueCardOverlay extends StatelessWidget {
                   color: KColors.text,
                 ),
               ),
-              if (progress != null || meta != null) ...[
+              if (nextEpisode || progress != null || meta != null) ...[
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    if (progress != null) ...[
+                    if (nextEpisode) ...[const _NextEpisodeCapsule(), const SizedBox(width: 7)],
+                    if (!nextEpisode && progress != null) ...[
                       SizedBox(width: 30, child: KProgressBar(value: progress < 0.06 ? 0.06 : progress)),
                       const SizedBox(width: 7),
                     ],
@@ -179,6 +204,38 @@ class KContinueCardOverlay extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The white "Siguiente episodio" capsule: white fill, black 11px bold text.
+class _NextEpisodeCapsule extends StatelessWidget {
+  const _NextEpisodeCapsule();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(color: Color(0xFFFFFFFF), borderRadius: BorderRadius.all(Radius.circular(10))),
+      child: SizedBox(
+        height: 20,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              t.kinoraHome.nextEpisode,
+              maxLines: 1,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                height: 1,
+                color: Color(0xFF000000),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

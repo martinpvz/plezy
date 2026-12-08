@@ -1396,6 +1396,9 @@ class _Translations$kinoraHome$es extends Translations$kinoraHome$en {
 	@override String get christmasTitle => 'Noches de\nNavidad';
 	@override String get halloweenTitle => 'Noches de\nTerror';
 	@override String get recentlyAddedBadge => 'Recién agregado';
+	@override String get nextEpisode => 'Siguiente episodio';
+	@override String nextEpisodeLabel({required Object season, required Object episode}) => 'T${season} E${episode}';
+	@override String minutesShort({required Object minutes}) => '${minutes} min';
 }
 
 // Path: kinoraChannels
@@ -4707,6 +4710,9 @@ extension on TranslationsEs {
 			'kinoraHome.christmasTitle' => 'Noches de\nNavidad',
 			'kinoraHome.halloweenTitle' => 'Noches de\nTerror',
 			'kinoraHome.recentlyAddedBadge' => 'Recién agregado',
+			'kinoraHome.nextEpisode' => 'Siguiente episodio',
+			'kinoraHome.nextEpisodeLabel' => ({required Object season, required Object episode}) => 'T${season} E${episode}',
+			'kinoraHome.minutesShort' => ({required Object minutes}) => '${minutes} min',
 			'kinoraChannels.title' => 'Canales',
 			'kinoraChannels.subtitle' => 'Tu servidor, ordenado por servicio de origen',
 			'kinoraChannels.recentlyAdded' => 'Recién agregado',
@@ -5093,11 +5099,11 @@ extension on TranslationsEs {
 			'liveTv.liveStreamFailed' => 'Falló la transmisión en vivo',
 			'liveTv.unknownProgram' => 'Programa desconocido',
 			'liveTv.unknownHub' => 'Desconocido',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.unknownError' => 'Error desconocido',
 			'liveTv.channelNumber' => ({required Object number}) => 'Canal ${number}',
 			'liveTv.unknownChannel' => 'Canal desconocido',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.live' => 'EN VIVO',
 			'liveTv.reloadGuide' => 'Recargar guía',
 			'liveTv.searchGuide' => 'Buscar en la guía',
@@ -5607,11 +5613,11 @@ extension on TranslationsEs {
 			'companionRemote.errors.commandFailed' => ({required Object error}) => 'No se pudo enviar el comando remoto: ${error}',
 			'companionRemote.errors.joinTimedOut' => 'Se agotó el tiempo al unirse a la sesión',
 			'companionRemote.errors.failedToConnectAnyAddress' => 'No se pudo conectar a ninguna dirección',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.errors.connectionLostAfterAttempts' => ({required Object attempts}) => 'Conexión perdida tras ${attempts} intentos',
 			'companionRemote.errors.connectionLost' => 'Conexión perdida',
 			'companionRemote.closedBeforeAuth' => 'La conexión se cerró antes de la autenticación',
-			_ => null,
-		} ?? switch (path) {
 			'videoSettings.playbackSpeed' => 'Velocidad de reproducción',
 			'videoSettings.normalSpeed' => 'Normal',
 			'videoSettings.sleepTimerActive' => ({required Object duration}) => 'Activo (${duration})',
