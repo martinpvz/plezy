@@ -1,3 +1,4 @@
+import 'kinora/touch_resampling.dart';
 import 'kinora/kinora.dart';
 import 'kinora/splash/kinora_launch_reveal.dart';
 import 'dart:async';
@@ -166,6 +167,8 @@ void main() {
   // accessibility service cannot read it (launcher hooks, key remappers).
   AssistiveTechnologyService.instance.ensureStarted();
   _installZeroOffsetPointerGuard(); // Workaround for iPadOS 26.1+ modal dismissal bug
+  // 120 Hz Android phones: a move for every frame of a drag.
+  KTouchResampling.install(binding);
 
   // On tvOS, Flutter's generated plugin registrant doesn't run (no tvOS
   // target in Flutter's tool), so register platform stores manually for
