@@ -254,7 +254,8 @@ ThemeData monoThemeUncached(MonoPalette palette) =>
     _buildMonoTheme(palette, platform: defaultTargetPlatform, kinora: isKinoraPhoneLook);
 
 /// iOS-style push/pop (with the edge back swipe) for every route on phones;
-/// the page sliding away underneath is drawn from a snapshot texture.
+/// both pages of a slide stay live, and no frame of it needs a new render
+/// target (see [KinoraPageTransitionsBuilder]).
 const _kinoraPageTransitions = PageTransitionsTheme(
   builders: {
     TargetPlatform.android: KinoraPageTransitionsBuilder(),

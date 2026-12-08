@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'backdrop_keep.dart';
 import 'hero_source.dart';
 import 'motion.dart';
 import 'motion/directional_drag.dart';
@@ -257,7 +258,7 @@ class KDetailRoute<T> extends PageRoute<T> {
 
   // On while this page or the one underneath is drawn from a texture: those
   // frames then hold one backdrop filter, over a 2x2 corner, that changes
-  // nothing ([_KBackdropWarm], in an overlay entry of its own: see
+  // nothing ([KBackdropKeep], in an overlay entry of its own: see
   // [createOverlayEntries]).
   //
   // A frame with glass in it (any backdrop filter) is not drawn straight to
@@ -476,7 +477,7 @@ class KDetailRoute<T> extends PageRoute<T> {
   Iterable<OverlayEntry> createOverlayEntries() => [
     ...super.createOverlayEntries(),
     OverlayEntry(
-      builder: (context) => Positioned(left: 0, top: 0, child: _KBackdropWarm(on: _warm)),
+      builder: (context) => Positioned(left: 0, top: 0, child: KBackdropKeep(on: _warm)),
     ),
   ];
 
@@ -1504,97 +1505,6 @@ class _KDetailFrameState extends State<_KDetailFrame> {
   }
 }
 
-/// A backdrop filter that changes nothing (the identity colour matrix), over
-/// a 2x2 box, while [on]: it only makes the engine draw the frame the way it
-/// draws frames with glass. See `KDetailRoute._warm`.
-///
-/// A render object rather than a [BackdropFilter] under a builder: it is
-/// switched from route callbacks, some of which run while the navigator
-/// builds, and a repaint is all the switch needs.
-class _KBackdropWarm extends LeafRenderObjectWidget {
-  const _KBackdropWarm({required this.on});
-  final ValueListenable<bool> on;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderKBackdropWarm(on);
-
-  @override
-  void updateRenderObject(BuildContext context, RenderObject renderObject) {
-    (renderObject as _RenderKBackdropWarm).on = on;
-  }
-}
-
-class _RenderKBackdropWarm extends RenderBox {
-  _RenderKBackdropWarm(this._on);
-
-  static const double _extent = 2;
-
-  static const ui.ImageFilter _identity = ui.ColorFilter.matrix(<double>[
-    1, 0, 0, 0, 0, //
-    0, 1, 0, 0, 0,
-    0, 0, 1, 0, 0,
-    0, 0, 0, 1, 0,
-  ]);
-
-  ValueListenable<bool> _on;
-  set on(ValueListenable<bool> value) {
-    if (identical(value, _on)) return;
-    if (attached) _on.removeListener(markNeedsPaint);
-    _on = value;
-    if (attached) _on.addListener(markNeedsPaint);
-    markNeedsPaint();
-  }
-
-  final LayerHandle<BackdropFilterLayer> _filterLayer = LayerHandle<BackdropFilterLayer>();
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _on.addListener(markNeedsPaint);
-  }
-
-  @override
-  void detach() {
-    _on.removeListener(markNeedsPaint);
-    super.detach();
-  }
-
-  @override
-  void dispose() {
-    _filterLayer.layer = null;
-    super.dispose();
-  }
-
-  @override
-  bool get sizedByParent => true;
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) => constraints.constrain(const Size.square(_extent));
-
-  @override
-  bool hitTestSelf(Offset position) => false;
-
-  @override
-  bool get alwaysNeedsCompositing => true;
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    if (!_on.value || size.isEmpty) {
-      layer = null;
-      return;
-    }
-    final filter = (_filterLayer.layer ??= BackdropFilterLayer())..filter = _identity;
-    // Clipped: a backdrop filter's layer is as large as the clip around it.
-    layer = context.pushClipRect(
-      true,
-      offset,
-      Offset.zero & size,
-      (context, offset) => context.pushLayer(filter, (context, offset) {}, offset),
-      oldLayer: layer as ClipRectLayer?,
-    );
-  }
-}
-
 /// [SnapshotWidget] whose offscreen capture pixel ratio is capped at
 /// [_maxPixelRatio], while restoring the enclosing [MediaQuery] for [child] so
 /// layout, text scaling, and image resolution inside the page stay identical.
@@ -1626,6 +1536,12 @@ class KUnderneath extends StatefulWidget {
   static final Expando<int> _hostCount = Expando('KUnderneath hosts');
 
   static bool _hosts(Route<dynamic> route) => (_hostCount[route] ?? 0) > 0;
+
+  /// The detail page that covers [route] (null: none), for as long as it is
+  /// on the navigator: from its push to the end of its way out. All that
+  /// time the page of [route] is, or may at any frame be, captured into that
+  /// detail page's texture.
+  static ValueListenable<Object?> coverOf(Route<dynamic> route) => _coverOf(route);
 
   static void _host(Route<dynamic> route, int delta) {
     final n = (_hostCount[route] ?? 0) + delta;

@@ -160,6 +160,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
     final GlassSurface(:child, :borderRadius, :shape, :tint, :rim, :shadow, :padding, :backdrop) = widget;
     final reduced = KMotion.reduced(context);
     final flat = !reduced && FlatGlassScope.of(context);
+    final held = GlassHold.of(context);
     // Inside a reveal the surface fades its own paint (see [KRevealAlpha]).
     final reveal = KRevealAlpha.of(context);
     final isCircle = shape == BoxShape.circle;
@@ -187,8 +188,8 @@ class _GlassSurfaceState extends State<GlassSurface> {
       final filter = _filter;
       final hasGroup = BackdropGroup.of(context) != null;
       content = hasGroup
-          ? BackdropFilter.grouped(filter: filter, child: content)
-          : BackdropFilter(filter: filter, child: content);
+          ? BackdropFilter.grouped(filter: filter, enabled: !held, child: content)
+          : BackdropFilter(filter: filter, enabled: !held, child: content);
       content = isCircle ? ClipOval(child: content) : ClipRRect(borderRadius: borderRadius, child: content);
     }
 
@@ -223,6 +224,25 @@ class FlatGlassScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(FlatGlassScope oldWidget) => oldWidget.flat != flat;
+}
+
+/// Marks a subtree (a page sliding in or out) whose [GlassSurface]s leave the
+/// backdrop alone for now: same tint, rim and shadow, no blur behind them.
+///
+/// Unlike [FlatGlassScope] this is meant to be switched: the surface keeps
+/// its widgets (the filter is only disabled), so what is inside a glass
+/// control, a text field included, is not built again when the blur comes
+/// back.
+class GlassHold extends InheritedWidget {
+  const GlassHold({super.key, required this.held, required super.child});
+
+  final bool held;
+
+  /// Whether glass at [context] must not read its backdrop right now.
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<GlassHold>()?.held ?? false;
+
+  @override
+  bool updateShouldNotify(GlassHold oldWidget) => oldWidget.held != held;
 }
 
 /// Glass circle button (back, share, search…). [size] defaults to 44.
