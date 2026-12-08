@@ -1097,6 +1097,72 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Kinora phone Home: coming back from a page costs the flight nothing and rebuilds nothing', (
+    tester,
+  ) async {
+    MediaItem entry(String id) => testMediaItem(
+      id: id,
+      backend: MediaBackend.plex,
+      kind: MediaKind.movie,
+      title: 'Title $id',
+      serverId: 'server_1',
+      serverName: 'Server',
+    );
+    final onDeck = [entry('a'), entry('b'), entry('c')];
+    await _pumpDiscoverShell(tester, isTv: false, size: const Size(390, 844), continueWatching: onDeck);
+    await tester.pump(const Duration(milliseconds: 100));
+    Future<void> frames(int n) async {
+      for (var i = 0; i < n; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    final row = find.byWidgetPredicate((w) => w is HubSection && w.isInContinueWatching, skipOffstage: false);
+    await tester.ensureVisible(row);
+    await frames(3);
+    final home = tester.state(find.byType(DiscoverScreen));
+    final navigator = Navigator.of(home.context);
+    final shown = tester.widget<HubSection>(row).hub.items;
+
+    final card = find.descendant(of: row, matching: find.byType(KHeroSource)).first;
+    final touch = await tester.startGesture(tester.getRect(card).center);
+    final route = KDetailRoute<void>.fromPendingCard(
+      builder: (context) => const Scaffold(key: ValueKey('detail'), backgroundColor: Colors.blueGrey),
+    );
+    await touch.cancel();
+    unawaited(navigator.push(route));
+    await frames(80);
+    expect(route.animation!.isCompleted, isTrue);
+
+    // Back: the shell tells Home it is visible again as the way out starts
+    // (MainScreen.didPopNext).
+    final fetchesBefore = _continueWatchingFetches;
+    navigator.pop();
+    (home as TabVisibilityAware).onTabShown();
+    (home as Refreshable).refresh();
+    var flew = 0;
+    while (find.byKey(const ValueKey('detail')).evaluate().isNotEmpty && flew < 200) {
+      expect(
+        _continueWatchingFetches,
+        fetchesBefore,
+        reason: 'no request whose answer would be decoded and applied during the flight (frame $flew)',
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+      flew++;
+    }
+    expect(flew, greaterThan(5));
+
+    // The page has left: now Continue Watching is asked for, once.
+    await frames(6);
+    expect(_continueWatchingFetches, fetchesBefore + 1);
+    expect(
+      identical(tester.widget<HubSection>(row).hub.items, shown),
+      isTrue,
+      reason: 'the answer says what Home already shows: the screen and its cards are not rebuilt for it',
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Kinora phone hero stops scheduling idle progress frames when Home tab is hidden', (tester) async {
     final items = [
       testMediaItem(
@@ -1338,6 +1404,9 @@ Future<_GatedDiscover> _pumpGatedDiscover(
 /// Mounts [DiscoverScreen] in the smallest graph both layout branches need, so
 /// one test can compare the TV and non-TV chrome without rebuilding it twice.
 /// Takes ownership of [watchTogether].
+/// How often a [_FakeMediaServerClient] was asked for Continue Watching.
+int _continueWatchingFetches = 0;
+
 Future<void> _pumpDiscoverShell(
   WidgetTester tester, {
   required bool isTv,
@@ -1454,8 +1523,11 @@ class _FakeMediaServerClient implements MediaServerClient {
   ServerCapabilities get capabilities => ServerCapabilities.plex;
 
   @override
-  Future<List<MediaItem>> fetchContinueWatching({int? count = 20, Set<String> excludedLibraryIds = const {}}) async =>
-      continueWatching;
+  Future<List<MediaItem>> fetchContinueWatching({int? count = 20, Set<String> excludedLibraryIds = const {}}) async {
+    _continueWatchingFetches++;
+    // As parsed from a server's answer: new objects every time.
+    return [for (final item in continueWatching) item.copyWith()];
+  }
 
   @override
   Future<List<MediaHub>> fetchGlobalHubs({

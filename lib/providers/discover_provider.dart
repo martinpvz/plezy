@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 
 import '../media/ids.dart';
@@ -933,7 +934,34 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
   void _applyOnDeck(List<MediaItem> fetched, {required Map<String, List<MediaItem>> copies}) {
     final hasMore = fetched.length > continueWatchingPreviewLimit;
     _continueWatchingCopies = copies;
-    _replaceOnDeck(hasMore ? fetched.take(continueWatchingPreviewLimit).toList() : fetched, hasMore: hasMore);
+    final rows = hasMore ? fetched.take(continueWatchingPreviewLimit).toList() : fetched;
+    _replaceOnDeck(_keepUnchangedRows(_onDeck, rows), hasMore: hasMore);
+  }
+
+  /// [fetched], with every row the server sent back unchanged replaced by the
+  /// object [current] already holds for it; [current] itself when nothing
+  /// changed at all.
+  ///
+  /// Every fetch parses new objects, and Home tells "something to show" by
+  /// identity: its screen rebuilds when the list is another one, and a row's
+  /// cards when their item is. Continue Watching is fetched again each time
+  /// the user comes back from a page, and nearly always says what it said
+  /// before: without this, every return to Home ended with the whole screen
+  /// rebuilt, in the frame the page's way out finished.
+  static List<MediaItem> _keepUnchangedRows(List<MediaItem> current, List<MediaItem> fetched) {
+    if (current.isEmpty || fetched.isEmpty) return fetched;
+    final held = <String, MediaItem>{for (final item in current) item.globalKey: item};
+    const equality = DeepCollectionEquality();
+    var same = current.length == fetched.length;
+    final rows = <MediaItem>[];
+    for (var i = 0; i < fetched.length; i++) {
+      final item = fetched[i];
+      final old = held[item.globalKey];
+      final kept = old != null && (identical(old, item) || equality.equals(old.toJson(), item.toJson())) ? old : item;
+      rows.add(kept);
+      same = same && identical(kept, current[i]);
+    }
+    return same ? current : rows;
   }
 
   /// Drop copies failing [keep] from every row's copy group; a group left

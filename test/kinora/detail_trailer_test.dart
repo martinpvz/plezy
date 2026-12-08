@@ -15,6 +15,9 @@ const _imageKey = Key('hero-backdrop');
 const _heroHeight = 400.0;
 const _delay = Duration(milliseconds: 1000);
 
+/// Long enough at rest for a player dropped by a close or a drag to be freed.
+const _quiet = Duration(milliseconds: 400);
+
 class _FakePlayer implements KTrailerPlayer {
   _FakePlayer(this.source, {this.prepareError, this.holdPrepare = false});
 
@@ -447,8 +450,13 @@ void main() {
     await tester.pump();
     expect(_video, findsNothing);
     expect(find.byKey(_imageKey), findsOneWidget);
-    expect(h.player.disposed, isTrue);
+    // Silenced, but the decoder is not freed in a frame of the flight.
+    expect(h.player.calls.last, 'pause');
+    expect(h.player.disposed, isFalse);
     await tester.pumpAndSettle();
+    expect(h.player.disposed, isFalse, reason: 'not while the page was still moving');
+    await tester.pump(_quiet);
+    expect(h.player.disposed, isTrue);
     expect(h.players, hasLength(1));
   });
 
@@ -459,8 +467,10 @@ void main() {
     h.navigator.currentState!.didStartUserGesture();
     await tester.pump();
     expect(_video, findsNothing);
-    expect(h.player.disposed, isTrue);
+    expect(h.player.calls.last, 'pause');
+    expect(h.player.disposed, isFalse, reason: 'not in the first frame under the finger');
     await tester.pump(const Duration(seconds: 3));
+    expect(h.player.disposed, isTrue);
     expect(h.players, hasLength(1), reason: 'nothing starts under the finger');
 
     h.navigator.currentState!.didStopUserGesture();
@@ -492,13 +502,15 @@ void main() {
     }
     expect(draggedFrames, greaterThan(2));
     expect(_video, findsNothing, reason: 'the dragged page is drawn from a snapshot: never of a live video');
-    expect(h.player.disposed, isTrue);
+    expect(h.player.disposed, isFalse, reason: 'no decoder is freed while the page follows the finger');
     await gesture.up();
     await tester.pumpAndSettle();
     expect(h.players, hasLength(1));
+    final dragged = h.player;
 
     await tester.pump(_delay);
     await tester.pump();
+    expect(dragged.disposed, isTrue, reason: 'freed once the page was back at rest');
     expect(h.players, hasLength(2));
     h.player.advance(h.player.state.value.position + const Duration(milliseconds: 200));
     await tester.pump();
@@ -508,8 +520,10 @@ void main() {
     h.navigator.currentState!.pop();
     await tester.pump();
     expect(_video, findsNothing);
-    expect(h.player.disposed, isTrue);
+    expect(h.player.disposed, isFalse);
     await tester.pumpAndSettle();
+    await tester.pump(_quiet);
+    expect(h.player.disposed, isTrue);
     expect(h.players, hasLength(2));
   });
 
@@ -541,9 +555,10 @@ void main() {
 
     h.navigator.currentState!.pop();
     await tester.pump();
-    expect(player.disposed, isTrue);
     player.prepareGate.complete();
     await tester.pumpAndSettle();
+    await tester.pump(_quiet);
+    expect(player.disposed, isTrue);
     expect(player.calls, isNot(contains('play')));
   });
 

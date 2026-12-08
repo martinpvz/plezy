@@ -2646,8 +2646,12 @@ void main() {
       Navigator.of(tester.element(find.byType(MediaDetailScreen))).pop();
       await tester.pump();
       expect(video(), findsNothing);
-      expect(players.single.disposed, isTrue);
+      // Silenced; the decoder is freed once the flight is over.
+      expect(players.single.state.value.playing, isFalse);
+      expect(players.single.disposed, isFalse);
       await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      expect(players.single.disposed, isTrue);
       expect(players, hasLength(1));
       expect(tester.takeException(), isNull);
     });
@@ -2808,6 +2812,65 @@ void main() {
       expect(rowFrame, isNotNull);
       expect(listFrame, heroFrame, reason: 'the list is mounted (empty) with the hero content');
       expect(rowFrame, greaterThan(heroFrame!), reason: 'the first row is not built in the hero content frame');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Kinora phone layout builds its content in a page that has stopped moving', (tester) async {
+      final show = buildShow(summary: 'A show.');
+      final season1 = buildSeason(show, 1);
+      final client = _FakeMediaServerClient(
+        show: show,
+        childrenByParent: {
+          show.id: [season1],
+          season1.id: [buildEpisode(show, season1, 1), buildEpisode(show, season1, 2)],
+        },
+      );
+      await pumpPhoneDetail(
+        tester,
+        client,
+        show,
+        pushedFromCard: KHeroSnapshot(
+          id: show.id,
+          rect: const Rect.fromLTWH(20, 300, 100, 150),
+          borderRadius: BorderRadius.circular(10),
+          image: MemoryImage(_transparentPixel),
+        ),
+      );
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pump();
+      await tester.tap(find.text('open'));
+      await tester.pump();
+
+      // The route's own transform and clip around the page.
+      Transform flight() => tester.widget<Transform>(
+        find.ancestor(of: find.byType(MediaDetailScreen), matching: find.byType(Transform)).first,
+      );
+      ClipRRect frame() => tester.widget<ClipRRect>(
+        find.ancestor(of: find.byType(MediaDetailScreen), matching: find.byType(ClipRRect)).first,
+      );
+
+      var sawFlight = false;
+      var contentFrames = 0;
+      for (var i = 0; i < 160; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        final hasContent =
+            find.byType(KPlayPill).evaluate().isNotEmpty ||
+            find.byType(KStagedSliverList, skipOffstage: false).evaluate().isNotEmpty;
+        if (!hasContent) {
+          sawFlight = sawFlight || flight().transform != Matrix4.identity();
+          continue;
+        }
+        contentFrames++;
+        // The hero content fades in and the rows are built over the next
+        // frames: under a frame that is still growing by a percent, its text
+        // would be drawn at a new scale on each of them, and a long build
+        // frame would show as a jump of the page's edges.
+        expect(flight().transform, Matrix4.identity(), reason: 'content frame $contentFrames: the page is not scaled');
+        expect(frame().clipBehavior, Clip.none, reason: 'content frame $contentFrames: the page is not clipped');
+      }
+      expect(sawFlight, isTrue);
+      expect(contentFrames, greaterThan(20));
+      expect(find.byType(KEpisodeTile), findsWidgets);
       expect(tester.takeException(), isNull);
     });
 

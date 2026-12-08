@@ -169,6 +169,21 @@ class KDetailRoute<T> extends PageRoute<T> {
   /// go between the flight radius and the frame's own (square) corners.
   static const double _edgeTravel = 0.18;
 
+  /// Route value from which a page on its way in is drawn at its full size.
+  ///
+  /// The opening spring covers 98.5 % of its travel in ~415 ms and needs
+  /// another ~250 ms for the rest: a few pixels at the frame's edges. A page
+  /// that builds its content when it "lands" would build it under a frame that
+  /// is still clipped and scaled by about a percent, changing on every frame
+  /// (text appearing while it is being stretched, and a late frame there shows
+  /// as a jump of the frame). So the frame reaches the screen here, and the
+  /// spring's tail runs over a page that no longer moves. Pages take this as
+  /// their landing mark.
+  static const double landedAt = 0.985;
+
+  /// Where the frame of a page on its way in is, for route value [t].
+  static double _openProgress(double t) => t >= landedAt ? 1.0 : t / landedAt;
+
   // Drag: visual offset = _dragDelta * _dragK. While the finger is down
   // _dragK is 1 and _dragDelta tracks the finger; the spring back animates
   // _dragK to 0 so a new grab can pick up from wherever it is.
@@ -243,11 +258,47 @@ class KDetailRoute<T> extends PageRoute<T> {
   bool _underTouched = false;
 
   void _handleUnderPointerDown(PointerDownEvent event) {
-    if (_underTouched || !_underSnapshot.allowSnapshotting) return;
     final c = controller;
     if (c == null || (_close == null && c.status != AnimationStatus.reverse)) return;
+    if (_arrived) {
+      // The page is in its card and only the landing's ring-out is left (a
+      // third of a second, about a pixel). The user is already using the page
+      // below: give it the card back now instead of letting the flying
+      // artwork chase a card that is being scrolled.
+      _finishClose();
+      return;
+    }
+    if (_underTouched || !_underSnapshot.allowSnapshotting) return;
     _underTouched = true;
     _syncSnapshots();
+  }
+
+  // Flying back: the frame has reached its card (the route value has come
+  // down to 0; what is left of the spring only rings around it). The page
+  // below is at its real size again from here on, so it is drawn live: its
+  // texture is a picture from when this page opened, at reduced resolution.
+  bool _arrived = false;
+
+  void _handleTick() {
+    if (_arrived || _close != _KClose.card) return;
+    final c = controller;
+    if (c == null || c.status != AnimationStatus.reverse || c.value > 0) return;
+    _arrived = true;
+    if (_underTouched) {
+      _finishClose();
+    } else {
+      _syncSnapshots();
+    }
+  }
+
+  /// Ends a flight that has arrived, in this very call: the card is shown,
+  /// the textures go and the route is removed.
+  void _finishClose() {
+    final c = controller;
+    if (c == null || c.isDismissed || _close != _KClose.card) return;
+    c
+      ..value = 0
+      ..animateBack(0);
   }
 
   // The card that was hidden when the texture of the page underneath was
@@ -334,7 +385,9 @@ class KDetailRoute<T> extends PageRoute<T> {
     _dragK = AnimationController.unbounded(vsync: navigator!, debugLabel: 'KDetailRoute.drag');
     _art = AnimationController(vsync: navigator!, debugLabel: 'KDetailRoute.art');
     _visual = Listenable.merge([controller!, _dragK!, _dragDelta, _art!]);
-    controller!.addStatusListener(_handleStatus);
+    controller!
+      ..addStatusListener(_handleStatus)
+      ..addListener(_handleTick);
   }
 
   @override
@@ -378,14 +431,23 @@ class KDetailRoute<T> extends PageRoute<T> {
     // first-frame spike. Only for the route on top: under another page the
     // texture is released.
     final covering = c.isCompleted && isCurrent;
-    _underSnapshot.allowSnapshotting = !_reduced && (moving || covering) && !c.isDismissed && !_underTouched;
+    _underSnapshot.allowSnapshotting =
+        !_reduced && (moving || covering) && !c.isDismissed && !_underTouched && !_arrived;
     _pageSnapshot.allowSnapshotting = !_reduced && (dragging || _close != null) && !c.isDismissed;
   }
 
   @override
   Simulation? createSimulation({required bool forward}) {
     final c = controller!;
-    if (forward) return SpringSimulation(KMotion.smooth, c.value, 1, 0, snapToEnd: true, tolerance: _tolerance);
+    if (forward) {
+      final spring = SpringSimulation(KMotion.smooth, c.value, 1, 0, snapToEnd: true, tolerance: _tolerance);
+      // The frame that builds the page is the longest of the transition. The
+      // spring's clock starts with it, so the next frame would show the page
+      // wherever the spring is after all that time: the flight would start
+      // with a jump out of the card. The first step is one display frame,
+      // however long that frame took.
+      return _KSteadyStart(spring, firstStep: _displayFrame());
+    }
     if (_close == null) _beginClose();
     final card = _close == _KClose.card;
     return SpringSimulation(
@@ -396,6 +458,13 @@ class KDetailRoute<T> extends PageRoute<T> {
       snapToEnd: true,
       tolerance: card ? _landTolerance : _tolerance,
     );
+  }
+
+  /// One frame of the display, in seconds.
+  double _displayFrame() {
+    final nav = navigator;
+    final rate = nav == null ? 0.0 : (View.maybeOf(nav.context)?.display.refreshRate ?? 0.0);
+    return 1 / (rate.isFinite && rate >= 30 ? rate : 60.0);
   }
 
   @override
@@ -411,6 +480,46 @@ class KDetailRoute<T> extends PageRoute<T> {
   void didPopNext(Route<dynamic> nextRoute) {
     super.didPopNext(nextRoute);
     _syncSnapshots();
+    // The texture of the page below was released while [nextRoute] (the
+    // player, another page) covered this one. Take it again once that route
+    // has left, while nothing moves: otherwise it is captured in the first
+    // frame of this page's own way out, next to this page's capture.
+    if (nextRoute is TransitionRoute) {
+      nextRoute.completed.then((_) => _rearmUnderTexture());
+    } else {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _rearmUnderTexture());
+    }
+  }
+
+  bool _rearming = false;
+
+  /// Has the page below painted for one frame, so its texture exists again
+  /// (it is only captured when painted, and nothing under an opaque route
+  /// is). Same state as when this page opened: its card hidden in the picture.
+  void _rearmUnderTexture() {
+    final c = controller;
+    if (_rearming || c == null || !isActive || !isCurrent || !c.isCompleted) return;
+    if (_reduced || _close != null || _dragActive || _dragOffset != Offset.zero) return;
+    if (overlayEntries.isEmpty || !_underSnapshot.allowSnapshotting) return;
+    _rearming = true;
+    final hero = this.hero;
+    if (hero != null) {
+      _underSnapshot.clear();
+      _textureSource = KHeroRegistry.sourceOf(hero);
+      KHeroRegistry.setHidden(hero, true);
+    }
+    overlayEntries.first.opaque = false;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _rearming = false;
+      final c = controller;
+      // A drag or the way out began meanwhile: they own the card and the
+      // overlay now.
+      if (c == null || !isActive || !c.isCompleted || _close != null) return;
+      if (_dragActive || _dragOffset != Offset.zero) return;
+      if (overlayEntries.isNotEmpty) overlayEntries.first.opaque = opaque;
+      if (hero != null) KHeroRegistry.setHidden(hero, false);
+    });
+    SchedulerBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -426,7 +535,9 @@ class KDetailRoute<T> extends PageRoute<T> {
       SchedulerBinding.instance.addPostFrameCallback((_) => _underSnapshot.allowSnapshotting = false);
       SchedulerBinding.instance.ensureVisualUpdate();
     }
-    controller?.removeStatusListener(_handleStatus);
+    controller
+      ?..removeStatusListener(_handleStatus)
+      ..removeListener(_handleTick);
     _dropHeroArt();
     _heroArtImage.dispose();
     _dragK?.dispose();
@@ -519,6 +630,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     switch (status) {
       case AnimationStatus.completed:
         _underTouched = false;
+        _arrived = false;
         _art?.value = 0;
         if (_dragActive || _dragOffset != Offset.zero) {
           // A drag is holding the page off full screen: keep the page below painted.
@@ -667,6 +779,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     _closeStartTarget = card;
     _closeSource = style == _KClose.card ? KHeroRegistry.sourceOf(hero!) : null;
     _fadeKeepsArt = false;
+    _arrived = false;
     _close = style;
 
     // Carry the finger's speed into the exit spring (route units per second).
@@ -830,17 +943,18 @@ class KDetailRoute<T> extends PageRoute<T> {
 
     final close = _close;
     if (close == null) {
+      final p = _openProgress(t);
       if (_reduced) {
         frame = full;
         radius = 0;
-        opacity = t.clamp(0.0, 1.0);
+        opacity = p.clamp(0.0, 1.0);
       } else if (hero != null) {
         final from = _openFrom ??= hero.rect.shift(-_origin);
-        frame = Rect.lerp(from, full, t)!;
-        radius = _flightRadius(cardRadius, 0, t);
+        frame = Rect.lerp(from, full, p)!;
+        radius = _flightRadius(cardRadius, 0, p);
         art = _art?.value ?? 0;
       } else {
-        frame = full.shift(Offset(size.width * (1 - t) * sign, 0));
+        frame = full.shift(Offset(size.width * (1 - p) * sign, 0));
         radius = 0;
       }
     } else {
@@ -959,6 +1073,31 @@ class KDetailRoute<T> extends PageRoute<T> {
       ),
     );
   }
+}
+
+/// [_inner] with a first step of at most [firstStep] seconds: the time the
+/// first frame took beyond that is taken off the clock, for good.
+class _KSteadyStart extends Simulation {
+  _KSteadyStart(this._inner, {required this.firstStep}) : super(tolerance: _inner.tolerance);
+
+  final Simulation _inner;
+  final double firstStep;
+  double? _late;
+
+  double _time(double time) {
+    if (time <= 0) return 0;
+    final late = _late ??= math.max(0.0, time - firstStep);
+    return math.max(0.0, time - late);
+  }
+
+  @override
+  double x(double time) => _inner.x(_time(time));
+
+  @override
+  double dx(double time) => _inner.dx(_time(time));
+
+  @override
+  bool isDone(double time) => _inner.isDone(_time(time));
 }
 
 /// [Opacity] that adds no compositing layer while fully opaque (the

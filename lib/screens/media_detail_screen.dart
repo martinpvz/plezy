@@ -1094,12 +1094,13 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       ..addListener(_onPhoneRouteTick);
   }
 
-  /// Route progress past which the page counts as landed. The opening spring
-  /// (`KMotion.smooth`, 420 ms) is within ~1–2 px of full screen at `0.985`
-  /// (~415 ms), well past the fast zoom frames yet still ~230 ms ahead of
-  /// completion tolerance. Live `BackdropFilter`s on the top bar wait for
-  /// full completion ([_phoneRouteCompleted]) so they never run while moving.
-  static const double _phoneRouteLandedAt = 0.985;
+  /// Route progress past which the page counts as landed: the mark from which
+  /// the card → detail route draws the page at its full size, unclipped and
+  /// unscaled (`KDetailRoute.landedAt`, ~415 ms in and ~250 ms ahead of the
+  /// spring's completion), so what is built from here on appears in a page
+  /// that no longer moves. Live `BackdropFilter`s on the top bar wait for
+  /// full completion ([_phoneRouteCompleted]).
+  static const double _phoneRouteLandedAt = KDetailRoute.landedAt;
 
   void _untrackPhoneRoute() {
     _phoneRouteAnimation

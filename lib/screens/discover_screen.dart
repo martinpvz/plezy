@@ -142,7 +142,27 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _held = null;
     // Applies what arrived under the cover, if anything did.
     _onDiscoverChanged();
+    final refreshOwed = _refreshOwed;
+    final staleCheckOwed = _staleCheckOwed;
+    _refreshOwed = false;
+    _staleCheckOwed = false;
+    if (refreshOwed) {
+      refresh();
+    } else if (staleCheckOwed) {
+      _discover.refreshIfStale();
+    }
   }
+
+  /// Refreshes asked for while a page still covered Home; they start when it
+  /// has left ([_onCoverChanged]).
+  ///
+  /// Coming back from a page asks for Continue Watching again the moment the
+  /// page's way out begins. On a local server the answer is back within that
+  /// flight, and decoding it, mapping it and telling every listener about it
+  /// ran on the UI thread in the middle of the animation. Home could not show
+  /// it before the page had left anyway.
+  bool _refreshOwed = false;
+  bool _staleCheckOwed = false;
 
   bool _switchingProfile = false;
   final PageController _heroController = PageController();
@@ -785,7 +805,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   @override
   void onTabShown() {
     _isTabVisible = true;
-    _discover.refreshIfStale();
+    if (_held != null) {
+      _staleCheckOwed = true;
+    } else {
+      _discover.refreshIfStale();
+    }
     if (!_isAutoScrollPaused) {
       _startAutoScroll();
     }
@@ -855,6 +879,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   // Public method to refresh content (for normal navigation)
   @override
   void refresh() {
+    if (_held != null) {
+      _refreshOwed = true;
+      return;
+    }
     // A stale-resume refresh must also refetch the home hubs; otherwise new
     // server-side media never appears until a restart (#1646). When fresh,
     // only Continue Watching refetches — one on-deck call, zero hub calls.

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -514,7 +515,15 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
     if (player != null) {
       player.playback.removeListener(_onPlayback);
       if (remember) _resumeAt = player.playback.value.position;
-      unawaited(_quietly(player.dispose()));
+      if (_closing || _dragging) {
+        // The page is about to fly or to follow the finger. Freeing the
+        // native player is a synchronous call on the thread that draws the
+        // frames: it waits until nothing moves.
+        KTrailerRelease.whenQuiet(player);
+      } else {
+        // Covered or in the background: the decoder is wanted elsewhere.
+        KTrailerRelease.now(player);
+      }
     }
     if (!remember) _resumeAt = Duration.zero;
     _announce(false);
@@ -569,7 +578,13 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
     _player = null;
     if (player != null) {
       player.playback.removeListener(_onPlayback);
-      unawaited(_quietly(player.dispose()));
+      if (_closing || _dragging) {
+        // The page goes away in the frame that hands the screen back to the
+        // page below: not the frame to free a decoder in.
+        KTrailerRelease.whenQuiet(player);
+      } else {
+        KTrailerRelease.now(player);
+      }
     }
     // After this frame: the top bar listens to the controller and is being
     // torn down with the page.
@@ -693,5 +708,81 @@ class _KDetailTrailerMuteButtonState extends State<KDetailTrailerMuteButton> wit
       padding: EdgeInsetsDirectional.only(end: widget.gap),
       child: button,
     );
+  }
+}
+
+/// Frees trailer players without costing a frame of a transition.
+///
+/// Disposing a player releases its decoder synchronously on the platform
+/// thread, which on Android is the thread the UI runs on. A player that is
+/// dropped because the page is being dragged or closed is silenced at once
+/// and freed when the screen is at rest: nothing animating, or (a page with
+/// something that always animates) no finger on the glass for a while.
+abstract final class KTrailerRelease {
+  static final List<KTrailerPlayer> _waiting = [];
+  static Timer? _timer;
+  static int _quietChecks = 0;
+  static int _checks = 0;
+  static int _untouchedChecks = 0;
+  static final Set<int> _pointers = <int>{};
+
+  static const Duration _interval = Duration(milliseconds: 120);
+
+  /// Checks without a pointer event before a page that never stops
+  /// animating counts as at rest: a flick has run out by then.
+  static const int _untouchedForRest = 12;
+
+  /// A decoder is not held longer than this, whatever the screen is doing.
+  static const int _maxChecks = 60;
+
+  /// Frees [player], and every player still waiting, right now.
+  static void now(KTrailerPlayer player) {
+    unawaited(_quietly(player.dispose()));
+    flush();
+  }
+
+  /// Silences [player] now and frees it once the screen is at rest.
+  static void whenQuiet(KTrailerPlayer player) {
+    unawaited(_quietly(player.pause()));
+    _waiting.add(player);
+    _quietChecks = 0;
+    _checks = 0;
+    _untouchedChecks = 0;
+    if (_timer != null) return;
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+    _timer = Timer.periodic(_interval, (_) => _check());
+  }
+
+  /// Frees every waiting player.
+  static void flush() {
+    if (_timer != null) {
+      _timer!.cancel();
+      _timer = null;
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+      _pointers.clear();
+    }
+    final players = List<KTrailerPlayer>.of(_waiting);
+    _waiting.clear();
+    for (final player in players) {
+      unawaited(_quietly(player.dispose()));
+    }
+  }
+
+  static void _onPointer(PointerEvent event) {
+    if (event is PointerDownEvent) {
+      _pointers.add(event.pointer);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _pointers.remove(event.pointer);
+    }
+    _untouchedChecks = 0;
+  }
+
+  static void _check() {
+    final scheduler = SchedulerBinding.instance;
+    final still = scheduler.transientCallbackCount == 0 && !scheduler.hasScheduledFrame;
+    _quietChecks = still && _pointers.isEmpty ? _quietChecks + 1 : 0;
+    _untouchedChecks = _pointers.isEmpty ? _untouchedChecks + 1 : 0;
+    _checks++;
+    if (_quietChecks >= 2 || _untouchedChecks >= _untouchedForRest || _checks >= _maxChecks) flush();
   }
 }

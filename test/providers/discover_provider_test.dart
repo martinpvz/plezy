@@ -805,6 +805,45 @@ void main() {
     expect(aggregation.hubCalls, hubCallsBefore + 1);
   });
 
+  test('a Continue Watching refresh that says the same keeps the list Home already shows', () async {
+    // Every fetch parses new objects.
+    aggregation.onDeckResult = () => [_item('a'), _item('b'), _item('c')];
+    await provider.load();
+    final shown = provider.onDeck;
+    var notified = 0;
+    provider.addListener(() => notified++);
+
+    await provider.refreshContinueWatching();
+
+    expect(notified, greaterThan(0), reason: 'the refresh is announced as before');
+    expect(
+      identical(provider.onDeck, shown),
+      isTrue,
+      reason: 'Home rebuilds (screen, hero, every card of the row) when this list is another one',
+    );
+  });
+
+  test('a Continue Watching refresh keeps the objects of the rows that did not change', () async {
+    aggregation.onDeckResult = () => [_item('a'), _item('b'), _item('c')];
+    await provider.load();
+    final shown = provider.onDeck;
+
+    // What was just watched moves to the front, with its new position.
+    aggregation.onDeckResult = () => [_item('c').copyWith(viewOffsetMs: 60000), _item('a'), _item('b')];
+    await provider.refreshContinueWatching();
+
+    final now = provider.onDeck;
+    expect(now.map((item) => item.id), ['c', 'a', 'b']);
+    expect(identical(now, shown), isFalse);
+    expect(now[0].viewOffsetMs, 60000, reason: 'a row that changed is the fetched one');
+    expect(
+      identical(now[1], shown[0]),
+      isTrue,
+      reason: 'unchanged rows keep their object: their cards are not rebuilt',
+    );
+    expect(identical(now[2], shown[1]), isTrue);
+  });
+
   test('refreshContinueWatching never flips states or surfaces errors', () async {
     aggregation.onDeckResult = () => [_item('a')];
     await provider.load();
