@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../i18n/app_locale_utils.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/phone_layout.dart';
 import '../../navigation/navigation_tabs.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../services/settings_service.dart';
@@ -36,7 +37,7 @@ class GeneralSettingsScreen extends StatelessWidget {
         SettingsGroup(
           title: t.settings.startup,
           children: [
-            _startupSectionSelector(),
+            _startupSectionSelector(context),
             if (hasMultipleProfiles)
               SettingSwitchTile(
                 pref: SettingsService.requireProfileSelectionOnOpen,
@@ -44,7 +45,7 @@ class GeneralSettingsScreen extends StatelessWidget {
                 title: t.settings.requireProfileSelectionOnOpen,
                 subtitle: t.settings.requireProfileSelectionOnOpenDescription,
               ),
-            if (Platform.isAndroid || PlatformDetector.isDesktopOS())
+            if ((Platform.isAndroid || PlatformDetector.isDesktopOS()) && !kinoraPhoneLayout(context))
               SettingSwitchTile(
                 pref: SettingsService.forceTvMode,
                 icon: Symbols.tv_rounded,
@@ -96,14 +97,24 @@ class GeneralSettingsScreen extends StatelessWidget {
     );
   }
 
-  String _startupSectionLabel(NavigationTabId id) => allNavigationTabs.firstWhere((t) => t.id == id).getLabel();
+  String _startupSectionLabel(NavigationTabId id) => switch (id) {
+    NavigationTabId.movies => moviesNavigationTab.getLabel(),
+    NavigationTabId.shows => showsNavigationTab.getLabel(),
+    _ => allNavigationTabs.firstWhere((t) => t.id == id).getLabel(),
+  };
 
-  Widget _startupSectionSelector() => SettingSelectionTile<NavigationTabId>(
+  Widget _startupSectionSelector(BuildContext context) => SettingSelectionTile<NavigationTabId>(
     pref: SettingsService.startupSection,
     icon: Symbols.start_rounded,
     title: t.settings.startupSection,
-    subtitleBuilder: _startupSectionLabel,
-    options: startupSectionTabs.map((id) => DialogOption(value: id, title: _startupSectionLabel(id))).toList(),
+    // A stored section the phone bar lacks (Libraries, Explore) opens Home.
+    subtitleBuilder: (id) => _startupSectionLabel(
+      kinoraPhoneLayout(context) && !kinoraPhoneStartupSectionTabs.contains(id) ? NavigationTabId.discover : id,
+    ),
+    options: [
+      for (final id in kinoraPhoneLayout(context) ? kinoraPhoneStartupSectionTabs : startupSectionTabs)
+        DialogOption(value: id, title: _startupSectionLabel(id)),
+    ],
   );
 
   String _getLanguageDisplayName(AppLocale locale) {

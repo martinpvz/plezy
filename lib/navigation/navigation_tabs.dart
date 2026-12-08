@@ -83,9 +83,17 @@ class NavigationTab {
     required bool isOffline,
     required bool hasLiveTv,
     bool hasExplore = false,
+    bool hasMovies = false,
+    bool hasShows = false,
     required NavigationTabId? preferredStartup,
   }) {
-    final tabs = getVisibleTabs(isOffline: isOffline, hasLiveTv: hasLiveTv, hasExplore: hasExplore);
+    final tabs = getVisibleTabs(
+      isOffline: isOffline,
+      hasLiveTv: hasLiveTv,
+      hasExplore: hasExplore,
+      hasMovies: hasMovies,
+      hasShows: hasShows,
+    );
     if (isOffline && tabs.any((t) => t.id == NavigationTabId.downloads)) {
       return NavigationTabId.downloads;
     }
@@ -104,6 +112,18 @@ const startupSectionTabs = [
   NavigationTabId.libraries,
   NavigationTabId.liveTv,
   NavigationTabId.explore,
+  NavigationTabId.search,
+];
+
+/// Sections offered as a startup destination on the Kinora phone, matching
+/// its tab bar: Home, Movies, Shows, Live TV and Search. Movies, Shows and
+/// Live TV are listed even while unavailable (startup opens Home and switches
+/// once they appear).
+const kinoraPhoneStartupSectionTabs = [
+  NavigationTabId.discover,
+  NavigationTabId.movies,
+  NavigationTabId.shows,
+  NavigationTabId.liveTv,
   NavigationTabId.search,
 ];
 

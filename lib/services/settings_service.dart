@@ -1753,7 +1753,9 @@ class SettingsService extends BaseSharedPreferencesService {
         throw const FormatException('Expected a six-digit hex color');
       }
     }
-    if (pref == startupSection && !startupSectionTabs.contains(value)) {
+    if (pref == startupSection &&
+        !startupSectionTabs.contains(value) &&
+        !kinoraPhoneStartupSectionTabs.contains(value)) {
       throw const FormatException('Unsupported startup section');
     }
     if (pref is StringListPref) {

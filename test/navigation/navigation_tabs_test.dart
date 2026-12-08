@@ -57,6 +57,52 @@ void main() {
         NavigationTabId.explore,
       );
     });
+
+    test('Kinora phone: Movies and Shows resolve when their libraries exist, else Home', () {
+      expect(
+        NavigationTab.resolveDefaultTab(
+          isOffline: false,
+          hasLiveTv: false,
+          hasMovies: true,
+          hasShows: true,
+          preferredStartup: NavigationTabId.shows,
+        ),
+        NavigationTabId.shows,
+      );
+      expect(
+        NavigationTab.resolveDefaultTab(
+          isOffline: false,
+          hasLiveTv: false,
+          hasMovies: true,
+          preferredStartup: NavigationTabId.movies,
+        ),
+        NavigationTabId.movies,
+      );
+      expect(
+        NavigationTab.resolveDefaultTab(
+          isOffline: false,
+          hasLiveTv: false,
+          hasMovies: true,
+          preferredStartup: NavigationTabId.shows,
+        ),
+        NavigationTabId.discover,
+      );
+      // Not on the Plezy navigation at all.
+      expect(
+        NavigationTab.resolveDefaultTab(isOffline: false, hasLiveTv: false, preferredStartup: NavigationTabId.movies),
+        NavigationTabId.discover,
+      );
+    });
+
+    test('the phone startup choices are the Kinora tab bar plus Search', () {
+      expect(kinoraPhoneStartupSectionTabs, [
+        NavigationTabId.discover,
+        NavigationTabId.movies,
+        NavigationTabId.shows,
+        NavigationTabId.liveTv,
+        NavigationTabId.search,
+      ]);
+    });
   });
 
   group('NavigationTab.getVisibleTabs', () {

@@ -69,6 +69,7 @@ import '../widgets/music/mini_player.dart';
 import '../widgets/mobile_navigation_rail.dart';
 import '../kinora/kinora.dart';
 import '../kinora/phone_layout.dart';
+import '../theme/kinora_look.dart';
 import '../kinora/shell/kinora_shell.dart';
 import '../widgets/vertical_bar_shell.dart';
 import '../widgets/side_navigation_rail.dart';
@@ -615,7 +616,7 @@ class _MainScreenState extends State<MainScreen>
     _autoSwitchedToDownloads = _isOffline && _currentTab == NavigationTabId.downloads;
     // If the preferred startup section isn't visible yet (e.g. Live TV before
     // servers finish binding), remember it and switch once it becomes available.
-    final preferredStartup = SettingsService.instanceOrNull?.read(SettingsService.startupSection);
+    final preferredStartup = _preferredStartup;
     _pendingStartupTab = (!_isOffline && preferredStartup != null && preferredStartup != _currentTab)
         ? preferredStartup
         : null;
@@ -1369,8 +1370,19 @@ class _MainScreenState extends State<MainScreen>
     isOffline: isOffline,
     hasLiveTv: _hasLiveTv,
     hasExplore: _lastHasExplore,
-    preferredStartup: SettingsService.instanceOrNull?.read(SettingsService.startupSection),
+    hasMovies: _lastHasMovies,
+    hasShows: _lastHasShows,
+    preferredStartup: _preferredStartup,
   );
+
+  /// The saved startup section, or null where it is not on offer: the Kinora
+  /// phone only offers its own tab bar's sections, so a stored Libraries or
+  /// Explore opens Home there.
+  NavigationTabId? get _preferredStartup {
+    final stored = SettingsService.instanceOrNull?.read(SettingsService.startupSection);
+    if (stored != null && isKinoraPhoneDevice && !kinoraPhoneStartupSectionTabs.contains(stored)) return null;
+    return stored;
+  }
 
   void _triggerReconnect() {
     if (_isReconnecting) return;
@@ -1469,6 +1481,7 @@ class _MainScreenState extends State<MainScreen>
     _lastHasMovies = kinds.$1;
     _lastHasShows = kinds.$2;
     _handleTabAvailabilityChanged();
+    _applyPendingStartupTab();
   }
 
   bool get _showExploreTabSetting => SettingsService.instanceOrNull?.read(SettingsService.showExploreTab) ?? true;
