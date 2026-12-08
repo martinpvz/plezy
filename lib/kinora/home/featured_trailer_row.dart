@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../i18n/strings.g.dart';
@@ -47,9 +48,27 @@ abstract final class KFeaturedRowCache {
 
   static void write(FeaturedCollectionChoice choice, List<MediaItem> items) => _items[choice.key] = items;
 
+  /// Items completed with what a listing does not carry (the clear logo, the
+  /// scores), by item key: asked for once per session.
+  static final Map<String, MediaItem> enriched = <String, MediaItem>{};
+
   @visibleForTesting
-  static void clear() => _items.clear();
+  static void clear() {
+    _items.clear();
+    enriched.clear();
+  }
 }
+
+/// A card's item and whether its details (the clear logo) have been asked for.
+typedef KFeaturedCardData = ({MediaItem item, bool resolved});
+
+/// What a listing item gains from its full record.
+MediaItem _withDetails(MediaItem item, MediaItem full) => item.copyWith(
+  clearLogoPath: full.clearLogoPath,
+  ratings: (full.ratings?.isNotEmpty ?? false) ? full.ratings : item.ratings,
+  contentRating: item.contentRating ?? full.contentRating,
+  genres: item.genres ?? full.genres,
+);
 
 /// The phone Home's "Fila destacada": big cards from the collection the user
 /// chose in Settings, the front one playing its trailer muted.
@@ -78,6 +97,7 @@ class KFeaturedTrailerRow extends StatefulWidget {
     this.itemsLoader,
     this.playerFactory,
     this.resolveTrailer,
+    this.itemEnricher,
     this.minRefreshGap = const Duration(seconds: 10),
     this.startDelay = KFeaturedTrailerController.defaultStartDelay,
   });
@@ -106,6 +126,9 @@ class KFeaturedTrailerRow extends StatefulWidget {
   final KTrailerPlayerFactory? playerFactory;
   final Future<KTrailerSource?> Function(MediaItem item)? resolveTrailer;
 
+  /// The full record of a listing item (with its images), or null.
+  final Future<MediaItem?> Function(MediaItem item)? itemEnricher;
+
   /// Refreshes closer together than this are one refresh: the hubs of the
   /// first load arrive right after the row's own first fetch.
   final Duration minRefreshGap;
@@ -114,6 +137,10 @@ class KFeaturedTrailerRow extends StatefulWidget {
   /// Tests: build the row's trailers from a fake player.
   @visibleForTesting
   static KTrailerPlayerFactory? debugPlayerFactory;
+
+  /// Tests: how many times the row (and its cards) have been built.
+  @visibleForTesting
+  static int debugBuilds = 0;
 
   /// How often the page's scroll is looked at for the row's visibility.
   static const Duration visibilityInterval = Duration(milliseconds: 120);
@@ -147,6 +174,16 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   Timer? _trailingMeasure;
   bool _settleScheduled = false;
 
+  /// One notifier per card: its logo arrives later without rebuilding the row.
+  Map<String, ValueNotifier<KFeaturedCardData>> _cards = {};
+  int _enrichToken = 0;
+
+  /// Trailer sources resolved ahead of time, by item key (see [_prefetch]).
+  final Map<String, ({Future<KTrailerSource?> source, DateTime at})> _sources = {};
+
+  /// A resolved transcode URL is not kept longer than this.
+  static const Duration _sourceLife = Duration(minutes: 4);
+
   @override
   void initState() {
     super.initState();
@@ -163,6 +200,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     _trailer.setForeground(
       (WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed) == AppLifecycleState.resumed,
     );
+    _trailer.addListener(_onTrailer);
     _applyAutoplay();
     _adoptChoice(first: true);
   }
@@ -211,7 +249,12 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     widget.scrollController.removeListener(_onPageScroll);
     _trailingMeasure?.cancel();
     _loadToken++;
+    _enrichToken++;
+    _trailer.removeListener(_onTrailer);
     _trailer.dispose();
+    for (final card in _cards.values) {
+      card.dispose();
+    }
     _list.dispose();
     super.dispose();
   }
@@ -307,18 +350,94 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   }
 
   void _setItems(List<MediaItem> items, {required bool notify}) {
-    _items = items;
+    _enrichToken++;
+    final old = _cards;
+    _cards = {};
+    _items = [
+      for (final item in items)
+        if (KFeaturedRowCache.enriched[item.globalKey] case final full?) _withDetails(item, full) else item,
+    ];
+    for (final item in _items) {
+      final data = (
+        item: item,
+        resolved: item.clearLogoPath != null || KFeaturedRowCache.enriched.containsKey(item.globalKey),
+      );
+      final reused = old.remove(item.globalKey);
+      _cards[item.globalKey] = (reused?..value = data) ?? ValueNotifier<KFeaturedCardData>(data);
+    }
+    // A card the list no longer has: disposed after this frame, when nothing
+    // listens to it any more.
+    final gone = old.values.toList();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final card in gone) {
+        card.dispose();
+      }
+    });
     _trailer.reset();
+    _sources.clear();
     if (_list.hasClients) _list.jumpTo(0);
     if (notify && mounted) setState(() {});
     _scheduleSettle();
+    unawaited(_enrich());
+  }
+
+  /// Completes the cards with their full record (the clear logo), the front
+  /// card first, one request at a time, in the background.
+  Future<void> _enrich() async {
+    final token = _enrichToken;
+    final start = _list.hasClients ? _pageOf(_list.position) : 0;
+    final order = [for (var i = 0; i < _items.length; i++) (start + i) % _items.length];
+    for (final index in order) {
+      if (!mounted || token != _enrichToken) return;
+      final item = _items[index];
+      final key = item.globalKey;
+      if (KFeaturedRowCache.enriched.containsKey(key)) continue;
+      MediaItem? full;
+      try {
+        full = await (widget.itemEnricher ?? _fetchFull)(item);
+      } catch (_) {
+        full = null;
+      }
+      if (!mounted || token != _enrichToken) return;
+      final merged = full == null ? item : _withDetails(item, full);
+      KFeaturedRowCache.enriched[key] = merged;
+      final card = _cards[key];
+      if (card != null) card.value = (item: merged, resolved: true);
+    }
+  }
+
+  Future<MediaItem?> _fetchFull(MediaItem item) async {
+    final client = context.tryGetMediaClientForServer(serverIdOrNull(item.serverId));
+    return client?.fetchItem(item.id);
   }
 
   // ------------------------------------------------------ trailer plumbing ---
 
-  Future<KTrailerSource?> _resolve(int index) async {
-    if (index < 0 || index >= _items.length) return null;
+  Future<KTrailerSource?> _resolve(int index) {
+    if (index < 0 || index >= _items.length) return Future<KTrailerSource?>.value(null);
+    final source = _sourceOf(index);
+    // The next card's trailer is looked up while this one starts.
+    _prefetch(index + 1);
+    return source;
+  }
+
+  /// Looks the trailer of card [index] up before it is wanted, so that when
+  /// the row settles on it the player can open at once.
+  void _prefetch(int index) {
+    if (!_trailer.enabled || index < 0 || index >= _items.length) return;
+    unawaited(_sourceOf(index));
+  }
+
+  Future<KTrailerSource?> _sourceOf(int index) {
     final item = _items[index];
+    final known = _sources[item.globalKey];
+    if (known != null && DateTime.now().difference(known.at) < _sourceLife) return known.source;
+    final source = _lookUp(item);
+    _sources[item.globalKey] = (source: source, at: DateTime.now());
+    return source;
+  }
+
+  Future<KTrailerSource?> _lookUp(MediaItem item) async {
     final custom = widget.resolveTrailer;
     if (custom != null) return custom(item);
     try {
@@ -338,6 +457,14 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  void _onTrailer() {
+    // Playing: the next card's trailer gets resolved.
+    if (_trailer.phase == KFeaturedTrailerPhase.showing) {
+      final index = _trailer.activeIndex;
+      if (index != null) _prefetch(index + 1);
     }
   }
 
@@ -391,7 +518,10 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     final top = box.localToGlobal(Offset.zero).dy;
     final viewTop = viewport.localToGlobal(Offset.zero).dy;
     final visible = math.min(top + box.size.height, viewTop + viewport.size.height) - math.max(top, viewTop);
-    _trailer.setVisibleFraction(box.size.height <= 0 ? 0 : (visible / box.size.height).clamp(0.0, 1.0));
+    final fraction = box.size.height <= 0 ? 0.0 : (visible / box.size.height).clamp(0.0, 1.0);
+    _trailer.setVisibleFraction(fraction);
+    // About to be on screen: the front card's trailer is looked up now.
+    if (fraction >= 0.2 && _items.isNotEmpty) _prefetch(_trailer.activeIndex ?? 0);
   }
 
   // ----------------------------------------------------------------- build ---
@@ -400,6 +530,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   Widget build(BuildContext context) {
     final choice = _choice;
     if (choice == null || _items.isEmpty) return const SizedBox.shrink();
+    KFeaturedTrailerRow.debugBuilds++;
     final title = choice.title.isEmpty ? t.kinoraHome.featuredCollection : choice.title;
     return Padding(
       padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),
@@ -439,6 +570,9 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
                 physics: const KCardSnapPhysics(extent: KFeaturedTrailerRow.cardExtent),
                 padding: const EdgeInsets.only(left: KSpace.screenH, right: KSpace.screenH - KFeaturedTrailerRow.gap),
                 itemExtent: KFeaturedTrailerRow.cardExtent,
+                // One card ahead is built (and its picture decoded) before it
+                // scrolls in, not in the frame it appears.
+                scrollCacheExtent: const ScrollCacheExtent.pixels(KFeaturedTrailerRow.cardExtent),
                 itemCount: _items.length,
                 addAutomaticKeepAlives: false,
                 addRepaintBoundaries: false,
@@ -448,6 +582,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
                   child: _FeaturedCard(
                     key: ValueKey<String>(_items[index].globalKey),
                     item: _items[index],
+                    data: _cards[_items[index].globalKey]!,
                     index: index,
                     controller: _trailer,
                     onTap: () => widget.onOpenItem(_items[index]),
@@ -508,12 +643,14 @@ class _FeaturedCard extends StatefulWidget {
   const _FeaturedCard({
     super.key,
     required this.item,
+    required this.data,
     required this.index,
     required this.controller,
     required this.onTap,
   });
 
   final MediaItem item;
+  final ValueListenable<KFeaturedCardData> data;
   final int index;
   final KFeaturedTrailerController controller;
   final VoidCallback onTap;
@@ -529,6 +666,7 @@ class _FeaturedCardState extends State<_FeaturedCard> {
 
   @override
   Widget build(BuildContext context) {
+    KFeaturedTrailerRow.debugBuilds++;
     final item = widget.item;
     final client = context.tryGetMediaClientWithFallback(serverIdOrNull(item.serverId));
     final heroItem = mediaDetailHeroItemFor(item);
@@ -564,7 +702,8 @@ class _FeaturedCardState extends State<_FeaturedCard> {
                       imagePath: artPath ?? item.thumbPath,
                       width: w,
                       height: h,
-                      imageType: artPath != null ? ImageType.art : ImageType.poster,
+                      // Fetched and decoded at the card's own size, not the 16:9 hero's.
+                      imageType: ImageType.cover,
                       placeholder: (_, _) => const PlaceholderContainer(),
                       errorWidget: (_, _, _) => const PlaceholderContainer(),
                       heroImageSlot: _slot,
@@ -573,7 +712,9 @@ class _FeaturedCardState extends State<_FeaturedCard> {
                   // The trailer, over the picture and under the scrim.
                   _TrailerVideoLayer(controller: widget.controller, index: widget.index),
                   // Scrim and the title block.
-                  RepaintBoundary(child: _CardForeground(item: item, client: client)),
+                  RepaintBoundary(
+                    child: _CardForeground(data: widget.data, client: client),
+                  ),
                   _TrailerChrome(controller: widget.controller, index: widget.index),
                   const IgnorePointer(
                     child: DecoratedBox(
@@ -595,9 +736,9 @@ class _FeaturedCardState extends State<_FeaturedCard> {
 
 /// The scrim and the title, meta line and score at the bottom left.
 class _CardForeground extends StatelessWidget {
-  const _CardForeground({required this.item, required this.client});
+  const _CardForeground({required this.data, required this.client});
 
-  final MediaItem item;
+  final ValueListenable<KFeaturedCardData> data;
   final MediaServerClient? client;
 
   /// rgba(0,0,0): .25 at the top, 0 at 30 %, .2 at 55 %, .9 at the bottom.
@@ -610,8 +751,26 @@ class _CardForeground extends StatelessWidget {
     ),
   );
 
+  static const double _inner = KFeaturedTrailerRow.cardWidth - 32;
+
+  /// The logo's slot: at most 70 % of the card wide, 90 high. The title that
+  /// stands in for a missing logo fills the same box, so nothing moves when a
+  /// logo arrives.
+  static const double _logoWidth = KFeaturedTrailerRow.cardWidth * 0.7;
+  static const double _logoHeight = 90;
+
+  static const TextStyle _titleStyle = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 28,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.5,
+    height: 1.05,
+    color: KColors.text,
+    shadows: [Shadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4))],
+  );
+
   /// "Película · Drama · 2025"; a show: "Serie · Drama · 3 temporadas".
-  String _metaText() {
+  static String _metaText(MediaItem item) {
     final genres = item.genres?.take(item.isShow ? 1 : 2) ?? const <String>[];
     final seasons = item.childCount;
     return [
@@ -622,20 +781,93 @@ class _CardForeground extends StatelessWidget {
     ].join(' · ');
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _title(MediaItem item) => FittingTitleText(
+    item.displayTitle,
+    style: _titleStyle,
+    textAlign: TextAlign.center,
+    alignment: Alignment.bottomCenter,
+  );
+
+  Widget _logoSlot(MediaItem item, bool resolved) {
+    final Widget child;
+    if (item.clearLogoPath != null) {
+      child = ClearLogoImage(
+        client: client,
+        logoPath: item.clearLogoPath,
+        width: _logoWidth,
+        height: _logoHeight,
+        fallbackWidth: _inner,
+        alignment: Alignment.bottomCenter,
+        fadeInDuration: const Duration(milliseconds: 300),
+        fallbackBuilder: (context) => _title(item),
+      );
+    } else if (resolved) {
+      // No logo exists: the title, faded in.
+      child = TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 250),
+        builder: (context, opacity, child) => Opacity(opacity: opacity, child: child),
+        child: _title(item),
+      );
+    } else {
+      // Still asking the server: nothing yet (a title that then turned into a
+      // logo would be a visible swap).
+      child = const SizedBox.shrink();
+    }
+    return SizedBox(width: _inner, height: _logoHeight, child: child);
+  }
+
+  Widget _info(BuildContext context, MediaItem item, bool resolved) {
     final rating = item.contentRating == null ? '' : formatContentRating(item.contentRating!);
     final ratings = mediaRatingsFor(item);
-    const titleStyle = TextStyle(
-      fontFamily: 'Inter',
-      fontSize: 28,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.5,
-      height: 1.05,
-      color: KColors.text,
-      shadows: [Shadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4))],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        _logoSlot(item, resolved),
+        const SizedBox(height: 8),
+        Text(
+          _metaText(item),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.2, color: Color(0xB3FFFFFF)),
+        ),
+        if (rating.isNotEmpty || ratings.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          // One line, never wrapping: what does not fit is dropped.
+          KOneLineRow(
+            spacing: 6,
+            center: true,
+            children: [
+              if (rating.isNotEmpty) KOutlineBadge(rating),
+              if (ratings.isNotEmpty)
+                SizedBox(
+                  height: kBadgeHeight,
+                  child: InlineRatingBadges(
+                    ratings: ratings,
+                    iconSize: 11,
+                    spacing: 3,
+                    entrySpacing: 7,
+                    foregroundColor: const Color(0xB3FFFFFF),
+                    textStyle: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11,
+                      height: 1,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xB3FFFFFF),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
-    const inner = KFeaturedTrailerRow.cardWidth - 32;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -644,62 +876,9 @@ class _CardForeground extends StatelessWidget {
           left: 16,
           right: 16,
           bottom: 20,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              ClearLogoImage(
-                client: client,
-                logoPath: item.clearLogoPath,
-                width: math.min(220, inner),
-                height: 64,
-                fallbackWidth: inner,
-                alignment: Alignment.bottomCenter,
-                fallbackBuilder: (context) => FittingTitleText(
-                  item.displayTitle,
-                  style: titleStyle,
-                  textAlign: TextAlign.center,
-                  alignment: Alignment.bottomCenter,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _metaText(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.2, color: Color(0xB3FFFFFF)),
-              ),
-              if (rating.isNotEmpty || ratings.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                // One line, never wrapping: what does not fit is dropped.
-                KOneLineRow(
-                  spacing: 6,
-                  center: true,
-                  children: [
-                    if (rating.isNotEmpty) KOutlineBadge(rating),
-                    if (ratings.isNotEmpty)
-                      SizedBox(
-                        height: kBadgeHeight,
-                        child: InlineRatingBadges(
-                          ratings: ratings,
-                          iconSize: 11,
-                          spacing: 3,
-                          entrySpacing: 7,
-                          foregroundColor: const Color(0xB3FFFFFF),
-                          textStyle: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 11,
-                            height: 1,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xB3FFFFFF),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ],
+          child: ValueListenableBuilder<KFeaturedCardData>(
+            valueListenable: data,
+            builder: (context, d, _) => _info(context, d.item, d.resolved),
           ),
         ),
       ],
@@ -766,7 +945,13 @@ class _TrailerChrome extends StatelessWidget {
           opacity: controller.fade,
           child: Stack(
             fit: StackFit.expand,
-            children: [Positioned(right: 12 - 7, top: 12 - 7, child: _MuteButton(controller: controller))],
+            children: [
+              Positioned(
+                right: 12 - 7,
+                top: 12 - 7,
+                child: _MuteButton(controller: controller),
+              ),
+            ],
           ),
         );
       },

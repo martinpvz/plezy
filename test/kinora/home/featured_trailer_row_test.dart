@@ -8,6 +8,7 @@ import 'package:plezy/kinora/home/featured_trailer_row.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/models/featured_collection_choice.dart';
 import 'package:plezy/services/settings_service.dart';
+import 'package:plezy/widgets/optimized_media_image.dart' show ClearLogoImage;
 
 import '../../test_helpers/media_items.dart';
 import '../../test_helpers/prefs.dart';
@@ -87,6 +88,7 @@ class _Harness {
     for (var i = 0; i < 4; i++) testMediaItem(id: 'm$i', title: 'Movie $i', serverId: 's1', year: 2020 + i),
   ];
   Future<List<MediaItem>> Function(FeaturedCollectionChoice choice)? loader;
+  Future<MediaItem?> Function(MediaItem item)? enricher;
 
   _FakePlayer get player => players.last;
   int get alive => players.where((p) => !p.disposed).length;
@@ -108,6 +110,7 @@ class _Harness {
                     loads++;
                     return items;
                   },
+              itemEnricher: enricher ?? (item) async => null,
               resolveTrailer: (item) async {
                 resolves++;
                 return hasTrailer ? KTrailerSource(uri: Uri.parse('https://server.test/${item.id}.mp4')) : null;
@@ -135,7 +138,7 @@ class _Harness {
   /// The row has settled on its card, waited out the delay, and the player is
   /// open (not shown yet).
   Future<void> start(WidgetTester tester) async {
-    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
   }
 
@@ -218,8 +221,10 @@ void main() {
 
   testWidgets('the front card plays muted after the delay, with its mute button; it fades back at the end', (tester) async {
     await h.pump(tester);
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(h.players, isEmpty, reason: 'inside the 600 ms delay');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(h.players, isEmpty, reason: 'inside the 150 ms debounce');
+    // The front card's source was looked up ahead of time.
+    expect(h.resolves, 1);
 
     await h.start(tester);
     expect(h.players, hasLength(1));
@@ -289,7 +294,9 @@ void main() {
       await h.show(tester);
       expect(h.alive, 1);
       await tester.drag(_list, const Offset(-250, 0));
-      await tester.pump(const Duration(seconds: 2));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(h.alive, lessThanOrEqualTo(1));
     }
     await h.show(tester);
@@ -322,7 +329,7 @@ void main() {
     h.hasTrailer = false;
     await h.pump(tester);
     await tester.pump(const Duration(seconds: 3));
-    expect(h.resolves, 1);
+    expect(h.resolves, 2, reason: 'the front card and the next, once each');
     expect(h.players, isEmpty);
     expect(_video, findsNothing);
   });
@@ -380,6 +387,58 @@ void main() {
     expect(h.players, hasLength(1), reason: 'and nothing starts under the page');
     await tester.pump(const Duration(seconds: 2));
     expect(h.players, hasLength(1));
+  });
+
+  testWidgets('the player opens right after the debounce: the source was resolved ahead of time', (tester) async {
+    await h.pump(tester);
+    // Resolved when the row became visible, before any player was wanted.
+    expect(h.resolves, greaterThanOrEqualTo(1));
+    expect(h.players, isEmpty);
+    await tester.pump(const Duration(milliseconds: 160));
+    await tester.pump();
+    expect(h.players, hasLength(1));
+    expect(h.resolves, 2, reason: 'the next card is looked up while this one starts; nothing is asked twice');
+  });
+
+  testWidgets('cards get their clear logo from the full record, the title only when there is none', (tester) async {
+    final asked = <String>[];
+    h.enricher = (item) async {
+      asked.add(item.id);
+      return item.id == 'm1' ? null : item.copyWith(clearLogoPath: '/logo/${item.id}');
+    };
+    await h.pump(tester);
+    expect(asked.first, 'm0', reason: 'front card first');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(asked, ['m0', 'm1', 'm2', 'm3']);
+    expect(KFeaturedRowCache.enriched, isNotEmpty);
+    // m0 got a logo path; m1 has none, so its title shows.
+    expect(find.byType(ClearLogoImage), findsWidgets);
+    expect(find.text('Movie 1'), findsOneWidget);
+  });
+
+  testWidgets('the vertical page scroll does not rebuild the row or its cards', (tester) async {
+    h.topGap = 100;
+    await h.pump(tester);
+    await h.show(tester);
+    final before = KFeaturedTrailerRow.debugBuilds;
+    for (final offset in [50.0, 120.0, 300.0, 0.0]) {
+      h.scroll.jumpTo(offset);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(KFeaturedTrailerRow.debugBuilds, before);
+  });
+
+  testWidgets('no video layer exists until a trailer shows, and none is an Opacity', (tester) async {
+    await h.pump(tester);
+    await h.start(tester);
+    expect(_video, findsNothing);
+    h.player.advance(const Duration(milliseconds: 200));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(_video, findsOneWidget);
+    expect(find.ancestor(of: _video, matching: find.byType(Opacity)), findsNothing);
   });
 
   testWidgets('a cached collection is shown at once and not fetched again until Home refreshes', (tester) async {

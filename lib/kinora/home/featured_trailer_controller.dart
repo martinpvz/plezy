@@ -64,7 +64,7 @@ class KFeaturedTrailerController extends ChangeNotifier {
   final Duration leaveDuration;
   final Duration prepareTimeout;
 
-  static const Duration defaultStartDelay = Duration(milliseconds: 600);
+  static const Duration defaultStartDelay = Duration(milliseconds: 150);
   static const Duration defaultFadeDuration = Duration(milliseconds: 450);
   static const Duration defaultLeaveDuration = Duration(milliseconds: 220);
   static const Duration defaultPrepareTimeout = Duration(seconds: 12);
@@ -125,6 +125,9 @@ class KFeaturedTrailerController extends ChangeNotifier {
   bool get muted => _muted;
 
   /// Whether a player exists right now (tests: never more than one).
+  /// Whether the setting (and motion) allow a trailer at all.
+  bool get enabled => _enabled;
+
   bool get hasPlayer => _player != null;
 
   void toggleMute() => setMuted(!_muted);

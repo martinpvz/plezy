@@ -22,6 +22,7 @@ enum ImageType {
   heroLogo, // Large hero clear logos
   avatar, // Small square-ish avatars (user profiles, inline person headers)
   square, // 1:1 grid-cell artwork (albums, artists, tracks, cast cards)
+  cover, // Wide art cover-cropped into a portrait card: fetched and decoded at the card's own size
 }
 
 /// Backend-neutral image URL helper.
@@ -240,6 +241,10 @@ class MediaImageHelper {
         final size = min(targetWidth, targetHeight);
         return roundDimensions(size, size);
 
+      case ImageType.cover:
+        // The slot itself, no 16:9 frame: the server crops to cover it.
+        return roundDimensions(targetWidth, targetHeight);
+
       case ImageType.poster:
         final calculatedWidth = min(targetWidth, targetHeight * (2 / 3));
         final calculatedHeight = calculatedWidth * (3 / 2);
@@ -256,7 +261,7 @@ class MediaImageHelper {
   /// non-16:9 artwork would only fetch pixels the frame-sized decode discards.
   static bool _coversBox(ImageType type) => switch (type) {
     ImageType.logo || ImageType.heroLogo || ImageType.art => false,
-    ImageType.thumb || ImageType.poster || ImageType.avatar || ImageType.square => true,
+    ImageType.thumb || ImageType.poster || ImageType.avatar || ImageType.square || ImageType.cover => true,
   };
 
   /// Creates an optimized image URL.
@@ -372,7 +377,7 @@ class MediaImageHelper {
     final budget = DevicePerformance.displayBudgetFactor();
     int scaled(int cap) => (cap * budget).round();
     final (int maxW, int maxH) = switch (imageType) {
-      ImageType.poster => (scaled(720), scaled(1080)),
+      ImageType.poster || ImageType.cover => (scaled(720), scaled(1080)),
       // Square music artwork fills the same grid cells as posters, so both
       // axes cap at the poster width budget.
       ImageType.square => (scaled(720), scaled(720)),

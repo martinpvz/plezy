@@ -488,4 +488,25 @@ void main() {
       expect(MediaImageHelper.boundedDecode(base, memWidth: 0, memHeight: 0), same(base));
     });
   });
+
+  group('ImageType.cover (portrait card art)', () {
+    test('is fetched at the card slot, not in the 16:9 art frame', () {
+      final cover = MediaImageHelper.calculateOptimalDimensions(
+        maxWidth: 300,
+        maxHeight: 400,
+        pixelRatio: 2.8,
+        imageType: ImageType.cover,
+      );
+      final art = MediaImageHelper.calculateOptimalDimensions(
+        maxWidth: 300,
+        maxHeight: 400,
+        pixelRatio: 2.8,
+        imageType: ImageType.art,
+      );
+      // Portrait, about the slot's physical size (840 x 1120, bucketed up).
+      expect(cover.$2, greaterThan(cover.$1));
+      expect(cover.$1, lessThan(1000));
+      expect(cover.$1 * cover.$2, lessThan(art.$1 * art.$2 * 0.7));
+    });
+  });
 }
