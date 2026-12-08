@@ -18,6 +18,7 @@ import 'package:plezy/services/pip_service.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/utils/media_server_http_client.dart';
 import 'package:plezy/widgets/video_controls/player_chrome_controller.dart';
+import 'package:plezy/widgets/still_image.dart';
 import 'package:provider/provider.dart';
 
 import '../../test_helpers/io_fakes.dart';
@@ -157,7 +158,7 @@ MediaItem _episode({required MediaBackend backend, required String thumbPath}) {
 /// The image source the prompt's still decodes from, or null when no still is
 /// painted (the text-only card). Unwraps the decode-bounding [ResizeImage].
 ImageProvider? _renderedStill(WidgetTester tester) {
-  final images = tester.widgetList<Image>(find.byType(Image));
+  final images = tester.widgetList<StillImage>(find.byType(StillImage));
   if (images.isEmpty) return null;
   final provider = images.single.image;
   return provider is ResizeImage ? provider.imageProvider : provider;

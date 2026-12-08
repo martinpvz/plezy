@@ -10,6 +10,7 @@ import '../../utils/media_image_helper.dart';
 import '../../widgets/hub_section.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../kinora.dart';
+import '../staged.dart';
 import 'channel_source.dart';
 import 'channel_widgets.dart';
 
@@ -250,6 +251,9 @@ class _PosterWall extends StatelessWidget {
                                   posters[(row * columns + column * 3) % posters.length],
                                   tileWidth,
                                   tileHeight,
+                                  // A column a frame, left to right (a wide
+                                  // wall, a sixth of it).
+                                  stage: 1 + column * math.min(columns, 6) ~/ columns,
                                 ),
                             ],
                           ),
@@ -265,20 +269,30 @@ class _PosterWall extends StatelessWidget {
     );
   }
 
-  Widget _wallPoster(KChannelArt entry, double width, double height) {
+  /// One poster of the wall. It shows its placeholder for [stage] frames
+  /// before it asks for its image: the wall is some 25 posters, and building
+  /// them all in the page's first frame (an image widget, a provider and a
+  /// cache lookup each) was most of a 13 ms frame on a phone. An image that
+  /// has to load shows that same placeholder first anyway.
+  Widget _wallPoster(KChannelArt entry, double width, double height, {required int stage}) {
+    const placeholder = ColoredBox(color: KColors.surface);
     return ClipRRect(
       borderRadius: const BorderRadius.all(Radius.circular(KRadii.poster)),
       child: SizedBox(
         width: width,
         height: height,
-        child: OptimizedMediaImage(
-          client: clientFor(entry.serverId),
-          imagePath: entry.posterPath,
-          width: width,
-          height: height,
-          imageType: ImageType.poster,
-          placeholder: (_, _) => const ColoredBox(color: KColors.surface),
-          errorWidget: (_, _, _) => const ColoredBox(color: KColors.surface),
+        child: KStaged(
+          stage: stage,
+          placeholder: placeholder,
+          builder: (context) => OptimizedMediaImage(
+            client: clientFor(entry.serverId),
+            imagePath: entry.posterPath,
+            width: width,
+            height: height,
+            imageType: ImageType.poster,
+            placeholder: (_, _) => placeholder,
+            errorWidget: (_, _, _) => placeholder,
+          ),
         ),
       ),
     );

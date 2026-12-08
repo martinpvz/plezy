@@ -9,6 +9,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/services/device_performance.dart';
 import 'package:plezy/utils/media_image_helper.dart';
 import 'package:plezy/widgets/optimized_media_image.dart';
+import 'package:plezy/widgets/still_image.dart';
 
 void main() {
   testWidgets('an image that was on screen stays on screen when its route is uncovered after a cache eviction', (
@@ -41,7 +42,6 @@ void main() {
       await tester.pump();
     }
     expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull, reason: 'decoded');
-    expect(tester.widget<Image>(find.byType(Image)).gaplessPlayback, isTrue);
 
     await tester.pumpWidget(host(covered: true));
     imageCache.clear();
@@ -64,7 +64,8 @@ void main() {
         ),
       ),
     );
-    expect(tester.widget<Image>(find.byType(Image)).gaplessPlayback, isTrue);
+    // A StillImage keeps the frame in hand whatever it is given (see its test).
+    expect(find.byType(StillImage), findsOneWidget);
   });
 
   testWidgets('network widget matches the shared server artwork provider', (tester) async {
@@ -84,7 +85,7 @@ void main() {
       ),
     );
 
-    final image = tester.widget<Image>(find.byType(Image));
+    final image = tester.widget<StillImage>(find.byType(StillImage));
     final widgetProvider = image.image as ResizeImage;
     final widgetCached = widgetProvider.imageProvider as CachedNetworkImageProvider;
     final sharedProvider =
@@ -137,7 +138,7 @@ void main() {
           ),
         ),
       );
-      return tester.widget<Image>(find.byType(Image)).filterQuality;
+      return tester.widget<StillImage>(find.byType(StillImage)).filterQuality;
     }
 
     expect(await qualityFor(ImageType.poster, dpr: 1), FilterQuality.high);
@@ -168,19 +169,19 @@ void main() {
       ),
     );
 
-    expect(tester.widget<Image>(find.byType(Image)).color, isNull);
+    expect(tester.widget<StillImage>(find.byType(StillImage)).color, isNull);
 
     artworkDim.value = 0.3;
     await tester.pump();
 
-    final dimmedImage = tester.widget<Image>(find.byType(Image));
+    final dimmedImage = tester.widget<StillImage>(find.byType(StillImage));
     expect(dimmedImage.color, Colors.black.withValues(alpha: 0.3));
     expect(dimmedImage.colorBlendMode, BlendMode.srcATop);
 
     artworkDim.value = 0;
     await tester.pump();
 
-    final restoredImage = tester.widget<Image>(find.byType(Image));
+    final restoredImage = tester.widget<StillImage>(find.byType(StillImage));
     expect(restoredImage.color, isNull);
     expect(restoredImage.colorBlendMode, isNull);
 
@@ -378,11 +379,11 @@ void main() {
     await tester.pump();
 
     expect(find.byIcon(Symbols.image_not_supported_rounded), findsNothing);
-    await pumpUntilLocalFileResolved(tester, () => find.byType(Image).evaluate().isNotEmpty);
+    await pumpUntilLocalFileResolved(tester, () => find.byType(StillImage).evaluate().isNotEmpty);
     expect(file.existsSync(), isTrue);
     expect(find.byIcon(Symbols.image_not_supported_rounded), findsNothing);
-    expect(find.byType(Image), findsOneWidget);
-    final localImage = tester.widget<Image>(find.byType(Image));
+    expect(find.byType(StillImage), findsOneWidget);
+    final localImage = tester.widget<StillImage>(find.byType(StillImage));
     final localResize = localImage.image as ResizeImage;
     final localProvider = localResize.imageProvider as FileImage;
     expect(localResize.width, 160);
@@ -413,7 +414,7 @@ void main() {
       ),
     );
 
-    var image = tester.widget<Image>(find.byType(Image));
+    var image = tester.widget<StillImage>(find.byType(StillImage));
     var resizeProvider = image.image as ResizeImage;
     var cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     final initialUrl = cachedProvider.url;
@@ -426,7 +427,7 @@ void main() {
     sizeNotifier.value = const Size(100, 150);
     await tester.pump();
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
 
@@ -466,7 +467,7 @@ void main() {
       ),
     );
 
-    var image = tester.widget<Image>(find.byType(Image));
+    var image = tester.widget<StillImage>(find.byType(StillImage));
     var resizeProvider = image.image as ResizeImage;
     var cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     final initialUrl = cachedProvider.url;
@@ -477,7 +478,7 @@ void main() {
     sizeNotifier.value = const Size(300, 450);
     await tester.pump(); // immediate frame
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
 
@@ -489,7 +490,7 @@ void main() {
     // After debounce settles (250ms), upgrades to higher tier
     await tester.pump(const Duration(milliseconds: 300));
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
 
@@ -528,7 +529,7 @@ void main() {
       ),
     );
 
-    var image = tester.widget<Image>(find.byType(Image));
+    var image = tester.widget<StillImage>(find.byType(StillImage));
     var resizeProvider = image.image as ResizeImage;
     var cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     final initialUrl = cachedProvider.url;
@@ -548,7 +549,7 @@ void main() {
     // A throttled timer would expire at 250ms. Since debounced, it must still be holding initialUrl!
     await tester.pump(const Duration(milliseconds: 150));
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     expect(cachedProvider.url, equals(initialUrl));
@@ -558,7 +559,7 @@ void main() {
     // Settle past debounce from step 2 (another 150ms)
     await tester.pump(const Duration(milliseconds: 150));
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     expect(cachedProvider.url, contains('maxWidth=480&maxHeight=720'));
@@ -596,7 +597,7 @@ void main() {
       ),
     );
 
-    var image = tester.widget<Image>(find.byType(Image));
+    var image = tester.widget<StillImage>(find.byType(StillImage));
     var resizeProvider = image.image as ResizeImage;
     var cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     final initialUrl = cachedProvider.url;
@@ -615,7 +616,7 @@ void main() {
     // Advance time well past original debounce duration
     await tester.pump(const Duration(milliseconds: 300));
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
 
@@ -658,7 +659,7 @@ void main() {
       ),
     );
 
-    var image = tester.widget<Image>(find.byType(Image));
+    var image = tester.widget<StillImage>(find.byType(StillImage));
     var resizeProvider = image.image as ResizeImage;
     var cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     final initialUrl = cachedProvider.url;
@@ -670,7 +671,7 @@ void main() {
     sizeNotifier.value = const Size(300, 450);
     await tester.pump();
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     expect(cachedProvider.url, equals(initialUrl));
@@ -680,7 +681,7 @@ void main() {
     // After debounce expires, upgrades to the 300x450 tier (reduced tier = 320x480 at DPR 1.0)
     await tester.pump(const Duration(milliseconds: 300));
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     expect(cachedProvider.url, contains('maxWidth=320&maxHeight=480'));
@@ -691,7 +692,7 @@ void main() {
     sizeNotifier.value = const Size(100, 150);
     await tester.pump();
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     expect(cachedProvider.url, contains('maxWidth=160&maxHeight=240'));
@@ -730,7 +731,7 @@ void main() {
       ),
     );
 
-    var image = tester.widget<Image>(find.byType(Image));
+    var image = tester.widget<StillImage>(find.byType(StillImage));
     var resizeProvider = image.image as ResizeImage;
     var cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     expect(cachedProvider.url, contains('maxWidth=320&maxHeight=300'));
@@ -742,7 +743,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
 
@@ -783,7 +784,7 @@ void main() {
     );
 
     // Initial 100x450 layout requires min bucket (160x240)
-    var image = tester.widget<Image>(find.byType(Image));
+    var image = tester.widget<StillImage>(find.byType(StillImage));
     var resizeProvider = image.image as ResizeImage;
     var cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     expect(cachedProvider.url, contains('maxWidth=160&maxHeight=240'));
@@ -795,7 +796,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
 
@@ -862,7 +863,7 @@ void main() {
     // Settle past debounce duration
     await tester.pump(const Duration(milliseconds: 300));
 
-    final image = tester.widget<Image>(find.byType(Image));
+    final image = tester.widget<StillImage>(find.byType(StillImage));
     final resizeProvider = image.image as ResizeImage;
     final cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
 
@@ -904,7 +905,7 @@ void main() {
     );
 
     // Initial 200x300 @ 1x (fetch density 1.5) produces bucket 320x480
-    var image = tester.widget<Image>(find.byType(Image));
+    var image = tester.widget<StillImage>(find.byType(StillImage));
     var resizeProvider = image.image as ResizeImage;
     var cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     expect(cachedProvider.url, contains('maxWidth=320&maxHeight=480'));
@@ -915,7 +916,7 @@ void main() {
     sizeNotifier.value = const Size(128, 192);
     await tester.pump();
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     expect(cachedProvider.url, contains('maxWidth=320&maxHeight=480'));
@@ -928,7 +929,7 @@ void main() {
     tester.view.devicePixelRatio = 3.0;
     await tester.pump();
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     expect(cachedProvider.url, contains('maxWidth=400&maxHeight=600'));
@@ -968,7 +969,7 @@ void main() {
     );
 
     // Initial 300x300 layout @ 1.5 fetch density produces bucket 480x480
-    var image = tester.widget<Image>(find.byType(Image));
+    var image = tester.widget<StillImage>(find.byType(StillImage));
     var resizeProvider = image.image as ResizeImage;
     var cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
     expect(cachedProvider.url, contains('maxWidth=480&maxHeight=480'));
@@ -982,7 +983,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    image = tester.widget<Image>(find.byType(Image));
+    image = tester.widget<StillImage>(find.byType(StillImage));
     resizeProvider = image.image as ResizeImage;
     cachedProvider = resizeProvider.imageProvider as CachedNetworkImageProvider;
 

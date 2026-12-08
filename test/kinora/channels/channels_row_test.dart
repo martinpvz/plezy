@@ -15,6 +15,7 @@ import 'package:plezy/kinora/channels/channel_screen.dart';
 import 'package:plezy/kinora/channels/channel_source.dart';
 import 'package:plezy/kinora/channels/channel_widgets.dart';
 import 'package:plezy/kinora/kinora.dart';
+import 'package:plezy/kinora/staged.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_library.dart';
 import 'package:plezy/media/media_server_client.dart';
@@ -30,6 +31,7 @@ import 'package:plezy/widgets/optimized_media_image.dart';
 import 'package:plezy/widgets/row_proximity.dart';
 import 'package:provider/provider.dart';
 
+import '../../test_helpers/frame_audit.dart';
 import '../../test_helpers/multi_server_fixtures.dart';
 import '../../test_helpers/prefs.dart';
 import 'channel_fakes.dart';
@@ -586,6 +588,49 @@ void main() {
     expect(find.text('TV Shows'), findsOneWidget);
     expect(find.text('Movies'), findsNothing);
     expect(find.text('Continue Watching'), findsNothing);
+  });
+
+  testWidgets('the channel page spreads its poster wall over the frames after its first', (tester) async {
+    // The first frame of a pushed page is built and laid out before the page
+    // can start to move. The wall's 25 posters in it (an image widget, a
+    // provider and a cache lookup each) were most of a 13 ms frame on a
+    // phone, measured.
+    usePhone(tester);
+    stockLibrary();
+    await tester.runAsync(() => repository.load(libraries: libraries, clientFor: clientFor));
+    final netflix = repository.channels.value!.firstWhere((c) => c.channel.id == 'netflix');
+    final wall = find.descendant(
+      of: find.byType(KChannelHeader),
+      matching: find.byType(OptimizedMediaImage, skipOffstage: false),
+      skipOffstage: false,
+    );
+
+    final first = await auditFrames(
+      () => tester.pumpWidget(
+        MaterialApp(
+          theme: monoTheme(MonoPalette.dark),
+          home: KChannelScreen(summary: netflix, repository: repository, clientFor: clientFor),
+        ),
+      ),
+    );
+    expect(wall, findsNothing, reason: 'the first frame has the wall as placeholders');
+    expect(first.built(OptimizedMediaImage), 0, reason: '$first');
+    final tiles = find.byType(KStaged, skipOffstage: false).evaluate().length;
+    expect(tiles, greaterThanOrEqualTo(20));
+
+    // Then a column of it a frame.
+    var frames = 0;
+    var built = 0;
+    while (built < tiles && frames < 20) {
+      await tester.pump(const Duration(milliseconds: 8));
+      frames++;
+      final now = wall.evaluate().length;
+      expect(now - built, inInclusiveRange(1, (tiles / 5).ceil()), reason: 'frame $frames');
+      built = now;
+    }
+    expect(wall, findsNWidgets(tiles));
+    expect(frames, inInclusiveRange(5, 6));
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('renders the row and a channel page', (tester) async {

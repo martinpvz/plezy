@@ -10,7 +10,9 @@ import 'package:plezy/kinora/detail_route.dart';
 import 'package:plezy/kinora/hero_source.dart';
 import 'package:plezy/widgets/hub_section.dart';
 import 'package:plezy/widgets/media_card.dart';
+import 'package:plezy/widgets/optimized_media_image.dart';
 import 'package:plezy/widgets/skeleton_media_card.dart';
+import 'package:plezy/widgets/still_image.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -61,6 +63,7 @@ import 'package:plezy/widgets/toolbar_scrim.dart';
 import 'package:plezy/widgets/tv_spotlight_background.dart';
 import 'package:provider/provider.dart';
 
+import '../test_helpers/frame_audit.dart';
 import '../test_helpers/prefs.dart';
 import '../test_helpers/media_items.dart';
 import '../test_helpers/multi_server_fixtures.dart';
@@ -1494,6 +1497,123 @@ void main() {
     });
   });
 
+  group('Kinora phone Home under a page: the frames of the transition', () {
+    // Device trace (120 Hz phone, profile build, UI thread): the frame a
+    // pushed page lands in took 12.5 to 14.4 ms, 10 to 11 ms of it layout,
+    // and the first frame of the pop 15 to 19 ms (layout 12.5 to 16 ms); a
+    // detail page's pop the same (14 to 20 ms). The budget is about 5 ms: a
+    // frame presented more than ~7 ms after its vsync is shown together with
+    // the next one.
+    //
+    // Both frames are Home's. Its route goes offstage when the page on top
+    // lands, and comes back in the first frame of the pop: TickerMode flips,
+    // and every `Image` depends on it. Each one resolved its provider again,
+    // left or rejoined its stream and was rebuilt; under its row's
+    // LayoutBuilder that rebuild runs inside layout and re-runs the row's
+    // (the sliver, its padding, the column, up to the viewport). Counted here
+    // before artwork became a StillImage: 124 images rebuilt and 220 layouts
+    // in the landing frame, 124 and 228 in the first frame of the pop.
+    MediaItem movie(String id, {String? title}) => testMediaItem(
+      id: id,
+      backend: MediaBackend.plex,
+      kind: MediaKind.movie,
+      title: title ?? 'Title $id',
+      serverId: 'server_1',
+      serverName: 'Server',
+      thumbPath: 'https://img.test/$id.jpg',
+      artPath: 'https://img.test/$id-art.jpg',
+    );
+
+    Future<NavigatorState> pumpHome(WidgetTester tester) async {
+      await _pumpDiscoverShell(
+        tester,
+        isTv: false,
+        size: const Size(390, 844),
+        // As on a phone: a pixel ratio the snapshot of a covered page caps.
+        dpr: 3,
+        continueWatching: [movie('a'), movie('b'), movie('c')],
+        hubs: () => [
+          for (var h = 0; h < 30; h++)
+            MediaHub(
+              id: 'hub_$h',
+              title: 'Row $h',
+              type: 'movie',
+              serverId: 'server_1',
+              items: [for (var i = 0; i < 8; i++) movie('h${h}_$i', title: 'Movie $h.$i')],
+              size: 8,
+            ),
+        ],
+        kinoraPageTransitions: true,
+      );
+      // Every row gets its cards, one a frame.
+      for (var i = 0; i < 300; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      expect(find.byType(MediaCard, skipOffstage: false).evaluate().length, greaterThan(100));
+      expect(find.byType(StillImage, skipOffstage: false).evaluate().length, greaterThan(100));
+      return Navigator.of(tester.element(find.byType(DiscoverScreen)));
+    }
+
+    void expectHomeUntouched(FrameCost frame, String when, {required int maxLayouts}) {
+      expect(frame.built(StillImage), 0, reason: '$when: $frame');
+      expect(frame.built(OptimizedMediaImage), 0, reason: '$when: $frame');
+      expect(frame.built(MediaCard), 0, reason: '$when: $frame');
+      expect(frame.built(HubSection), 0, reason: '$when: $frame');
+      expect(frame.built(DiscoverScreen), 0, reason: '$when: $frame');
+      // A row's LayoutBuilder laid out again is a row with something rebuilt
+      // in it (there are 31; the page on top may have one of its own).
+      expect(frame.laidOut('_RenderLayoutBuilder'), lessThanOrEqualTo(2), reason: '$when: $frame');
+      expect(frame.laidOut('RenderViewport'), 0, reason: '$when: $frame');
+      expect(frame.laidOut('RenderParagraph'), 0, reason: '$when: $frame');
+      expect(frame.layoutCount, lessThanOrEqualTo(maxLayouts), reason: '$when: $frame');
+    }
+
+    Future<void> pushAndPop(WidgetTester tester, NavigatorState navigator, Route<void> route) async {
+      unawaited(navigator.push(route));
+      // The first frame builds and lays out the page itself.
+      await tester.pump(const Duration(milliseconds: 8));
+      var landed = false;
+      for (var i = 1; i < 160; i++) {
+        final frame = await auditFrame(tester);
+        final landing = !landed && route.isActive && (route as TransitionRoute<void>).animation!.isCompleted;
+        landed = landed || landing;
+        expectHomeUntouched(frame, landing ? 'the frame the page lands in' : 'push, frame $i', maxLayouts: 16);
+      }
+      expect(landed, isTrue);
+
+      navigator.pop();
+      for (var i = 0; i < 160; i++) {
+        final frame = await auditFrame(tester);
+        expectHomeUntouched(frame, i == 0 ? 'the first frame of the pop' : 'pop, frame $i', maxLayouts: 24);
+      }
+      expect(find.byKey(const ValueKey('page')), findsNothing);
+    }
+
+    testWidgets('a plain page landing, and leaving, rebuilds no image and lays out none of Home', (tester) async {
+      final navigator = await pumpHome(tester);
+      await pushAndPop(
+        tester,
+        navigator,
+        MaterialPageRoute<void>(
+          builder: (context) => const Scaffold(key: ValueKey('page'), backgroundColor: Colors.blueGrey),
+        ),
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a detail page landing, and leaving, rebuilds no image and lays out none of Home', (tester) async {
+      final navigator = await pumpHome(tester);
+      await pushAndPop(
+        tester,
+        navigator,
+        KDetailRoute<void>(
+          builder: (context) => const Scaffold(key: ValueKey('page'), backgroundColor: Colors.blueGrey),
+        ),
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   testWidgets('Kinora phone hero stops scheduling idle progress frames when Home tab is hidden', (tester) async {
     final items = [
       testMediaItem(
@@ -1747,11 +1867,12 @@ Future<_FakeMediaServerClient> _pumpDiscoverShell(
   List<MediaHub> Function()? hubs,
   bool holdFirstLoad = false,
   bool kinoraPageTransitions = false,
+  double dpr = 1.0,
 }) async {
   TvDetectionService.debugSetAppleTVOverride(isTv);
   await SettingsService.getInstance();
-  tester.view.devicePixelRatio = 1.0;
-  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = dpr;
+  tester.view.physicalSize = size * dpr;
   addTearDown(() {
     tester.view.resetDevicePixelRatio();
     tester.view.resetPhysicalSize();
@@ -1887,6 +2008,13 @@ class _FakeMediaServerClient implements MediaServerClient {
     await gate?.future;
     return freshHubs?.call() ?? hubs;
   }
+
+  @override
+  String externalImageUrl(String url, {int? width, int? height, bool cover = true}) => '$url?w=$width&h=$height';
+
+  @override
+  String thumbnailUrl(String? path, {int? width, int? height, bool cover = true}) =>
+      path == null ? '' : 'https://img.test$path?w=$width&h=$height';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

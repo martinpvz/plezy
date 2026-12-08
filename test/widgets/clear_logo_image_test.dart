@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/utils/layout_constants.dart';
 import 'package:plezy/widgets/optimized_media_image.dart';
+import 'package:plezy/widgets/still_image.dart';
 
 void main() {
   const fallbackKey = Key('fallback');
@@ -36,7 +37,7 @@ void main() {
   testWidgets('decodes with the aspect-preserving fit policy', (tester) async {
     await tester.pumpWidget(buildLogo(logoPath: 'https://example.com/logo.png'));
 
-    final provider = tester.widget<Image>(find.byType(Image)).image;
+    final provider = tester.widget<StillImage>(find.byType(StillImage)).image;
 
     // Both axes stay bounded so an oversized original can't blow the decode
     // budget, but `fit` keeps the source ratio: capping only the width under
@@ -67,7 +68,7 @@ void main() {
     );
 
     expect(
-      tester.widget<Image>(find.byType(Image)).image,
+      tester.widget<StillImage>(find.byType(StillImage)).image,
       isA<ResizeImage>()
           .having((r) => r.policy, 'policy', ResizeImagePolicy.fit)
           .having((r) => r.width, 'width', 1000)
@@ -79,7 +80,7 @@ void main() {
     await tester.pumpWidget(buildLogo(logoPath: null));
 
     expect(find.text('Fallback Title'), findsOneWidget);
-    expect(find.byType(Image), findsNothing);
+    expect(find.byType(StillImage), findsNothing);
   });
 
   testWidgets('falls back to the title when no URL can be built', (tester) async {
@@ -87,7 +88,7 @@ void main() {
     await tester.pumpWidget(buildLogo(logoPath: '/library/metadata/1/clearLogo'));
 
     expect(find.text('Fallback Title'), findsOneWidget);
-    expect(find.byType(Image), findsNothing);
+    expect(find.byType(StillImage), findsNothing);
   });
 
   testWidgets('the logo keeps its slot inside the wider title slot', (tester) async {
@@ -98,8 +99,8 @@ void main() {
     );
 
     expect(tester.getSize(find.byType(ClearLogoImage)), const Size(760, 150));
-    expect(tester.getSize(find.byType(Image)), const Size(520, 150));
-    expect(tester.getTopLeft(find.byType(Image)), tester.getTopLeft(find.byType(ClearLogoImage)));
+    expect(tester.getSize(find.byType(StillImage)), const Size(520, 150));
+    expect(tester.getTopLeft(find.byType(StillImage)), tester.getTopLeft(find.byType(ClearLogoImage)));
   });
 
   testWidgets('the title fallback gets the whole title slot', (tester) async {

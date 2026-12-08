@@ -14,6 +14,7 @@ import '../utils/app_logger.dart';
 import '../utils/media_image_helper.dart';
 import '../utils/obfuscation_utils.dart';
 import '../utils/tone_mapped_logo_image.dart';
+import 'still_image.dart';
 
 /// Tracks recent image load failures to log a periodic summary instead of
 /// spamming per-image. Resets after [_logInterval] so recurring issues
@@ -318,15 +319,14 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
 
     return _withArtworkDim(
       widget.artworkDim,
-      (tint) => Image(
+      (tint) => StillImage(
         image: provider,
         width: widget.width,
         height: widget.height,
         // Artwork is decorative: the enclosing card exposes one merged node
         // with the title, and a per-image node just grows the semantics tree
-        // the TV a11y services make Flutter rebuild every frame.
-        excludeFromSemantics: true,
-        gaplessPlayback: true,
+        // the TV a11y services make Flutter rebuild every frame. StillImage
+        // is never in it, and is always gapless.
         fit: widget.fit,
         filterQuality: _filterQuality(context),
         alignment: widget.alignment,
@@ -513,13 +513,10 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
     if (DevicePerformance.isReduced) {
       return _withArtworkDim(
         widget.artworkDim,
-        (tint) => Image(
+        (tint) => StillImage(
           image: resizedProvider,
           width: widget.width,
           height: widget.height,
-          // Decorative — see the Image.file branch.
-          excludeFromSemantics: true,
-          gaplessPlayback: true,
           fit: widget.fit,
           filterQuality: _filterQuality(context),
           alignment: widget.alignment,
@@ -813,15 +810,12 @@ class _FadeInNetworkImageState extends State<_FadeInNetworkImage> with SingleTic
   Widget build(BuildContext context) {
     return _withArtworkDim(
       widget.artworkDim,
-      (tint) => Image(
+      (tint) => StillImage(
         image: widget.image,
         width: widget.width,
         height: widget.height,
-        // Decorative — see OptimizedMediaImage.
-        excludeFromSemantics: true,
-        // Keep painting the frame in hand while the same image is resolved
-        // again (see [_shown]).
-        gaplessPlayback: true,
+        // Gapless: the frame in hand stays up while the same image is
+        // resolved again (see [_shown]).
         fit: widget.fit,
         filterQuality: widget.filterQuality,
         alignment: widget.alignment,

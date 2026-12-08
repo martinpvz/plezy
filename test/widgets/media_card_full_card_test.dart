@@ -27,6 +27,7 @@ import 'package:plezy/widgets/focusable_media_card.dart';
 import 'package:plezy/widgets/media_card.dart';
 import 'package:plezy/widgets/media_grid_delegate.dart';
 import 'package:plezy/widgets/optimized_media_image.dart';
+import 'package:plezy/widgets/still_image.dart';
 import 'package:provider/provider.dart';
 
 import '../test_helpers/backend_client_fixtures.dart';
@@ -338,7 +339,7 @@ void main() {
       ),
     );
 
-    final image = tester.widget<Image>(find.descendant(of: find.byType(MediaCard), matching: find.byType(Image)));
+    final image = tester.widget<StillImage>(find.descendant(of: find.byType(MediaCard), matching: find.byType(StillImage)));
     final fetched = (image.image as ResizeImage).imageProvider as CachedNetworkImageProvider;
     expect(fetched.url, proxied);
   });
