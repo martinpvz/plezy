@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import '../widgets/server_activities_button.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -37,6 +38,7 @@ import '../kinora/home/home_header.dart';
 import '../kinora/home/home_hero.dart';
 import '../kinora/home/home_refresh.dart';
 import '../kinora/route_cover.dart';
+import '../kinora/route_status_probe.dart';
 import '../kinora/home/phone_layout.dart';
 import '../kinora/home/press_scale.dart';
 import '../kinora/motion.dart';
@@ -289,7 +291,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   void _focusTopActions() {
-    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    if (!(_route?.isCurrent ?? false)) return;
     final actionBar = _actionBarKey.currentState;
     if (actionBar != null) {
       actionBar.requestFocusOnFirst();
@@ -297,13 +299,13 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+      if (!mounted || !(_route?.isCurrent ?? false)) return;
       _actionBarKey.currentState?.requestFocusOnFirst();
     });
   }
 
   void _focusTopBoundary() {
-    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    if (!(_route?.isCurrent ?? false)) return;
     if (PlatformDetector.isTV()) {
       _focusTopActions();
     } else if (_isHeroSectionVisible) {
@@ -339,7 +341,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   void _focusTvBrowseRailWhenReady({bool immediate = false, bool initial = false}) {
     if (!PlatformDetector.isTV()) return;
-    if (!_isTabVisible || !(ModalRoute.of(context)?.isCurrent ?? false)) {
+    if (!_isTabVisible || !(_route?.isCurrent ?? false)) {
       _pendingTvBrowseRailFocus = false;
       return;
     }
@@ -357,7 +359,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (!_isTabVisible || !(ModalRoute.of(context)?.isCurrent ?? false)) {
+      if (!_isTabVisible || !(_route?.isCurrent ?? false)) {
         _pendingTvBrowseRailFocus = false;
         return;
       }
@@ -558,7 +560,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       _heroController.jumpToPage(0);
     }
     // Focus hero when fresh content lands, but only if no modal route is on top
-    if (isNewLoad && !PlatformDetector.isTV() && _onDeck.isNotEmpty && (ModalRoute.of(context)?.isCurrent ?? false)) {
+    if (isNewLoad && !PlatformDetector.isTV() && _onDeck.isNotEmpty && (_route?.isCurrent ?? false)) {
       _heroFocusNode.requestFocus();
     }
 
@@ -574,7 +576,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       } else if (!PlatformDetector.isTV() && _onDeck.isNotEmpty) {
         _initialLoadComplete = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+          if (!mounted || !(_route?.isCurrent ?? false)) return;
           if (_heroFocusNode.canRequestFocus) {
             _heroFocusNode.requestFocus();
           }
@@ -673,11 +675,37 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   bool _tickersEnabled = true;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _cover.attach(ModalRoute.of(context));
-    final enabled = TickerMode.valuesOf(context).enabled;
+  /// The route Home lives in, as last reported by its [RouteStatusProbe].
+  /// Read it instead of `ModalRoute.of(context)`: that call, anywhere in this
+  /// state (a timer, a callback), subscribes the whole screen to the route's
+  /// status, and every flip of it (a page pushed, offstage, leaving, gone)
+  /// then rebuilds every row and card in the frames the page flies in.
+  ModalRoute<dynamic>? _route;
+  bool _routeStatusApplyScheduled = false;
+
+  void _onRouteStatus(ModalRoute<dynamic>? route, bool tickersEnabled) {
+    _route = route;
+    _probedTickersEnabled = tickersEnabled;
+    // Reported mid-build (the probe is below this state): apply after it.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      if (_routeStatusApplyScheduled) return;
+      _routeStatusApplyScheduled = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        _routeStatusApplyScheduled = false;
+        _applyRouteStatus();
+      });
+      SchedulerBinding.instance.ensureVisualUpdate();
+    } else {
+      _applyRouteStatus();
+    }
+  }
+
+  bool _probedTickersEnabled = true;
+
+  void _applyRouteStatus() {
+    if (!mounted) return;
+    _cover.attach(_route);
+    final enabled = _probedTickersEnabled;
     if (enabled == _tickersEnabled) return;
     _tickersEnabled = enabled;
     if (!enabled) {
@@ -726,7 +754,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   bool get _heroOutOfSight {
     if (!mounted) return true;
     if (!_isTabVisible || !_tickersEnabled) return true;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return true;
+    if (!(_route?.isCurrent ?? true)) return true;
     if (!_scrollController.hasClients || _scrollController.positions.length != 1) return false;
     final position = _scrollController.position;
     if (!position.hasPixels || !position.hasViewportDimension) return false;
@@ -1185,15 +1213,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   @override
   Widget build(BuildContext context) {
-    return SettingsBuilder(
-      prefs: const [
-        SettingsService.showServerNameOnHubs,
-        SettingsService.showHeroSection,
-        SettingsService.hideSpoilers,
-        SettingsService.libraryDensity,
-        SettingsService.episodePosterMode,
-      ],
-      builder: (context) => _buildContent(context),
+    return RouteStatusProbe(
+      onChanged: _onRouteStatus,
+      child: SettingsBuilder(
+        prefs: const [
+          SettingsService.showServerNameOnHubs,
+          SettingsService.showHeroSection,
+          SettingsService.hideSpoilers,
+          SettingsService.libraryDensity,
+          SettingsService.episodePosterMode,
+        ],
+        builder: (context) => _buildContent(context),
+      ),
     );
   }
 

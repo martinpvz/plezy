@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../kinora/route_status_probe.dart';
 import '../media/ids.dart';
 import '../media/media_kind.dart';
 import '../media/media_library.dart';
@@ -1046,11 +1047,36 @@ class _MainScreenState extends State<MainScreen>
     if (scopedRouteObserver != _profileRouteObserver) {
       _profileRouteObserver?.unsubscribe(this);
       _profileRouteObserver = scopedRouteObserver;
-      final route = ModalRoute.of(context);
-      if (route is PageRoute<dynamic>) {
-        scopedRouteObserver.subscribe(this, route);
-      }
+      _routeSubscribed = false;
+      _subscribeRoute();
     }
+  }
+
+  /// This screen's route, as last reported by its [RouteStatusProbe]. Read it
+  /// instead of `ModalRoute.of(context)`: that call, anywhere in this state,
+  /// subscribes the whole screen (shell, tabs, every row of Home) to the
+  /// route's status, and each flip of it (a page pushed, offstage, leaving,
+  /// gone) then rebuilds all of it in the frames that page flies in.
+  ModalRoute<dynamic>? _route;
+  bool _routeSubscribed = false;
+
+  void _subscribeRoute() {
+    final observer = _profileRouteObserver;
+    final route = _route;
+    if (_routeSubscribed || observer == null || route is! PageRoute<dynamic>) return;
+    _routeSubscribed = true;
+    observer.subscribe(this, route);
+  }
+
+  void _onRouteStatus(ModalRoute<dynamic>? route, bool tickersEnabled) {
+    if (identical(route, _route)) return;
+    _route = route;
+    _routeSubscribed = false;
+    _profileRouteObserver?.unsubscribe(this);
+    // Reported mid-build: subscribing calls didPush, which may set state.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _subscribeRoute();
+    });
   }
 
   void _setupCompanionRemote() {
@@ -1598,7 +1624,7 @@ class _MainScreenState extends State<MainScreen>
       isAppleTV: PlatformDetector.isAppleTV(),
       isShowingProfileSelection: _isShowingProfileSelection,
       isOverlaySheetOpen: _isOverlaySheetOpen,
-      isRouteCurrent: ModalRoute.of(context)?.isCurrent == true,
+      isRouteCurrent: _route?.isCurrent == true,
       isSidebarFocused: _isSidebarFocused,
       hasVisibleTabs: tabs.isNotEmpty,
       isCurrentTabRoot: tabs.isNotEmpty && _currentTab == tabs.first.id,
@@ -1702,7 +1728,7 @@ class _MainScreenState extends State<MainScreen>
   }
 
   KeyEventResult _handleBackKey(KeyEvent event) {
-    if (ModalRoute.of(context)?.isCurrent != true) {
+    if (_route?.isCurrent != true) {
       return KeyEventResult.ignored;
     }
 
@@ -1745,7 +1771,7 @@ class _MainScreenState extends State<MainScreen>
       isTV: PlatformDetector.isTV(),
       isPhysicalKeyboardEvent: event.isPhysicalKeyboardEvent,
       logicalKey: event.logicalKey,
-      isCurrentRoute: ModalRoute.of(context)?.isCurrent == true,
+      isCurrentRoute: _route?.isCurrent == true,
       isHomeTab: tabs.isNotEmpty && _currentTab == tabs.first.id,
     );
     if (!shouldHandle) return KeyEventResult.ignored;
@@ -2165,7 +2191,10 @@ class _MainScreenState extends State<MainScreen>
     // covers this route without unmounting it. Every focus self-heal below
     // (offline sidebar refocus, library reload, tab claims) is dropped while
     // covered, and focus returns to where it was when the cover pops (#2915).
-    return CoveredRouteFocusBoundary(child: _buildContent(context, useSideNav));
+    return RouteStatusProbe(
+      onChanged: _onRouteStatus,
+      child: CoveredRouteFocusBoundary(child: _buildContent(context, useSideNav)),
+    );
   }
 
   Widget _buildContent(BuildContext context, bool useSideNav) {

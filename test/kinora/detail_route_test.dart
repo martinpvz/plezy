@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/kinora/detail/detail_hero_image.dart';
 import 'package:plezy/kinora/detail_route.dart';
+import 'package:plezy/kinora/page_transitions.dart';
 import 'package:plezy/kinora/hero_source.dart';
 
 /// Card artwork that is already decoded, like a card's image on a real
@@ -58,6 +59,7 @@ Future<_Harness> _pumpHome(
   WidgetTester tester, {
   Widget Function(BuildContext)? page,
   bool artworkOnOpen = true,
+  ThemeData? theme,
 }) async {
   _pixel = _DecodedImage((await tester.runAsync(() => createTestImage(width: 2, height: 3)))!);
   addTearDown(() {
@@ -70,6 +72,7 @@ Future<_Harness> _pumpHome(
   final h = _Harness();
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       home: Builder(
         builder: (context) => Scaffold(
           backgroundColor: Colors.black,
@@ -449,6 +452,45 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the page below recedes through its own transitions, without being rebuilt', (tester) async {
+    final h = await _pumpHome(
+      tester,
+      theme: ThemeData(
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {TargetPlatform.android: KinoraPageTransitionsBuilder()},
+        ),
+      ),
+    );
+    final cardElement = tester.element(find.byKey(const ValueKey('card')));
+    double belowScale() => tester
+        .widget<Transform>(
+          find.ancestor(
+            of: find.byKey(const ValueKey('card'), skipOffstage: false),
+            matching: find.byWidgetPredicate(
+              (w) => w is Transform && w.alignment == const Alignment(0, -0.2),
+              skipOffstage: false,
+            ),
+          ),
+        )
+        .transform
+        .entry(0, 0);
+
+    expect(belowScale(), 1);
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(belowScale(), lessThan(1));
+    await tester.pumpAndSettle();
+    expect(belowScale(), closeTo(0.94, 0.005));
+    // Same element: the page below was not torn down and built again.
+    expect(identical(tester.element(find.byKey(const ValueKey('card'), skipOffstage: false)), cardElement), isTrue);
+
+    h.route!.navigator!.pop();
+    await tester.pumpAndSettle();
+    expect(belowScale(), 1);
+    expect(identical(tester.element(find.byKey(const ValueKey('card'))), cardElement), isTrue);
+  });
+
   testWidgets('what moves under a scale is a snapshot: the page below in flight, this page when leaving', (
     tester,
   ) async {
@@ -462,10 +504,13 @@ void main() {
         )
         .controller
         .allowSnapshotting;
+    // The page's own snapshot is the nearest one above it (further up is the
+    // one a detail page opened from it would draw it through).
     bool page() => tester
-        .widget<SnapshotWidget>(
+        .widgetList<SnapshotWidget>(
           find.ancestor(of: find.byKey(const ValueKey('detail')), matching: find.byType(SnapshotWidget)),
         )
+        .first
         .controller
         .allowSnapshotting;
 
@@ -952,9 +997,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
 
-    final pageSnapshotElement = tester.element(
-      find.ancestor(of: find.byKey(const ValueKey('detail')), matching: find.byType(SnapshotWidget)),
-    );
+    final pageSnapshotElement = find
+        .ancestor(of: find.byKey(const ValueKey('detail')), matching: find.byType(SnapshotWidget))
+        .evaluate()
+        .first;
     expect(
       MediaQuery.devicePixelRatioOf(pageSnapshotElement),
       1.5,

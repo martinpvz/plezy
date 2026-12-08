@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'detail_route.dart' show KUnderneath;
 import 'motion.dart';
 
 /// iOS-style push/pop (with the edge back swipe) for every plain page route on
@@ -41,12 +42,17 @@ class KinoraPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    return _cupertino.buildTransitions<T>(
-      route,
-      context,
-      animation,
-      secondaryAnimation,
-      KSlideUnderSnapshot(animation: secondaryAnimation, enabled: route.allowSnapshotting, child: child),
+    // Always there, so the page keeps the same widgets above it when a detail
+    // page covers it (see KDetailRoute.delegatedTransition).
+    return KUnderneath(
+      route: route,
+      child: _cupertino.buildTransitions<T>(
+        route,
+        context,
+        animation,
+        secondaryAnimation,
+        KSlideUnderSnapshot(animation: secondaryAnimation, enabled: route.allowSnapshotting, child: child),
+      ),
     );
   }
 }

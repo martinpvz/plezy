@@ -524,6 +524,7 @@ class KDetailRoute<T> extends PageRoute<T> {
 
   @override
   void dispose() {
+    _setUnder(null);
     final hero = this.hero;
     if (hero != null) {
       // Disposal can land while the tree is locked; unhide after the frame.
@@ -561,15 +562,43 @@ class KDetailRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    return _KDetailFrame(route: this, child: child);
+    // A detail page opened from this one draws this one's receding look here.
+    return KUnderneath(
+      route: this,
+      child: _KDetailFrame(route: this, child: child),
+    );
   }
 
   /// The page underneath scales to ~0.94 and dims while this page is up, and
-  /// comes back as the user drags this one away.
+  /// comes back as the user drags this one away. That look is drawn by the
+  /// [KUnderneath] the page underneath always has in its own transitions, not
+  /// by wrapping it from here: a delegated transition that wraps changes the
+  /// shape of the tree above the whole page underneath when this page is
+  /// pushed and again when it has left, and Flutter then tears every widget
+  /// of that page down and builds and lays it out again (on Home: every row
+  /// and card, 50–100 ms on a phone, in the first frame of the flight and
+  /// right after the last). Returning null keeps that shape: Flutter still
+  /// hands the page underneath a still secondary animation, so its own
+  /// transition (the iOS parallax slide) stays put under this page. Only a
+  /// page without a [KUnderneath] is still wrapped from here.
   @override
-  DelegatedTransitionBuilder? get delegatedTransition => _buildUnderneath;
+  DelegatedTransitionBuilder? get delegatedTransition => _delegateUnderneath;
 
-  Widget? _buildUnderneath(
+  Widget? _delegateUnderneath(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    bool allowSnapshotting,
+    Widget? child,
+  ) {
+    final under = _under;
+    if (under != null && KUnderneath._hosts(under)) return null;
+    // A page whose route has no [KUnderneath] (not built with
+    // `KinoraPageTransitionsBuilder`): wrapped from here, at that cost.
+    return _wrapUnderneath(context, animation, secondaryAnimation, allowSnapshotting, child);
+  }
+
+  Widget? _wrapUnderneath(
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
@@ -582,14 +611,9 @@ class KDetailRoute<T> extends PageRoute<T> {
       builder: (context, child) {
         final e = _underExposure(secondaryAnimation.value);
         final scale = _reduced ? 1.0 : 1 - _underScale * e;
-        // A plain transform of a cached layer plus a translucent box: no
-        // opacity layer, and the page below is not repainted per frame.
         return Transform.scale(
           scale: scale,
           alignment: const Alignment(0, -0.2),
-          // Live under the scale only once the user has touched it mid-exit
-          // (or its route does not allow snapshots): as a bitmap then, so
-          // its text is not rasterised again at every scale.
           filterQuality: scale != 1 && !(allowSnapshotting && _underSnapshot.allowSnapshotting)
               ? FilterQuality.low
               : null,
@@ -614,6 +638,26 @@ class KDetailRoute<T> extends PageRoute<T> {
         ),
       ),
     );
+  }
+
+  // The route this page covers, told to its [KUnderneath].
+  Route<dynamic>? _under;
+
+  void _setUnder(Route<dynamic>? route) {
+    if (identical(route, _under)) return;
+    final old = _under;
+    if (old != null) {
+      final cover = KUnderneath._coverOf(old);
+      if (identical(cover.value, this)) cover.value = null;
+    }
+    _under = route;
+    if (route != null) KUnderneath._coverOf(route).value = this;
+  }
+
+  @override
+  void didChangePrevious(Route<dynamic>? previousRoute) {
+    super.didChangePrevious(previousRoute);
+    _setUnder(previousRoute);
   }
 
   static final _KSnapshotPainter _snapshotPainter = _KSnapshotPainter();
@@ -1360,6 +1404,134 @@ class _KDetailFrameState extends State<_KDetailFrame> {
 /// The snapshot is only shown while the route is moving or dimmed underneath
 /// (`0.94×`). On a 3× DPR phone, capping the transient capture to `1.5×` cuts
 /// offscreen pixels and synchronous `toImageSync` raster work by 4×.
+/// What a [KDetailRoute] does to the page it covers: that page scales back a
+/// little and dims while the detail page is up, is drawn from a texture while
+/// either moves, and lets a touch through to itself mid-exit.
+///
+/// Put in a route's own transitions (see `KinoraPageTransitionsBuilder`), so
+/// the page has the same widgets above it whether or not a detail page covers
+/// it: with nothing on top it is a plain pass-through. See
+/// [KDetailRoute.delegatedTransition] for why the detail page does not wrap
+/// the page underneath itself.
+class KUnderneath extends StatefulWidget {
+  const KUnderneath({super.key, required this.route, required this.child});
+
+  /// The route whose page [child] is.
+  final ModalRoute<dynamic> route;
+  final Widget child;
+
+  static final Expando<ValueNotifier<KDetailRoute<dynamic>?>> _covers = Expando('KUnderneath');
+
+  static ValueNotifier<KDetailRoute<dynamic>?> _coverOf(Route<dynamic> route) =>
+      _covers[route] ??= ValueNotifier<KDetailRoute<dynamic>?>(null);
+
+  static final Expando<int> _hostCount = Expando('KUnderneath hosts');
+
+  static bool _hosts(Route<dynamic> route) => (_hostCount[route] ?? 0) > 0;
+
+  static void _host(Route<dynamic> route, int delta) {
+    final n = (_hostCount[route] ?? 0) + delta;
+    _hostCount[route] = n > 0 ? n : null;
+  }
+
+  @override
+  State<KUnderneath> createState() => _KUnderneathState();
+}
+
+class _KUnderneathState extends State<KUnderneath> {
+  late ValueNotifier<KDetailRoute<dynamic>?> _cover = KUnderneath._coverOf(widget.route)..addListener(_onCover);
+
+  // Stands in for a detail page's texture controller while none covers this
+  // one, so the snapshot widget (and the page below it) stays where it is.
+  final SnapshotController _idle = SnapshotController();
+
+  @override
+  void initState() {
+    super.initState();
+    KUnderneath._host(widget.route, 1);
+  }
+
+  @override
+  void didUpdateWidget(KUnderneath old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.route, widget.route)) {
+      KUnderneath._host(old.route, -1);
+      KUnderneath._host(widget.route, 1);
+      _cover.removeListener(_onCover);
+      _cover = KUnderneath._coverOf(widget.route)..addListener(_onCover);
+    }
+  }
+
+  @override
+  void dispose() {
+    KUnderneath._host(widget.route, -1);
+    _cover.removeListener(_onCover);
+    _idle.dispose();
+    super.dispose();
+  }
+
+  void _onCover() {
+    if (!mounted) return;
+    // Told mid-build (a route pushed while the navigator builds): after it.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+      SchedulerBinding.instance.ensureVisualUpdate();
+    } else {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = _cover.value;
+    final allowSnapshotting = widget.route.allowSnapshotting;
+    final snapshot = detail?._underSnapshot ?? _idle;
+    final Listenable animation = detail?._visual ?? detail?.animation ?? kAlwaysDismissedAnimation;
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) {
+        var scale = 1.0;
+        var dim = 0.0;
+        if (detail != null) {
+          final e = detail._underExposure(detail.animation?.value ?? 0);
+          scale = detail._reduced ? 1.0 : 1 - KDetailRoute._underScale * e;
+          dim = KDetailRoute._underDim * e;
+        }
+        // A plain transform of a cached layer plus a translucent box: no
+        // opacity layer, and the page below is not repainted per frame.
+        return Transform.scale(
+          scale: scale,
+          alignment: const Alignment(0, -0.2),
+          // Live under the scale only once the user has touched it mid-exit
+          // (or its route does not allow snapshots): as a bitmap then, so
+          // its text is not rasterised again at every scale.
+          filterQuality: scale != 1 && !(allowSnapshotting && snapshot.allowSnapshotting) ? FilterQuality.low : null,
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              child!,
+              Positioned.fill(
+                child: IgnorePointer(child: ColoredBox(color: Color.fromRGBO(0, 0, 0, dim))),
+              ),
+            ],
+          ),
+        );
+      },
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: detail?._handleUnderPointerDown,
+        child: RepaintBoundary(
+          child: allowSnapshotting
+              ? _KCappedSnapshot(controller: snapshot, painter: KDetailRoute._snapshotPainter, child: widget.child)
+              : widget.child,
+        ),
+      ),
+    );
+  }
+}
+
 class _KCappedSnapshot extends StatelessWidget {
   const _KCappedSnapshot({required this.controller, required this.painter, required this.child});
 

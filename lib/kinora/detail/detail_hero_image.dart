@@ -411,7 +411,9 @@ class _KDetailHeroPrefetchState extends State<KDetailHeroPrefetch> {
   }
 
   bool get _onScreen {
-    if (!TickerMode.valuesOf(context).enabled) return false; // a hidden tab
+    // A hidden tab. Read without subscribing: a dependency would rebuild
+    // every card on Home each time a page above it goes on or offstage.
+    if (!TickerMode.getValuesNotifier(context).value.enabled) return false;
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return false;
     final view = View.maybeOf(context);

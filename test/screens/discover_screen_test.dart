@@ -12,6 +12,7 @@ import 'package:plezy/media/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/page_transitions.dart';
 import 'package:plezy/connection/connection.dart';
 import 'package:plezy/focus/covered_route_focus_boundary.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
@@ -1163,6 +1164,69 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Kinora phone Home: a page opening and closing over it rebuilds no row', (tester) async {
+    MediaItem entry(String id) => testMediaItem(
+      id: id,
+      backend: MediaBackend.plex,
+      kind: MediaKind.movie,
+      title: 'Title $id',
+      serverId: 'server_1',
+      serverName: 'Server',
+    );
+    await _pumpDiscoverShell(
+      tester,
+      isTv: false,
+      size: const Size(390, 844),
+      continueWatching: [entry('a'), entry('b'), entry('c')],
+      // As on a phone: Home's route draws what a detail page does to it.
+      kinoraPageTransitions: true,
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    Future<void> frames(int n) async {
+      for (var i = 0; i < n; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    final row = find.byWidgetPredicate((w) => w is HubSection && w.isInContinueWatching, skipOffstage: false);
+    await tester.ensureVisible(row);
+    await frames(3);
+    final home = tester.state(find.byType(DiscoverScreen));
+    final navigator = Navigator.of(home.context);
+
+    // Every flip of the route's status (pushed over, offstage, leaving, gone)
+    // used to rebuild the whole screen: every row and card, in the very frames
+    // the page flies in.
+    var rowBuilds = 0;
+    final previous = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      if (element.widget is HubSection || element.widget is DiscoverScreen) rowBuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = previous);
+
+    final card = find.descendant(of: row, matching: find.byType(KHeroSource)).first;
+    final touch = await tester.startGesture(tester.getRect(card).center);
+    final route = KDetailRoute<void>.fromPendingCard(
+      builder: (context) => const Scaffold(key: ValueKey('detail'), backgroundColor: Colors.blueGrey),
+    );
+    await touch.cancel();
+    unawaited(navigator.push(route));
+    await frames(80);
+    expect(route.animation!.isCompleted, isTrue);
+    expect(rowBuilds, 0, reason: 'opening');
+
+    navigator.pop();
+    var flew = 0;
+    while (find.byKey(const ValueKey('detail')).evaluate().isNotEmpty && flew < 200) {
+      await tester.pump(const Duration(milliseconds: 16));
+      flew++;
+    }
+    await frames(6);
+    expect(rowBuilds, 0, reason: 'closing');
+    debugOnRebuildDirtyWidget = previous;
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Kinora phone hero stops scheduling idle progress frames when Home tab is hidden', (tester) async {
     final items = [
       testMediaItem(
@@ -1413,6 +1477,7 @@ Future<void> _pumpDiscoverShell(
   WatchTogetherProvider? watchTogether,
   Size size = const Size(1280, 720),
   List<MediaItem> continueWatching = const [],
+  bool kinoraPageTransitions = false,
 }) async {
   TvDetectionService.debugSetAppleTVOverride(isTv);
   await SettingsService.getInstance();
@@ -1482,7 +1547,13 @@ Future<void> _pumpDiscoverShell(
         ],
         child: InputModeTracker(
           child: MaterialApp(
-            theme: monoTheme(MonoPalette.dark),
+            theme: kinoraPageTransitions
+                ? monoTheme(MonoPalette.dark).copyWith(
+                    pageTransitionsTheme: const PageTransitionsTheme(
+                      builders: {TargetPlatform.android: KinoraPageTransitionsBuilder()},
+                    ),
+                  )
+                : monoTheme(MonoPalette.dark),
             home: MainScreenFocusScope(
               focusSidebar: () {},
               sideNavigationWidth: SideNavigationRailState.expandedWidth,
