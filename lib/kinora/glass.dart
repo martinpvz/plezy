@@ -9,12 +9,11 @@ import 'tokens.dart';
 ///
 /// Performance rules (keep it fluid on mid-range Android):
 /// * Uses [BackdropFilter.grouped]; a [BackdropGroup] is installed at the app
-///   root so every glass element on screen shares ONE backdrop read (Impeller).
-///   Impeller can also run the filter once for the whole group, but only when
-///   every member asks for the same filter: glass that is on screen together
-///   (the tab bar, its Search circle and Home's avatar ring) must use the same
-///   [blur] and [saturation]. Filters are shared instances ([filterFor]).
-/// * Blur + saturation in a single composed [ui.ImageFilter].
+///   root (and one per detail page) so every glass element on screen shares
+///   ONE backdrop read: one "flip" of the frame's render target (Impeller).
+/// * Blur + saturation in a single composed [ui.ImageFilter], and a filter of
+///   its own for every surface ([filterFor]'s `slot`): see [shareFilter] for
+///   why glass must NOT hand the group identical filters.
 /// * The specular rim is a cheap painted gradient stroke, not a shader.
 /// * On the reduced performance tier / reduced motion it falls back to an
 ///   opaque-ish tint with no backdrop sampling at all.
@@ -26,7 +25,7 @@ import 'tokens.dart';
 ///   paints a denser tint and the rim only. Real backdrop glass is for small
 ///   floating chrome (tab bar, search field, back/share circles, sheets,
 ///   player controls).
-class GlassSurface extends StatelessWidget {
+class GlassSurface extends StatefulWidget {
   const GlassSurface({
     super.key,
     required this.child,
@@ -60,17 +59,53 @@ class GlassSurface extends StatelessWidget {
   static const double navBlur = 18;
   static const double navSaturation = 2.2;
 
-  static final Map<(double, double), ui.ImageFilter> _filters = {};
+  /// Whether every surface of a look hands its [BackdropGroup] the very same
+  /// filter. Off, and it should stay off; `--dart-define=KINORA_GLASS_SHARED_FILTER=true`
+  /// turns it back on to compare traces on a device.
+  ///
+  /// When all the filters of a backdrop group are equal, Impeller runs the
+  /// filter once for the group, over the WHOLE backdrop and with no bounds
+  /// (`Canvas::SaveLayer`, "shared_filter_snapshot"). For a plain blur that is
+  /// free: the blur is done at 1/8 or 1/16 size without MSAA and its texture
+  /// is used as it is. Glass is blur + saturation, and the colour matrix on
+  /// top of the blur has no texture of its own, so the engine renders it into
+  /// one: a full-resolution, 4x MSAA render target (colour + depth/stencil)
+  /// the size of the screen plus the blur's radius on every side. On a
+  /// 1440x3120 phone that is ~170 MB of render target filled on every frame
+  /// with glass on screen, and allocated from scratch in the first such frame
+  /// after a few frames without any: a detail page landing (its top bar's
+  /// glass switches on) and Home coming back live after one has left; 60-70 ms
+  /// of raster time each.
+  ///
+  /// With filters that differ the engine still reads the backdrop once for
+  /// the group, but evaluates each surface's filter on its own: the blur again
+  /// at 1/8 or 1/16 size without MSAA (well under a millisecond, also three
+  /// times over), and the colour matrix drawn straight into a layer the size
+  /// of the surface's clip. So every surface gets a filter that is not quite
+  /// its neighbour's: its colour matrix adds a slot's worth of [_slotStep] to
+  /// red, at most 1/64 of one 8-bit level. Nothing anyone can see, but the
+  /// engine compares matrices bit for bit. (The blur is no place for this:
+  /// sigmas within 0.001 of each other count as equal.)
+  static const bool shareFilter = bool.fromEnvironment('KINORA_GLASS_SHARED_FILTER');
 
-  /// The backdrop filter for [blur] and [saturation]: one instance per pair,
-  /// so glass with the same look is the same filter to the engine.
-  static ui.ImageFilter filterFor(double blur, double saturation) => _filters.putIfAbsent(
-    (blur, saturation),
-    () => ui.ImageFilter.compose(
-      outer: _saturate(saturation),
-      inner: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.clamp),
-    ),
-  );
+  static const int _slots = 1024;
+  static const double _slotStep = 1 / 65536;
+  static int _nextSlot = 0;
+
+  static final Map<(double, double, int), ui.ImageFilter> _filters = {};
+
+  /// The backdrop filter for [blur] and [saturation]. Surfaces pass their own
+  /// [slot] (see [shareFilter]); one instance per look and slot.
+  static ui.ImageFilter filterFor(double blur, double saturation, {int slot = 0}) {
+    final n = slot % _slots;
+    return _filters.putIfAbsent(
+      (blur, saturation, n),
+      () => ui.ImageFilter.compose(
+        outer: _saturate(saturation, redOffset: n * _slotStep),
+        inner: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.clamp),
+      ),
+    );
+  }
 
   final Widget child;
   final BorderRadius borderRadius;
@@ -89,11 +124,12 @@ class GlassSurface extends StatelessWidget {
   /// are the same either way.
   final bool backdrop;
 
-  static ui.ColorFilter _saturate(double s) {
+  /// [redOffset] is in 8-bit levels (0..255), as [ui.ColorFilter.matrix] takes it.
+  static ui.ColorFilter _saturate(double s, {double redOffset = 0}) {
     const r = 0.2126, g = 0.7152, b = 0.0722;
     final i = 1 - s;
     return ui.ColorFilter.matrix(<double>[
-      r * i + s, g * i, b * i, 0, 0, //
+      r * i + s, g * i, b * i, 0, redOffset, //
       r * i, g * i + s, b * i, 0, 0,
       r * i, g * i, b * i + s, 0, 0,
       0, 0, 0, 1, 0,
@@ -105,18 +141,33 @@ class GlassSurface extends StatelessWidget {
   static Color flatTint(Color tint) => tint.withValues(alpha: (tint.a * 1.5 + 0.12).clamp(0.0, 0.85));
 
   @override
+  State<GlassSurface> createState() => _GlassSurfaceState();
+}
+
+class _GlassSurfaceState extends State<GlassSurface> {
+  // Taken the first time this surface reads its backdrop, kept for its life.
+  int? _slot;
+
+  ui.ImageFilter get _filter {
+    if (GlassSurface.shareFilter) return GlassSurface.filterFor(widget.blur, widget.saturation);
+    final slot = _slot ??= GlassSurface._nextSlot++ % GlassSurface._slots;
+    return GlassSurface.filterFor(widget.blur, widget.saturation, slot: slot);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final GlassSurface(:child, :borderRadius, :shape, :tint, :rim, :shadow, :padding, :backdrop) = widget;
     final reduced = KMotion.reduced(context);
     final flat = !reduced && FlatGlassScope.of(context);
     final isCircle = shape == BoxShape.circle;
-    Widget content = padding != null ? Padding(padding: padding!, child: child) : child;
+    Widget content = padding != null ? Padding(padding: padding, child: child) : child;
 
     content = DecoratedBox(
       decoration: BoxDecoration(
         color: reduced
             ? KColors.glassFallback
             : flat
-            ? flatTint(tint)
+            ? GlassSurface.flatTint(tint)
             : tint,
         shape: shape,
         borderRadius: isCircle ? null : borderRadius,
@@ -128,7 +179,7 @@ class GlassSurface extends StatelessWidget {
     );
 
     if (!reduced && !flat && backdrop) {
-      final filter = filterFor(blur, saturation);
+      final filter = _filter;
       final hasGroup = BackdropGroup.of(context) != null;
       content = hasGroup
           ? BackdropFilter.grouped(filter: filter, child: content)
