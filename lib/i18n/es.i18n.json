@@ -194,6 +194,11 @@
     "seasonPoster": "Póster de la temporada",
     "episodeThumbnail": "Miniatura",
     "showHeroSectionDescription": "Mostrar carrusel de contenido destacado en la pantalla de inicio",
+    "featuredRow": "Fila destacada",
+    "featuredRowDescription": "Tarjetas grandes de una colección; la de delante reproduce su tráiler",
+    "featuredRowNone": "Ninguna",
+    "featuredRowPickTitle": "Fila destacada",
+    "featuredRowNoCollections": "No se encontraron colecciones",
     "secondsLabel": "Segundos",
     "minutesLabel": "Minutos",
     "secondsShort": "s",
@@ -1259,7 +1264,13 @@
     "nextEpisodeLabel": "T${season} E${episode}",
     "minutesShort": "${minutes} min",
     "top10Title": "Top 10 en tu servidor",
-    "top10Subtitle": "Lo más visto"
+    "top10Subtitle": "Lo más visto",
+    "featuredRowSubtitle": "Colección destacada",
+    "trailerChip": "Tráiler",
+    "seriesSeasons": {
+      "one": "Serie · ${n} temporada",
+      "other": "Serie · ${n} temporadas"
+    }
   },
   "kinoraChannels": {
     "title": "Canales",

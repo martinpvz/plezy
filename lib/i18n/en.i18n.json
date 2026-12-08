@@ -194,6 +194,11 @@
     "seasonPoster": "Season Poster",
     "episodeThumbnail": "Thumbnail",
     "showHeroSectionDescription": "Display featured content carousel on home screen",
+    "featuredRow": "Featured row",
+    "featuredRowDescription": "Big cards from a collection; the front one plays its trailer",
+    "featuredRowNone": "None",
+    "featuredRowPickTitle": "Featured row",
+    "featuredRowNoCollections": "No collections found",
     "secondsLabel": "Seconds",
     "minutesLabel": "Minutes",
     "secondsShort": "s",
@@ -1259,7 +1264,13 @@
     "nextEpisodeLabel": "S${season} E${episode}",
     "minutesShort": "${minutes} min",
     "top10Title": "Top 10 on your server",
-    "top10Subtitle": "Most watched"
+    "top10Subtitle": "Most watched",
+    "featuredRowSubtitle": "Featured collection",
+    "trailerChip": "Trailer",
+    "seriesSeasons": {
+      "one": "Series · ${n} season",
+      "other": "Series · ${n} seasons"
+    }
   },
   "kinoraChannels": {
     "title": "Channels",

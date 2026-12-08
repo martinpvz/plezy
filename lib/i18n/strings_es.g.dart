@@ -292,6 +292,11 @@ class _Translations$settings$es extends Translations$settings$en {
 	@override String get seasonPoster => 'Póster de la temporada';
 	@override String get episodeThumbnail => 'Miniatura';
 	@override String get showHeroSectionDescription => 'Mostrar carrusel de contenido destacado en la pantalla de inicio';
+	@override String get featuredRow => 'Fila destacada';
+	@override String get featuredRowDescription => 'Tarjetas grandes de una colección; la de delante reproduce su tráiler';
+	@override String get featuredRowNone => 'Ninguna';
+	@override String get featuredRowPickTitle => 'Fila destacada';
+	@override String get featuredRowNoCollections => 'No se encontraron colecciones';
 	@override String get secondsLabel => 'Segundos';
 	@override String get minutesLabel => 'Minutos';
 	@override String get secondsShort => 's';
@@ -1401,6 +1406,12 @@ class _Translations$kinoraHome$es extends Translations$kinoraHome$en {
 	@override String minutesShort({required Object minutes}) => '${minutes} min';
 	@override String get top10Title => 'Top 10 en tu servidor';
 	@override String get top10Subtitle => 'Lo más visto';
+	@override String get featuredRowSubtitle => 'Colección destacada';
+	@override String get trailerChip => 'Tráiler';
+	@override String seriesSeasons({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n,
+		one: 'Serie · ${n} temporada',
+		other: 'Serie · ${n} temporadas',
+	);
 }
 
 // Path: kinoraChannels
@@ -3733,6 +3744,11 @@ extension on TranslationsEs {
 			'settings.seasonPoster' => 'Póster de la temporada',
 			'settings.episodeThumbnail' => 'Miniatura',
 			'settings.showHeroSectionDescription' => 'Mostrar carrusel de contenido destacado en la pantalla de inicio',
+			'settings.featuredRow' => 'Fila destacada',
+			'settings.featuredRowDescription' => 'Tarjetas grandes de una colección; la de delante reproduce su tráiler',
+			'settings.featuredRowNone' => 'Ninguna',
+			'settings.featuredRowPickTitle' => 'Fila destacada',
+			'settings.featuredRowNoCollections' => 'No se encontraron colecciones',
 			'settings.secondsLabel' => 'Segundos',
 			'settings.minutesLabel' => 'Minutos',
 			'settings.secondsShort' => 's',
@@ -4068,13 +4084,13 @@ extension on TranslationsEs {
 			'themeEditor.editCustom' => 'Editar tema personalizado',
 			'themeEditor.editCustomDescription' => 'Elige cada color tú mismo',
 			'themeEditor.locked' => 'Desbloquear con el Pack de temas e iconos',
+			_ => null,
+		} ?? switch (path) {
 			'themeEditor.savedLocked' => 'Guardado — se desbloquea con el Pack de temas e iconos',
 			'themeEditor.title' => 'Tema personalizado',
 			'themeEditor.startFrom' => 'Partir de',
 			'themeEditor.startFromDescription' => 'Copia todos los colores de otro tema',
 			'themeEditor.colors' => 'Colores',
-			_ => null,
-		} ?? switch (path) {
 			'themeEditor.preview' => 'Vista previa',
 			'themeEditor.slots.bg' => 'Fondo',
 			'themeEditor.slots.surface' => 'Superficie',
@@ -4582,13 +4598,13 @@ extension on TranslationsEs {
 			'profiles.borrowAddTo' => ({required Object displayName}) => 'Añadir a ${displayName}',
 			'profiles.borrowExplain' => 'Toma prestada la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
 			'profiles.borrowEmpty' => 'Todavía no hay ninguna conexión que tomar prestada.',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.borrowEmptySubtitle' => 'Conecta primero Plex, Jellyfin o Emby a otro perfil.',
 			'profiles.borrowLoadFailed' => 'No se pudieron cargar las conexiones disponibles. Inténtalo de nuevo.',
 			'profiles.borrowFromProfile' => ({required Object displayName}) => 'De ${displayName}',
 			'profiles.borrowConnectionBorrowed' => 'Conexión tomada prestada.',
 			'profiles.borrowFailed' => 'No se pudo tomar prestada la conexión.',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.incorrectPin' => 'PIN incorrecto.',
 			'profiles.incorrectPinTryAgain' => 'PIN incorrecto. Inténtalo de nuevo.',
 			'profiles.sourceProfileMissingParentAccount' => 'Al perfil de origen le falta su cuenta principal.',
@@ -4717,6 +4733,9 @@ extension on TranslationsEs {
 			'kinoraHome.minutesShort' => ({required Object minutes}) => '${minutes} min',
 			'kinoraHome.top10Title' => 'Top 10 en tu servidor',
 			'kinoraHome.top10Subtitle' => 'Lo más visto',
+			'kinoraHome.featuredRowSubtitle' => 'Colección destacada',
+			'kinoraHome.trailerChip' => 'Tráiler',
+			'kinoraHome.seriesSeasons' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: 'Serie · ${n} temporada', other: 'Serie · ${n} temporadas', ), 
 			'kinoraChannels.title' => 'Canales',
 			'kinoraChannels.subtitle' => 'Tu servidor, ordenado por servicio de origen',
 			'kinoraChannels.recentlyAdded' => 'Recién agregado',
@@ -5093,6 +5112,8 @@ extension on TranslationsEs {
 			'explore.detail.relatedTitles' => 'Títulos relacionados',
 			'explore.detail.background' => 'Antecedentes',
 			'explore.totalResults' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} resultado', other: '${n} resultados', ), 
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.title' => 'TV en vivo',
 			'liveTv.guide' => 'Guía',
 			'liveTv.noChannels' => 'No hay canales disponibles',
@@ -5101,8 +5122,6 @@ extension on TranslationsEs {
 			'liveTv.serverNotConnected' => 'El servidor de TV en vivo no está conectado.',
 			'liveTv.noPrograms' => 'No hay datos de programación disponibles',
 			'liveTv.liveStreamFailed' => 'Falló la transmisión en vivo',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.unknownProgram' => 'Programa desconocido',
 			'liveTv.unknownHub' => 'Desconocido',
 			'liveTv.unknownError' => 'Error desconocido',
@@ -5607,6 +5626,8 @@ extension on TranslationsEs {
 			'companionRemote.remote.volume' => 'Volumen',
 			'companionRemote.remote.volumeDown' => 'Bajar',
 			'companionRemote.remote.volumeUp' => 'Subir',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.remote.fullscreen' => 'Pantalla completa',
 			'companionRemote.remote.subtitles' => 'Subtítulos',
 			'companionRemote.remote.audio' => 'Audio',
@@ -5615,8 +5636,6 @@ extension on TranslationsEs {
 			'companionRemote.errors.authenticationFailed' => 'Autenticación fallida',
 			'companionRemote.errors.serverStartFailed' => ({required Object error}) => 'No se pudo iniciar el servidor remoto: ${error}',
 			'companionRemote.errors.commandFailed' => ({required Object error}) => 'No se pudo enviar el comando remoto: ${error}',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.errors.joinTimedOut' => 'Se agotó el tiempo al unirse a la sesión',
 			'companionRemote.errors.failedToConnectAnyAddress' => 'No se pudo conectar a ninguna dirección',
 			'companionRemote.errors.connectionLostAfterAttempts' => ({required Object attempts}) => 'Conexión perdida tras ${attempts} intentos',

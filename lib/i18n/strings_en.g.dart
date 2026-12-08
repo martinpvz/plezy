@@ -535,6 +535,21 @@ class Translations$settings$en {
 	/// en: 'Display featured content carousel on home screen'
 	String get showHeroSectionDescription => 'Display featured content carousel on home screen';
 
+	/// en: 'Featured row'
+	String get featuredRow => 'Featured row';
+
+	/// en: 'Big cards from a collection; the front one plays its trailer'
+	String get featuredRowDescription => 'Big cards from a collection; the front one plays its trailer';
+
+	/// en: 'None'
+	String get featuredRowNone => 'None';
+
+	/// en: 'Featured row'
+	String get featuredRowPickTitle => 'Featured row';
+
+	/// en: 'No collections found'
+	String get featuredRowNoCollections => 'No collections found';
+
 	/// en: 'Seconds'
 	String get secondsLabel => 'Seconds';
 
@@ -3469,6 +3484,18 @@ class Translations$kinoraHome$en {
 
 	/// en: 'Most watched'
 	String get top10Subtitle => 'Most watched';
+
+	/// en: 'Featured collection'
+	String get featuredRowSubtitle => 'Featured collection';
+
+	/// en: 'Trailer'
+	String get trailerChip => 'Trailer';
+
+	/// en: '(one) {Series · ${n} season} (other) {Series · ${n} seasons}'
+	String seriesSeasons({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Series · ${n} season',
+		other: 'Series · ${n} seasons',
+	);
 }
 
 // Path: kinoraChannels
@@ -8659,6 +8686,11 @@ extension on Translations {
 			'settings.seasonPoster' => 'Season Poster',
 			'settings.episodeThumbnail' => 'Thumbnail',
 			'settings.showHeroSectionDescription' => 'Display featured content carousel on home screen',
+			'settings.featuredRow' => 'Featured row',
+			'settings.featuredRowDescription' => 'Big cards from a collection; the front one plays its trailer',
+			'settings.featuredRowNone' => 'None',
+			'settings.featuredRowPickTitle' => 'Featured row',
+			'settings.featuredRowNoCollections' => 'No collections found',
 			'settings.secondsLabel' => 'Seconds',
 			'settings.minutesLabel' => 'Minutes',
 			'settings.secondsShort' => 's',
@@ -8994,13 +9026,13 @@ extension on Translations {
 			'themeEditor.editCustom' => 'Edit custom theme',
 			'themeEditor.editCustomDescription' => 'Choose every color yourself',
 			'themeEditor.locked' => 'Unlock with the Theme & Icon Pack',
+			_ => null,
+		} ?? switch (path) {
 			'themeEditor.savedLocked' => 'Saved — unlocks with the Theme & Icon Pack',
 			'themeEditor.title' => 'Custom Theme',
 			'themeEditor.startFrom' => 'Start from',
 			'themeEditor.startFromDescription' => 'Copy all colors from another theme',
 			'themeEditor.colors' => 'Colors',
-			_ => null,
-		} ?? switch (path) {
 			'themeEditor.preview' => 'Preview',
 			'themeEditor.slots.bg' => 'Background',
 			'themeEditor.slots.surface' => 'Surface',
@@ -9508,13 +9540,13 @@ extension on Translations {
 			'profiles.connectionAs' => ({required Object displayName}) => 'as ${displayName}',
 			'profiles.makeDefault' => 'Make default',
 			'profiles.removeConnection' => 'Remove',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.profileRenamed' => 'Profile renamed.',
 			'profiles.borrowAddTo' => ({required Object displayName}) => 'Add to ${displayName}',
 			'profiles.borrowExplain' => 'Borrow another profile\'s connection. PIN-protected profiles require a PIN.',
 			'profiles.borrowEmpty' => 'Nothing to borrow yet.',
 			'profiles.borrowEmptySubtitle' => 'Connect Plex, Jellyfin, or Emby to another profile first.',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.borrowLoadFailed' => 'Available connections could not be loaded. Try again.',
 			'profiles.borrowFromProfile' => ({required Object displayName}) => 'From ${displayName}',
 			'profiles.borrowConnectionBorrowed' => 'Connection borrowed.',
@@ -9648,6 +9680,9 @@ extension on Translations {
 			'kinoraHome.minutesShort' => ({required Object minutes}) => '${minutes} min',
 			'kinoraHome.top10Title' => 'Top 10 on your server',
 			'kinoraHome.top10Subtitle' => 'Most watched',
+			'kinoraHome.featuredRowSubtitle' => 'Featured collection',
+			'kinoraHome.trailerChip' => 'Trailer',
+			'kinoraHome.seriesSeasons' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Series · ${n} season', other: 'Series · ${n} seasons', ), 
 			'kinoraChannels.title' => 'Channels',
 			'kinoraChannels.subtitle' => 'Your server, sorted by where it comes from',
 			'kinoraChannels.recentlyAdded' => 'Recently Added',
@@ -10019,6 +10054,8 @@ extension on Translations {
 			'explore.detail.crew' => 'Crew',
 			'explore.detail.ratings' => 'Ratings',
 			'explore.detail.schedule' => 'Schedule',
+			_ => null,
+		} ?? switch (path) {
 			'explore.detail.recommendedByUsers' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Recommended by ${n} user', other: 'Recommended by ${n} users', ), 
 			'explore.detail.recommendedBy' => ({required Object who}) => 'Recommended by ${who}',
 			'explore.detail.favoritedBy' => ({required Object who}) => 'Favorited by ${who}',
@@ -10027,8 +10064,6 @@ extension on Translations {
 			'explore.detail.relatedTitles' => 'Related titles',
 			'explore.detail.background' => 'Background',
 			'explore.totalResults' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} result', other: '${n} results', ), 
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.title' => 'Live TV',
 			'liveTv.guide' => 'Guide',
 			'liveTv.noChannels' => 'No channels available',
@@ -10533,6 +10568,8 @@ extension on Translations {
 			'companionRemote.remote.tabSearch' => 'Search',
 			'companionRemote.remote.tabDownloads' => 'Downloads',
 			'companionRemote.remote.tabSettings' => 'Settings',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.remote.previous' => 'Previous',
 			'companionRemote.remote.playPause' => 'Play/Pause',
 			'companionRemote.remote.next' => 'Next',
@@ -10541,8 +10578,6 @@ extension on Translations {
 			'companionRemote.remote.seekForward' => 'Seek Fwd',
 			'companionRemote.remote.volume' => 'Volume',
 			'companionRemote.remote.volumeDown' => 'Down',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.remote.volumeUp' => 'Up',
 			'companionRemote.remote.fullscreen' => 'Fullscreen',
 			'companionRemote.remote.subtitles' => 'Subtitles',

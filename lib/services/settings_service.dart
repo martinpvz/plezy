@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
+import '../models/featured_collection_choice.dart';
 import '../models/hotkey_model.dart';
 import 'image_cache_service.dart';
 import 'package:plezy/utils/app_logger.dart';
@@ -1055,6 +1056,15 @@ class SettingsService extends BaseSharedPreferencesService {
     values: TrailerAutoplay.values,
     defaultValue: TrailerAutoplay.always,
   );
+
+  /// The collection the phone Home's "Fila destacada" shows (big cards that
+  /// play their trailer), or null for none (the default: no row).
+  static final featuredCollection = JsonPref<FeaturedCollectionChoice?>(
+    'featured_collection',
+    defaultValue: null,
+    encode: (choice) => json.encode(choice?.toJson()),
+    decode: FeaturedCollectionChoice.fromJson,
+  );
   static const mpvConfigText = _MpvConfigTextPref();
 
   static final keyboardHotkeys = JsonPref<Map<String, HotKey?>>(
@@ -1654,6 +1664,7 @@ class SettingsService extends BaseSharedPreferencesService {
     customDownloadPathType,
     mediaVersionPreferences,
     localLastPlayedAt,
+    featuredCollection,
     customDownloadPath,
     mpvConfigText,
     mpvPresets,

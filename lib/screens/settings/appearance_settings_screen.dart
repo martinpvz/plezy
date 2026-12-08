@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../kinora/home/featured_collection_picker.dart';
+import '../../kinora/phone_layout.dart';
+import '../../models/featured_collection_choice.dart';
 import '../../providers/catalog_sources_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/settings_service.dart' hide ThemeMode;
@@ -117,6 +121,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
               ),
             _continueWatchingActionSelector(),
             _episodeActionSelector(),
+            if (kinoraPhoneLayout(context)) _featuredRowTile(),
             SettingSwitchTile(
               pref: SettingsService.useGlobalHubs,
               icon: Symbols.home_rounded,
@@ -185,6 +190,20 @@ class AppearanceSettingsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 24),
       ],
+    );
+  }
+
+  // The phone Home's "Fila destacada": which collection, if any, shows as big
+  // cards with their trailers.
+  Widget _featuredRowTile() {
+    return ValueListenableBuilder<FeaturedCollectionChoice?>(
+      valueListenable: SettingsService.instance.listenable(SettingsService.featuredCollection),
+      builder: (context, choice, _) => SettingNavigationTile(
+        icon: Symbols.featured_video_rounded,
+        title: t.settings.featuredRow,
+        subtitle: choice == null || choice.title.isEmpty ? t.settings.featuredRowNone : choice.title,
+        onTap: () => unawaited(showFeaturedCollectionPicker(context)),
+      ),
     );
   }
 
