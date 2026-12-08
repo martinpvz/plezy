@@ -40,6 +40,7 @@ import 'package:plezy/services/playback_initialization_types.dart';
 import 'package:plezy/services/plex_mappers.dart';
 
 import '../test_helpers/download_fixtures.dart';
+import '../test_helpers/layer_audit.dart';
 import '../test_helpers/paged_fakes.dart';
 import 'package:plezy/services/download_manager_service.dart';
 import 'package:plezy/services/download_storage_service.dart';
@@ -1872,6 +1873,9 @@ void main() {
                             onPressed: () => Navigator.of(context).push(
                               KDetailRoute<bool>(
                                 hero: pushedFromCard,
+                                // As the app pushes it (mediaDetailRoute).
+                                artworkOnOpen: false,
+                                bitmapScaleOnOpen: false,
                                 builder: (_) => withProfileNavigationScope(child: MediaDetailScreen(metadata: show)),
                               ),
                             ),
@@ -2691,6 +2695,13 @@ void main() {
 
         Finder topBarBlur() => find.descendant(of: find.byType(KDetailTopBar), matching: find.byType(BackdropFilter));
         expect(topBarBlur(), findsNothing, reason: 'no live BackdropFilter while the route is flying in');
+        // What the flight's frames draw offscreen: nothing of the page (no
+        // opacity, mask or filter layer over it), only the route's 2x2
+        // backdrop filter that keeps the engine's backdrop target in use.
+        const keepAlive = Rect.fromLTWH(0, 0, 2, 2);
+        expect(offscreenPasses(tester).map((pass) => pass.bounds), [
+          keepAlive,
+        ], reason: 'mid-flight: ${offscreenPasses(tester)}');
         // Still mid-flight (the route lands at ~0.985, ~415 ms).
         await tester.pump(const Duration(milliseconds: 120));
         expect(
@@ -2709,10 +2720,12 @@ void main() {
         bool sawLandedWithoutBlur = false;
         for (var i = 0; i < 80; i++) {
           await tester.pump(const Duration(milliseconds: 16));
+          expect(backdropPasses(tester).map((pass) => pass.bounds), [keepAlive], reason: 'flight frame $i');
           if (find.byType(KPlayPill).evaluate().isNotEmpty && topBarBlur().evaluate().isEmpty) {
             sawLandedWithoutBlur = true;
             break;
           }
+          expect(offscreenPasses(tester), hasLength(1), reason: 'flight frame $i: ${offscreenPasses(tester)}');
         }
         expect(
           sawLandedWithoutBlur,
@@ -2721,10 +2734,33 @@ void main() {
         );
 
         // Let the spring finish completely so KDetailTopBar upgrades to real glass at rest.
+        const screen = Size(390, 844);
         for (var i = 0; i < 40; i++) {
           await tester.pump(const Duration(milliseconds: 16));
+          // From the landing to the page at rest every frame has a backdrop
+          // filter (the keep-alive, then the top bar's own glass in the very
+          // next frame), and whatever is drawn offscreen is a small part of
+          // the screen: the hero content's 200 ms fade, the glass circles.
+          final passes = offscreenPasses(tester);
+          expect(passes.where((pass) => pass.isBackdrop), isNotEmpty, reason: 'tail frame $i: $passes');
+          for (final pass in passes) {
+            expect(pass.bounds, isNotNull, reason: 'tail frame $i: $pass');
+            expect(
+              pass.bounds!.width * pass.bounds!.height,
+              lessThan(0.35 * screen.width * screen.height),
+              reason: 'tail frame $i: $pass',
+            );
+          }
         }
         expect(topBarBlur(), findsWidgets, reason: 'KDetailTopBar regains real glass once the route is at rest');
+        // At rest: the top bar's circles and nothing else. Each is clipped to
+        // its 42pt circle, and they do not share a filter (see
+        // GlassSurface.shareFilter).
+        final atRest = offscreenPasses(tester);
+        expect(atRest.every((pass) => pass.isBackdrop), isTrue, reason: '$atRest');
+        expect(atRest.map((pass) => pass.bounds!.size).toSet(), {const Size(42, 42)});
+        final filters = [for (final pass in atRest) (pass.layer as BackdropFilterLayer).filter];
+        expect(filters.toSet(), hasLength(filters.length));
         expect(tester.takeException(), isNull);
       },
     );

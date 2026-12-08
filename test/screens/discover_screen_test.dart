@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../test_helpers/layer_audit.dart';
 import 'package:drift/native.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -774,6 +775,13 @@ void main() {
       findsOneWidget,
       reason: 'only the small floating avatar ring keeps real glass; the header strip is a gradient',
     );
+    // All that Home itself draws offscreen (the shell adds the tab bar and its
+    // Search circle): no opacity, mask or filter layer over its rows or hero,
+    // and the ring's backdrop filter is clipped to the ring.
+    final passes = offscreenPasses(tester);
+    expect(passes, hasLength(1), reason: '$passes');
+    expect(passes.single.isBackdrop, isTrue);
+    expect(passes.single.bounds!.size, const Size(52, 52));
 
     await tester.pumpWidget(const SizedBox());
   });

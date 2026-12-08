@@ -250,6 +250,58 @@ class KDetailRoute<T> extends PageRoute<T> {
   final SnapshotController _underSnapshot = SnapshotController();
   final SnapshotController _pageSnapshot = SnapshotController();
 
+  /// Whether the frames of a flight keep the engine's backdrop target in use
+  /// (see [_warm]). `--dart-define=KINORA_NO_BACKDROP_WARM=true` turns it off,
+  /// to compare traces on a device.
+  static const bool keepBackdropTargetWarm = !bool.fromEnvironment('KINORA_NO_BACKDROP_WARM');
+
+  // On while this page or the one underneath is drawn from a texture: those
+  // frames then hold one backdrop filter, over a 2x2 corner, that changes
+  // nothing ([_KBackdropWarm], in an overlay entry of its own: see
+  // [createOverlayEntries]).
+  //
+  // A frame with glass in it (any backdrop filter) is not drawn straight to
+  // the screen: Impeller draws it into an offscreen target the size of the
+  // screen, which the filter reads from (4x MSAA colour + depth/stencil,
+  // ~150 MB at 1440x3120). It keeps that target between frames, but only for
+  // a handful of frames without glass. The frames of a flight have none (both
+  // pages are textures, or flat glass), so the target was freed a few frames
+  // after the tap and allocated again in the first frame with glass: the page
+  // landing with its top bar, Home coming back live with its tab bar. The
+  // allocation, and the kernel zeroing its pages, held the raster thread for
+  // tens of milliseconds, exactly where the motion ends.
+  //
+  // With one filter in every frame in between, the target that the frame
+  // before the flight was drawn with is the one the frame after it reuses.
+  // Each flight frame pays for it with one extra pass (the frame so far is
+  // drawn offscreen, then copied to the screen): what every frame of Home
+  // with its tab bar pays anyway.
+  final ValueNotifier<bool> _warm = ValueNotifier<bool>(false);
+  bool _warmOffPending = false;
+  bool _disposed = false;
+
+  void _setWarm(bool on) {
+    if (on) {
+      _warmOffPending = false;
+      _warm.value = true;
+      return;
+    }
+    if (!_warm.value || _warmOffPending) return;
+    // One frame late: the frame the flight ends in is built before the page
+    // (or the one underneath) has its own glass back.
+    _warmOffPending = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!_warmOffPending) return;
+      _warmOffPending = false;
+      if (!_disposed) _warm.value = false;
+    });
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Whether this frame holds the filter that keeps the backdrop target.
+  @visibleForTesting
+  bool get debugKeepsBackdropTarget => _warm.value;
+
   // The user touched the page underneath while this one was still leaving
   // (it takes touches from the moment the pop starts). From then on it is
   // drawn live: a frozen texture would hide what the touch does (a scroll),
@@ -379,6 +431,19 @@ class KDetailRoute<T> extends PageRoute<T> {
     );
   }
 
+  /// The page's entries, and one above them for [_warm]'s filter. Its own
+  /// entry, so that it is in every frame of a flight: the page's entry paints
+  /// nothing in the frame of the push (Flutter keeps a pushed page offstage
+  /// for one frame), and the page underneath paints nothing in the frame the
+  /// push completes in (this route has just turned opaque).
+  @override
+  Iterable<OverlayEntry> createOverlayEntries() => [
+    ...super.createOverlayEntries(),
+    OverlayEntry(
+      builder: (context) => Positioned(left: 0, top: 0, child: _KBackdropWarm(on: _warm)),
+    ),
+  ];
+
   @override
   void install() {
     super.install();
@@ -434,6 +499,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     _underSnapshot.allowSnapshotting =
         !_reduced && (moving || covering) && !c.isDismissed && !_underTouched && !_arrived;
     _pageSnapshot.allowSnapshotting = !_reduced && (dragging || _close != null) && !c.isDismissed;
+    _setWarm(keepBackdropTargetWarm && !_reduced && moving && !c.isDismissed && !_underTouched && !_arrived);
   }
 
   @override
@@ -544,6 +610,8 @@ class KDetailRoute<T> extends PageRoute<T> {
     _dragK?.dispose();
     _art?.dispose();
     _pageSnapshot.dispose();
+    _disposed = true;
+    _warm.dispose();
     super.dispose();
   }
 
@@ -1393,6 +1461,97 @@ class _KDetailFrameState extends State<_KDetailFrame> {
           ),
         );
       },
+    );
+  }
+}
+
+/// A backdrop filter that changes nothing (the identity colour matrix), over
+/// a 2x2 box, while [on]: it only makes the engine draw the frame the way it
+/// draws frames with glass. See `KDetailRoute._warm`.
+///
+/// A render object rather than a [BackdropFilter] under a builder: it is
+/// switched from route callbacks, some of which run while the navigator
+/// builds, and a repaint is all the switch needs.
+class _KBackdropWarm extends LeafRenderObjectWidget {
+  const _KBackdropWarm({required this.on});
+  final ValueListenable<bool> on;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderKBackdropWarm(on);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderKBackdropWarm).on = on;
+  }
+}
+
+class _RenderKBackdropWarm extends RenderBox {
+  _RenderKBackdropWarm(this._on);
+
+  static const double _extent = 2;
+
+  static const ui.ImageFilter _identity = ui.ColorFilter.matrix(<double>[
+    1, 0, 0, 0, 0, //
+    0, 1, 0, 0, 0,
+    0, 0, 1, 0, 0,
+    0, 0, 0, 1, 0,
+  ]);
+
+  ValueListenable<bool> _on;
+  set on(ValueListenable<bool> value) {
+    if (identical(value, _on)) return;
+    if (attached) _on.removeListener(markNeedsPaint);
+    _on = value;
+    if (attached) _on.addListener(markNeedsPaint);
+    markNeedsPaint();
+  }
+
+  final LayerHandle<BackdropFilterLayer> _filterLayer = LayerHandle<BackdropFilterLayer>();
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _on.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _on.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  void dispose() {
+    _filterLayer.layer = null;
+    super.dispose();
+  }
+
+  @override
+  bool get sizedByParent => true;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.constrain(const Size.square(_extent));
+
+  @override
+  bool hitTestSelf(Offset position) => false;
+
+  @override
+  bool get alwaysNeedsCompositing => true;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (!_on.value || size.isEmpty) {
+      layer = null;
+      return;
+    }
+    final filter = (_filterLayer.layer ??= BackdropFilterLayer())..filter = _identity;
+    // Clipped: a backdrop filter's layer is as large as the clip around it.
+    layer = context.pushClipRect(
+      true,
+      offset,
+      Offset.zero & size,
+      (context, offset) => context.pushLayer(filter, (context, offset) {}, offset),
+      oldLayer: layer as ClipRectLayer?,
     );
   }
 }
