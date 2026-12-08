@@ -815,6 +815,35 @@ void main() {
     expect(find.text(t.settings.saveFailed), findsOneWidget);
     expect(find.text(t.settings.importSettingsSuccess), findsNothing);
   });
+
+  group('Kinora phone cleanup', () {
+    Future<void> pumpAt(WidgetTester tester, Size size) async {
+      final harness = await _pumpSettingsScreen(tester, size: size);
+      addTearDown(() => harness.dispose(tester));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    testWidgets('phone: no performance overlay row, no crash-report row, Appearance subtitle skips Theme', (
+      tester,
+    ) async {
+      await pumpAt(tester, const Size(390, 6000));
+      expect(find.text(t.settings.autoHidePerformanceOverlay, skipOffstage: false), findsNothing);
+      // This test build has no Sentry compiled in, so the opt-in is hidden everywhere.
+      expect(find.text(t.settings.crashReporting, skipOffstage: false), findsNothing);
+      expect(find.text(t.settings.supportDeveloper, skipOffstage: false), findsNothing);
+      final density = '${t.settings.libraryDensity} 3 · ${t.settings.homeScreen}';
+      expect(find.text(density, skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('wide layout keeps the performance overlay row and the Theme summary', (tester) async {
+      await pumpAt(tester, const Size(1800, 3200));
+      expect(find.text(t.settings.autoHidePerformanceOverlay, skipOffstage: false), findsOneWidget);
+      expect(find.textContaining('${t.settings.libraryDensity} 3', skipOffstage: false), findsOneWidget);
+      expect(find.text('${t.settings.libraryDensity} 3 · ${t.settings.homeScreen}', skipOffstage: false), findsNothing);
+    });
+  });
 }
 
 Finder _navigationTileFor(String title) =>

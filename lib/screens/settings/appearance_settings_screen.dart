@@ -46,7 +46,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
         SettingsGroup(
           title: t.settings.display,
           children: [
-            _themeSelector(),
+            if (!kinoraPhoneLayout(context)) _themeSelector(),
             if (AppIconSetting.isShown(context)) const AppIconSetting(),
             if (PlatformDetector.isAutomotive()) _displayScaleSelector(),
             if (Platform.isAndroid) _visualEffectsSelector(context),
@@ -58,7 +58,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
           children: [
             _viewModeSelector(),
             _densitySelector(),
-            _gridSpacingSelector(),
+            if (!kinoraPhoneLayout(context)) _gridSpacingSelector(),
             _episodePosterModeSelector(),
             SettingSwitchTile(
               pref: SettingsService.showEpisodeNumberOnCards,
@@ -66,7 +66,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
               title: t.settings.showEpisodeNumberOnCards,
               subtitle: t.settings.showEpisodeNumberOnCardsDescription,
             ),
-            if (!PlatformDetector.isTV())
+            if (!PlatformDetector.isTV() && !kinoraPhoneLayout(context))
               SettingSwitchTile(
                 pref: SettingsService.showSeasonPostersOnTabs,
                 icon: Symbols.image_rounded,

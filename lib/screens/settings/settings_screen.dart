@@ -12,6 +12,7 @@ import '../../focus/focus_memory_tracker.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/phone_layout.dart';
 import '../../kinora/staged.dart';
 import '../../kinora/touch_resampling.dart';
 import '../main_screen.dart';
@@ -38,6 +39,7 @@ import '../../widgets/background_download_warning_banner.dart';
 import '../../services/update_service.dart';
 import '../../utils/dialogs.dart';
 import '../../utils/snackbar_helper.dart';
+import '../../utils/build_flags.dart';
 import '../../utils/platform_detector.dart';
 import '../../utils/update_dialog.dart';
 import '../../widgets/desktop_app_bar.dart';
@@ -309,7 +311,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
           children: [
             if (supporterBuildMode == SupporterMode.iap)
               SupporterSettingsTile(focusNode: _focusTracker.get(_kSupporter))
-            else if (DonationService.isEnabled)
+            else if (DonationService.isEnabled && !kinoraPhoneLayout(sheetContext))
               _buildDonateTile(),
             _buildGeneralTile(),
             _buildAppearanceTile(),
@@ -327,7 +329,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
       if (_keyboardShortcutsSupported || PlatformDetector.shouldActAsRemoteHost(sheetContext))
         stage(4, _buildControlsSection),
 
-      stage(5, (_) => _buildAdvancedSection()),
+      stage(5, _buildAdvancedSection),
 
       if (UpdateService.isUpdateCheckAvailable) stage(6, (_) => _buildUpdateSection()),
 
@@ -385,7 +387,11 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
       builder: (context, themeProvider, _) => SettingValueBuilder<int>(
         pref: settings.SettingsService.libraryDensity,
         builder: (context, libraryDensity, _) {
-          final summary = '${themeModeLabel(themeProvider.themeMode)} · ${t.settings.libraryDensity} $libraryDensity';
+          final density = '${t.settings.libraryDensity} $libraryDensity';
+          // Kinora phones have no theme choice (always the Kinora look).
+          final summary = kinoraPhoneLayout(context)
+              ? '$density · ${t.settings.homeScreen}'
+              : '${themeModeLabel(themeProvider.themeMode)} · $density';
           return SettingNavigationTile(
             focusNode: _focusTracker.get(_kAppearance),
             icon: Symbols.palette_rounded,
@@ -646,7 +652,8 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     return SettingsGroup(title: t.settings.controls, children: children);
   }
 
-  Widget _buildAdvancedSection() {
+  Widget _buildAdvancedSection(BuildContext context) {
+    final kinoraPhone = kinoraPhoneLayout(context);
     return SettingsGroup(
       title: t.settings.advanced,
       children: [
@@ -657,13 +664,16 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
           subtitle: t.settings.watchTogetherRelayDescription,
           onTap: () => _showRelayUrlDialog(),
         ),
-        SettingSwitchTile(
-          focusNode: _focusTracker.get(_kCrashReporting),
-          pref: settings.SettingsService.crashReporting,
-          icon: Symbols.monitoring_rounded,
-          title: t.settings.crashReporting,
-          subtitle: t.settings.crashReportingDescription,
-        ),
+        // Nothing can be reported by a build without Sentry, so the opt-in
+        // would do nothing.
+        if (sentryCompiledIn)
+          SettingSwitchTile(
+            focusNode: _focusTracker.get(_kCrashReporting),
+            pref: settings.SettingsService.crashReporting,
+            icon: Symbols.monitoring_rounded,
+            title: t.settings.crashReporting,
+            subtitle: t.settings.crashReportingDescription,
+          ),
         SettingSwitchTile(
           focusNode: _focusTracker.get(_kDebugLogging),
           pref: settings.SettingsService.enableDebugLogging,
@@ -671,13 +681,15 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
           title: t.settings.debugLogging,
           subtitle: t.settings.debugLoggingDescription,
         ),
-        SettingSwitchTile(
-          focusNode: _focusTracker.get(_kAutoHidePerformanceOverlay),
-          pref: settings.SettingsService.autoHidePerformanceOverlay,
-          icon: Symbols.speed_rounded,
-          title: t.settings.autoHidePerformanceOverlay,
-          subtitle: t.settings.autoHidePerformanceOverlayDescription,
-        ),
+        // The performance overlay is a desktop/TV tool; phones never show it.
+        if (!kinoraPhone)
+          SettingSwitchTile(
+            focusNode: _focusTracker.get(_kAutoHidePerformanceOverlay),
+            pref: settings.SettingsService.autoHidePerformanceOverlay,
+            icon: Symbols.speed_rounded,
+            title: t.settings.autoHidePerformanceOverlay,
+            subtitle: t.settings.autoHidePerformanceOverlayDescription,
+          ),
         // Only where it does anything: Android phones and tablets. Applied
         // at once by KTouchResampling, which follows the preference.
         if (KTouchResampling.supported && !PlatformDetector.isTV())

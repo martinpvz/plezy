@@ -146,7 +146,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
               ],
             ),
 
-            _seekAndTimingGroup(),
+            _seekAndTimingGroup(context),
             _autoPlayAndSkipGroup(),
             _behaviorGroup(context, isMobile),
             if (isMobile) _gesturesGroup(),
@@ -158,7 +158,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _seekAndTimingGroup() => SettingsGroup(
+  Widget _seekAndTimingGroup(BuildContext context) => SettingsGroup(
     title: t.settings.seekAndTiming,
     children: [
       SettingNumberTile(
@@ -169,14 +169,16 @@ class PlaybackSettingsScreen extends StatelessWidget {
         labelText: t.settings.secondsLabel,
         suffixText: t.settings.secondsShort,
       ),
-      SettingNumberTile(
-        pref: SettingsService.seekTimeLarge,
-        icon: Symbols.replay_30_rounded,
-        title: t.settings.largeSkipDuration,
-        subtitleBuilder: (v) => t.settings.secondsUnit(seconds: v.toString()),
-        labelText: t.settings.secondsLabel,
-        suffixText: t.settings.secondsShort,
-      ),
+      // Only the desktop keyboard shortcuts read the large skip.
+      if (!PlatformDetector.isMobile(context))
+        SettingNumberTile(
+          pref: SettingsService.seekTimeLarge,
+          icon: Symbols.replay_30_rounded,
+          title: t.settings.largeSkipDuration,
+          subtitleBuilder: (v) => t.settings.secondsUnit(seconds: v.toString()),
+          labelText: t.settings.secondsLabel,
+          suffixText: t.settings.secondsShort,
+        ),
       SettingNumberTile(
         pref: SettingsService.rewindOnResume,
         icon: Symbols.replay_rounded,
