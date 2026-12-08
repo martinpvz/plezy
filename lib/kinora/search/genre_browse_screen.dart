@@ -14,11 +14,12 @@ import '../../utils/app_logger.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/media_grid_delegate.dart';
 import '../kinora.dart';
+import '../page_transitions.dart';
 import 'explore_genres.dart';
 
 /// Opens the titles of one genre tile from the Search empty state.
 Future<void> openGenreBrowse(BuildContext context, KExploreGenre entry) {
-  return Navigator.of(context).push<void>(CupertinoPageRoute(builder: (_) => KGenreBrowseScreen(entry: entry)));
+  return Navigator.of(context).push<void>(kinoraPageRoute<void>(context, (_) => KGenreBrowseScreen(entry: entry)));
 }
 
 /// Phone page listing a library's titles in one genre (the same selection

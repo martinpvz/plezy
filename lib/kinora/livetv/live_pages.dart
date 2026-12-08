@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -11,11 +10,12 @@ import '../../screens/livetv/tabs/guide_tab.dart';
 import '../../screens/livetv/tabs/recordings_tab.dart';
 import '../../screens/livetv/tabs/whats_on_tab.dart';
 import '../kinora.dart';
+import '../page_transitions.dart';
 import 'guide_scroll.dart';
 import 'live_schedule.dart';
 import 'phone_guide.dart';
 
-Route<void> _route(WidgetBuilder builder) => CupertinoPageRoute<void>(builder: builder);
+Route<void> _route(BuildContext context, WidgetBuilder builder) => kinoraPageRoute<void>(context, builder);
 
 /// Black Material page for the classic Plezy Live TV views kept reachable
 /// from the phone page (day/time guide, DVR manager, What's On hubs).
@@ -49,6 +49,7 @@ Future<void> openClassicGuide(
 }) {
   return Navigator.of(context).push(
     _route(
+      context,
       (_) => _ClassicLivePage(
         title: t.liveTv.guide,
         body: GuideTab(channels: channels, isFavoriteChannel: isFavoriteChannel, onToggleFavorite: onToggleFavorite),
@@ -67,6 +68,7 @@ Future<void> openRecordingsManager(
   final key = GlobalKey<RecordingsTabState>();
   return Navigator.of(context).push(
     _route(
+      context,
       (context) => _ClassicLivePage(
         title: t.liveTv.recordings,
         actions: [
@@ -95,6 +97,7 @@ Future<void> openRecordingsManager(
 Future<void> openWhatsOn(BuildContext context, {required List<LiveTvChannel> channels}) {
   return Navigator.of(context).push(
     _route(
+      context,
       (_) => _ClassicLivePage(
         title: t.liveTv.whatsOn,
         body: WhatsOnTab(channels: channels),
@@ -132,6 +135,7 @@ Future<void> openFullGuide(
 }) {
   return Navigator.of(context).push(
     _route(
+      context,
       (_) => KFullGuidePage(
         schedule: schedule,
         channels: channels,
