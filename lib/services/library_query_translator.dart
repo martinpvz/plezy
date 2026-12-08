@@ -249,6 +249,9 @@ class JellyfinLibraryQueryTranslator implements LibraryQueryTranslator {
           params['OfficialRatings'] = values.join('|');
         case MediaFilterField.tag:
           params['Tags'] = values.join('|');
+        // Kinora channels: studio item ids, as `/Studios` lists them.
+        case 'studio':
+          if (!negated) params['StudioIds'] = values.join('|');
         case MediaFilterField.year:
           final years = values.map(int.tryParse).whereType<int>().toList();
           if (years.isNotEmpty) params['Years'] = years.join(',');

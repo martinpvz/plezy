@@ -546,6 +546,31 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
     return genres;
   }
 
+  /// Kinora channels: the distinct studios (for shows, also the networks
+  /// Jellyfin files under studios) of [libraryId]'s Browse items, as
+  /// `(key: studio item id, title: name)`. The id selects the studio's titles
+  /// through the `studio` filter clause (`StudioIds`). Names only: no images,
+  /// user data or counts are asked for. Failures throw.
+  Future<List<MediaFilterValue>> fetchLibraryStudios(String libraryId, {required MediaKind libraryKind}) async {
+    final rows = await _fetchItemsArray('/Studios', {
+      'UserId': connection.userId,
+      'ParentId': libraryId,
+      'IncludeItemTypes': ?switch (libraryKind) {
+        MediaKind.movie => 'Movie',
+        MediaKind.show => 'Series',
+        _ => null,
+      },
+      'EnableImages': 'false',
+      'EnableUserData': 'false',
+      'EnableTotalRecordCount': 'false',
+    });
+    return [
+      for (final row in rows)
+        if ((row['Id'], row['Name']) case (final String id, final String name) when id.isNotEmpty && name.isNotEmpty)
+          MediaFilterValue(key: id, title: name),
+    ];
+  }
+
   Future<Map<String, dynamic>?> _safeFetchFilterPayload(String libraryId) async {
     if (!dialect.supportsAggregateItemFilters) {
       // Emby 4.9.5 returns 404 for `/Items/Filters`; its three facet routes below are verified 200.

@@ -1,0 +1,363 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:provider/provider.dart';
+
+import '../../focus/focusable_wrapper.dart';
+import '../../i18n/strings.g.dart';
+import '../../media/ids.dart';
+import '../../media/media_library.dart';
+import '../../media/media_server_client.dart';
+import '../../providers/hidden_libraries_provider.dart';
+import '../../providers/libraries_provider.dart';
+import '../../providers/multi_server_provider.dart';
+import '../../utils/media_image_helper.dart';
+import '../../widgets/optimized_media_image.dart';
+import '../pressable.dart';
+import '../tokens.dart';
+import 'channel_catalog.dart';
+import 'channel_screen.dart';
+import 'channel_source.dart';
+
+/// A channel's logo in one colour, fitted inside [maxWidth]×[maxHeight].
+///
+/// Bitmap logos are decoded at the size they are drawn at (not at their
+/// 1200 px source width), vector ones are tinted paths.
+class KChannelLogo extends StatelessWidget {
+  const KChannelLogo({super.key, required this.channel, required this.maxWidth, required this.maxHeight, this.color});
+
+  final KChannel channel;
+  final double maxWidth;
+  final double maxHeight;
+
+  /// Defaults to the brand's own logo colour.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = color ?? Color(channel.foreground);
+    final Widget logo;
+    if (channel.logoIsBitmap) {
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      logo = Image.asset(
+        channel.logoAsset,
+        width: maxWidth,
+        height: maxHeight,
+        fit: BoxFit.contain,
+        cacheWidth: (maxWidth * dpr).ceil(),
+        color: tint,
+        colorBlendMode: BlendMode.srcIn,
+        filterQuality: FilterQuality.medium,
+        excludeFromSemantics: true,
+      );
+    } else {
+      logo = SvgPicture.asset(
+        channel.logoAsset,
+        width: maxWidth,
+        height: maxHeight,
+        fit: BoxFit.contain,
+        colorFilter: ColorFilter.mode(tint, BlendMode.srcIn),
+        excludeFromSemantics: true,
+      );
+    }
+    return SizedBox(width: maxWidth, height: maxHeight, child: logo);
+  }
+}
+
+/// A channel of the Home "Canales" row, like the tiles of Apple TV's "Explore
+/// channels and apps": artwork of one of the user's titles over a band in the
+/// brand's colour that carries its logo.
+class KChannelTile extends StatelessWidget {
+  const KChannelTile({super.key, required this.summary, required this.width, this.client, this.onTap});
+
+  final KChannelSummary summary;
+
+  /// The tile is 2:3, as wide as a poster card.
+  final double width;
+
+  /// Serves the artwork (null: the band colour fills the tile).
+  final MediaServerClient? client;
+  final VoidCallback? onTap;
+
+  static const BorderRadius radius = BorderRadius.all(Radius.circular(KRadii.poster));
+
+  static double heightFor(double width) => (width * 1.5).roundToDouble();
+
+  @override
+  Widget build(BuildContext context) {
+    final channel = summary.channel;
+    final brand = Color(channel.background);
+    final height = heightFor(width);
+    final artHeight = (height * 2 / 3).roundToDouble();
+    final bandHeight = height - artHeight;
+    final art = summary.art.isEmpty ? null : summary.art.first;
+    final backdrop = art?.backdropPath;
+    final path = backdrop ?? art?.posterPath;
+
+    return FocusableWrapper(
+      semanticLabel: '${channel.name}, ${t.kinoraChannels.titleCount(n: summary.count)}',
+      borderRadius: KRadii.poster,
+      onSelect: onTap,
+      child: Pressable(
+        onTap: onTap,
+        child: RepaintBoundary(
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: ClipRRect(
+              borderRadius: radius,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(color: brand),
+                  if (path != null && client != null)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: artHeight,
+                      child: OptimizedMediaImage(
+                        client: client,
+                        imagePath: path,
+                        width: width,
+                        height: artHeight,
+                        imageType: backdrop != null ? ImageType.art : ImageType.poster,
+                        // A poster keeps its upper part: faces and the title art.
+                        alignment: backdrop != null ? Alignment.center : const Alignment(0, -0.6),
+                        placeholder: (_, _) => const SizedBox.shrink(),
+                        errorWidget: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  // The artwork melts into the band instead of meeting it at a line.
+                  Positioned(
+                    top: artHeight * 0.55,
+                    left: 0,
+                    right: 0,
+                    height: artHeight * 0.45 + 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [brand.withValues(alpha: 0), brand],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: bandHeight,
+                    child: Center(
+                      child: KChannelLogo(channel: channel, maxWidth: width * 0.66, maxHeight: bandHeight * 0.46),
+                    ),
+                  ),
+                  const IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.fromBorderSide(BorderSide(color: KColors.hairline)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Home "Canales" row: a title and a lazy horizontal list of channel
+/// tiles. Takes no space until [repository] knows of at least one channel.
+///
+/// It listens to the repository itself, so a channel list that arrives (or
+/// changes) rebuilds this row and nothing else on Home.
+class KChannelsRow extends StatelessWidget {
+  const KChannelsRow({
+    super.key,
+    required this.repository,
+    required this.clientFor,
+    this.onOpen,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final KChannelsRepository repository;
+  final KChannelClientFor clientFor;
+
+  /// Defaults to pushing the channel's page.
+  final void Function(BuildContext context, KChannelSummary summary)? onOpen;
+
+  /// Around the row when it is shown.
+  final EdgeInsets padding;
+
+  /// Width of a poster card in a Kinora phone row (see `HubSection`).
+  static double tileWidthFor(double available) {
+    const visible = 3;
+    const peek = 22.0;
+    final poster = (available - KSpace.screenH - visible * KSpace.rowGap - peek) / visible;
+    return poster.clamp(96.0, 150.0).floorToDouble();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<KChannelSummary>?>(
+      valueListenable: repository.channels,
+      builder: (context, channels, _) {
+        if (channels == null || channels.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: padding,
+          child: RepaintBoundary(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(KSpace.screenH, 4, KSpace.screenH, 10),
+                  child: Semantics(
+                    header: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.kinoraChannels.title,
+                          style: KText.section,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          t.kinoraChannels.subtitle,
+                          style: KText.callout.copyWith(color: KColors.textTertiary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final tileWidth = tileWidthFor(constraints.maxWidth);
+                    return SizedBox(
+                      height: KChannelTile.heightFor(tileWidth),
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        clipBehavior: Clip.none,
+                        addAutomaticKeepAlives: false,
+                        padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+                        itemCount: channels.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: KSpace.rowGap),
+                        itemBuilder: (context, index) {
+                          final summary = channels[index];
+                          final art = summary.art.isEmpty ? null : summary.art.first;
+                          return KChannelTile(
+                            key: ValueKey(summary.channel.id),
+                            summary: summary,
+                            width: tileWidth,
+                            client: art == null ? null : clientFor(art.serverId),
+                            onTap: () => (onOpen ?? _open)(context, summary),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _open(BuildContext context, KChannelSummary summary) {
+    unawaited(openChannel(context, summary: summary, repository: repository, clientFor: clientFor));
+  }
+}
+
+/// The "Canales" row as a sliver of Home: finds the user's libraries and
+/// servers, asks the repository for their channels after Home's first frames,
+/// and shows [KChannelsRow] when there is something to show.
+///
+/// Self-contained: it depends only on the set of libraries, so no other Home
+/// state rebuilds it, and it rebuilds nothing but itself.
+class KChannelsHomeSliver extends StatefulWidget {
+  const KChannelsHomeSliver({super.key, this.repository});
+
+  /// Defaults to [KChannelsRepository.instance].
+  final KChannelsRepository? repository;
+
+  /// Home paints and settles before the first channel request goes out.
+  static const Duration startDelay = Duration(milliseconds: 600);
+
+  @override
+  State<KChannelsHomeSliver> createState() => _KChannelsHomeSliverState();
+}
+
+class _KChannelsHomeSliverState extends State<KChannelsHomeSliver> {
+  KChannelsRepository get _repository => widget.repository ?? KChannelsRepository.instance;
+  MultiServerProvider? _servers;
+  String? _signature;
+  Timer? _start;
+
+  MediaServerClient? _clientFor(String? serverId) =>
+      serverId == null ? null : _servers?.getClientForServer(ServerId(serverId));
+
+  @override
+  void dispose() {
+    _start?.cancel();
+    super.dispose();
+  }
+
+  void _ensure(List<MediaLibrary> libraries, String signature) {
+    if (signature == _signature) return;
+    final first = _signature == null;
+    _signature = signature;
+    _start?.cancel();
+    void load() {
+      if (!mounted) return;
+      unawaited(_repository.load(libraries: libraries, clientFor: _clientFor));
+    }
+
+    if (first) {
+      _start = Timer(KChannelsHomeSliver.startDelay, load);
+    } else {
+      // Not from inside build: the repository notifies as it starts.
+      scheduleMicrotask(load);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _servers = Provider.of<MultiServerProvider?>(context, listen: false);
+    // One string per set of browsable libraries: unrelated notifications of
+    // either provider do not rebuild this widget.
+    final signature = context.select<LibrariesProvider?, String?>((provider) {
+      if (provider == null || provider.isLoading) return null;
+      return provider.libraries.map((l) => '${l.globalKey}@${l.updatedAt ?? 0}').join('|');
+    });
+    final hidden = context.select<HiddenLibrariesProvider?, String>(
+      (provider) => provider == null ? '' : (provider.hiddenLibraryKeys.toList()..sort()).join('|'),
+    );
+    if (signature != null) {
+      final hiddenKeys = hidden.isEmpty ? const <String>{} : hidden.split('|').toSet();
+      final libraries = [
+        for (final library in context.read<LibrariesProvider>().libraries)
+          if (!hiddenKeys.contains(library.globalKey)) library,
+      ];
+      _ensure(libraries, '$signature#$hidden');
+    }
+    return SliverToBoxAdapter(
+      child: KChannelsRow(
+        repository: _repository,
+        clientFor: _clientFor,
+        padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),
+      ),
+    );
+  }
+}

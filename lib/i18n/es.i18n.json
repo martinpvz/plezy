@@ -1254,6 +1254,18 @@
     "halloweenTitle": "Noches de\nTerror",
     "recentlyAddedBadge": "Recién agregado"
   },
+  "kinoraChannels": {
+    "title": "Canales",
+    "subtitle": "Tu servidor, ordenado por servicio de origen",
+    "recentlyAdded": "Recién agregado",
+    "continueWatching": "Continuar viendo",
+    "movies": "Películas",
+    "shows": "Series",
+    "titleCount": {
+      "one": "${n} título",
+      "other": "${n} títulos"
+    }
+  },
   "kinoraDetail": {
     "unmuteTrailer": "Activar sonido del tráiler",
     "muteTrailer": "Silenciar tráiler",

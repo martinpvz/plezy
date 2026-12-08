@@ -35,6 +35,7 @@ import '../widgets/card_inflation_budget.dart';
 import '../widgets/hub_section.dart';
 import '../widgets/row_proximity.dart';
 import '../kinora/glass.dart';
+import '../kinora/channels/channel_widgets.dart';
 import '../kinora/home/featured_collection.dart';
 import '../kinora/home/home_header.dart';
 import '../kinora/home/home_hero.dart';
@@ -1457,6 +1458,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                         onNavigateToSidebar: _navigateToSidebar,
                       ),
                     ),
+                  // "Canales": self-contained, takes no space until it has channels.
+                  const KChannelsHomeSliver(),
                   for (int i = 0; i < _hubs.length; i++)
                     // A seasonal collection gets the canvas's featured
                     // section instead of a plain row.

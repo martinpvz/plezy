@@ -1254,6 +1254,18 @@
     "halloweenTitle": "Fright\nNights",
     "recentlyAddedBadge": "Recently Added"
   },
+  "kinoraChannels": {
+    "title": "Channels",
+    "subtitle": "Your server, sorted by where it comes from",
+    "recentlyAdded": "Recently Added",
+    "continueWatching": "Continue Watching",
+    "movies": "Movies",
+    "shows": "TV Shows",
+    "titleCount": {
+      "one": "${n} title",
+      "other": "${n} titles"
+    }
+  },
   "kinoraDetail": {
     "unmuteTrailer": "Unmute trailer",
     "muteTrailer": "Mute trailer",

@@ -67,6 +67,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$accountPreferences$es accountPreferences = _Translations$accountPreferences$es._(_root);
 	@override late final _Translations$discover$es discover = _Translations$discover$es._(_root);
 	@override late final _Translations$kinoraHome$es kinoraHome = _Translations$kinoraHome$es._(_root);
+	@override late final _Translations$kinoraChannels$es kinoraChannels = _Translations$kinoraChannels$es._(_root);
 	@override late final _Translations$kinoraDetail$es kinoraDetail = _Translations$kinoraDetail$es._(_root);
 	@override late final _Translations$errors$es errors = _Translations$errors$es._(_root);
 	@override late final _Translations$libraries$es libraries = _Translations$libraries$es._(_root);
@@ -1393,6 +1394,25 @@ class _Translations$kinoraHome$es extends Translations$kinoraHome$en {
 	@override String get christmasTitle => 'Noches de\nNavidad';
 	@override String get halloweenTitle => 'Noches de\nTerror';
 	@override String get recentlyAddedBadge => 'Recién agregado';
+}
+
+// Path: kinoraChannels
+class _Translations$kinoraChannels$es extends Translations$kinoraChannels$en {
+	_Translations$kinoraChannels$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Canales';
+	@override String get subtitle => 'Tu servidor, ordenado por servicio de origen';
+	@override String get recentlyAdded => 'Recién agregado';
+	@override String get continueWatching => 'Continuar viendo';
+	@override String get movies => 'Películas';
+	@override String get shows => 'Series';
+	@override String titleCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n,
+		one: '${n} título',
+		other: '${n} títulos',
+	);
 }
 
 // Path: kinoraDetail
@@ -4683,6 +4703,13 @@ extension on TranslationsEs {
 			'kinoraHome.christmasTitle' => 'Noches de\nNavidad',
 			'kinoraHome.halloweenTitle' => 'Noches de\nTerror',
 			'kinoraHome.recentlyAddedBadge' => 'Recién agregado',
+			'kinoraChannels.title' => 'Canales',
+			'kinoraChannels.subtitle' => 'Tu servidor, ordenado por servicio de origen',
+			'kinoraChannels.recentlyAdded' => 'Recién agregado',
+			'kinoraChannels.continueWatching' => 'Continuar viendo',
+			'kinoraChannels.movies' => 'Películas',
+			'kinoraChannels.shows' => 'Series',
+			'kinoraChannels.titleCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} título', other: '${n} títulos', ), 
 			'kinoraDetail.unmuteTrailer' => 'Activar sonido del tráiler',
 			'kinoraDetail.muteTrailer' => 'Silenciar tráiler',
 			'kinoraDetail.more' => 'MÁS',
@@ -5067,6 +5094,8 @@ extension on TranslationsEs {
 			'liveTv.unknownChannel' => 'Canal desconocido',
 			'liveTv.live' => 'EN VIVO',
 			'liveTv.reloadGuide' => 'Recargar guía',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.searchGuide' => 'Buscar en la guía',
 			'liveTv.searchHint' => 'Buscar canales y programas',
 			'liveTv.searchNoResults' => ({required Object query}) => 'Sin coincidencias para "${query}"',
@@ -5074,8 +5103,6 @@ extension on TranslationsEs {
 			'liveTv.programsSection' => 'Programas',
 			'liveTv.now' => 'Ahora',
 			'liveTv.today' => 'Hoy',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.tomorrow' => 'Mañana',
 			'liveTv.midnight' => 'Medianoche',
 			'liveTv.overnight' => 'Madrugada',
@@ -5581,6 +5608,8 @@ extension on TranslationsEs {
 			'companionRemote.closedBeforeAuth' => 'La conexión se cerró antes de la autenticación',
 			'videoSettings.playbackSpeed' => 'Velocidad de reproducción',
 			'videoSettings.normalSpeed' => 'Normal',
+			_ => null,
+		} ?? switch (path) {
 			'videoSettings.sleepTimerActive' => ({required Object duration}) => 'Activo (${duration})',
 			'videoSettings.zoom' => 'Zoom',
 			'videoSettings.sleepTimer' => 'Temporizador de apagado',
@@ -5588,8 +5617,6 @@ extension on TranslationsEs {
 			'videoSettings.subtitleSync' => 'Sincronización de subtítulos',
 			'videoSettings.hdr' => 'HDR',
 			'videoSettings.hdrUnsupported' => 'HDR no está disponible aquí: este compositor de escritorio o esta salida de vídeo no pueden transmitirlo.',
-			_ => null,
-		} ?? switch (path) {
 			'videoSettings.hdrToneMapping' => 'Mapeo de tonos HDR',
 			'videoSettings.hdrToneMappingCompositor' => 'Compositor',
 			'videoSettings.hdrToneMappingCompositorDescription' => 'Transmite los metadatos HDR de la fuente y deja que el compositor de escritorio haga el mapeo.',

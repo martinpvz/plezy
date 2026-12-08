@@ -68,6 +68,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$accountPreferences$en accountPreferences = Translations$accountPreferences$en.internal(_root);
 	late final Translations$discover$en discover = Translations$discover$en.internal(_root);
 	late final Translations$kinoraHome$en kinoraHome = Translations$kinoraHome$en.internal(_root);
+	late final Translations$kinoraChannels$en kinoraChannels = Translations$kinoraChannels$en.internal(_root);
 	late final Translations$kinoraDetail$en kinoraDetail = Translations$kinoraDetail$en.internal(_root);
 	late final Translations$errors$en errors = Translations$errors$en.internal(_root);
 	late final Translations$libraries$en libraries = Translations$libraries$en.internal(_root);
@@ -3447,6 +3448,39 @@ class Translations$kinoraHome$en {
 
 	/// en: 'Recently Added'
 	String get recentlyAddedBadge => 'Recently Added';
+}
+
+// Path: kinoraChannels
+class Translations$kinoraChannels$en {
+	Translations$kinoraChannels$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Channels'
+	String get title => 'Channels';
+
+	/// en: 'Your server, sorted by where it comes from'
+	String get subtitle => 'Your server, sorted by where it comes from';
+
+	/// en: 'Recently Added'
+	String get recentlyAdded => 'Recently Added';
+
+	/// en: 'Continue Watching'
+	String get continueWatching => 'Continue Watching';
+
+	/// en: 'Movies'
+	String get movies => 'Movies';
+
+	/// en: 'TV Shows'
+	String get shows => 'TV Shows';
+
+	/// en: '(one) {${n} title} (other) {${n} titles}'
+	String titleCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} title',
+		other: '${n} titles',
+	);
 }
 
 // Path: kinoraDetail
@@ -9586,6 +9620,13 @@ extension on Translations {
 			'kinoraHome.christmasTitle' => 'Christmas\nNights',
 			'kinoraHome.halloweenTitle' => 'Fright\nNights',
 			'kinoraHome.recentlyAddedBadge' => 'Recently Added',
+			'kinoraChannels.title' => 'Channels',
+			'kinoraChannels.subtitle' => 'Your server, sorted by where it comes from',
+			'kinoraChannels.recentlyAdded' => 'Recently Added',
+			'kinoraChannels.continueWatching' => 'Continue Watching',
+			'kinoraChannels.movies' => 'Movies',
+			'kinoraChannels.shows' => 'TV Shows',
+			'kinoraChannels.titleCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} title', other: '${n} titles', ), 
 			'kinoraDetail.unmuteTrailer' => 'Unmute trailer',
 			'kinoraDetail.muteTrailer' => 'Mute trailer',
 			'kinoraDetail.more' => 'MORE',
@@ -9965,6 +10006,8 @@ extension on Translations {
 			'liveTv.serverUnavailable' => 'Live TV server is not available.',
 			'liveTv.serverNotConnected' => 'Live TV server is not connected.',
 			'liveTv.noPrograms' => 'No program data available',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.liveStreamFailed' => 'Live stream failed',
 			'liveTv.unknownProgram' => 'Unknown Program',
 			'liveTv.unknownHub' => 'Unknown',
@@ -9972,8 +10015,6 @@ extension on Translations {
 			'liveTv.channelNumber' => ({required Object number}) => 'Channel ${number}',
 			'liveTv.unknownChannel' => 'Unknown channel',
 			'liveTv.live' => 'LIVE',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.premiereBadge' => 'NEW',
 			'liveTv.reloadGuide' => 'Reload Guide',
 			'liveTv.searchGuide' => 'Search Guide',
@@ -10479,6 +10520,8 @@ extension on Translations {
 			'companionRemote.remote.searchHint' => 'Search on desktop...',
 			'companionRemote.errors.noNetworkInterface' => 'No network interface found',
 			'companionRemote.errors.authenticationFailed' => 'Authentication failed',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.errors.serverStartFailed' => ({required Object error}) => 'Failed to start remote server: ${error}',
 			'companionRemote.errors.commandFailed' => ({required Object error}) => 'Failed to send remote command: ${error}',
 			'companionRemote.errors.joinTimedOut' => 'Timed out joining session',
@@ -10486,8 +10529,6 @@ extension on Translations {
 			'companionRemote.errors.connectionLostAfterAttempts' => ({required Object attempts}) => 'Connection lost after ${attempts} attempts',
 			'companionRemote.errors.connectionLost' => 'Connection lost',
 			'companionRemote.closedBeforeAuth' => 'The connection closed before authentication',
-			_ => null,
-		} ?? switch (path) {
 			'videoSettings.playbackSpeed' => 'Playback Speed',
 			'videoSettings.normalSpeed' => 'Normal',
 			'videoSettings.sleepTimerActive' => ({required Object duration}) => 'Active (${duration})',
