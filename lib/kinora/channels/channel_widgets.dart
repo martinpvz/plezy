@@ -19,6 +19,7 @@ import '../../providers/multi_server_provider.dart';
 import '../../services/plex_discover_client.dart';
 import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
+import '../../widgets/row_proximity.dart';
 import '../pressable.dart';
 import '../tokens.dart';
 import 'channel_availability.dart';
@@ -275,29 +276,31 @@ class KChannelsRow extends StatelessWidget {
                 final tileWidth = tileWidthFor(constraints.maxWidth);
                 return SizedBox(
                   height: KChannelTile.heightFor(tileWidth),
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    clipBehavior: Clip.none,
-                    addAutomaticKeepAlives: false,
-                    padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
-                    itemCount: channels.length,
-                    // A channel that moves in the list keeps its tile.
-                    findItemIndexCallback: (key) {
-                      final index = channels.indexWhere((summary) => ValueKey(summary.channel.id) == key);
-                      return index < 0 ? null : index;
-                    },
-                    separatorBuilder: (_, _) => const SizedBox(width: KSpace.rowGap),
-                    itemBuilder: (context, index) {
-                      final summary = channels[index];
-                      final art = summary.art.isEmpty ? null : summary.art.first;
-                      return KChannelTile(
-                        key: ValueKey(summary.channel.id),
-                        summary: summary,
-                        width: tileWidth,
-                        client: art == null ? null : clientFor(art.serverId),
-                        onTap: () => (onOpen ?? _open)(context, summary),
-                      );
-                    },
+                  child: _KWhenNear(
+                    builder: (context) => ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
+                      addAutomaticKeepAlives: false,
+                      padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+                      itemCount: channels.length,
+                      // A channel that moves in the list keeps its tile.
+                      findItemIndexCallback: (key) {
+                        final index = channels.indexWhere((summary) => ValueKey(summary.channel.id) == key);
+                        return index < 0 ? null : index;
+                      },
+                      separatorBuilder: (_, _) => const SizedBox(width: KSpace.rowGap),
+                      itemBuilder: (context, index) {
+                        final summary = channels[index];
+                        final art = summary.art.isEmpty ? null : summary.art.first;
+                        return KChannelTile(
+                          key: ValueKey(summary.channel.id),
+                          summary: summary,
+                          width: tileWidth,
+                          client: art == null ? null : clientFor(art.serverId),
+                          onTap: () => (onOpen ?? _open)(context, summary),
+                        );
+                      },
+                    ),
                   ),
                 );
               },
@@ -425,12 +428,37 @@ class _KChannelsHomeSliverState extends State<KChannelsHomeSliver> {
       ];
       _ensure(libraries, '$signature#$hidden');
     }
-    return SliverToBoxAdapter(
+    // Halfway down Home: like the library rows, the tiles (and their
+    // artwork requests) wait until the row is near the viewport.
+    return SliverProximityRow(
       child: KChannelsRow(
         repository: _repository,
         clientFor: _clientFor,
         padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),
       ),
     );
+  }
+}
+
+/// Builds [builder] once the enclosing [SliverProximityRow] (if any) reports
+/// the row near the viewport, and keeps it from then on. Until then the row
+/// keeps its height and holds nothing.
+class _KWhenNear extends StatefulWidget {
+  const _KWhenNear({required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  State<_KWhenNear> createState() => _KWhenNearState();
+}
+
+class _KWhenNearState extends State<_KWhenNear> {
+  bool _built = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final proximity = RowProximityScope.maybeOf(context);
+    if (proximity == null || proximity.near) _built = true;
+    return _built ? widget.builder(context) : const SizedBox.shrink();
   }
 }

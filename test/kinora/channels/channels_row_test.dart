@@ -27,6 +27,7 @@ import 'package:plezy/utils/media_image_helper.dart';
 import 'package:plezy/widgets/hub_section.dart';
 import 'package:plezy/widgets/media_card.dart';
 import 'package:plezy/widgets/optimized_media_image.dart';
+import 'package:plezy/widgets/row_proximity.dart';
 import 'package:provider/provider.dart';
 
 import '../../test_helpers/multi_server_fixtures.dart';
@@ -284,6 +285,47 @@ void main() {
     expect(builds.values, everyElement(2));
     expect(identical(tester.element(find.byType(KChannelTile).first), tile), isTrue);
     expect(tile.widget.runtimeType, before.runtimeType);
+  });
+
+  testWidgets('far down Home, the row builds its tiles only once it nears the viewport', (tester) async {
+    usePhone(tester);
+    stockLibrary();
+    await load(tester);
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: monoTheme(MonoPalette.dark),
+        home: Scaffold(
+          backgroundColor: KColors.bg,
+          body: CustomScrollView(
+            controller: controller,
+            slivers: [
+              const SliverToBoxAdapter(child: SizedBox(height: 6000)),
+              SliverProximityRow(
+                child: KChannelsRow(repository: repository, clientFor: clientFor),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(KChannelsRow, skipOffstage: false), findsOneWidget);
+    expect(find.byType(KChannelTile, skipOffstage: false), findsNothing);
+    final height = tester.getSize(find.byType(KChannelsRow, skipOffstage: false)).height;
+
+    controller.jumpTo(6000 - 900);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(KChannelTile), findsWidgets);
+    expect(tester.getSize(find.byType(KChannelsRow)).height, height, reason: 'the row kept its height');
+
+    // Built once, it stays built when scrolled away again.
+    controller.jumpTo(0);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(KChannelTile, skipOffstage: false), findsWidgets);
   });
 
   testWidgets('on Home the sliver waits for the first frames, then follows the libraries only', (tester) async {
