@@ -11,6 +11,8 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plezy/connection/connection_registry.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/page_transitions.dart';
+import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/media/media_backend.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_library.dart';
@@ -44,8 +46,10 @@ import 'package:plezy/widgets/dialog_action_button.dart';
 import 'package:plezy/widgets/focusable_list_tile.dart';
 import 'package:plezy/widgets/loading_indicator_box.dart';
 import 'package:plezy/widgets/setting_tile.dart';
+import 'package:plezy/widgets/settings_section.dart';
 import 'package:provider/provider.dart';
 
+import '../../test_helpers/frame_audit.dart';
 import '../../test_helpers/io_fakes.dart';
 import '../../test_helpers/prefs.dart';
 
@@ -84,6 +88,74 @@ void main() {
     if (temporaryDirectory.existsSync()) {
       await temporaryDirectory.delete(recursive: true);
     }
+  });
+
+  group('Kinora phone Settings: the frames of the transition', () {
+    // The frame that pushes a page builds and lays out all of it before the
+    // page can move. Counted for 390x844 at 3x (a phone, Kinora transitions)
+    // with the sections all built at once: 515 builds and 378 layouts in that
+    // frame. The sections now follow one a frame while the page is still
+    // sliding in from the edge.
+    Future<_SettingsHarness> pumpPhone(WidgetTester tester) async {
+      final harness = await _pumpSettingsScreen(
+        tester,
+        pushSettingsRoute: true,
+        openLauncher: false,
+        size: const Size(390, 844),
+        dpr: 3,
+        kinoraPageTransitions: true,
+      );
+      addTearDown(() => harness.dispose(tester));
+      return harness;
+    }
+
+    testWidgets('the push frame builds the page, not its sections; they follow over the next frames', (tester) async {
+      await pumpPhone(tester);
+      await tester.tap(find.text('Settings launcher'));
+      final first = await auditFrame(tester, const Duration(milliseconds: 8));
+      expect(find.byType(SettingsScreen, skipOffstage: false), findsOneWidget);
+      expect(first.buildCount, lessThan(330), reason: '$first');
+      expect(first.layoutCount, lessThan(200), reason: '$first');
+      expect(first.built(SettingsGroup), 0, reason: 'no section in the push frame: $first');
+      expect(first.built(SettingNavigationTile), 0, reason: '$first');
+
+      var groups = 0;
+      var tiles = 0;
+      for (var i = 1; i < 12; i++) {
+        final frame = await auditFrame(tester);
+        groups += frame.built(SettingsGroup);
+        tiles += frame.built(SettingNavigationTile);
+        expect(frame.buildCount, lessThan(260), reason: 'frame $i: $frame');
+        expect(frame.layoutCount, lessThan(200), reason: 'frame $i: $frame');
+      }
+      expect(groups, greaterThanOrEqualTo(2), reason: 'the sections arrive');
+      expect(tiles, greaterThan(5));
+
+      // Once the slide is over nothing of the list is built again, and the
+      // page has what it had.
+      await tester.pumpAndSettle();
+      expect(find.text(t.settings.general), findsOneWidget);
+      expect(find.text(t.settings.services), findsOneWidget);
+      for (var i = 0; i < 20; i++) {
+        final frame = await auditFrame(tester);
+        expect(frame.built(SettingsGroup), 0, reason: 'frame $i: $frame');
+        expect(frame.built(KSettingsRow), 0, reason: 'frame $i: $frame');
+      }
+    });
+
+    testWidgets('leaving settings builds none of it', (tester) async {
+      await pumpPhone(tester);
+      await tester.tap(find.text('Settings launcher'));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(SettingsScreen))).pop();
+      for (var i = 0; i < 70; i++) {
+        final frame = await auditFrame(tester);
+        expect(frame.built(SettingsScreen), 0, reason: 'pop frame $i: $frame');
+        expect(frame.built(SettingsGroup), 0, reason: 'pop frame $i: $frame');
+        expect(frame.built(KSettingsRow), 0, reason: 'pop frame $i: $frame');
+        expect(frame.buildCount, lessThan(130), reason: 'pop frame $i: $frame');
+      }
+    });
   });
 
   testWidgets('system back closes Manage Libraries without popping pushed settings', (tester) async {
@@ -685,9 +757,13 @@ Future<_SettingsHarness> _pumpSettingsScreen(
   List<MediaLibrary> initialLibraries = const [],
   Future<bool> Function(RequireWiFi requirement)? requireWiFiOverride,
   TargetPlatform platform = TargetPlatform.android,
+  bool kinoraPageTransitions = false,
+  bool openLauncher = true,
+  Size size = const Size(1800, 3200),
+  double dpr = 1,
 }) async {
-  tester.view.physicalSize = const Size(1800, 3200);
-  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size * dpr;
+  tester.view.devicePixelRatio = dpr;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -782,7 +858,12 @@ Future<_SettingsHarness> _pumpSettingsScreen(
           ChangeNotifierProvider<AccountPreferencesController>.value(value: accountPreferences),
         ],
         child: MaterialApp(
-          theme: monoTheme(MonoPalette.dark).copyWith(platform: platform),
+          theme: monoTheme(MonoPalette.dark).copyWith(
+            platform: platform,
+            pageTransitionsTheme: kinoraPageTransitions
+                ? PageTransitionsTheme(builders: {platform: const KinoraPageTransitionsBuilder()})
+                : null,
+          ),
           home: pushSettingsRoute
               ? Builder(
                   builder: (context) => Scaffold(
@@ -815,7 +896,7 @@ Future<_SettingsHarness> _pumpSettingsScreen(
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
-  if (pushSettingsRoute) {
+  if (pushSettingsRoute && openLauncher) {
     await tester.tap(find.text('Settings launcher'));
     await _pumpUi(tester);
   }

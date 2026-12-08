@@ -12,6 +12,7 @@ import '../../focus/focus_memory_tracker.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/staged.dart';
 import '../../kinora/touch_resampling.dart';
 import '../main_screen.dart';
 import '../../mixins/mounted_set_state_mixin.dart';
@@ -240,48 +241,80 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     );
   }
 
+  /// Whether the page is still on its way in, decided when it is first built:
+  /// the sections are then spread over the first frames of the slide
+  /// ([KStaged]) instead of all being built, with their futures and
+  /// preference reads, in the frame that starts it. Pages that are simply
+  /// shown (a tab, a route already at rest) build everything at once.
+  bool _stageSections = false;
+  bool _stageDecided = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_stageDecided) return;
+    _stageDecided = true;
+    // A route is built offstage once before it starts to move (its animation
+    // reads as complete then), so offstage counts as "on its way in" too.
+    final route = ModalRoute.of(context);
+    final arriving = route != null && (route.offstage || !route.animation!.isCompleted);
+    _stageSections = useKinoraSettings(context) && arriving;
+  }
+
   List<Widget> _buildSections(BuildContext sheetContext, {required bool hasLibraries}) {
+    // Each section is made only when its stage comes (stage 0 at once): the
+    // closures hold everything a section reads or starts, so the ones below
+    // the fold cost nothing in the frame that pushes the page.
+    Widget stage(int n, Widget Function(BuildContext context) build) =>
+        _stageSections ? KStaged(stage: n, placeholder: const SizedBox.shrink(), builder: build) : build(sheetContext);
+
     return [
-      SettingsGroup(
-        children: [
-          if (supporterBuildMode == SupporterMode.iap)
-            SupporterSettingsTile(focusNode: _focusTracker.get(_kSupporter))
-          else if (DonationService.isEnabled)
-            _buildDonateTile(),
-          _buildGeneralTile(),
-          _buildAppearanceTile(),
-          _buildPlaybackTile(),
-          if (hasLibraries) _buildManageLibrariesTile(sheetContext),
-          _buildServicesTile(),
-        ],
+      stage(
+        1,
+        (_) => SettingsGroup(
+          children: [
+            if (supporterBuildMode == SupporterMode.iap)
+              SupporterSettingsTile(focusNode: _focusTracker.get(_kSupporter))
+            else if (DonationService.isEnabled)
+              _buildDonateTile(),
+            _buildGeneralTile(),
+            _buildAppearanceTile(),
+            _buildPlaybackTile(),
+            if (hasLibraries) _buildManageLibrariesTile(sheetContext),
+            _buildServicesTile(),
+          ],
+        ),
       ),
 
-      _buildConnectionsSection(sheetContext),
+      stage(2, _buildConnectionsSection),
 
-      if (!PlatformDetector.isAppleTV()) _buildDownloadsSection(),
+      if (!PlatformDetector.isAppleTV()) stage(3, (_) => _buildDownloadsSection()),
 
       if (_keyboardShortcutsSupported || PlatformDetector.shouldActAsRemoteHost(sheetContext))
-        _buildControlsSection(sheetContext),
+        stage(4, _buildControlsSection),
 
-      _buildAdvancedSection(),
+      stage(5, (_) => _buildAdvancedSection()),
 
-      if (UpdateService.isUpdateCheckAvailable) ...[_buildUpdateSection()],
+      if (UpdateService.isUpdateCheckAvailable) stage(6, (_) => _buildUpdateSection()),
 
       // Hidden on Android TV / tvOS (no document picker); desktop in
       // force-TV mode keeps it — FilePickerService works there.
-      if (!PlatformDetector.isTV() || PlatformDetector.isDesktopOS()) _buildBackupSection(),
+      if (!PlatformDetector.isTV() || PlatformDetector.isDesktopOS()) stage(7, (_) => _buildBackupSection()),
 
       const SizedBox(height: 24),
-      SettingsGroup(
-        children: [
-          SettingNavigationTile(
-            focusNode: _focusTracker.get(_kAbout),
-            icon: Symbols.info_rounded,
-            title: t.settings.about,
-            subtitle: t.settings.aboutDescription,
-            destinationBuilder: (context) => const AboutScreen(),
-          ),
-        ],
+      stage(
+        8,
+        (_) => SettingsGroup(
+          children: [
+            SettingNavigationTile(
+              focusNode: _focusTracker.get(_kAbout),
+              icon: Symbols.info_rounded,
+              title: t.settings.about,
+              subtitle: t.settings.aboutDescription,
+              destinationBuilder: (context) => const AboutScreen(),
+            ),
+          ],
+        ),
       ),
       const SizedBox(height: 24),
     ];

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -439,5 +440,74 @@ void main() {
     await tester.dragFrom(const Offset(200, 400), const Offset(0, 40));
     await tester.pumpAndSettle();
     expect(_capsuleRect(tester).width, closeTo(KShellGeometry.circle, 0.5));
+  });
+
+  group('a page over the shell', () {
+    Future<(ScrollController, NavigatorState)> pumpShell(WidgetTester tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: KinoraShell(
+            body: ListView.builder(
+              controller: controller,
+              itemCount: 60,
+              itemBuilder: (context, row) => SizedBox(height: 80, child: Text('row $row')),
+            ),
+            items: _items,
+            selectedIndex: 0,
+            selectionKey: 0,
+            onTabSelected: (_) {},
+            showSearch: true,
+            searchSelected: false,
+            onSearch: () {},
+            onHome: () {},
+          ),
+        ),
+      );
+      return (controller, Navigator.of(tester.element(find.byType(KinoraShell))));
+    }
+
+    bool barCollapsed(WidgetTester tester) =>
+        tester.widget<KinoraTabBar>(find.byType(KinoraTabBar, skipOffstage: false)).collapsed;
+
+    testWidgets('while it slides in, covers the shell and slides out, the list under it leaves the bar alone', (
+      tester,
+    ) async {
+      final (controller, navigator) = await pumpShell(tester);
+      unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('page')))));
+      await tester.pump();
+      // Mid-slide, and then at rest: the list moves (corrected, restored),
+      // far past the distance that collapses the bar.
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        controller.jumpTo(300.0 + i * 200);
+        await tester.pump();
+        expect(barCollapsed(tester), isFalse, reason: 'the page is on top (frame $i)');
+      }
+      await tester.pumpAndSettle();
+      controller.jumpTo(100);
+      await tester.pump();
+      expect(barCollapsed(tester), isFalse);
+
+      navigator.pop();
+      await tester.pump();
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        controller.jumpTo(600.0 + i * 100);
+        await tester.pump();
+        expect(barCollapsed(tester), isFalse, reason: 'the page is leaving (frame $i)');
+      }
+      await tester.pumpAndSettle();
+
+      // Uncovered again, the user scrolling collapses it as before.
+      controller.jumpTo(0);
+      await tester.pump();
+      controller.jumpTo(40);
+      await tester.pump();
+      controller.jumpTo(120);
+      await tester.pump();
+      expect(barCollapsed(tester), isTrue);
+    });
   });
 }

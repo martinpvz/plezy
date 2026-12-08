@@ -95,6 +95,24 @@ class _KinoraShellState extends State<KinoraShell> {
     }
   }
 
+  ModalRoute<dynamic>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  /// Whether a page is covering the shell's route, or is sliding in or out
+  /// over it. The bar is not touched then: whatever the tab's list does while
+  /// it is covered (its extent corrected, its position restored) is not the
+  /// user scrolling, and the bar's morph is a blur re-drawn at a new size on
+  /// every frame of it, on top of the page's own slide.
+  bool get _covered {
+    final route = _route;
+    return route != null && (!route.isCurrent || route.secondaryAnimation!.status != AnimationStatus.dismissed);
+  }
+
   @override
   void dispose() {
     _collapsed.dispose();
@@ -114,6 +132,10 @@ class _KinoraShellState extends State<KinoraShell> {
       }
     }
     if (widget.searchSelected || n is! ScrollUpdateNotification) return false;
+    if (_covered) {
+      _travel = 0;
+      return false;
+    }
     // A page flying back into its card scrolled the card clear of this bar:
     // not the user, so the bar stays as it is.
     if (KHeroRegistry.revealing) {
