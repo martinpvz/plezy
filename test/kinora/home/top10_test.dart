@@ -37,6 +37,34 @@ class _FakeClient implements MediaServerClient {
   final Set<String> failing;
   final queries = <(String, LibraryQuery)>[];
 
+  /// Plays the fake history holds, and the titles it can look up by id.
+  List<MediaPlayEvent> plays = const [];
+  Map<String, MediaItem> byId = const {};
+  Object? playsError;
+  DateTime? askedSince;
+  Set<String> askedExcluded = const {};
+  int askedMaxRows = 0;
+  List<String> askedIds = const [];
+
+  @override
+  Future<List<MediaPlayEvent>> fetchPlaysSince(
+    DateTime since, {
+    int maxRows = 1000,
+    Set<String> excludedLibraryIds = const {},
+  }) async {
+    askedSince = since;
+    askedMaxRows = maxRows;
+    askedExcluded = excludedLibraryIds;
+    if (playsError != null) throw playsError!;
+    return plays;
+  }
+
+  @override
+  Future<List<MediaItem>> fetchItemsByIds(List<String> ids) async {
+    askedIds = ids;
+    return [for (final id in ids) ?byId[id]];
+  }
+
   @override
   Future<LibraryPage<MediaItem>> fetchLibraryPagedContent(
     String libraryId, {
@@ -94,13 +122,13 @@ void main() {
     });
   });
 
-  group('KTop10.fetch', () {
+  group('KTop10.fetchAllTime', () {
     test('asks every visible movie and show library for its most played, then merges', () async {
       final client = _FakeClient({
         'movies': [_item('m1', 8), _item('m2', 3)],
         'shows': [_item('s1', 6, kind: MediaKind.show), _item('s2', 0, kind: MediaKind.show)],
       });
-      final top = await KTop10.fetch(
+      final top = await KTop10.fetchAllTime(
         libraries: [
           _library('movies', MediaKind.movie),
           _library('shows', MediaKind.show),
@@ -128,7 +156,7 @@ void main() {
         },
         failing: {'b'},
       );
-      final top = await KTop10.fetch(
+      final top = await KTop10.fetchAllTime(
         libraries: [_library('a', MediaKind.movie), _library('b', MediaKind.show)],
         hiddenLibraryKeys: const {},
         clientFor: (_) => partial,
@@ -137,13 +165,111 @@ void main() {
 
       final broken = _FakeClient(const {}, failing: {'a', 'b'});
       await expectLater(
-        KTop10.fetch(
+        KTop10.fetchAllTime(
           libraries: [_library('a', MediaKind.movie), _library('b', MediaKind.show)],
           hiddenLibraryKeys: const {},
           clientFor: (_) => broken,
         ),
         throwsStateError,
       );
+    });
+  });
+
+  group('KTop10.fetch (last 30 days)', () {
+    final now = DateTime.utc(2026, 12, 8);
+    int at(int daysAgo) => now.subtract(Duration(days: daysAgo)).millisecondsSinceEpoch ~/ 1000;
+    MediaPlayEvent movie(String id, int daysAgo) =>
+        (itemId: id, seriesId: null, kind: MediaKind.movie, playedAt: at(daysAgo), libraryId: 'movies');
+    MediaPlayEvent episode(String id, String series, int daysAgo) =>
+        (itemId: id, seriesId: series, kind: MediaKind.episode, playedAt: at(daysAgo), libraryId: 'shows');
+    final libraries = [_library('movies', MediaKind.movie), _library('shows', MediaKind.show)];
+
+    _FakeClient clientWith(List<MediaPlayEvent> plays) =>
+        _FakeClient({
+            'movies': [_item('m1', 9), _item('m2', 8), _item('m3', 7)],
+          })
+          ..plays = plays
+          ..byId = {
+            'm1': _item('m1', 1),
+            'm2': _item('m2', 1),
+            'm3': _item('m3', 1),
+            'show1': _item('show1', 0, kind: MediaKind.show),
+            'show2': _item('show2', 0, kind: MediaKind.show),
+          };
+
+    Future<KTop10Ranking> run(_FakeClient client, {Set<String> hidden = const {}}) =>
+        KTop10.fetch(libraries: libraries, hiddenLibraryKeys: hidden, clientFor: (_) => client, now: () => now);
+
+    test('ranks by plays in the window: a show counts its episodes, a movie each play', () async {
+      final client = clientWith([
+        episode('e1', 'show1', 1),
+        episode('e2', 'show1', 2),
+        episode('e3', 'show1', 3),
+        movie('m1', 2),
+        movie('m1', 4),
+        movie('m2', 5),
+        episode('e9', 'show2', 6),
+        // Older than the window: never counted, even if the server sends it.
+        movie('m3', 40),
+        movie('m3', 41),
+        movie('m3', 42),
+        movie('m3', 43),
+      ]);
+      final ranking = await run(client);
+      expect(ranking.recent, isTrue);
+      expect([for (final item in ranking.items) item.id], ['show1', 'm1', 'm2', 'show2']);
+      expect(client.askedSince, now.subtract(KTop10.window));
+      expect(client.askedMaxRows, KTop10.maxHistoryRows);
+      expect(client.askedIds, isNot(contains('m3')));
+    });
+
+    test('a tie goes to the most recently played title', () async {
+      final client = clientWith([movie('m1', 9), movie('m2', 1), movie('m3', 5)]);
+      final ranking = await run(client);
+      expect([for (final item in ranking.items) item.id], ['m2', 'm3', 'm1']);
+    });
+
+    test('hidden libraries are passed to the client and filtered from the result', () async {
+      final client = clientWith([movie('m1', 1), movie('m2', 2), movie('m3', 3), movie('m3', 4)]);
+      client.byId = {
+        ...client.byId,
+        'm3': testMediaItem(id: 'm3', viewCount: 1, serverId: 's1', libraryId: 'hiddenLib'),
+      };
+      final hiddenLib = _library('hiddenLib', MediaKind.movie);
+      final all = [...libraries, hiddenLib];
+
+      final ranking = await KTop10.fetch(
+        libraries: all,
+        hiddenLibraryKeys: {hiddenLib.globalKey},
+        clientFor: (_) => client,
+        now: () => now,
+      );
+      expect(client.askedExcluded, {'hiddenLib'});
+      expect(ranking.recent, isFalse, reason: 'only two visible titles left: the all-time ranking answers');
+
+      final shown = await KTop10.fetch(
+        libraries: all,
+        hiddenLibraryKeys: const {},
+        clientFor: (_) => client,
+        now: () => now,
+      );
+      expect(shown.recent, isTrue);
+      expect([for (final item in shown.items) item.id], ['m3', 'm1', 'm2']);
+    });
+
+    test('fewer than three titles in the window falls back to the all-time ranking', () async {
+      final client = clientWith([movie('m1', 1), movie('m2', 2), movie('m3', 60)]);
+      final ranking = await run(client);
+      expect(ranking.recent, isFalse);
+      expect([for (final item in ranking.items) item.id], ['m1', 'm2', 'm3']);
+      expect(ranking.items.first.viewCount, 9, reason: 'the all-time query answered');
+    });
+
+    test('a server that cannot give its plays falls back to the all-time ranking', () async {
+      final client = clientWith(const [])..playsError = StateError('no history');
+      final ranking = await run(client);
+      expect(ranking.recent, isFalse);
+      expect(ranking.items, hasLength(3));
     });
   });
 
@@ -154,8 +280,8 @@ void main() {
         fetch: () async {
           round++;
           return switch (round) {
-            1 => [_item('a', 3), _item('b', 2)],
-            2 => [_item('a', 3), _item('b', 2), _item('c', 1)],
+            1 => (items: [_item('a', 3), _item('b', 2)], recent: false),
+            2 => (items: [_item('a', 3), _item('b', 2), _item('c', 1)], recent: true),
             _ => throw StateError('offline'),
           };
         },
@@ -165,6 +291,7 @@ void main() {
       await controller.refresh();
       expect(controller.visible, isTrue);
       expect(controller.items, hasLength(3));
+      expect(controller.recent, isTrue);
       await controller.refresh();
       expect(controller.visible, isTrue, reason: 'a failed refresh keeps what was there');
       controller.dispose();
@@ -227,6 +354,23 @@ void main() {
         await tester.pump();
       }
       expect(seen, {for (final item in items) item.id});
+    });
+
+    testWidgets('the subtitle says "this month" for the window and nothing more for the fallback', (tester) async {
+      final items = [for (var i = 0; i < 3; i++) _item('m$i', 9 - i)];
+      await pumpRow(tester, items);
+      expect(find.text(t.kinoraHome.top10Subtitle), findsOneWidget);
+      expect(find.text(t.kinoraHome.top10SubtitleMonth), findsNothing);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: monoTheme(MonoPalette.dark),
+          home: Scaffold(body: KTop10Row(items: items, recent: true)),
+        ),
+      );
+      expect(find.text(t.kinoraHome.top10SubtitleMonth), findsOneWidget);
+      expect(find.text(t.kinoraHome.top10Subtitle), findsNothing);
+      expect(t.kinoraHome.top10SubtitleMonth, 'Most watched this month');
     });
 
     testWidgets('the rank numbers are cached glyphs, laid out once', (tester) async {

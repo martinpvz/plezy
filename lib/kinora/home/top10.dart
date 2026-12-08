@@ -9,6 +9,10 @@ import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
 import '../../utils/app_logger.dart';
 
+/// The row's titles in rank order, and whether they rank the last month
+/// ([recent]) or all time.
+typedef KTop10Ranking = ({List<MediaItem> items, bool recent});
+
 /// Data of the phone Home "Top 10 en tu servidor" row: the most played movies
 /// and shows of the active servers, ranked by play count.
 ///
@@ -25,6 +29,12 @@ class KTop10 {
 
   /// How many titles the row holds.
   static const int size = 10;
+
+  /// How far back the row looks.
+  static const Duration window = Duration(days: 30);
+
+  /// Most history rows read per server (five pages of 200).
+  static const int maxHistoryRows = 1000;
 
   /// Under this many played titles the row stays hidden: a "top" of one or
   /// two is not worth a row.
@@ -73,11 +83,136 @@ class KTop10 {
       if (kinds.contains(library.kind) && !library.hidden && !hiddenLibraryKeys.contains(library.globalKey)) library,
   ];
 
-  /// Fetches the row's titles: the top [size] of every eligible library by
+  /// The row's data: the last [window]'s ranking, or the all-time one when
+  /// the window holds fewer than [minimumItems] titles (or cannot be read).
+  static Future<KTop10Ranking> fetch({
+    required Iterable<MediaLibrary> libraries,
+    required Set<String> hiddenLibraryKeys,
+    required MediaServerClient? Function(String serverId) clientFor,
+    DateTime Function()? now,
+  }) async {
+    List<MediaItem>? recent;
+    try {
+      recent = await fetchRecent(
+        libraries: libraries,
+        hiddenLibraryKeys: hiddenLibraryKeys,
+        clientFor: clientFor,
+        since: (now ?? DateTime.now)().subtract(window),
+      );
+    } catch (e) {
+      appLogger.d('Top 10: the last $window are unavailable', error: e);
+    }
+    if (recent != null && isWorthShowing(recent)) return (items: recent, recent: true);
+    final allTime = await fetchAllTime(
+      libraries: libraries,
+      hiddenLibraryKeys: hiddenLibraryKeys,
+      clientFor: clientFor,
+    );
+    return (items: allTime, recent: false);
+  }
+
+  /// The ranking of the plays since [since]: every play counts one for its
+  /// movie, or for its episode's show; the titles of the most plays come
+  /// back as real items (fetched by id) in rank order. A server that cannot
+  /// answer is left out; all of them failing throws.
+  static Future<List<MediaItem>> fetchRecent({
+    required Iterable<MediaLibrary> libraries,
+    required Set<String> hiddenLibraryKeys,
+    required MediaServerClient? Function(String serverId) clientFor,
+    required DateTime since,
+  }) async {
+    final all = libraries.toList();
+    final serverIds = {
+      for (final library in eligibleLibraries(all, hiddenLibraryKeys))
+        if (library.serverId != null) library.serverId!,
+    };
+    final sinceSeconds = since.millisecondsSinceEpoch ~/ 1000;
+    var failures = 0;
+    var attempts = 0;
+    // (serverId, title id) -> plays in the window and the latest of them.
+    final plays = <(String, String), ({int count, int last, MediaKind kind})>{};
+
+    await Future.wait([
+      for (final serverId in serverIds)
+        () async {
+          final client = clientFor(serverId);
+          if (client == null) return;
+          attempts++;
+          try {
+            final excluded = {
+              for (final library in all)
+                if (library.serverId == serverId && (library.hidden || hiddenLibraryKeys.contains(library.globalKey)))
+                  library.id,
+            };
+            final events = await client.fetchPlaysSince(since, maxRows: maxHistoryRows, excludedLibraryIds: excluded);
+            for (final event in events) {
+              if (event.playedAt < sinceSeconds) continue;
+              final isEpisode = event.kind == MediaKind.episode;
+              final id = isEpisode ? event.seriesId : event.itemId;
+              if (id == null || (!isEpisode && event.kind != MediaKind.movie)) continue;
+              final key = (serverId, id);
+              final seen = plays[key];
+              plays[key] = (
+                count: (seen?.count ?? 0) + 1,
+                last: seen == null || event.playedAt > seen.last ? event.playedAt : seen.last,
+                kind: isEpisode ? MediaKind.show : MediaKind.movie,
+              );
+            }
+          } catch (e) {
+            failures++;
+            appLogger.d('Top 10: plays of $serverId unavailable', error: e);
+          }
+        }(),
+    ]);
+    if (attempts > 0 && failures == attempts) throw StateError('Top 10: every server failed');
+
+    // A few more than the row holds: some will be gone, hidden or duplicated.
+    final ranked = plays.entries.toList()
+      ..sort((a, b) {
+        final byPlays = b.value.count.compareTo(a.value.count);
+        return byPlays != 0 ? byPlays : b.value.last.compareTo(a.value.last);
+      });
+    final candidates = ranked.take(size + 6).toList();
+    final idsByServer = <String, List<String>>{};
+    for (final entry in candidates) {
+      (idsByServer[entry.key.$1] ??= []).add(entry.key.$2);
+    }
+    final fetched = <(String, String), MediaItem>{};
+    await Future.wait([
+      for (final entry in idsByServer.entries)
+        () async {
+          final client = clientFor(entry.key);
+          if (client == null) return;
+          try {
+            for (final item in await client.fetchItemsByIds(entry.value)) {
+              fetched[(entry.key, item.id)] = item;
+            }
+          } catch (e) {
+            appLogger.d('Top 10: titles of ${entry.key} unavailable', error: e);
+          }
+        }(),
+    ]);
+
+    final result = <MediaItem>[];
+    final seen = <String>{};
+    for (final entry in candidates) {
+      final item = fetched[entry.key];
+      if (item == null || !kinds.contains(item.kind)) continue;
+      final libraryKey = item.libraryGlobalKey;
+      if (libraryKey != null && hiddenLibraryKeys.contains(libraryKey)) continue;
+      final identity = item.guid != null && item.guid!.isNotEmpty ? '${item.kind.name}:${item.guid}' : item.globalKey;
+      if (!seen.add(identity)) continue;
+      result.add(item);
+      if (result.length == size) break;
+    }
+    return result;
+  }
+
+  /// Fetches the all-time ranking: the top [size] of every eligible library by
   /// play count, merged and ranked by [select]. One library failing leaves
   /// its titles out; every library failing throws, so the caller can tell
   /// "nothing played" from "could not ask".
-  static Future<List<MediaItem>> fetch({
+  static Future<List<MediaItem>> fetchAllTime({
     required Iterable<MediaLibrary> libraries,
     required Set<String> hiddenLibraryKeys,
     required MediaServerClient? Function(String serverId) clientFor,
@@ -119,14 +254,18 @@ class KTop10Controller extends ChangeNotifier {
   KTop10Controller({required this.fetch});
 
   /// Reads the candidate titles (see [KTop10.fetch]).
-  final Future<List<MediaItem>> Function() fetch;
+  final Future<KTop10Ranking> Function() fetch;
 
   List<MediaItem> _items = const [];
+  bool _recent = false;
   int _generation = 0;
   bool _disposed = false;
 
   /// The ranked titles, empty until the first load lands.
   List<MediaItem> get items => _items;
+
+  /// Whether [items] rank the last [KTop10.window] (true) or all time.
+  bool get recent => _recent;
 
   /// Whether the Home shows the row.
   bool get visible => KTop10.isWorthShowing(_items);
@@ -139,8 +278,9 @@ class KTop10Controller extends ChangeNotifier {
     try {
       final next = await fetch();
       if (_disposed || generation != _generation) return;
-      if (_sameRanking(_items, next)) return;
-      _items = List.unmodifiable(next);
+      if (_recent == next.recent && _sameRanking(_items, next.items)) return;
+      _items = List.unmodifiable(next.items);
+      _recent = next.recent;
       notifyListeners();
     } catch (e) {
       appLogger.d('Top 10: refresh failed', error: e);

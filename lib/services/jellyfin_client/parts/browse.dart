@@ -951,6 +951,74 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
     return null;
   }
 
+  /// Played movies and episodes by `LastPlayedDate`, newest first (see
+  /// [MediaServerClient.fetchPlaysSince]): one play per title, its latest.
+  /// Episodes carry their series as [MediaPlayEvent.seriesId].
+  @override
+  Future<List<MediaPlayEvent>> fetchPlaysSince(
+    DateTime since, {
+    int maxRows = 1000,
+    Set<String> excludedLibraryIds = const {},
+  }) async {
+    const pageSize = 200;
+    final sinceSeconds = since.millisecondsSinceEpoch ~/ 1000;
+    final events = <MediaPlayEvent>[];
+    for (var start = 0; start < maxRows; start += pageSize) {
+      final response = await _http.get(
+        '/Items',
+        queryParameters: {
+          'userId': connection.userId,
+          'IncludeItemTypes': 'Episode,Movie',
+          'Recursive': 'true',
+          'Filters': 'IsPlayed',
+          'SortBy': 'DatePlayed',
+          'SortOrder': 'Descending',
+          'StartIndex': start.toString(),
+          'Limit': pageSize.toString(),
+          'Fields': _browseFields,
+          'EnableTotalRecordCount': 'false',
+          'EnableImages': 'false',
+        },
+      );
+      throwIfHttpError(response);
+      final rows = _itemsArray(response.data);
+      var reachedOlder = false;
+      for (final item in _mapItems(rows)) {
+        final playedAt = item.lastViewedAt;
+        if (playedAt == null || playedAt < sinceSeconds) {
+          reachedOlder = true;
+          break;
+        }
+        if (item.libraryId != null && excludedLibraryIds.contains(item.libraryId)) continue;
+        events.add((
+          itemId: item.id,
+          seriesId: item.kind == MediaKind.episode ? item.grandparentId : null,
+          kind: item.kind,
+          playedAt: playedAt,
+          libraryId: item.libraryId,
+        ));
+      }
+      if (reachedOlder || rows.length < pageSize) break;
+    }
+    return events;
+  }
+
+  @override
+  Future<List<MediaItem>> fetchItemsByIds(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final response = await _http.get(
+      '/Items',
+      queryParameters: {
+        'userId': connection.userId,
+        'Ids': ids.join(','),
+        'Fields': _browseFields,
+        ...jellyfinImageQueryParameters,
+      },
+    );
+    throwIfHttpError(response);
+    return _mapItems(_itemsArray(response.data));
+  }
+
   @override
   Future<List<MediaItem>> fetchChildren(String parentId) => _fetchChildrenInternal(parentId);
 

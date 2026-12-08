@@ -93,9 +93,12 @@ class _RankPainter extends CustomPainter {
 /// horizontal, lazily built list of posters, each with its big outlined rank
 /// number behind its left side.
 class KTop10Row extends StatelessWidget {
-  const KTop10Row({super.key, required this.items, this.onRefresh});
+  const KTop10Row({super.key, required this.items, this.recent = false, this.onRefresh});
 
   final List<MediaItem> items;
+
+  /// Ranks the last month (else all time); words the subtitle.
+  final bool recent;
   final void Function(MediaItem source)? onRefresh;
 
   static const double posterWidth = 112;
@@ -127,7 +130,7 @@ class KTop10Row extends StatelessWidget {
                 Text(t.kinoraHome.top10Title, style: KText.section, maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 2),
                 Text(
-                  t.kinoraHome.top10Subtitle,
+                  recent ? t.kinoraHome.top10SubtitleMonth : t.kinoraHome.top10Subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -267,7 +270,7 @@ class KTop10HomeSliver extends StatelessWidget {
           padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),
           sliver: SliverProximityRow(
             child: RepaintBoundary(
-              child: KTop10Row(items: source.items, onRefresh: onRefresh),
+              child: KTop10Row(items: source.items, recent: source.recent, onRefresh: onRefresh),
             ),
           ),
         );

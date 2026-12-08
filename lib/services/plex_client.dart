@@ -4753,9 +4753,61 @@ class PlexClient
     );
   }
 
+  /// Plays since [since] from Plex's play history, newest first, paged
+  /// (200 rows a page) up to [maxRows].
+  @override
+  Future<List<MediaPlayEvent>> fetchPlaysSince(
+    DateTime since, {
+    int maxRows = 1000,
+    Set<String> excludedLibraryIds = const {},
+  }) async {
+    const pageSize = 200;
+    final sinceSeconds = since.millisecondsSinceEpoch ~/ 1000;
+    final events = <MediaPlayEvent>[];
+    for (var start = 0; start < maxRows; start += pageSize) {
+      final response = await _getWithFailover(
+        '/status/sessions/history/all',
+        queryParameters: {
+          'sort': 'viewedAt:desc',
+          'viewedAt>>': sinceSeconds.toString(),
+          ..._buildPaginationParams(start, pageSize),
+        },
+      );
+      final rows = flexibleMapList(_getMediaContainer(response)?['Metadata']);
+      var reachedOlder = false;
+      for (final row in rows) {
+        final playedAt = flexibleInt(row['viewedAt']);
+        if (playedAt == null || playedAt < sinceSeconds) {
+          reachedOlder = true;
+          break;
+        }
+        final kind = switch (row['type']) {
+          'movie' => MediaKind.movie,
+          'episode' => MediaKind.episode,
+          _ => null,
+        };
+        final itemId = row['ratingKey']?.toString();
+        if (kind == null || itemId == null || itemId.isEmpty) continue;
+        final libraryId = row['librarySectionID']?.toString();
+        if (libraryId != null && excludedLibraryIds.contains(libraryId)) continue;
+        final seriesId = row['grandparentRatingKey']?.toString();
+        events.add((
+          itemId: itemId,
+          seriesId: seriesId == null || seriesId.isEmpty ? null : seriesId,
+          kind: kind,
+          playedAt: playedAt,
+          libraryId: libraryId,
+        ));
+      }
+      if (reachedOlder || rows.length < pageSize) break;
+    }
+    return events;
+  }
+
   /// Plex-specific: several items in one round-trip
   /// (`/library/metadata/{id1},{id2},…`). Ids the server no longer has are
   /// simply absent from the answer.
+  @override
   Future<List<MediaItem>> fetchItemsByIds(List<String> ids) async {
     if (ids.isEmpty) return const [];
     try {

@@ -1406,6 +1406,7 @@ class _Translations$kinoraHome$es extends Translations$kinoraHome$en {
 	@override String minutesShort({required Object minutes}) => '${minutes} min';
 	@override String get top10Title => 'Top 10 en tu servidor';
 	@override String get top10Subtitle => 'Lo más visto';
+	@override String get top10SubtitleMonth => 'Lo más visto este mes';
 	@override String get featuredRowSubtitle => 'Colección destacada';
 }
 
@@ -4728,6 +4729,7 @@ extension on TranslationsEs {
 			'kinoraHome.minutesShort' => ({required Object minutes}) => '${minutes} min',
 			'kinoraHome.top10Title' => 'Top 10 en tu servidor',
 			'kinoraHome.top10Subtitle' => 'Lo más visto',
+			'kinoraHome.top10SubtitleMonth' => 'Lo más visto este mes',
 			'kinoraHome.featuredRowSubtitle' => 'Colección destacada',
 			'kinoraChannels.title' => 'Canales',
 			'kinoraChannels.subtitle' => 'Tu servidor, ordenado por servicio de origen',
@@ -5106,9 +5108,9 @@ extension on TranslationsEs {
 			'explore.detail.background' => 'Antecedentes',
 			'explore.totalResults' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} resultado', other: '${n} resultados', ), 
 			'liveTv.title' => 'TV en vivo',
-			'liveTv.guide' => 'Guía',
 			_ => null,
 		} ?? switch (path) {
+			'liveTv.guide' => 'Guía',
 			'liveTv.noChannels' => 'No hay canales disponibles',
 			'liveTv.noDvr' => 'No hay DVR configurado en ningún servidor',
 			'liveTv.serverUnavailable' => 'El servidor de TV en vivo no está disponible.',
@@ -5620,9 +5622,9 @@ extension on TranslationsEs {
 			'companionRemote.remote.volumeDown' => 'Bajar',
 			'companionRemote.remote.volumeUp' => 'Subir',
 			'companionRemote.remote.fullscreen' => 'Pantalla completa',
-			'companionRemote.remote.subtitles' => 'Subtítulos',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.remote.subtitles' => 'Subtítulos',
 			'companionRemote.remote.audio' => 'Audio',
 			'companionRemote.remote.searchHint' => 'Buscar en escritorio...',
 			'companionRemote.errors.noNetworkInterface' => 'No se encontró ninguna interfaz de red',

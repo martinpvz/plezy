@@ -403,6 +403,24 @@ abstract class MediaServerClient {
   /// library MUST leave those libraries out itself.
   Future<List<MediaItem>> fetchContinueWatching({int? count = 20, Set<String> excludedLibraryIds = const {}});
 
+  /// Plays since [since], newest first, one entry per play the backend can
+  /// tell apart, reading at most [maxRows] of them. Plex reads its play
+  /// history (`/status/sessions/history/all`, one row per play; with an
+  /// owner token that is every account's plays, with a managed user's token
+  /// only theirs). Jellyfin and Emby have no history without plugins, so this
+  /// is the user's played movies and episodes by `LastPlayedDate`: one play
+  /// per title, its latest. Plays in [excludedLibraryIds] are left out where
+  /// the backend can attribute them.
+  Future<List<MediaPlayEvent>> fetchPlaysSince(
+    DateTime since, {
+    int maxRows = 1000,
+    Set<String> excludedLibraryIds = const {},
+  });
+
+  /// Several items in one round-trip. Ids the server no longer has are
+  /// absent from the answer.
+  Future<List<MediaItem>> fetchItemsByIds(List<String> ids);
+
   /// Curated home-screen hubs across all libraries (Plex Discover; Jellyfin
   /// synthesizes `Latest` plus optional `Resume` + `NextUp`).
   ///
@@ -1149,3 +1167,7 @@ mixin MediaServerCacheMixin implements MediaServerClient {
     }
   }
 }
+
+/// One play of a movie or episode ([itemId]; [seriesId] is the episode's
+/// show, [playedAt] epoch seconds), see [MediaServerClient.fetchPlaysSince].
+typedef MediaPlayEvent = ({String itemId, String? seriesId, MediaKind kind, int playedAt, String? libraryId});

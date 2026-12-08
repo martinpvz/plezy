@@ -3485,6 +3485,9 @@ class Translations$kinoraHome$en {
 	/// en: 'Most watched'
 	String get top10Subtitle => 'Most watched';
 
+	/// en: 'Most watched this month'
+	String get top10SubtitleMonth => 'Most watched this month';
+
 	/// en: 'Featured collection'
 	String get featuredRowSubtitle => 'Featured collection';
 }
@@ -9671,6 +9674,7 @@ extension on Translations {
 			'kinoraHome.minutesShort' => ({required Object minutes}) => '${minutes} min',
 			'kinoraHome.top10Title' => 'Top 10 on your server',
 			'kinoraHome.top10Subtitle' => 'Most watched',
+			'kinoraHome.top10SubtitleMonth' => 'Most watched this month',
 			'kinoraHome.featuredRowSubtitle' => 'Featured collection',
 			'kinoraChannels.title' => 'Channels',
 			'kinoraChannels.subtitle' => 'Your server, sorted by where it comes from',
@@ -10044,9 +10048,9 @@ extension on Translations {
 			'explore.detail.ratings' => 'Ratings',
 			'explore.detail.schedule' => 'Schedule',
 			'explore.detail.recommendedByUsers' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Recommended by ${n} user', other: 'Recommended by ${n} users', ), 
-			'explore.detail.recommendedBy' => ({required Object who}) => 'Recommended by ${who}',
 			_ => null,
 		} ?? switch (path) {
+			'explore.detail.recommendedBy' => ({required Object who}) => 'Recommended by ${who}',
 			'explore.detail.favoritedBy' => ({required Object who}) => 'Favorited by ${who}',
 			'explore.detail.unairedEpisodes' => ({required Object n}) => '${n} not aired yet',
 			'explore.detail.recommendedByPercent' => ({required Object percent}) => 'Recommended by ${percent} of viewers',
@@ -10558,9 +10562,9 @@ extension on Translations {
 			'companionRemote.remote.tabDownloads' => 'Downloads',
 			'companionRemote.remote.tabSettings' => 'Settings',
 			'companionRemote.remote.previous' => 'Previous',
-			'companionRemote.remote.playPause' => 'Play/Pause',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.remote.playPause' => 'Play/Pause',
 			'companionRemote.remote.next' => 'Next',
 			'companionRemote.remote.seekBack' => 'Seek Back',
 			'companionRemote.remote.stop' => 'Stop',

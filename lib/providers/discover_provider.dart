@@ -275,7 +275,7 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
   /// committed full pass, never blocking it.
   late final KTop10Controller top10 = KTop10Controller(fetch: _fetchTop10);
 
-  Future<List<MediaItem>> _fetchTop10() async {
+  Future<KTop10Ranking> _fetchTop10() async {
     await _hiddenLibraries.ensureInitialized();
     final fetched = await _multiServer.aggregationService.getMediaLibrariesFromAllServers();
     return KTop10.fetch(

@@ -1265,6 +1265,7 @@
     "minutesShort": "${minutes} min",
     "top10Title": "Top 10 on your server",
     "top10Subtitle": "Most watched",
+    "top10SubtitleMonth": "Most watched this month",
     "featuredRowSubtitle": "Featured collection"
   },
   "kinoraChannels": {
