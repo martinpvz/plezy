@@ -14,6 +14,7 @@ import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/kinora/home/card_overlays.dart';
+import 'package:plezy/kinora/hero_source.dart';
 import 'package:plezy/widgets/media_card.dart';
 import 'package:plezy/widgets/media_progress_bar.dart';
 import 'package:plezy/widgets/hub_section.dart';
@@ -377,6 +378,92 @@ void main() {
     expect(row.bottom - art.bottom, lessThan(16), reason: 'no caption band reserved under the row');
     expect(card.mixedHubContext, isTrue, reason: 'movies show their backdrop, not a cropped poster');
     expect(card.episodePosterModeOverride, EpisodePosterMode.episodeThumbnail);
+  });
+
+  testWidgets('a reordered phone row moves each card with its item and slides it to its new slot', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final items = [
+      for (var i = 0; i < 3; i++)
+        testMediaItem(id: 'movie_$i', backend: MediaBackend.plex, kind: MediaKind.movie, title: 'Movie $i'),
+    ];
+    MediaHub hubOf(List<MediaItem> items) =>
+        MediaHub(id: 'movies', title: 'Movies', type: 'movie', items: items, size: items.length);
+    final memory = HubFocusMemory();
+    Widget row(List<MediaItem> items) => _TestApp(
+      child: HubSection(hub: hubOf(items), focusMemory: memory, icon: Symbols.movie_rounded),
+    );
+    Finder cardOf(String title) => find.ancestor(of: find.text(title), matching: find.byType(MediaCard));
+    // Where a card is drawn (its transform, a slide in progress included).
+    double drawnLeft(String title) {
+      final box = tester.renderObject<RenderBox>(cardOf(title));
+      return box.localToGlobal(Offset.zero).dx;
+    }
+
+    await tester.pumpWidget(row(items));
+    final slots = [for (final item in items) drawnLeft(item.title!)];
+    final states = {for (final item in items) item.title!: tester.state(cardOf(item.title!))};
+    final sources = {
+      for (final item in items)
+        item.title!: tester.element(find.descendant(of: cardOf(item.title!), matching: find.byType(KHeroSource))),
+    };
+
+    // What was watched moves to the front.
+    final reordered = [items[2], items[0], items[1]];
+    await tester.pumpWidget(row(reordered));
+
+    for (final item in items) {
+      expect(tester.state(cardOf(item.title!)), same(states[item.title!]), reason: 'the card moved with its item');
+      expect(
+        tester.element(find.descendant(of: cardOf(item.title!), matching: find.byType(KHeroSource))),
+        same(sources[item.title!]),
+        reason: 'and so did what a flying detail page hides and lands on',
+      );
+    }
+    // Nothing jumps: on the frame of the swap every card is drawn where it was.
+    expect(drawnLeft('Movie 2'), closeTo(slots[2], 0.5));
+    expect(drawnLeft('Movie 0'), closeTo(slots[0], 0.5));
+    expect(drawnLeft('Movie 1'), closeTo(slots[1], 0.5));
+
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(drawnLeft('Movie 2'), inExclusiveRange(slots[0], slots[2]), reason: 'on its way to the front');
+    expect(drawnLeft('Movie 0'), inExclusiveRange(slots[0], slots[1]));
+
+    await tester.pumpAndSettle();
+    expect(drawnLeft('Movie 2'), closeTo(slots[0], 0.01));
+    expect(drawnLeft('Movie 0'), closeTo(slots[1], 0.01));
+    expect(drawnLeft('Movie 1'), closeTo(slots[2], 0.01));
+  });
+
+  testWidgets('an item listed twice in a row does not share a key', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final item = testMediaItem(id: 'twice', backend: MediaBackend.plex, kind: MediaKind.movie, title: 'Twice');
+    final other = testMediaItem(id: 'other', backend: MediaBackend.plex, kind: MediaKind.movie, title: 'Other');
+    MediaHub hubOf(List<MediaItem> items) =>
+        MediaHub(id: 'movies', title: 'Movies', type: 'movie', items: items, size: items.length);
+    final memory = HubFocusMemory();
+
+    await tester.pumpWidget(
+      _TestApp(
+        child: HubSection(hub: hubOf([item, other, item]), focusMemory: memory, icon: Symbols.movie_rounded),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(MediaCard), findsNWidgets(3));
+
+    await tester.pumpWidget(
+      _TestApp(
+        child: HubSection(hub: hubOf([other, item, item]), focusMemory: memory, icon: Symbols.movie_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(MediaCard), findsNWidgets(3));
   });
 
   testWidgets('TV shelf wide cards use the rail wide formula, not a tall-card multiplier', (tester) async {

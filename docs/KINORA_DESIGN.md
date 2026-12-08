@@ -53,6 +53,13 @@ Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas 
   `id` es el `globalKey` del elemento. La ruta solo usa la tarjeta tocada si es de su elemento (`heroIds`): una
   ficha abierta desde un menú o un botón entra deslizando. Si el elemento está en dos filas, solo se oculta y se
   usa la tarjeta que se tocó. No envuelvas en `KHeroSource` lo que abre el reproductor.
+- Una tarjeta oculta por su ficha nunca queda en negro: se muestra sola si la desmontan o si su hueco pasa a otro
+  elemento. Si al volver la tarjeta ya no está, es de otro elemento o saltó de sitio, la ficha deja el vuelo y sale
+  con el fundido (nunca vuela a un lugar equivocado).
+- Inicio no cambia lo que muestra mientras una ficha lo cubre ni mientras esa ficha sale (`KRouteCover`): lo que
+  llegó entretanto (Seguir viendo reordenado) se aplica cuando la salida terminó del todo. Las filas llevan una
+  llave por elemento (`globalKey`), así que al reordenarse cada tarjeta se mueve con su elemento y se desliza a su
+  nuevo sitio (`HubSection`); el héroe sigue en el elemento que mostraba.
 - Lo que una tarjeta calienta o precarga (`KDetailHeroImage.warm` / `KDetailHeroPrefetch`) es el arte de la ficha
   que abre: `mediaDetailHeroItemFor(item)` (un episodio abre su serie).
 - Entrar a una ficha: el héroe muestra su fondo desde el primer cuadro si ya estaba decodificado (la tarjeta lo

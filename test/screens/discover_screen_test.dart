@@ -5,6 +5,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/kinora/glass.dart';
 import 'package:plezy/kinora/home/home_header.dart';
 import 'package:plezy/kinora/home/home_hero.dart';
+import 'package:plezy/kinora/detail_route.dart';
+import 'package:plezy/kinora/hero_source.dart';
+import 'package:plezy/widgets/hub_section.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -995,6 +998,103 @@ void main() {
     await tester.pump();
 
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'tv_browse_rail');
+  });
+
+  testWidgets('Kinora phone Home keeps its rows while a detail page covers it, and until that page has left', (
+    tester,
+  ) async {
+    // The report: open an episode from Continue Watching, go back, and the
+    // row reorders (what was just opened moves to the front) while the page
+    // is still flying into its card: a black slot, then a flight to nowhere.
+    MediaItem entry(String id, int viewedAt) => testMediaItem(
+      id: id,
+      backend: MediaBackend.plex,
+      kind: MediaKind.movie,
+      title: 'Title $id',
+      serverId: 'server_1',
+      serverName: 'Server',
+      lastViewedAt: viewedAt,
+    );
+    final onDeck = [entry('a', 300), entry('b', 200), entry('c', 100)];
+    await _pumpDiscoverShell(tester, isTv: false, size: const Size(390, 844), continueWatching: onDeck);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final provider = Provider.of<DiscoverProvider>(tester.element(find.byType(DiscoverScreen)), listen: false);
+    final row = find.byWidgetPredicate((w) => w is HubSection && w.isInContinueWatching, skipOffstage: false);
+    List<String> shown() => [for (final item in tester.widget<HubSection>(row).hub.items) item.id];
+    List<String> loaded() => [for (final item in provider.onDeck) item.id];
+    Future<void> frames(int n) async {
+      for (var i = 0; i < n; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    expect(shown(), ['a', 'b', 'c']);
+    await tester.ensureVisible(row);
+    await frames(3);
+
+    // Touch the first card and open a page out of it.
+    final card = find.descendant(of: row, matching: find.byType(KHeroSource)).first;
+    final cardRect = tester.getRect(card);
+    final touch = await tester.startGesture(cardRect.center);
+    final route = KDetailRoute<void>.fromPendingCard(
+      builder: (context) => const Scaffold(key: ValueKey('detail'), backgroundColor: Colors.blueGrey),
+      heroIds: [onDeck[0].globalKey],
+    );
+    expect(route.hero, isNotNull, reason: 'the page grows out of the Continue Watching card');
+    await touch.cancel();
+    final navigator = Navigator.of(tester.element(find.byType(DiscoverScreen)));
+    unawaited(navigator.push(route));
+    await frames(80);
+    expect(route.animation!.isCompleted, isTrue);
+    expect(KHeroRegistry.debugHiddenIds, isEmpty);
+
+    // Under the page, Continue Watching is refreshed and reordered.
+    onDeck[1] = entry('b', 400);
+    unawaited(provider.refreshContinueWatching());
+    await frames(4);
+    expect(loaded(), ['b', 'a', 'c'], reason: 'the provider has the new order');
+    expect(shown(), ['a', 'b', 'c'], reason: 'Home keeps what it shows while it is covered');
+
+    // Back. The page flies into the card it came from, which is where it was.
+    navigator.pop();
+    await frames(3);
+    expect(route.debugClosesIntoCard, isTrue);
+    expect(KHeroRegistry.debugHiddenIds, [onDeck[0].globalKey]);
+    expect(shown(), ['a', 'b', 'c']);
+
+    // ...and reordered again while the page is on its way out.
+    onDeck[2] = entry('c', 500);
+    unawaited(provider.refreshContinueWatching());
+    Rect? last;
+    var flew = 0;
+    while (find.byKey(const ValueKey('detail')).evaluate().isNotEmpty && flew < 200) {
+      expect(shown(), ['a', 'b', 'c'], reason: 'nothing moves under a page that is still leaving (frame $flew)');
+      expect(route.debugClosesIntoCard, isTrue, reason: 'the flight is never given up (frame $flew)');
+      last = tester.getRect(find.byKey(const ValueKey('detail')));
+      await tester.pump(const Duration(milliseconds: 16));
+      flew++;
+    }
+    expect(find.byKey(const ValueKey('detail')), findsNothing);
+    expect(flew, greaterThan(5));
+    expect(loaded(), ['c', 'b', 'a']);
+    // The page is fitted into the flying frame from its top edge.
+    expect((last!.topCenter - cardRect.topCenter).distance, lessThan(12), reason: 'landed on the card it came from');
+    expect(last.width, closeTo(cardRect.width, 12));
+
+    // Only now, with the page gone, the row takes the new order.
+    await frames(2);
+    expect(shown(), ['c', 'b', 'a']);
+    expect(KHeroRegistry.debugHiddenIds, isEmpty, reason: 'no card is left unpainted');
+    expect(
+      find.byType(KPaintHidden, skipOffstage: false).evaluate().where((e) => (e.widget as KPaintHidden).hidden),
+      isEmpty,
+    );
+    await frames(60);
+    expect(shown(), ['c', 'b', 'a']);
+    expect(KHeroRegistry.debugHiddenIds, isEmpty);
+
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('Kinora phone hero stops scheduling idle progress frames when Home tab is hidden', (tester) async {

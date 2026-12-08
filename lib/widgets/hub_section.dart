@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../focus/dpad_navigator.dart';
@@ -32,6 +34,7 @@ import 'horizontal_scroll_with_arrows.dart';
 import 'tv_browse_rail.dart';
 import '../i18n/strings.g.dart';
 import '../kinora/home/phone_layout.dart';
+import '../kinora/motion.dart';
 import '../kinora/tokens.dart';
 
 enum HubCardSizing {
@@ -130,7 +133,8 @@ class HubSection extends StatefulWidget {
   State<HubSection> createState() => HubSectionState();
 }
 
-class HubSectionState extends State<HubSection> with MountedSetStateMixin, SkeletonUpgradeScheduler {
+class HubSectionState extends State<HubSection>
+    with MountedSetStateMixin, SkeletonUpgradeScheduler, SingleTickerProviderStateMixin {
   late FocusNode _hubFocusNode;
   final ScrollController _scrollController = ScrollController();
 
@@ -147,6 +151,9 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
   final SliverChildMemo<MediaItem> _cardMemo = SliverChildMemo<MediaItem>();
 
   double _itemExtent = 0;
+
+  /// Distance between the leading edges of two neighbouring cards, as laid out.
+  double _cardPitch = 0;
   double _leadingPaddingFor(bool isTv, {bool phone = false}) => widget.inset
       ? 0.0
       : isTv
@@ -186,9 +193,15 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
       _itemKeys.clear();
       _mediaCardKeys.clear();
       _displacedFocusItem = null;
-    } else if (widget.hub.items.length != oldWidget.hub.items.length || widget.hub.more != oldWidget.hub.more) {
-      _itemKeys.removeWhere((index, _) => index >= _totalItemCount);
-      _mediaCardKeys.removeWhere((index, _) => index >= widget.hub.items.length);
+      _reorderController?.stop();
+      _reorder.stop();
+    } else if (!identical(widget.hub.items, oldWidget.hub.items)) {
+      final before = _slotIdsOf(oldWidget.hub.items);
+      final after = _slotIdsOf(widget.hub.items);
+      _slideReorderedCards(before, after);
+      final live = after.toSet()..add(_moreSlotId);
+      _itemKeys.removeWhere((id, _) => !live.contains(id));
+      _mediaCardKeys.removeWhere((id, _) => !live.contains(id));
     }
 
     if (widget.hub.id == oldWidget.hub.id) {
@@ -232,6 +245,8 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
   @override
   void dispose() {
     _selectLongPress.dispose();
+    _reorderController?.dispose();
+    _reorder.dispose();
     _hubFocusNode.removeListener(_onFocusChange);
     _hubFocusNode.dispose();
     _scrollController.dispose();
@@ -397,25 +412,97 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
     return KeyEventResult.ignored;
   }
 
-  /// GlobalKeys for MediaCards to access their state (for context menu)
-  final Map<int, GlobalKey> _itemKeys = {};
-  final Map<int, GlobalKey<MediaCardState>> _mediaCardKeys = {};
+  /// Keys of the row's cards, by the *item* a slot shows (its `globalKey`),
+  /// not by its position. When the row's items are reordered (Continue
+  /// Watching moves what was just watched to the front) each card's element
+  /// then moves with its item. Keyed by position, the elements stayed where
+  /// they were and were handed other items: whatever a card held for its item
+  /// (it is hidden while its detail page flies, see `KHeroSource`) ended up
+  /// on another item's card.
+  final Map<String, GlobalKey> _itemKeys = {};
+  final Map<String, GlobalKey<MediaCardState>> _mediaCardKeys = {};
+
+  static const String _moreSlotId = '\u0000more';
+
+  List<MediaItem>? _slotIdsItems;
+  List<String> _slotIdsCache = const [];
+
+  /// One id per slot: the item's `globalKey`, with a suffix on repeats so two
+  /// slots never share a GlobalKey.
+  List<String> _slotIdsOf(List<MediaItem> items) {
+    if (identical(items, _slotIdsItems)) return _slotIdsCache;
+    final seen = <String, int>{};
+    final ids = <String>[];
+    for (final item in items) {
+      final id = item.globalKey;
+      final n = seen.update(id, (n) => n + 1, ifAbsent: () => 0);
+      ids.add(n == 0 ? id : '$id\u0000$n');
+    }
+    // Only the current list is cached (the old one is asked for once, when
+    // the row is handed new items).
+    if (identical(items, widget.hub.items)) {
+      _slotIdsItems = items;
+      _slotIdsCache = ids;
+    }
+    return ids;
+  }
+
+  String? _slotId(int index) {
+    if (index < 0) return null;
+    final ids = _slotIdsOf(widget.hub.items);
+    if (index < ids.length) return ids[index];
+    return index == ids.length ? _moreSlotId : null;
+  }
 
   GlobalKey _itemKeyFor(int index) {
-    return _itemKeys.putIfAbsent(index, () => GlobalKey());
+    return _itemKeys.putIfAbsent(_slotId(index) ?? '\u0000$index', () => GlobalKey());
+  }
+
+  MediaCardState? _mediaCardStateAt(int index) => _mediaCardKeys[_slotId(index)]?.currentState;
+
+  /// Slides the cards of a reordered row from where they were to where they
+  /// are now (touch only: on TV the focus follows the item instead).
+  final _HubRowReorder _reorder = _HubRowReorder();
+  AnimationController? _reorderController;
+
+  void _slideReorderedCards(List<String> before, List<String> after) {
+    if (PlatformDetector.isTV() || _cardPitch <= 0 || KMotion.reduced(context)) return;
+    if (listEquals(before, after)) return;
+    final was = <String, int>{for (var i = 0; i < before.length; i++) before[i]: i};
+    final rtl = Directionality.maybeOf(context) == TextDirection.rtl;
+    final from = <String, double>{};
+    for (var i = 0; i < after.length; i++) {
+      final old = was[after[i]];
+      if (old == null || old == i) continue;
+      // From wherever the card is right now, a slide still running included.
+      from[after[i]] = (old - i) * _cardPitch * (rtl ? -1 : 1) + _reorder.offsetOf(after[i]);
+    }
+    if (from.isEmpty) return;
+    var controller = _reorderController;
+    if (controller == null) {
+      final c = AnimationController.unbounded(vsync: this, debugLabel: 'HubSection.reorder');
+      c.addListener(() => _reorder.progress = c.value);
+      controller = _reorderController = c;
+    }
+    _reorder.start(from);
+    final run = controller;
+    run.value = 0;
+    run.animateWith(SpringSimulation(KMotion.smooth, 0, 1, 0)).whenCompleteOrCancel(() {
+      if (mounted && !run.isAnimating) _reorder.stop();
+    });
   }
 
   /// Global rect of the selected card, pricing one swipe step by the card's
   /// geometry instead of the row-wide focus node's (see [LockedFocusRowNode]).
   Rect? _focusedItemRect() {
-    final context = _itemKeys[_focusedIndex]?.currentContext;
+    final context = _itemKeys[_slotId(_focusedIndex)]?.currentContext;
     final box = context?.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
   GlobalKey<MediaCardState> _getMediaCardKey(int index) {
-    return _mediaCardKeys.putIfAbsent(index, () => GlobalKey<MediaCardState>());
+    return _mediaCardKeys.putIfAbsent(_slotId(index) ?? '\u0000$index', () => GlobalKey<MediaCardState>());
   }
 
   void _notifyFocusedItemChanged() {
@@ -447,7 +534,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
       onItemLongPress(item);
       return;
     }
-    _mediaCardKeys[_focusedIndex]?.currentState?.showContextMenu();
+    _mediaCardStateAt(_focusedIndex)?.showContextMenu();
   }
 
   Future<void> _navigateToItem(MediaItem item) async {
@@ -720,6 +807,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                     final focusBorderWidth = FocusTheme.focusBorderWidth;
                     final focusExtra = focusBorderWidth * 2; // border on both sides
                     _itemExtent = cardWidth + focusExtra + cardGap;
+                    _cardPitch = cardWidth + cardPadding.horizontal;
 
                     // Everything the card closures capture; a change flushes
                     // the memo so cached cards can't carry stale geometry.
@@ -832,48 +920,52 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                               build: () => Padding(
                                 key: _itemKeyFor(index),
                                 padding: cardPadding,
-                                child: FocusBuilders.buildLockedFocusWrapper(
-                                  context: context,
-                                  isFocused: isItemFocused,
-                                  // Pointer/touch taps never reach these: MediaCard's own
-                                  // tap region is deeper in the tree and always wins the
-                                  // gesture arena. Passing null lets the wrapper collapse
-                                  // to the bare card outside keyboard mode instead of
-                                  // building a second dead gesture-detector stack per card.
-                                  onTap: isKeyboardMode ? () => _onItemTapped(index) : null,
-                                  onLongPress: isKeyboardMode
-                                      ? () {
-                                          _onItemTapped(index);
-                                          _mediaCardKeys[index]?.currentState?.showContextMenu();
-                                        }
-                                      : null,
-                                  delegateFocusBorder: true,
-                                  child: MediaCard(
-                                    key: _getMediaCardKey(index),
-                                    item: item,
-                                    width: cardWidth,
-                                    height: posterHeight,
-                                    onRefresh: widget.onRefresh,
-                                    onRemoveFromContinueWatching: widget.onRemoveFromContinueWatching,
-                                    onTap: widget.onItemTap == null
-                                        ? null
-                                        : () {
+                                child: _HubReorderShift(
+                                  reorder: _reorder,
+                                  id: _slotId(index)!,
+                                  child: FocusBuilders.buildLockedFocusWrapper(
+                                    context: context,
+                                    isFocused: isItemFocused,
+                                    // Pointer/touch taps never reach these: MediaCard's own
+                                    // tap region is deeper in the tree and always wins the
+                                    // gesture arena. Passing null lets the wrapper collapse
+                                    // to the bare card outside keyboard mode instead of
+                                    // building a second dead gesture-detector stack per card.
+                                    onTap: isKeyboardMode ? () => _onItemTapped(index) : null,
+                                    onLongPress: isKeyboardMode
+                                        ? () {
                                             _onItemTapped(index);
-                                            widget.onItemTap!(item);
-                                          },
-                                    onLongPress: widget.onItemLongPress == null
-                                        ? null
-                                        : () {
-                                            _onItemTapped(index);
-                                            widget.onItemLongPress!(item);
-                                          },
-                                    viewModeOverride: ViewMode.grid,
-                                    isInContinueWatching: widget.isInContinueWatching,
-                                    usesContinueWatchingAction: widget.usesContinueWatchingAction,
-                                    mixedHubContext: isMixedHub || kinoraWideRow,
-                                    episodePosterModeOverride: kinoraWideRow
-                                        ? EpisodePosterMode.episodeThumbnail
-                                        : episodePosterMode,
+                                            _mediaCardStateAt(index)?.showContextMenu();
+                                          }
+                                        : null,
+                                    delegateFocusBorder: true,
+                                    child: MediaCard(
+                                      key: _getMediaCardKey(index),
+                                      item: item,
+                                      width: cardWidth,
+                                      height: posterHeight,
+                                      onRefresh: widget.onRefresh,
+                                      onRemoveFromContinueWatching: widget.onRemoveFromContinueWatching,
+                                      onTap: widget.onItemTap == null
+                                          ? null
+                                          : () {
+                                              _onItemTapped(index);
+                                              widget.onItemTap!(item);
+                                            },
+                                      onLongPress: widget.onItemLongPress == null
+                                          ? null
+                                          : () {
+                                              _onItemTapped(index);
+                                              widget.onItemLongPress!(item);
+                                            },
+                                      viewModeOverride: ViewMode.grid,
+                                      isInContinueWatching: widget.isInContinueWatching,
+                                      usesContinueWatchingAction: widget.usesContinueWatchingAction,
+                                      mixedHubContext: isMixedHub || kinoraWideRow,
+                                      episodePosterModeOverride: kinoraWideRow
+                                          ? EpisodePosterMode.episodeThumbnail
+                                          : episodePosterMode,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -920,5 +1012,121 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
     _notifyFocusedItemChanged();
     _scrollToIndex(clamped);
     _hubFocusNode.requestFocus();
+  }
+}
+
+/// Where the cards of a reordered row are on their way to their new slots:
+/// each card's distance (along the row) from where it now is laid out, going
+/// to zero. Cards listen and repaint; nothing is rebuilt or laid out.
+class _HubRowReorder extends ChangeNotifier {
+  Map<String, double> _from = const {};
+  double _progress = 1;
+
+  bool get active => _from.isNotEmpty;
+
+  double offsetOf(String id) {
+    final from = _from[id];
+    return from == null ? 0 : from * (1 - _progress);
+  }
+
+  set progress(double value) {
+    if (value == _progress) return;
+    _progress = value;
+    if (_from.isNotEmpty) notifyListeners();
+  }
+
+  void start(Map<String, double> from) {
+    _from = from;
+    _progress = 0;
+    notifyListeners();
+  }
+
+  void stop() {
+    if (_from.isEmpty) return;
+    _from = const {};
+    _progress = 1;
+    notifyListeners();
+  }
+}
+
+/// Paints a hub card where [reorder] says it currently is. A paint offset
+/// only (no layer, no layout), and it is part of the card's transform, so
+/// whoever asks where the card is on screen gets where it is drawn.
+class _HubReorderShift extends SingleChildRenderObjectWidget {
+  const _HubReorderShift({required this.reorder, required this.id, super.child});
+
+  final _HubRowReorder reorder;
+  final String id;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHubReorderShift(reorder, id);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderHubReorderShift)
+      ..reorder = reorder
+      ..id = id;
+  }
+}
+
+class _RenderHubReorderShift extends RenderProxyBox {
+  _RenderHubReorderShift(this._reorder, this._id);
+
+  _HubRowReorder _reorder;
+  set reorder(_HubRowReorder value) {
+    if (identical(value, _reorder)) return;
+    if (attached) _reorder.removeListener(_changed);
+    _reorder = value;
+    if (attached) _reorder.addListener(_changed);
+    _changed();
+  }
+
+  String _id;
+  set id(String value) {
+    if (value == _id) return;
+    _id = value;
+    _changed();
+  }
+
+  double _painted = 0;
+
+  void _changed() {
+    if (_reorder.offsetOf(_id) != _painted) markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _reorder.addListener(_changed);
+    _changed();
+  }
+
+  @override
+  void detach() {
+    _reorder.removeListener(_changed);
+    super.detach();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    _painted = _reorder.offsetOf(_id);
+    super.paint(context, _painted == 0 ? offset : offset.translate(_painted, 0));
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    final dx = _reorder.offsetOf(_id);
+    if (dx != 0) transform.translateByDouble(dx, 0, 0, 1);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final dx = _reorder.offsetOf(_id);
+    if (dx == 0) return super.hitTestChildren(result, position: position);
+    return result.addWithPaintOffset(
+      offset: Offset(dx, 0),
+      position: position,
+      hitTest: (result, position) => super.hitTestChildren(result, position: position),
+    );
   }
 }

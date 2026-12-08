@@ -250,6 +250,33 @@ class KDetailRoute<T> extends PageRoute<T> {
     _syncSnapshots();
   }
 
+  // The card that was hidden when the texture of the page underneath was
+  // taken (that texture is kept while this page covers it, see
+  // [_syncSnapshots]), and the one the flight back was started toward.
+  Object? _textureSource;
+  Object? _closeSource;
+
+  /// Hides this page's card for a flight or a drag. The page underneath is
+  /// drawn from a texture taken on the way in, with a hole where the card
+  /// was; if another card stands for the item now (its row was rebuilt or
+  /// reordered while this page covered it), that texture shows a page that no
+  /// longer exists, with the hole in the wrong place: take it again.
+  void _hideCard() {
+    final hero = this.hero;
+    if (hero == null || _reduced) return;
+    final source = KHeroRegistry.sourceOf(hero);
+    if (!identical(source, _textureSource)) {
+      _underSnapshot.clear();
+      _textureSource = source;
+    }
+    KHeroRegistry.setHidden(hero, true);
+  }
+
+  /// Whether the page is flying back into its card right now (as opposed to
+  /// fading out where it is, sliding away, or not leaving at all).
+  @visibleForTesting
+  bool get debugClosesIntoCard => _close == _KClose.card;
+
   // Close: the frame interpolates from [_anchor] (where it was when the pop
   // started, drag included) toward the target as the route value goes from
   // [_anchorT] to 0.
@@ -322,6 +349,7 @@ class KDetailRoute<T> extends PageRoute<T> {
       _openFrom = (KHeroRegistry.rectFor(hero) ?? hero.rect).shift(-_origin);
       _holdHeroArt();
       if (!_reduced) {
+        _textureSource = KHeroRegistry.sourceOf(hero);
         KHeroRegistry.setHidden(hero, true);
         if (artworkOnOpen) {
           _art!
@@ -540,8 +568,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     final c = controller!;
     if (c.isAnimating) c.stop(); // grabbed mid-open
     if (overlayEntries.isNotEmpty) overlayEntries.first.opaque = false;
-    final hero = this.hero;
-    if (hero != null && !_reduced) KHeroRegistry.setHidden(hero, true);
+    _hideCard();
     // Grabbed mid-open: the page, not the card artwork, follows the finger.
     final art = _art!;
     if (art.value > 0) art.animateTo(0, duration: _artIn, curve: Curves.easeOut);
@@ -626,6 +653,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     _anchorT = t;
     _closeTarget = card;
     _closeStartTarget = card;
+    _closeSource = style == _KClose.card ? KHeroRegistry.sourceOf(hero!) : null;
     _fadeKeepsArt = false;
     _close = style;
 
@@ -650,7 +678,17 @@ class KDetailRoute<T> extends PageRoute<T> {
       _dragActive = false;
       nav?.didStopUserGesture();
     }
-    if (hero != null && !_reduced) KHeroRegistry.setHidden(hero, true);
+    if (style == _KClose.card) {
+      _hideCard();
+    } else if (hero != null) {
+      // No card to land in: none stays hidden under a page that fades out.
+      KHeroRegistry.setHidden(hero, false);
+      if (_textureSource != null) {
+        // ...and the texture of the page underneath has a hole where it was.
+        _underSnapshot.clear();
+        _textureSource = null;
+      }
+    }
     // The card artwork covers the page before the frame gets small.
     final art = _art!;
     if (style == _KClose.card) {
@@ -671,10 +709,16 @@ class KDetailRoute<T> extends PageRoute<T> {
 
   bool _refreshScheduled = false;
 
-  /// Tracks the card while flying back to it (it may move as the page under
-  /// it scales back up). If the user has touched and scrolled the underlying
-  /// page away from the card, unhides the card and finishes via fade so the
-  /// flying image never glitches over the wrong row.
+  /// Tracks the card while flying back to it (it moves a little as the page
+  /// under it scales back up). The flight is given up, the card shown again
+  /// and the page faded out where it is, as soon as the card is not the place
+  /// to land any more:
+  /// * it is gone (disposed, scrolled out) or shows another item now;
+  /// * another card stands for the item (its row was rebuilt or reordered);
+  /// * it jumped (a reorder moved it: the first layout after this page stops
+  ///   covering the one below is where a reorder made under cover shows up);
+  /// * the user touched the page underneath and scrolled it away.
+  /// Flying on would land the artwork on the wrong card, or on none.
   void _scheduleTargetRefresh() {
     if (_refreshScheduled) return;
     _refreshScheduled = true;
@@ -683,10 +727,16 @@ class KDetailRoute<T> extends PageRoute<T> {
       final size = _size;
       if (_close != _KClose.card || size == null) return;
       final rect = _cardRectNow(size);
+      final hero = this.hero;
+      final prev = _closeTarget ?? _closeStartTarget;
+      if (rect == null ||
+          (hero != null && !identical(KHeroRegistry.sourceOf(hero), _closeSource)) ||
+          (prev != null && (rect.center - prev.center).distance > math.max(24.0, 0.35 * rect.shortestSide))) {
+        _handoffCloseToFade(size);
+        return;
+      }
       if (_underTouched) {
-        final prev = _closeTarget ?? _closeStartTarget;
         final movedAway =
-            rect == null ||
             (prev != null && (rect.center - prev.center).distance > 28) ||
             (_closeStartTarget != null && (rect.center - _closeStartTarget!.center).distance > 60);
         if (movedAway) {
@@ -694,7 +744,7 @@ class KDetailRoute<T> extends PageRoute<T> {
           return;
         }
       }
-      if (rect != null) _closeTarget = rect;
+      _closeTarget = rect;
     });
   }
 
@@ -710,6 +760,11 @@ class KDetailRoute<T> extends PageRoute<T> {
     _anchorT = math.max(t, 0.05);
     _fadeKeepsArt = (_art?.value ?? 0) > 0;
     _close = _KClose.fade;
+    _closeSource = null;
+    // The texture of the page underneath has a hole where the card was, and
+    // may show rows that have moved since: draw that page live from here on.
+    _underTouched = true;
+    _syncSnapshots();
     if (t <= 0.01) {
       c
         ..value = 0

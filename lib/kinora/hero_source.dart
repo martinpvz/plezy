@@ -103,9 +103,20 @@ class KHeroRegistry {
     return _resolve(hero)?._globalRect();
   }
 
+  /// The card [rectFor] and [setHidden] currently stand on for [hero]
+  /// (opaque, compare with `identical`), or null when none is mounted. A
+  /// route that started flying back to one card and finds another here (the
+  /// row was reordered or rebuilt under it) must not keep flying.
+  static Object? sourceOf(KHeroSnapshot hero) => _resolve(hero);
+
   /// Hide/show [hero]'s card while its flying copy is on screen. Only that
   /// one card is hidden; showing clears every card of the item, so a card
   /// that replaced the touched one mid-flight is never left blank.
+  ///
+  /// A hidden card never outlives what it was hidden for: it shows itself
+  /// again when it is handed another item (its row was reordered and the slot
+  /// reused) and it is forgotten when it is disposed, so no route has to find
+  /// it again to undo the hiding.
   static void setHidden(KHeroSnapshot hero, bool hidden) {
     if (hidden) {
       _resolve(hero)?._setHidden(true);
@@ -117,6 +128,14 @@ class KHeroRegistry {
       s._setHidden(false);
     }
   }
+
+  // Every card that is hidden right now.
+  static final Set<_KHeroSourceState> _hiddenNow = {};
+
+  /// The ids of the cards that are hidden right now (tests: nothing may stay
+  /// hidden once no page is flying).
+  @visibleForTesting
+  static List<Object> get debugHiddenIds => [for (final s in _hiddenNow) s.widget.id];
 
   @visibleForTesting
   static void debugSetPendingAge(Duration age) => _pendingAt = DateTime.now().subtract(age);
@@ -136,8 +155,18 @@ class _KHeroSourceState extends State<KHeroSource> {
   void didUpdateWidget(KHeroSource old) {
     super.didUpdateWidget(old);
     if (old.id != widget.id) {
-      KHeroRegistry._live[old.id]?.remove(this);
+      final set = KHeroRegistry._live[old.id];
+      set?.remove(this);
+      if (set != null && set.isEmpty) KHeroRegistry._live.remove(old.id);
       KHeroRegistry._live.putIfAbsent(widget.id, () => {}).add(this);
+      // This slot now shows another item (its row was reordered and the
+      // element reused): it was hidden for the page of the item it used to
+      // show, and that page no longer finds it under its id to show it again.
+      // Build runs right after this, so no setState.
+      if (_hidden) {
+        _hidden = false;
+        KHeroRegistry._hiddenNow.remove(this);
+      }
     }
   }
 
@@ -146,6 +175,7 @@ class _KHeroSourceState extends State<KHeroSource> {
     final set = KHeroRegistry._live[widget.id];
     set?.remove(this);
     if (set != null && set.isEmpty) KHeroRegistry._live.remove(widget.id);
+    KHeroRegistry._hiddenNow.remove(this);
     super.dispose();
   }
 
@@ -156,7 +186,13 @@ class _KHeroSourceState extends State<KHeroSource> {
   }
 
   void _setHidden(bool v) {
-    if (mounted && v != _hidden) setState(() => _hidden = v);
+    if (!mounted || v == _hidden) return;
+    setState(() => _hidden = v);
+    if (v) {
+      KHeroRegistry._hiddenNow.add(this);
+    } else {
+      KHeroRegistry._hiddenNow.remove(this);
+    }
   }
 
   @override

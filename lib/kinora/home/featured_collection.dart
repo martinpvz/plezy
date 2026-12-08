@@ -236,6 +236,14 @@ class KFeaturedCollection extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(KSpace.screenH, 0, KSpace.screenH, 28),
                     itemCount: hub.items.length,
                     separatorBuilder: (_, _) => const SizedBox(width: KSpace.rowGap),
+                    // A reordered collection moves each poster's element
+                    // with its item (a poster hidden for its flying detail
+                    // page stays that item's) instead of rebuilding the row.
+                    findItemIndexCallback: (key) {
+                      if (key is! ValueKey<String>) return null;
+                      final index = hub.items.indexWhere((item) => item.globalKey == key.value);
+                      return index < 0 ? null : index;
+                    },
                     itemBuilder: (context, index) {
                       final item = hub.items[index];
                       return _FeaturedPoster(key: ValueKey(item.globalKey), item: item, onTap: () => onItemTap(item));

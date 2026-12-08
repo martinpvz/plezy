@@ -36,6 +36,7 @@ import '../kinora/home/featured_collection.dart';
 import '../kinora/home/home_header.dart';
 import '../kinora/home/home_hero.dart';
 import '../kinora/home/home_refresh.dart';
+import '../kinora/route_cover.dart';
 import '../kinora/home/phone_layout.dart';
 import '../kinora/home/press_scale.dart';
 import '../kinora/motion.dart';
@@ -82,6 +83,10 @@ import '../providers/companion_remote_provider.dart';
 import '../widgets/companion_remote/remote_session_dialog.dart';
 import 'companion_remote/mobile_remote_screen.dart';
 
+/// Everything Home's build reads from [DiscoverProvider]: Continue Watching,
+/// the hubs, "has more", the two loading flags and the error.
+typedef _DiscoverRender = (List<MediaItem>, List<MediaHub>, bool, bool, bool, String?);
+
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
 
@@ -107,12 +112,37 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   late final DiscoverProvider _discover;
   int _seenLoadGeneration = 0;
 
-  List<MediaItem> get _onDeck => _discover.onDeck;
-  List<MediaHub> get _hubs => _discover.hubs;
-  bool get _hasMoreContinueWatching => _discover.hasMoreContinueWatching;
-  bool get _isLoading => _discover.isLoading;
-  bool get _areHubsLoading => _discover.areHubsLoading;
-  String? get _errorMessage => _discover.errorMessage == null ? null : t.errors.unableToLoad(context: t.discover.title);
+  List<MediaItem> get _onDeck => _held?.$1 ?? _discover.onDeck;
+  List<MediaHub> get _hubs => _held?.$2 ?? _discover.hubs;
+  bool get _hasMoreContinueWatching => _held?.$3 ?? _discover.hasMoreContinueWatching;
+  bool get _isLoading => _held?.$4 ?? _discover.isLoading;
+  bool get _areHubsLoading => _held?.$5 ?? _discover.areHubsLoading;
+  String? get _shownError => _held != null ? _held!.$6 : _discover.errorMessage;
+  String? get _errorMessage => _shownError == null ? null : t.errors.unableToLoad(context: t.discover.title);
+
+  /// Phone Home keeps what it shows while a page covers it and until that
+  /// page has completely left (see [KRouteCover]): this is what it showed
+  /// when the page went up. Whatever the provider has loaded meanwhile is
+  /// applied when the cover is gone.
+  ///
+  /// Returning from a detail page refreshes Continue Watching, and the answer
+  /// (what was just watched moves to the front) used to land while the page
+  /// was still flying back into its card: the card was no longer where the
+  /// page was heading, and the row changed under the user's finger.
+  _DiscoverRender? _held;
+  final KRouteCover _cover = KRouteCover();
+
+  void _onCoverChanged() {
+    if (!mounted) return;
+    if (_cover.covered) {
+      if (_phoneLayout && !PlatformDetector.isTV()) _held ??= _liveRender;
+      return;
+    }
+    if (_held == null) return;
+    _held = null;
+    // Applies what arrived under the cover, if anything did.
+    _onDiscoverChanged();
+  }
 
   bool _switchingProfile = false;
   final PageController _heroController = PageController();
@@ -417,6 +447,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _discover = context.read<DiscoverProvider>();
     _seenLoadGeneration = _discover.loadGeneration;
     _discover.addListener(_onDiscoverChanged);
+    _cover.addListener(_onCoverChanged);
     _updateHubKeys();
     // Cold start: the launch cover stays up until Home has its rows, so the
     // reveal opens on content instead of a spinner (and the frame that builds
@@ -427,12 +458,24 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _startAutoScroll();
   }
 
+  /// The hero page that now holds the item page [_heroIndex] showed in
+  /// [before], when that item has moved (null: nothing to follow).
+  int? _heroPageFollowing(List<MediaItem>? before) {
+    final now = _onDeck;
+    final page = _heroIndex.value;
+    if (before == null || identical(before, now) || page < 0 || page >= before.length) return null;
+    final shown = before[page].globalKey;
+    if (page < now.length && now[page].globalKey == shown) return null;
+    final index = now.indexWhere((item) => item.globalKey == shown);
+    return index < 0 ? null : index;
+  }
+
   VoidCallback? _releaseLaunchHold;
 
   void _syncLaunchHold() {
     final release = _releaseLaunchHold;
     if (release == null) return;
-    final settled = !_isLoading && !_areHubsLoading;
+    final settled = !_discover.isLoading && !_discover.areHubsLoading;
     if (!settled && _discover.errorMessage == null) return;
     _releaseLaunchHold = null;
     release();
@@ -447,30 +490,50 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   /// that leave this unchanged (e.g. a watch-state-driven Continue Watching
   /// refresh that found nothing new) skip the setState so the whole screen —
   /// TV rail included — is not rebuilt for nothing.
-  (List<MediaItem>, List<MediaHub>, bool, bool, bool, String?) get _renderSignature =>
-      (_onDeck, _hubs, _hasMoreContinueWatching, _isLoading, _areHubsLoading, _discover.errorMessage);
+  _DiscoverRender get _liveRender => (
+    _discover.onDeck,
+    _discover.hubs,
+    _discover.hasMoreContinueWatching,
+    _discover.isLoading,
+    _discover.areHubsLoading,
+    _discover.errorMessage,
+  );
 
-  (List<MediaItem>, List<MediaHub>, bool, bool, bool, String?)? _seenRenderSignature;
+  _DiscoverRender get _renderSignature =>
+      (_onDeck, _hubs, _hasMoreContinueWatching, _isLoading, _areHubsLoading, _shownError);
+
+  _DiscoverRender? _seenRenderSignature;
 
   void _onDiscoverChanged() {
     if (!mounted) return;
     _syncLaunchHold();
+    // A page covers Home, or is still on its way out: keep what is on screen.
+    // [_onCoverChanged] comes back here once it is gone.
+    if (_held != null) return;
     final generation = _discover.loadGeneration;
     final isNewLoad = generation != _seenLoadGeneration;
     _seenLoadGeneration = generation;
     final heroOutOfBounds = _heroIndex.value >= _onDeck.length;
     final signature = _renderSignature;
     final renderChanged = isNewLoad || heroOutOfBounds || signature != _seenRenderSignature;
+    // Phone hero: a background refresh that only reorders Continue Watching
+    // keeps the hero on the item it is showing, at its new position, instead
+    // of swapping its artwork for whatever now has that page number.
+    final heroFollows = !isNewLoad && _phoneLayout ? _heroPageFollowing(_seenRenderSignature?.$1) : null;
     _seenRenderSignature = signature;
 
     if (renderChanged) {
       setState(() {
         if (isNewLoad || heroOutOfBounds) _heroIndex.value = 0;
+        if (heroFollows != null) _heroIndex.value = heroFollows;
         _updateHubKeys();
       });
     }
     _applyPendingTvBrowseRailFocus();
 
+    if (heroFollows != null && _heroController.hasClients) {
+      _heroController.jumpToPage(heroFollows);
+    }
     if ((isNewLoad || heroOutOfBounds) && _heroController.hasClients && _onDeck.isNotEmpty) {
       _heroController.jumpToPage(0);
     }
@@ -553,6 +616,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _releaseLaunchHold?.call();
     _releaseLaunchHold = null;
     _discover.removeListener(_onDiscoverChanged);
+    _cover.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _autoScrollTimer?.cancel();
     _indicatorTimer?.cancel();
@@ -592,6 +656,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _cover.attach(ModalRoute.of(context));
     final enabled = TickerMode.valuesOf(context).enabled;
     if (enabled == _tickersEnabled) return;
     _tickersEnabled = enabled;
