@@ -119,6 +119,85 @@ mixin _WaitsForBackground<T extends StatefulWidget> on State<T> {
   }
 }
 
+/// For a state that waits for the scrollables around it to stop: instead of
+/// asking again on every frame of the scroll (a rebuild per pending row and
+/// card, each frame, and frames drawn for nothing while a finger rests on the
+/// screen mid-drag), wait to be told.
+mixin _WaitsForScrollEnd<T extends StatefulWidget> on State<T> {
+  final List<Listenable> _scrollWaits = [];
+  bool _scrollWakeScheduled = false;
+
+  /// Whether the state still wants the rebuild it asked for.
+  bool get stillPending;
+
+  /// True, and a rebuild is on its way for the frame after it stops, if a
+  /// scrollable around this state is moving (see
+  /// [CardInflationBudget.isScrollingContext]). [orWhen] brings the rebuild
+  /// sooner: whatever else may end the wait while the scroll goes on.
+  bool waitWhileScrolling({Listenable? orWhen}) {
+    // Reading the scrollables subscribes this state to their position being
+    // replaced, so a wait never outlives the position it listens to.
+    final nearest = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
+    final vertical = Scrollable.maybeOf(context, axis: Axis.vertical)?.position.isScrollingNotifier;
+    _stopWaitingForScroll();
+    final nearestMoving = nearest?.value ?? false;
+    final verticalMoving = !identical(vertical, nearest) && (vertical?.value ?? false);
+    if (!nearestMoving && !verticalMoving) return false;
+    if (nearestMoving) _waitOn(nearest!, _scrollChanged);
+    if (verticalMoving) _waitOn(vertical!, _scrollChanged);
+    if (orWhen != null) _waitOn(orWhen, _wokenEarly);
+    return true;
+  }
+
+  void _waitOn(Listenable listenable, VoidCallback listener) {
+    listenable.addListener(listener);
+    _scrollWaits.add(listenable);
+  }
+
+  void _stopWaitingForScroll() {
+    for (final listenable in _scrollWaits) {
+      listenable
+        ..removeListener(_scrollChanged)
+        ..removeListener(_wokenEarly);
+    }
+    _scrollWaits.clear();
+  }
+
+  /// A scrollable stopped. Not in this frame: a scroll goes idle from its
+  /// ticker or from layout, and that frame is the scroll's last.
+  void _scrollChanged() {
+    _stopWaitingForScroll();
+    _rebuildNextFrame();
+  }
+
+  void _wokenEarly() {
+    _stopWaitingForScroll();
+    // Nothing may be marked dirty while building, laying out or painting.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      _rebuildNextFrame();
+    } else if (mounted && stillPending) {
+      setState(() {});
+    }
+  }
+
+  void _rebuildNextFrame() {
+    if (_scrollWakeScheduled) return;
+    _scrollWakeScheduled = true;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        _scrollWakeScheduled = false;
+        if (mounted && stillPending) setState(() {});
+      })
+      ..scheduleFrame();
+  }
+
+  @override
+  void dispose() {
+    _stopWaitingForScroll();
+    super.dispose();
+  }
+}
+
 /// Re-arms a post-frame rebuild while budgeted skeletons are pending, so
 /// every skeleton is upgraded to its real card within a frame or two of the
 /// budget freeing up. The chain stops by itself: a build that emits no
@@ -137,8 +216,8 @@ mixin SkeletonUpgradeScheduler<T extends StatefulWidget> on State<T> {
 
   /// Memoized card for [index]. A card not built yet when an enclosing
   /// scrollable is moving and this frame's [CardInflationBudget] is spent
-  /// shows [skeleton] and builds on a following frame. [far], [offscreen] and
-  /// [swapEpoch] are [BudgetedCard.whileScrolling]'s.
+  /// shows [skeleton] and builds on a following frame. [far], [offscreen],
+  /// [farChanged] and [swapEpoch] are [BudgetedCard.whileScrolling]'s.
   ///
   /// Keyboard mode never shows a skeleton where the user can see it — focus
   /// moves onto whatever is on screen. With [isOnScreen], cells realized off
@@ -156,6 +235,7 @@ mixin SkeletonUpgradeScheduler<T extends StatefulWidget> on State<T> {
     bool Function()? isOnScreen,
     bool Function()? far,
     bool Function()? offscreen,
+    Listenable? farChanged,
     Object? swapEpoch,
     required Widget Function() build,
     Widget Function() skeleton = _plainSkeleton,
@@ -185,6 +265,7 @@ mixin SkeletonUpgradeScheduler<T extends StatefulWidget> on State<T> {
         placeholderBuilder: skeleton,
         far: far,
         offscreen: offscreen,
+        farChanged: farChanged,
         swapEpoch: swapEpoch,
         builder: (_) => build(),
       ),
@@ -212,7 +293,8 @@ class BudgetedCard extends StatefulWidget {
   }) : placeholderBuilder = null,
        swapEpoch = null,
        far = null,
-       offscreen = null;
+       offscreen = null,
+       farChanged = null;
 
   /// A card that waits for a slot only while a scrollable around it is
   /// moving, and builds at once when everything is at rest.
@@ -232,7 +314,9 @@ class BudgetedCard extends StatefulWidget {
   /// While [offscreen] answers true nobody can see the card yet, and it
   /// waits for a slot even at rest. While [far] answers true it is not even
   /// about to be seen, and takes no slot from a scroll either: those belong
-  /// to what the scroll brings in.
+  /// to what the scroll brings in. It does not ask again on every frame of
+  /// that scroll: it waits for the scroll to stop, or for [farChanged] to
+  /// say that [far] may answer differently now.
   const BudgetedCard.whileScrolling({
     super.key,
     required this.builder,
@@ -240,6 +324,7 @@ class BudgetedCard extends StatefulWidget {
     this.swapEpoch,
     this.far,
     this.offscreen,
+    this.farChanged,
   }) : urgent = null,
        placeholder = const SizedBox.shrink();
 
@@ -255,13 +340,17 @@ class BudgetedCard extends StatefulWidget {
   final Object? swapEpoch;
   final bool Function()? far;
   final bool Function()? offscreen;
+  final Listenable? farChanged;
 
   @override
   State<BudgetedCard> createState() => _BudgetedCardState();
 }
 
-class _BudgetedCardState extends State<BudgetedCard> with _WaitsForBackground {
+class _BudgetedCardState extends State<BudgetedCard> with _WaitsForBackground, _WaitsForScrollEnd {
   bool _built = false;
+
+  @override
+  bool get stillPending => !_built;
   bool _retryScheduled = false;
 
   /// [BudgetedCard.whileScrolling] only: what the cell shows — its card once
@@ -306,7 +395,9 @@ class _BudgetedCardState extends State<BudgetedCard> with _WaitsForBackground {
       // frame wait for the next.
       final took = mayTake && CardInflationBudget.tryTake();
       if (!took && !isUrgent) {
-        _scheduleRetry();
+        // Without a slot to hope for until the scroll stops (or the card is
+        // no longer far), there is nothing to ask for frame after frame.
+        if (mayTake || !waitWhileScrolling(orWhen: widget.farChanged)) _scheduleRetry();
         if (urgent != null) return widget.placeholder;
         return _shown ??= widget.placeholderBuilder?.call() ?? widget.placeholder;
       }
@@ -332,7 +423,8 @@ class _BudgetedCardState extends State<BudgetedCard> with _WaitsForBackground {
 
 /// What a row shows (its list of cards), for a row that a scroll view built
 /// far from its viewport: left out until [show], or until the screen is at
-/// rest and a frame has a free [CardInflationBudget] slot for it.
+/// rest and a frame has a free [CardInflationBudget] slot for it. While a
+/// scrollable around it moves it waits for that to stop, without rebuilding.
 ///
 /// A scroll view builds every sliver it is given. Rows that bring their
 /// cards with them cost a Home of 37 rows ~150 cards in the frame its data
@@ -365,8 +457,11 @@ class BudgetedRow extends StatefulWidget {
   State<BudgetedRow> createState() => _BudgetedRowState();
 }
 
-class _BudgetedRowState extends State<BudgetedRow> with _WaitsForBackground {
+class _BudgetedRowState extends State<BudgetedRow> with _WaitsForBackground, _WaitsForScrollEnd {
   bool _admitted = false;
+
+  @override
+  bool get stillPending => !_admitted && !widget.show;
   bool _retryScheduled = false;
 
   @override
@@ -379,7 +474,10 @@ class _BudgetedRowState extends State<BudgetedRow> with _WaitsForBackground {
   Widget build(BuildContext context) {
     if (!widget.show && !_admitted) {
       if (waitWhilePaused()) return const SizedBox.shrink();
-      if (CardInflationBudget.isScrollingContext(context) || !CardInflationBudget.tryTake()) {
+      // Scrolling: the frames belong to what the scroll brings in, and the
+      // row is told when it stops. At rest: the next frame may have a slot.
+      if (waitWhileScrolling()) return const SizedBox.shrink();
+      if (!CardInflationBudget.tryTake()) {
         _scheduleRetry();
         return const SizedBox.shrink();
       }

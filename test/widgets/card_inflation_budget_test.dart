@@ -351,4 +351,126 @@ void main() {
     expect(find.byType(_Card), findsNWidgets(4));
     expect(admitted, 2);
   });
+
+  group('while a scroll is on', () {
+    /// Counts the rebuilds of [T] until the returned callback is called.
+    (int Function() count, VoidCallback stop) countRebuilds<T extends Widget>() {
+      var n = 0;
+      debugOnRebuildDirtyWidget = (element, builtOnce) {
+        if (element.widget is T) n++;
+      };
+      return (() => n, () => debugOnRebuildDirtyWidget = null);
+    }
+
+    /// A vertical list whose pending rows or cards start waiting on the
+    /// scroll: held back until a drag is under way, then let go.
+    Future<TestGesture> dragWithPending(WidgetTester tester, List<Widget> pending) async {
+      final owner = Object();
+      CardInflationBudget.background.setHeld(owner, true);
+      addTearDown(() => CardInflationBudget.background.setHeld(owner, false));
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SingleChildScrollView(child: Column(children: [const SizedBox(height: 2000), ...pending])),
+        ),
+      );
+      expect(find.byType(_Card, skipOffstage: false), findsNothing);
+
+      final gesture = await tester.startGesture(const Offset(300, 300));
+      await gesture.moveBy(const Offset(0, -40));
+      await tester.pump();
+      CardInflationBudget.background.setHeld(owner, false);
+      await tester.pump(); // the frame the hold ended in
+      await tester.pump(); // each asks once, and finds the list moving
+      return gesture;
+    }
+
+    testWidgets('BudgetedRow: pending rows are not rebuilt each frame, and go in once it stops', (tester) async {
+      var admitted = 0;
+      final gesture = await dragWithPending(tester, [
+        for (var i = 0; i < 3; i++)
+          BudgetedRow(show: false, generation: 0, onAdmitted: () => admitted++, builder: (context) => const _Card()),
+      ]);
+      final (rebuilds, stop) = countRebuilds<BudgetedRow>();
+      addTearDown(stop);
+
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(0, -10));
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      expect(rebuilds(), 0, reason: 'nothing asks again on every frame of the scroll');
+      expect(admitted, 0);
+      // A finger resting mid-drag: the list is still "scrolling", and nobody
+      // keeps the app drawing frames.
+      await tester.pump(const Duration(milliseconds: 8));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      stop();
+      expect(admitted, 3);
+      expect(find.byType(_Card, skipOffstage: false), findsNWidgets(3));
+      // One rebuild when the scroll stops, then one a frame for a slot.
+      expect(rebuilds(), 3 + 2 + 1);
+    });
+
+    testWidgets('BudgetedCard: a far card waits for the scroll to stop without rebuilding', (tester) async {
+      final gesture = await dragWithPending(tester, [
+        for (var i = 0; i < 3; i++)
+          BudgetedCard.whileScrolling(
+            far: () => true,
+            placeholderBuilder: () => const _Skeleton(),
+            builder: (context) => const _Card(),
+          ),
+      ]);
+      final (rebuilds, stop) = countRebuilds<BudgetedCard>();
+      addTearDown(stop);
+
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(0, -10));
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      expect(rebuilds(), 0);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(find.byType(_Card, skipOffstage: false), findsNothing);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      stop();
+      expect(find.byType(_Card, skipOffstage: false), findsNWidgets(3));
+      expect(find.byType(_Skeleton, skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('BudgetedCard: a card that stops being far mid-scroll takes a slot then', (tester) async {
+      var far = true;
+      final farChanged = ChangeNotifier();
+      addTearDown(farChanged.dispose);
+      final gesture = await dragWithPending(tester, [
+        for (var i = 0; i < 2; i++)
+          BudgetedCard.whileScrolling(
+            far: () => far,
+            farChanged: farChanged,
+            placeholderBuilder: () => const _Skeleton(),
+            builder: (context) => const _Card(),
+          ),
+      ]);
+      await gesture.moveBy(const Offset(0, -10));
+      await tester.pump(const Duration(milliseconds: 8));
+      expect(find.byType(_Card, skipOffstage: false), findsNothing);
+
+      far = false;
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      farChanged.notifyListeners();
+      // Still dragging: one card a frame, as for any card the scroll brings in.
+      await gesture.moveBy(const Offset(0, -10));
+      await tester.pump(const Duration(milliseconds: 8));
+      expect(find.byType(_Card, skipOffstage: false), findsOneWidget);
+      await gesture.moveBy(const Offset(0, -10));
+      await tester.pump(const Duration(milliseconds: 8));
+      expect(find.byType(_Card, skipOffstage: false), findsNWidgets(2));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+  });
 }

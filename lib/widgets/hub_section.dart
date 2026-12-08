@@ -968,6 +968,7 @@ class HubSectionState extends State<HubSection>
                                 keyboardMode: isKeyboardMode,
                                 far: _isFar,
                                 offscreen: _isOffscreen,
+                                farChanged: proximity,
                                 swapEpoch: (cardEpoch, _slotGeneration),
                                 skeleton: () => Padding(
                                   padding: cardPadding,
