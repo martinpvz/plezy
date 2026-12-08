@@ -3463,6 +3463,12 @@ class Translations$kinoraHome$en {
 
 	/// en: '${minutes} min'
 	String minutesShort({required Object minutes}) => '${minutes} min';
+
+	/// en: 'Top 10 on your server'
+	String get top10Title => 'Top 10 on your server';
+
+	/// en: 'Most watched'
+	String get top10Subtitle => 'Most watched';
 }
 
 // Path: kinoraChannels
@@ -9640,6 +9646,8 @@ extension on Translations {
 			'kinoraHome.nextEpisode' => 'Next episode',
 			'kinoraHome.nextEpisodeLabel' => ({required Object season, required Object episode}) => 'S${season} E${episode}',
 			'kinoraHome.minutesShort' => ({required Object minutes}) => '${minutes} min',
+			'kinoraHome.top10Title' => 'Top 10 on your server',
+			'kinoraHome.top10Subtitle' => 'Most watched',
 			'kinoraChannels.title' => 'Channels',
 			'kinoraChannels.subtitle' => 'Your server, sorted by where it comes from',
 			'kinoraChannels.recentlyAdded' => 'Recently Added',
@@ -10019,10 +10027,10 @@ extension on Translations {
 			'explore.detail.relatedTitles' => 'Related titles',
 			'explore.detail.background' => 'Background',
 			'explore.totalResults' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} result', other: '${n} results', ), 
-			'liveTv.title' => 'Live TV',
-			'liveTv.guide' => 'Guide',
 			_ => null,
 		} ?? switch (path) {
+			'liveTv.title' => 'Live TV',
+			'liveTv.guide' => 'Guide',
 			'liveTv.noChannels' => 'No channels available',
 			'liveTv.noDvr' => 'No DVR configured on any server',
 			'liveTv.serverUnavailable' => 'Live TV server is not available.',
@@ -10533,10 +10541,10 @@ extension on Translations {
 			'companionRemote.remote.seekForward' => 'Seek Fwd',
 			'companionRemote.remote.volume' => 'Volume',
 			'companionRemote.remote.volumeDown' => 'Down',
-			'companionRemote.remote.volumeUp' => 'Up',
-			'companionRemote.remote.fullscreen' => 'Fullscreen',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.remote.volumeUp' => 'Up',
+			'companionRemote.remote.fullscreen' => 'Fullscreen',
 			'companionRemote.remote.subtitles' => 'Subtitles',
 			'companionRemote.remote.audio' => 'Audio',
 			'companionRemote.remote.searchHint' => 'Search on desktop...',

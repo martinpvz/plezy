@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../media/ids.dart';
 import '../media/media_hub.dart';
+import '../kinora/home/top10.dart';
 import '../media/library_change_event.dart';
 import '../media/media_item.dart';
 import '../media/media_server_client.dart';
@@ -269,6 +270,20 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
   List<MediaItem>? _pendingSystemShelfItems;
 
   List<MediaItem> get onDeck => _onDeck;
+
+  /// The phone Home's "Top 10 en tu servidor" row: loaded after each
+  /// committed full pass, never blocking it.
+  late final KTop10Controller top10 = KTop10Controller(fetch: _fetchTop10);
+
+  Future<List<MediaItem>> _fetchTop10() async {
+    await _hiddenLibraries.ensureInitialized();
+    final fetched = await _multiServer.aggregationService.getMediaLibrariesFromAllServers();
+    return KTop10.fetch(
+      libraries: fetched.libraries,
+      hiddenLibraryKeys: _hiddenLibraries.hiddenLibraryKeys,
+      clientFor: (serverId) => _multiServer.getClientForServer(ServerId(serverId)),
+    );
+  }
 
   /// Every copy merged into the Continue Watching row [item] — the same title
   /// in another library or on another server — best-first, with [item]
@@ -557,6 +572,7 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
       _libraryEventPacer.notePass();
       settlePassOutcome();
       safeNotifyListeners();
+      unawaited(top10.refresh());
     } catch (e) {
       if (isDisposed) return;
       outcome = isProfileBinding() ? DiscoverRefreshOutcome.cancelled : DiscoverRefreshOutcome.failed;
@@ -711,6 +727,7 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
 
       appLogger.d('DiscoverProvider: ${_onDeck.length} on-deck items, ${_hubs.length} hubs after merging $ids');
       safeNotifyListeners();
+      if (freshHubs != null) unawaited(top10.refresh());
       unawaited(_syncSystemShelf(_onDeck));
     } catch (e) {
       if (isDisposed) return;
@@ -1242,6 +1259,7 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     _shelfPublicationSubscription = null;
     _libraryEventPacer.dispose();
     _loadCoordinator.dispose();
+    top10.dispose();
     _pendingSystemShelfItems = null;
     super.dispose();
   }

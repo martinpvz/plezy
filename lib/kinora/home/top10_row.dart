@@ -1,0 +1,277 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:provider/provider.dart';
+
+import '../../i18n/strings.g.dart';
+import '../../media/media_item.dart';
+import '../../providers/discover_provider.dart';
+import '../../services/settings_service.dart' show ViewMode;
+import '../../widgets/media_card.dart';
+import '../../widgets/row_proximity.dart';
+import '../tokens.dart';
+import 'top10.dart';
+
+/// One rank number as the row paints it: the digits laid out once, a black
+/// fill and a 2px white (55 %) outline, Netflix style. Cached per rank for
+/// the life of the app: scrolling the row only repaints the cached painters,
+/// nothing is laid out again.
+class KTop10Rank {
+  KTop10Rank._(this.rank) {
+    final text = '$rank';
+    _fill = _painter(text, TextStyle(foreground: Paint()..color = const Color(0xFF000000)));
+    _outline = _painter(
+      text,
+      TextStyle(
+        foreground: Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = outlineWidth
+          ..strokeJoin = StrokeJoin.round
+          ..color = const Color(0x8CFFFFFF),
+      ),
+    );
+    width = _fill.width;
+    height = _fill.height;
+    baseline = _fill.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+  }
+
+  static const double fontSize = 128;
+  static const double letterSpacing = -8;
+  static const double outlineWidth = 2;
+
+  static final Map<int, KTop10Rank> _cache = {};
+
+  /// The cached glyphs of [rank] (1-10).
+  static KTop10Rank of(int rank) => _cache.putIfAbsent(rank, () => KTop10Rank._(rank));
+
+  static TextPainter _painter(String text, TextStyle paintStyle) {
+    return TextPainter(
+      text: TextSpan(
+        text: text,
+        style: paintStyle.copyWith(
+          fontFamily: 'Inter',
+          fontSize: fontSize,
+          fontWeight: FontWeight.w900,
+          height: 1,
+          letterSpacing: letterSpacing,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: TextScaler.noScaling,
+    )..layout();
+  }
+
+  final int rank;
+  late final TextPainter _fill;
+  late final TextPainter _outline;
+
+  /// Laid-out size of the digits, and where their baseline sits.
+  late final double width;
+  late final double height;
+  late final double baseline;
+
+  void paint(Canvas canvas) {
+    // Fill first, outline over it: the stroke is centred on the glyph edge,
+    // so painted last it stays fully visible.
+    _fill.paint(canvas, Offset.zero);
+    _outline.paint(canvas, Offset.zero);
+  }
+}
+
+class _RankPainter extends CustomPainter {
+  const _RankPainter(this.glyph);
+
+  final KTop10Rank glyph;
+
+  @override
+  void paint(Canvas canvas, Size size) => glyph.paint(canvas);
+
+  @override
+  bool shouldRepaint(_RankPainter oldDelegate) => oldDelegate.glyph != glyph;
+}
+
+/// The "Top 10 en tu servidor" row: a title with its quiet subtitle over a
+/// horizontal, lazily built list of posters, each with its big outlined rank
+/// number behind its left side.
+class KTop10Row extends StatelessWidget {
+  const KTop10Row({super.key, required this.items, this.onRefresh});
+
+  final List<MediaItem> items;
+  final void Function(MediaItem source)? onRefresh;
+
+  static const double posterWidth = 112;
+  static const double posterHeight = 168;
+
+  /// How far the poster covers the number's right side.
+  static const double overlap = 16;
+
+  /// Gap between two items.
+  static const double gap = 4;
+
+  /// Height of the list: the posters plus room for the press-in scale.
+  static const double listHeight = posterHeight + 4;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(KSpace.screenH, 4, KSpace.screenH, 10),
+          child: Semantics(
+            header: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(t.kinoraHome.top10Title, style: KText.section, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 2),
+                Text(
+                  t.kinoraHome.top10Subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: KColors.textTertiary,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(
+          height: listHeight,
+          child: _KWhenNear(
+            builder: (context) => ListView.builder(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              addAutomaticKeepAlives: false,
+              addSemanticIndexes: false,
+              // Cards inflate as they scroll in, not all at once on entry.
+              scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH, vertical: 2),
+              itemCount: items.length,
+              itemBuilder: (context, index) => _KTop10Item(
+                key: ValueKey(items[index].globalKey),
+                item: items[index],
+                rank: index + 1,
+                last: index == items.length - 1,
+                onRefresh: onRefresh,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _KTop10Item extends StatelessWidget {
+  const _KTop10Item({super.key, required this.item, required this.rank, required this.last, this.onRefresh});
+
+  final MediaItem item;
+  final int rank;
+  final bool last;
+  final void Function(MediaItem source)? onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final glyph = KTop10Rank.of(rank);
+    final posterLeft = glyph.width - KTop10Row.overlap;
+    final width = posterLeft + KTop10Row.posterWidth;
+    return Padding(
+      padding: EdgeInsets.only(right: last ? 0 : KTop10Row.gap),
+      child: SizedBox(
+        width: width,
+        height: KTop10Row.posterHeight,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // The number's baseline sits on the poster's bottom edge.
+            Positioned(
+              left: 0,
+              top: KTop10Row.posterHeight - glyph.baseline,
+              width: glyph.width,
+              height: glyph.height,
+              child: ExcludeSemantics(
+                child: CustomPaint(painter: _RankPainter(glyph), isComplex: true, willChange: false),
+              ),
+            ),
+            Positioned(
+              left: posterLeft,
+              top: 0,
+              width: KTop10Row.posterWidth,
+              height: KTop10Row.posterHeight,
+              child: Semantics(
+                label: '$rank',
+                child: MediaCard(
+                  item: item,
+                  width: KTop10Row.posterWidth,
+                  height: KTop10Row.posterHeight,
+                  fullBleedImage: true,
+                  viewModeOverride: ViewMode.grid,
+                  onRefresh: onRefresh,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Builds [builder] once the enclosing [SliverProximityRow] (if any) reports
+/// the row near the viewport, and keeps it from then on.
+class _KWhenNear extends StatefulWidget {
+  const _KWhenNear({required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  State<_KWhenNear> createState() => _KWhenNearState();
+}
+
+class _KWhenNearState extends State<_KWhenNear> {
+  bool _built = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final proximity = RowProximityScope.maybeOf(context);
+    if (proximity == null || proximity.near) _built = true;
+    return _built ? widget.builder(context) : const SizedBox.shrink();
+  }
+}
+
+/// The Home sliver of the row: nothing until [DiscoverProvider]'s Top 10 has
+/// enough played titles, then [KTop10Row]. Listens to the Top 10 only, so no
+/// other Home state rebuilds it, and it rebuilds nothing but itself.
+class KTop10HomeSliver extends StatelessWidget {
+  const KTop10HomeSliver({super.key, this.controller, this.onRefresh});
+
+  /// Defaults to the [DiscoverProvider]'s.
+  final KTop10Controller? controller;
+  final void Function(MediaItem source)? onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final source = controller ?? context.read<DiscoverProvider>().top10;
+    return ListenableBuilder(
+      listenable: source,
+      builder: (context, _) {
+        if (!source.visible) return const SliverToBoxAdapter(child: SizedBox.shrink());
+        return SliverPadding(
+          padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),
+          sliver: SliverProximityRow(
+            child: RepaintBoundary(
+              child: KTop10Row(items: source.items, onRefresh: onRefresh),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

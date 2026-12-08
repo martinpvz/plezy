@@ -1399,6 +1399,8 @@ class _Translations$kinoraHome$es extends Translations$kinoraHome$en {
 	@override String get nextEpisode => 'Siguiente episodio';
 	@override String nextEpisodeLabel({required Object season, required Object episode}) => 'T${season} E${episode}';
 	@override String minutesShort({required Object minutes}) => '${minutes} min';
+	@override String get top10Title => 'Top 10 en tu servidor';
+	@override String get top10Subtitle => 'Lo más visto';
 }
 
 // Path: kinoraChannels
@@ -4713,6 +4715,8 @@ extension on TranslationsEs {
 			'kinoraHome.nextEpisode' => 'Siguiente episodio',
 			'kinoraHome.nextEpisodeLabel' => ({required Object season, required Object episode}) => 'T${season} E${episode}',
 			'kinoraHome.minutesShort' => ({required Object minutes}) => '${minutes} min',
+			'kinoraHome.top10Title' => 'Top 10 en tu servidor',
+			'kinoraHome.top10Subtitle' => 'Lo más visto',
 			'kinoraChannels.title' => 'Canales',
 			'kinoraChannels.subtitle' => 'Tu servidor, ordenado por servicio de origen',
 			'kinoraChannels.recentlyAdded' => 'Recién agregado',
@@ -5097,10 +5101,10 @@ extension on TranslationsEs {
 			'liveTv.serverNotConnected' => 'El servidor de TV en vivo no está conectado.',
 			'liveTv.noPrograms' => 'No hay datos de programación disponibles',
 			'liveTv.liveStreamFailed' => 'Falló la transmisión en vivo',
-			'liveTv.unknownProgram' => 'Programa desconocido',
-			'liveTv.unknownHub' => 'Desconocido',
 			_ => null,
 		} ?? switch (path) {
+			'liveTv.unknownProgram' => 'Programa desconocido',
+			'liveTv.unknownHub' => 'Desconocido',
 			'liveTv.unknownError' => 'Error desconocido',
 			'liveTv.channelNumber' => ({required Object number}) => 'Canal ${number}',
 			'liveTv.unknownChannel' => 'Canal desconocido',
@@ -5611,10 +5615,10 @@ extension on TranslationsEs {
 			'companionRemote.errors.authenticationFailed' => 'Autenticación fallida',
 			'companionRemote.errors.serverStartFailed' => ({required Object error}) => 'No se pudo iniciar el servidor remoto: ${error}',
 			'companionRemote.errors.commandFailed' => ({required Object error}) => 'No se pudo enviar el comando remoto: ${error}',
-			'companionRemote.errors.joinTimedOut' => 'Se agotó el tiempo al unirse a la sesión',
-			'companionRemote.errors.failedToConnectAnyAddress' => 'No se pudo conectar a ninguna dirección',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.errors.joinTimedOut' => 'Se agotó el tiempo al unirse a la sesión',
+			'companionRemote.errors.failedToConnectAnyAddress' => 'No se pudo conectar a ninguna dirección',
 			'companionRemote.errors.connectionLostAfterAttempts' => ({required Object attempts}) => 'Conexión perdida tras ${attempts} intentos',
 			'companionRemote.errors.connectionLost' => 'Conexión perdida',
 			'companionRemote.closedBeforeAuth' => 'La conexión se cerró antes de la autenticación',

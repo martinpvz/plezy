@@ -1257,7 +1257,9 @@
     "recentlyAddedBadge": "Recently Added",
     "nextEpisode": "Next episode",
     "nextEpisodeLabel": "S${season} E${episode}",
-    "minutesShort": "${minutes} min"
+    "minutesShort": "${minutes} min",
+    "top10Title": "Top 10 on your server",
+    "top10Subtitle": "Most watched"
   },
   "kinoraChannels": {
     "title": "Channels",

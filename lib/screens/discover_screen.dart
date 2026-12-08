@@ -43,6 +43,7 @@ import '../kinora/home/home_refresh.dart';
 import '../kinora/route_cover.dart';
 import '../kinora/route_status_probe.dart';
 import '../kinora/home/phone_layout.dart';
+import '../kinora/home/top10_row.dart';
 import '../kinora/home/press_scale.dart';
 import '../kinora/motion.dart';
 import '../kinora/shell/shell_menu.dart';
@@ -1464,6 +1465,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                         onNavigateToSidebar: _navigateToSidebar,
                       ),
                     ),
+                  KTop10HomeSliver(key: const ValueKey('kinora-top10'), onRefresh: _discover.updateItem),
                   for (int i = 0; i < _hubs.length; i++) ...[
                     if (i == channelsAt) channels,
                     // A seasonal collection gets the canvas's featured
