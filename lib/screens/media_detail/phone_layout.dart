@@ -83,6 +83,44 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
 
   // ---------------------------------------------------------------- hero ---
 
+  /// The hero logo's slot for a [screenWidth]-wide page (see
+  /// [_buildPhoneHeroContent]: the content column is the width less 40).
+  static Size _phoneHeroLogoSlot(double screenWidth) => Size(math.min(300, screenWidth - 40), 92);
+
+  /// Starts fetching and decoding [item]'s clear logo with the same provider
+  /// the hero's [ClearLogoImage] resolves, as soon as its path is known (the
+  /// card's item at the page's first frame, or the full record that arrives
+  /// mid-flight). The hero content is built when the route lands; without
+  /// this the logo was only asked for then and popped into an empty slot
+  /// ~0.5 s later on a first visit.
+  void _warmPhoneHeroLogo(MediaItem item) {
+    if (!mounted || widget.isOffline || !_usesKinoraPhoneLayout(context)) return;
+    final path = item.clearLogoPath;
+    if (path == null || path.isEmpty) return;
+    final slot = _phoneHeroLogoSlot(MediaQuery.sizeOf(context).width);
+    final ratio = MediaImageHelper.artworkPixelRatio(context, imageType: ImageType.heroLogo);
+    final url = MediaImageHelper.getOptimizedImageUrl(
+      client: _getArtworkMediaClient(context),
+      thumbPath: path,
+      maxWidth: slot.width,
+      maxHeight: slot.height,
+      pixelRatio: ratio,
+      imageType: ImageType.heroLogo,
+    );
+    if (url.isEmpty || url == _phoneWarmedLogoUrl) return;
+    _phoneWarmedLogoUrl = url;
+    final (memWidth, memHeight) = MediaImageHelper.getMemCacheDimensions(
+      displayWidth: (slot.width * ratio).round(),
+      displayHeight: (slot.height * ratio).round(),
+      imageType: ImageType.heroLogo,
+    );
+    // The phone hero is always dark, so its logo has no tone target (see
+    // _buildDetailLogoOrTitle's overDarkArtwork): the plain bounded provider.
+    final provider = MediaImageHelper.serverArtworkProvider(imageUrl: url, memWidth: memWidth, memHeight: memHeight);
+    // A failure is the hero's to show (it falls back to the title).
+    unawaited(precacheImage(provider, context, onError: (_, _) {}));
+  }
+
   Widget _buildPhoneHero(
     BuildContext context,
     MediaItem metadata,
@@ -195,8 +233,9 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
           child: _buildDetailLogoOrTitle(
             context,
             metadata,
-            width: math.min(300, width),
-            height: 92,
+            // Same slot [_warmPhoneHeroLogo] fetches for (width = page - 40).
+            width: _phoneHeroLogoSlot(width + 40).width,
+            height: _phoneHeroLogoSlot(width + 40).height,
             availableWidth: width,
             alignment: Alignment.center,
             overDarkArtwork: true,

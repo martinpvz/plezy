@@ -447,15 +447,17 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   bool _phoneWaitedToRevealHero = false;
   Animation<double>? _phoneRouteAnimation;
   bool _phoneShowingLoading = false;
-  bool _didInitialDependencies = false;
-  bool _deferringPhoneSupplemental = false;
-  bool _startedWatchlistAndRatings = false;
-  bool _extrasAndHubsStartedForLoad = false;
 
   /// True while a Kinora phone card→detail route is mid-flight and showing the
   /// lightweight loading shell. Mutating state silently avoids pointless
   /// full-tree rebuilds on Android's merged UI thread during the spring; the
   /// single [setState] in [_onPhoneRouteLanded] paints everything together.
+  ///
+  /// The fetches themselves (record, extras, related hubs, watchlist, scores)
+  /// still start with the page: measured on the emulator, their callbacks
+  /// cost the flight ~5-10 ms of UI time in all, while starting them only at
+  /// landing made the extras row arrive after the page and push Cast & Crew
+  /// down, and the watchlist button switch icons.
   bool get _deferPhoneFlightRebuild => _phoneShowingLoading && !_phoneRouteSettled;
 
   void _applyStateOrDeferInFlight(VoidCallback fn) {
@@ -473,6 +475,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   String? _phoneHeroPath;
   Object? _phoneHeroKey;
   bool _phoneHeroSkipStandIn = false;
+
+  /// The clear-logo URL [_warmPhoneHeroLogo] last asked for.
+  String? _phoneWarmedLogoUrl;
 
   /// The episodes the phone season row last showed, and their season: kept on
   /// screen (dimmed) while another season loads, so the row never collapses.
@@ -979,34 +984,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     _libraryContentSubscription = LibraryContentNotifier().stream.listen(_onLibraryContentChanged);
     _loadFullMetadata();
     unawaited(_listenForPlaybackVersionChanges());
-  }
-
-  void _startWatchlistAndRatingsOnce() {
-    if (_startedWatchlistAndRatings || !_canUseDetail) return;
-    _startedWatchlistAndRatings = true;
     _initWatchlistState();
     _initCommunityRatings();
-  }
-
-  void _startExtrasAndRelatedHubsOnce() {
-    if (_extrasAndHubsStartedForLoad || !_canUseDetail || widget.isOffline) return;
-    _extrasAndHubsStartedForLoad = true;
-    unawaited(_loadExtras());
-    unawaited(_loadRelatedHubs());
-  }
-
-  /// Starts supplemental fetches that are safe to run immediately on TV/desktop
-  /// or settled routes, but deferred on Kinora phone until the opening flight
-  /// lands so their HTTP/JSON work does not compete on Android's UI thread.
-  void _startDeferredSupplementalLoadsIfReady() {
-    if (!_canUseDetail || _deferringPhoneSupplemental) return;
-    _startWatchlistAndRatingsOnce();
-    if (!_extrasAndHubsStartedForLoad && !_hasLoadedExtras && !widget.isOffline) {
-      final client = getServerBoundMediaClient(context);
-      if (client != null && (client.backend == MediaBackend.plex || !_isLoadingMetadata)) {
-        _startExtrasAndRelatedHubsOnce();
-      }
-    }
   }
 
   /// Ask the connected trackers for this title's scores. They resolve the
@@ -1079,9 +1058,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final route = ModalRoute.of(context);
     _trackTvDetailRouteSettled(route);
     _trackPhoneRouteSettled(route);
-    _didInitialDependencies = true;
-    _deferringPhoneSupplemental = _usesKinoraPhoneLayout(context) && !_phoneRouteSettled;
-    _startDeferredSupplementalLoadsIfReady();
+    _warmPhoneHeroLogo(_fullMetadata ?? _metadata);
     if (route is! PageRoute<dynamic>) return;
     if (route == _route && routeObserver == _routeObserver) return;
     _routeObserver?.unsubscribe(this);
@@ -1137,10 +1114,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     // Called inside one of the flight's ticks: build the deferred content in
     // the next frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _deferringPhoneSupplemental = false;
-      if (!_phoneRouteSettled) setState(() => _phoneRouteSettled = true);
-      _startDeferredSupplementalLoadsIfReady();
+      if (mounted && !_phoneRouteSettled) setState(() => _phoneRouteSettled = true);
     });
   }
 
@@ -1149,14 +1123,12 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _deferringPhoneSupplemental = false;
       if (!_phoneRouteSettled || !_phoneRouteCompleted) {
         setState(() {
           _phoneRouteSettled = true;
           _phoneRouteCompleted = true;
         });
       }
-      _startDeferredSupplementalLoadsIfReady();
     });
   }
 
@@ -1871,7 +1843,6 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   Future<void> _loadFullMetadata() async {
     if (!_canUseDetail) return;
     _invalidatePlaybackProbes(refreshItems: true);
-    _extrasAndHubsStartedForLoad = false;
     _applyStateOrDeferInFlight(() {
       _isLoadingMetadata = true;
       _hasLoadedExtras = false;
@@ -1957,6 +1928,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
           if (onDeckSettled) _onDeckEpisode = onDeckWithServerId;
           _isLoadingMetadata = false;
         });
+        // Not inline: publish can run inside initState (a cached or
+        // synchronous lookup), where the layout check may not read inherited
+        // widgets yet.
+        WidgetsBinding.instance.addPostFrameCallback((_) => _warmPhoneHeroLogo(base));
         return base;
       }
 
@@ -1968,13 +1943,17 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       // settles: starting them at the early paint measured *worse*, because
       // they contend with the on-deck request rather than overlapping it.
       //
-      // On Plex, extras and related hubs start with the item's request once
-      // dependencies are known — except during a Kinora phone opening flight,
-      // where they wait for landing so their JSON parses do not contend with
-      // the spring on Android's merged UI thread.
+      // Plex has no such second round trip (on-deck comes in the item's own
+      // response), and extras and related hubs need nothing but the id the
+      // card already had. There they start now, with the item's request,
+      // instead of one round trip later: the trailers row and "more like
+      // this" are then usually in hand by the time the page has flown in
+      // (during a phone flight their results are stored without a rebuild;
+      // see [_applyStateOrDeferInFlight]).
       final supplementalWithItem = client.backend == MediaBackend.plex;
-      if (supplementalWithItem && _didInitialDependencies && !_deferringPhoneSupplemental) {
-        _startExtrasAndRelatedHubsOnce();
+      if (supplementalWithItem) {
+        unawaited(_loadExtras());
+        unawaited(_loadRelatedHubs());
       }
       final result = await client.fetchItemWithOnDeck(
         _metadata.id,
@@ -1996,9 +1975,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       }
 
       // [_loadExtras] and [_loadRelatedHubs] short-circuit for non-Plex
-      // backends; safe to call unconditionally once not mid-flight.
-      if (!supplementalWithItem && !_deferringPhoneSupplemental) {
-        _startExtrasAndRelatedHubsOnce();
+      // backends; safe to call unconditionally.
+      if (!supplementalWithItem) {
+        unawaited(_loadExtras());
+        unawaited(_loadRelatedHubs());
       }
     } catch (e) {
       // Fallback to passed metadata on error

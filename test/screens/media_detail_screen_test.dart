@@ -2549,7 +2549,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Kinora phone flight keeps KDetailTopBar flat until completion and defers supplemental fetches', (
+    testWidgets('Kinora phone flight keeps KDetailTopBar flat until completion; supplemental fetches start with the page', (
       tester,
     ) async {
       final movie = testMediaItem(
@@ -2584,7 +2584,14 @@ void main() {
 
       Finder topBarBlur() => find.descendant(of: find.byType(KDetailTopBar), matching: find.byType(BackdropFilter));
       expect(topBarBlur(), findsNothing, reason: 'no live BackdropFilter while the route is flying in');
-      expect(client.relatedHubReads, 0, reason: 'supplemental related-hub fetches wait until the opening flight lands');
+      // Still mid-flight (the route lands at ~0.985, ~415 ms).
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(
+        client.relatedHubReads,
+        greaterThan(0),
+        reason: 'related hubs are asked for with the page, so the row is in hand when it lands (no row pops in later)',
+      );
+      expect(find.byType(KPlayPill), findsNothing, reason: 'results that arrive mid-flight do not build the page yet');
 
       // Pump until the hero content lands (at ~0.985) before full spring completion.
       bool sawLandedWithoutBlur = false;
@@ -2600,7 +2607,6 @@ void main() {
         isTrue,
         reason: 'hero content lands at 0.985 while KDetailTopBar stays flat until full completion',
       );
-      expect(client.relatedHubReads, greaterThan(0), reason: 'supplemental fetches start once the route has landed');
 
       // Let the spring finish completely so KDetailTopBar upgrades to real glass at rest.
       for (var i = 0; i < 40; i++) {
