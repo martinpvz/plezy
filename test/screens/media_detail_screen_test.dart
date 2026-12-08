@@ -2662,7 +2662,7 @@ void main() {
     });
 
     testWidgets(
-      'Kinora phone flight keeps KDetailTopBar flat until completion; supplemental fetches start with the page',
+      'Kinora phone flight holds the top bar glass until completion; supplemental fetches start with the page',
       (tester) async {
         final movie = testMediaItem(
           id: 'kinora_defer',
@@ -2694,8 +2694,11 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 64));
 
-        Finder topBarBlur() => find.descendant(of: find.byType(KDetailTopBar), matching: find.byType(BackdropFilter));
-        expect(topBarBlur(), findsNothing, reason: 'no live BackdropFilter while the route is flying in');
+        // Held, not flat: the filters stay in the tree (so the landing does not
+        // rebuild them) but are disabled and draw nothing offscreen.
+        final topBarFilters = find.descendant(of: find.byType(KDetailTopBar), matching: find.byType(BackdropFilter));
+        bool topBarLive() => tester.widgetList<BackdropFilter>(topBarFilters).any((f) => f.enabled);
+        expect(topBarLive(), isFalse, reason: 'no live BackdropFilter while the route is flying in');
         // What the flight's frames draw offscreen: nothing of the page (no
         // opacity, mask or filter layer over it), only the route's 2x2
         // backdrop filter that keeps the engine's backdrop target in use.
@@ -2722,7 +2725,7 @@ void main() {
         for (var i = 0; i < 80; i++) {
           await tester.pump(const Duration(milliseconds: 16));
           expect(backdropPasses(tester).map((pass) => pass.bounds), [keepAlive], reason: 'flight frame $i');
-          if (find.byType(KPlayPill).evaluate().isNotEmpty && topBarBlur().evaluate().isEmpty) {
+          if (find.byType(KPlayPill).evaluate().isNotEmpty && !topBarLive()) {
             sawLandedWithoutBlur = true;
             break;
           }
@@ -2776,7 +2779,7 @@ void main() {
           reason: 'the content still fades in over several frames: $revealValues',
         );
         expect(revealValues.last, 1);
-        expect(topBarBlur(), findsWidgets, reason: 'KDetailTopBar regains real glass once the route is at rest');
+        expect(topBarLive(), isTrue, reason: 'KDetailTopBar regains real glass once the route is at rest');
         // At rest: the top bar's circles and nothing else. Each is clipped to
         // its 42pt circle, and they do not share a filter (see
         // GlassSurface.shareFilter).

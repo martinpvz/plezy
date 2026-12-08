@@ -53,11 +53,51 @@ class KSpace {
 class KText {
   KText._();
   static const String _font = 'Inter';
-  static const TextStyle largeTitle = TextStyle(fontFamily: _font, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.6, color: KColors.text, height: 1.1);
-  static const TextStyle title = TextStyle(fontFamily: _font, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: KColors.text);
-  static const TextStyle section = TextStyle(fontFamily: _font, fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: KColors.text);
-  static const TextStyle body = TextStyle(fontFamily: _font, fontSize: 16, fontWeight: FontWeight.w400, color: KColors.text, height: 1.35);
-  static const TextStyle callout = TextStyle(fontFamily: _font, fontSize: 14, fontWeight: FontWeight.w500, color: KColors.textSecondary);
-  static const TextStyle caption = TextStyle(fontFamily: _font, fontSize: 12, fontWeight: FontWeight.w500, color: KColors.textTertiary);
-  static const TextStyle button = TextStyle(fontFamily: _font, fontSize: 16, fontWeight: FontWeight.w600, color: KColors.text);
+  static const TextStyle largeTitle = TextStyle(
+    fontFamily: _font,
+    fontSize: 34,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.6,
+    color: KColors.text,
+    height: 1.1,
+  );
+  static const TextStyle title = TextStyle(
+    fontFamily: _font,
+    fontSize: 22,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.3,
+    color: KColors.text,
+  );
+  static const TextStyle section = TextStyle(
+    fontFamily: _font,
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.2,
+    color: KColors.text,
+  );
+  static const TextStyle body = TextStyle(
+    fontFamily: _font,
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+    color: KColors.text,
+    height: 1.35,
+  );
+  static const TextStyle callout = TextStyle(
+    fontFamily: _font,
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    color: KColors.textSecondary,
+  );
+  static const TextStyle caption = TextStyle(
+    fontFamily: _font,
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    color: KColors.textTertiary,
+  );
+  static const TextStyle button = TextStyle(
+    fontFamily: _font,
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    color: KColors.text,
+  );
 }

@@ -100,8 +100,8 @@ class _DetailPageState extends State<_DetailPage> {
             left: 18,
             right: 18,
             top: 6,
-            child: FlatGlassScope(
-              flat: !_completed,
+            child: GlassHold(
+              held: !_completed,
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -229,7 +229,14 @@ void main() {
       // filter are drawn into only for a few frames without one.
       expect(backdrops, isNotEmpty, reason: '$when: a frame with no backdrop filter lets that target go');
       _expectBounded(tester, when);
-      if (find.descendant(of: find.byType(_DetailPage), matching: find.byType(BackdropFilter)).evaluate().isEmpty) {
+      // The page's glass is held during the flight: its filters are in the
+      // tree, disabled, and cost the frame nothing.
+      final live = tester
+          .widgetList<BackdropFilter>(
+            find.descendant(of: find.byType(_DetailPage), matching: find.byType(BackdropFilter)),
+          )
+          .any((f) => f.enabled);
+      if (!live) {
         flightFrames++;
         // Both pages cost the frame nothing offscreen: the one below is a
         // texture, this one has flat glass. All that is left is the 2x2

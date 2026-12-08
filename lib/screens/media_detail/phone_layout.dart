@@ -52,8 +52,13 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                     top: 0,
                     left: 0,
                     right: 0,
-                    child: FlatGlassScope(
-                      flat: !_phoneRouteCompleted,
+                    // Held, not flat, while the route flies in: the same widgets
+                    // either way (the filter is only disabled), and when the
+                    // route completes the tint eases from the flight's to the
+                    // glass tint ([GlassSurface.settleDuration]) instead of
+                    // switching in one frame.
+                    child: GlassHold(
+                      held: !_phoneRouteCompleted,
                       child: KDetailTopBar(
                         revealed: _phoneHeaderRevealed,
                         title: metadata.displayTitle,

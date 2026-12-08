@@ -41,7 +41,7 @@ void main() {
 
     final seen = <ui.ImageFilter?>{};
     final tints = <Color>[];
-    for (var t = 0; t < 30; t++) {
+    for (var t = 0; t < 50; t++) {
       seen.add(filter(tester).filter);
       tints.add(tint(tester));
       expect(filter(tester).enabled, isTrue);
@@ -66,6 +66,8 @@ void main() {
       expect(tints[i].a, lessThanOrEqualTo(tints[i - 1].a));
     }
     expect(tints.last, KColors.glassTint);
+    // An eased fade, not a pop: the first frames move only a little.
+    expect(tints[2].a, greaterThan(tints.first.a - (tints.first.a - KColors.glassTint.a) * 0.5));
 
     // At rest nothing animates any more.
     await tester.pump(GlassSurface.settleDuration);

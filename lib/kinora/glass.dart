@@ -193,8 +193,10 @@ class GlassSurface extends StatefulWidget {
   }
 
   /// How long the tint takes to ease from flat back to the glass tint when a
-  /// [GlassHold] lets go.
-  static const Duration settleDuration = KMotion.fast;
+  /// [GlassHold] lets go. Long enough for a big change (dark grey to bright,
+  /// tinted glass over a saturated poster) to read as a fade, not a pop; the
+  /// curve is an ease-out ([KMotion.standard]).
+  static const Duration settleDuration = Duration(milliseconds: 320);
 
   /// Fill used instead of [tint] when there is no backdrop blur behind it
   /// ([FlatGlassScope]): denser, so controls stay legible over artwork.

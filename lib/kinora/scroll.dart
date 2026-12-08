@@ -8,8 +8,10 @@ class KinoraScrollBehavior extends MaterialScrollBehavior {
   const KinoraScrollBehavior();
 
   @override
-  ScrollPhysics getScrollPhysics(BuildContext context) =>
-      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics(), decelerationRate: ScrollDecelerationRate.normal);
+  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics(
+    parent: AlwaysScrollableScrollPhysics(),
+    decelerationRate: ScrollDecelerationRate.normal,
+  );
 
   @override
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
@@ -71,7 +73,11 @@ class KinoraRefreshSliver extends StatelessWidget {
   Widget build(BuildContext context) {
     return CupertinoTheme(
       data: const CupertinoThemeData(brightness: Brightness.dark, primaryColor: Colors.white),
-      child: CupertinoSliverRefreshControl(onRefresh: onRefresh, refreshTriggerPullDistance: 90, refreshIndicatorExtent: 56),
+      child: CupertinoSliverRefreshControl(
+        onRefresh: onRefresh,
+        refreshTriggerPullDistance: 90,
+        refreshIndicatorExtent: 56,
+      ),
     );
   }
 }
