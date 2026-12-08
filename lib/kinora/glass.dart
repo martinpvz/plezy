@@ -39,6 +39,8 @@ class GlassSurface extends StatefulWidget {
     this.shadow = true,
     this.padding,
     this.backdrop = true,
+    this.stableBackdropBounds = false,
+    this.backdropCoverage,
   });
 
   /// More transparent variant used by the tab bar (canvas `.gn`).
@@ -48,6 +50,8 @@ class GlassSurface extends StatefulWidget {
     this.borderRadius = const BorderRadius.all(Radius.circular(KRadii.capsule)),
     this.shape = BoxShape.rectangle,
     this.padding,
+    this.stableBackdropBounds = false,
+    this.backdropCoverage,
   }) : blur = navBlur,
        saturation = navSaturation,
        tint = KColors.glassTintNav,
@@ -129,6 +133,52 @@ class GlassSurface extends StatefulWidget {
   /// pixels at the full price of a backdrop pass). The tint, rim and shadow
   /// are the same either way.
   final bool backdrop;
+
+  /// Clips the backdrop with a [ClipPath] (the surface's own shape) instead of
+  /// a [ClipRRect]/[ClipOval], so [backdropCoverage] can be applied. Off for
+  /// every surface that does not animate its size. Keep it constant for the
+  /// life of the surface: switching it swaps the clip widget and so rebuilds
+  /// what is under it.
+  final bool stableBackdropBounds;
+
+  /// Local rect (of this surface) the backdrop clip's bounds are stretched to,
+  /// for a surface whose size animates; needs [stableBackdropBounds].
+  ///
+  /// Impeller sizes the intermediate textures of a backdrop blur from the
+  /// bounds of the clip (`Canvas::ClipGeometry` takes `geometry.GetCoverage()`,
+  /// which for a path is `DlPath::GetBounds()`, and `Canvas::SaveLayer` floods
+  /// a backdrop filter's coverage to the clip's), and its render target cache
+  /// only reuses a target of exactly the same size. A surface that changes
+  /// size on every frame so allocates a fresh pair of targets per frame.
+  /// With a coverage the clip path is the visible shape plus a zero-area
+  /// subpath at each corner of this rect: the bounds are the rect's, nothing
+  /// else is painted outside the shape. The rect should be the union of every
+  /// shape the surface takes during the animation, and constant on screen
+  /// (expressed in this surface's moving local coordinates). Null: the bounds
+  /// are the shape's own.
+  final Rect? backdropCoverage;
+
+  /// The clip path of the backdrop: the shape of the surface plus (see
+  /// [backdropCoverage]) degenerate subpaths that stretch its bounds.
+  @visibleForTesting
+  static Path backdropClipPath(Size size, {required bool circle, required BorderRadius borderRadius, Rect? coverage}) {
+    final rect = Offset.zero & size;
+    final path = Path();
+    if (circle) {
+      path.addOval(rect);
+    } else {
+      path.addRRect(borderRadius.toRRect(rect));
+    }
+    if (coverage != null) {
+      // moveTo + lineTo to the same point: in the path's bounds, no area.
+      for (final p in [coverage.topLeft, coverage.topRight, coverage.bottomRight, coverage.bottomLeft]) {
+        path
+          ..moveTo(p.dx, p.dy)
+          ..lineTo(p.dx, p.dy);
+      }
+    }
+    return path;
+  }
 
   /// [redOffset] is in 8-bit levels (0..255), as [ui.ColorFilter.matrix] takes it.
   static ui.ColorFilter _saturate(double s, {double redOffset = 0}) {
@@ -248,7 +298,11 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
       content = hasGroup
           ? BackdropFilter.grouped(filter: filter, enabled: !held, child: content)
           : BackdropFilter(filter: filter, enabled: !held, child: content);
-      content = isCircle ? ClipOval(child: content) : ClipRRect(borderRadius: borderRadius, child: content);
+      content = widget.stableBackdropBounds
+          ? ClipPath(clipper: _BackdropClipper(isCircle, borderRadius, widget.backdropCoverage), child: content)
+          : isCircle
+          ? ClipOval(child: content)
+          : ClipRRect(borderRadius: borderRadius, child: content);
     }
 
     // No soft shadow on flat glass: it moves with the scroll, and over the
@@ -265,6 +319,21 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
     }
     return content;
   }
+}
+
+class _BackdropClipper extends CustomClipper<Path> {
+  const _BackdropClipper(this.circle, this.borderRadius, this.coverage);
+  final bool circle;
+  final BorderRadius borderRadius;
+  final Rect? coverage;
+
+  @override
+  Path getClip(Size size) =>
+      GlassSurface.backdropClipPath(size, circle: circle, borderRadius: borderRadius, coverage: coverage);
+
+  @override
+  bool shouldReclip(_BackdropClipper old) =>
+      old.circle != circle || old.borderRadius != borderRadius || old.coverage != coverage;
 }
 
 /// Marks a subtree (a scrollable's content) where [GlassSurface] must not
@@ -308,10 +377,21 @@ class GlassHold extends InheritedWidget {
 
 /// Glass circle button (back, share, search…). [size] defaults to 44.
 class GlassCircle extends StatelessWidget {
-  const GlassCircle({super.key, required this.child, this.size = 44, this.nav = false});
+  const GlassCircle({
+    super.key,
+    required this.child,
+    this.size = 44,
+    this.nav = false,
+    this.stableBackdropBounds = false,
+    this.backdropCoverage,
+  });
   final Widget child;
   final double size;
   final bool nav;
+
+  /// See [GlassSurface.stableBackdropBounds] / [GlassSurface.backdropCoverage].
+  final bool stableBackdropBounds;
+  final Rect? backdropCoverage;
 
   @override
   Widget build(BuildContext context) {
@@ -320,8 +400,18 @@ class GlassCircle extends StatelessWidget {
       child: Center(child: child),
     );
     return nav
-        ? GlassSurface.nav(shape: BoxShape.circle, child: inner)
-        : GlassSurface(shape: BoxShape.circle, child: inner);
+        ? GlassSurface.nav(
+            shape: BoxShape.circle,
+            stableBackdropBounds: stableBackdropBounds,
+            backdropCoverage: backdropCoverage,
+            child: inner,
+          )
+        : GlassSurface(
+            shape: BoxShape.circle,
+            stableBackdropBounds: stableBackdropBounds,
+            backdropCoverage: backdropCoverage,
+            child: inner,
+          );
   }
 }
 

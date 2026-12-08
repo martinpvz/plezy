@@ -321,6 +321,66 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('while the bar morphs, the clip bounds of its glass stay one size and the blur stays on', (tester) async {
+    await _pumpHarness(tester);
+    final clips = find.descendant(
+      of: find.byType(KinoraTabBar),
+      matching: find.ancestor(of: find.byType(BackdropFilter), matching: find.byType(ClipPath)),
+    );
+
+    // Each glass clip's path bounds on screen, plus its visible size.
+    List<Rect> bounds() => [
+      for (final e in clips.evaluate())
+        () {
+          final box = e.renderObject! as RenderClipPath;
+          final path = box.clipper!.getClip(box.size);
+          return path.getBounds().shift(box.localToGlobal(Offset.zero));
+        }(),
+    ];
+    bool filtersOn() => tester
+        .widgetList<BackdropFilter>(
+          find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(BackdropFilter)),
+        )
+        .every((f) => f.enabled);
+
+    Future<List<List<Rect>>> morph() async {
+      final frames = <List<Rect>>[];
+      await tester.pump();
+      while (tester.binding.hasScheduledFrame && frames.length < 200) {
+        expect(filtersOn(), isTrue);
+        frames.add(bounds());
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      expect(filtersOn(), isTrue);
+      return frames;
+    }
+
+    void expectStable(List<List<Rect>> frames) {
+      expect(frames.length, greaterThan(15));
+      expect(frames.first, hasLength(2)); // the capsule and the search circle
+      // The last frame is the bar at rest (the clip is the shape again).
+      for (final f in frames.take(frames.length - 1)) {
+        for (var i = 0; i < f.length; i++) {
+          expect(f[i].left, closeTo(frames.first[i].left, 0.001));
+          expect(f[i].top, closeTo(frames.first[i].top, 0.001));
+          expect(f[i].right, closeTo(frames.first[i].right, 0.001));
+          expect(f[i].bottom, closeTo(frames.first[i].bottom, 0.001));
+        }
+      }
+    }
+
+    // Collapse.
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    expectStable(await morph());
+    expect(_capsuleRect(tester).width, closeTo(KShellGeometry.circle, 0.5));
+
+    // Expand again.
+    await tester.tapAt(_capsuleRect(tester).center);
+    expectStable(await morph());
+    expect(_capsuleRect(tester).width, greaterThan(KShellGeometry.circle * 2));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('the bar keeps its glass while it changes size, and the change ends in about half a second', (
     tester,
   ) async {

@@ -230,6 +230,15 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
     final height = lerpDouble(KShellGeometry.barHeight, KShellGeometry.circle, mc)!;
     final searchSize = lerpDouble(KShellGeometry.barHeight, KShellGeometry.circle, mc)!;
     final searchOpacity = widget.showSearch ? 1 - s : 0.0;
+    // While the bar morphs, the clips of its two glass surfaces keep the
+    // bounds of the union of their shapes (see [GlassSurface.backdropCoverage]),
+    // so Impeller reuses the same blur targets on every frame.
+    final morphing = _collapse.isAnimating || _search.isAnimating;
+    final capsuleCoverage = morphing
+        ? _inflate(Rect.fromLTRB(0, height - KShellGeometry.barHeight, capsuleWidth, height))
+        : null;
+    final searchScale = lerpDouble(0.7, 1, searchOpacity.clamp(0.0, 1.0))!;
+    final searchCoverage = morphing ? _inflate(_searchCoverage(searchSize, searchScale)) : null;
     final tabsOpacity = (1 - mc * 2.2).clamp(0.0, 1.0);
     final circleOpacity = ((mc - 0.45) / 0.55).clamp(0.0, 1.0);
     return Stack(
@@ -241,6 +250,8 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
           width: width,
           height: height,
           child: GlassSurface.nav(
+            stableBackdropBounds: true,
+            backdropCoverage: capsuleCoverage,
             child: ClipRRect(
               borderRadius: const BorderRadius.all(Radius.circular(KRadii.capsule)),
               child: Stack(
@@ -275,7 +286,7 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
               child: Opacity(
                 opacity: searchOpacity.clamp(0.0, 1.0),
                 child: Transform.scale(
-                  scale: lerpDouble(0.7, 1, searchOpacity.clamp(0.0, 1.0))!,
+                  scale: searchScale,
                   child: Semantics(
                     button: true,
                     selected: widget.searchSelected,
@@ -288,6 +299,8 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
                       child: GlassCircle(
                         size: searchSize,
                         nav: true,
+                        stableBackdropBounds: true,
+                        backdropCoverage: searchCoverage,
                         child: AppIcon(widget.searchIcon, size: 25, fill: 0, weight: 600, color: KColors.text),
                       ),
                     ),
@@ -299,6 +312,21 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
       ],
     );
   }
+
+  /// The search circle's largest size ([KShellGeometry.barHeight], anchored at
+  /// its bottom end corner) in the local coordinates of the circle at [size],
+  /// seen through the [Transform.scale] around its centre: on screen it does
+  /// not move or change size while the circle shrinks and fades.
+  static Rect _searchCoverage(double size, double scale) {
+    final center = Offset(size / 2, size / 2);
+    final full = Rect.fromLTRB(size - KShellGeometry.barHeight, size - KShellGeometry.barHeight, size, size);
+    return Rect.fromPoints(center + (full.topLeft - center) / scale, center + (full.bottomRight - center) / scale);
+  }
+
+  /// Nudged off whole-pixel edges, which float error in the moving local
+  /// coordinates could otherwise round to a pixel more or less from frame to
+  /// frame (Impeller rounds the clip's bounds out).
+  static Rect _inflate(Rect r) => r.inflate(0.01);
 
   /// The collapsed circle's content: the active tab's icon, cross-fading to
   /// the Home icon in Search mode. The whole circle is the tap target.
