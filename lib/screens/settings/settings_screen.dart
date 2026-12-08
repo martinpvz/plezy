@@ -207,13 +207,8 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
       return KinoraSettingsScaffold(
         title: Text(t.settings.title),
         slivers: [
-          SliverList(
-            delegate: SliverChildListDelegate([
-              const KSettingsProfileCard(),
-              const SizedBox(height: 8),
-              ..._buildSections(sheetContext, hasLibraries: hasLibraries),
-            ]),
-          ),
+          SliverList(delegate: SliverChildListDelegate(const [KSettingsProfileCard(), SizedBox(height: 8)])),
+          ..._buildSections(sheetContext, hasLibraries: hasLibraries, sliver: true),
         ],
       );
     }
@@ -282,13 +277,30 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
 
   final ValueNotifier<bool> _arrived = ValueNotifier(false);
 
-  List<Widget> _buildSections(BuildContext sheetContext, {required bool hasLibraries}) {
+  /// Kinora's phone list is made of slivers: a section is a [SliverSettingsGroup]
+  /// whose rows the list builds one by one, so what a frame pays for is the
+  /// rows that came into view, not whole sections.
+  final KStageQueue _rowQueue = KStageQueue();
+
+  List<Widget> _buildSections(BuildContext sheetContext, {required bool hasLibraries, bool sliver = false}) {
     // Each section is made only when its stage comes (stage 0 at once): the
     // closures hold everything a section reads or starts, so the ones below
     // the fold cost nothing in the frame that pushes the page.
+    Widget asSliver(Widget w) => w is SettingsGroup
+        ? SliverSettingsGroup.from(w, queue: _stageSections ? _rowQueue : null, done: _stageSections ? _arrived : null)
+        : SliverToBoxAdapter(child: w);
+    Widget Function(BuildContext) made(Widget Function(BuildContext context) build) =>
+        sliver ? (c) => asSliver(build(c)) : build;
+    Widget spacer(double height) =>
+        sliver ? SliverToBoxAdapter(child: SizedBox(height: height)) : SizedBox(height: height);
     Widget stage(int n, Widget Function(BuildContext context) build) => _stageSections
-        ? KStaged(stage: n, done: _arrived, placeholder: const SizedBox.shrink(), builder: build)
-        : build(sheetContext);
+        ? KStaged(
+            stage: n,
+            done: _arrived,
+            placeholder: sliver ? const SliverToBoxAdapter() : const SizedBox.shrink(),
+            builder: made(build),
+          )
+        : made(build)(sheetContext);
 
     return [
       stage(
@@ -323,7 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
       // force-TV mode keeps it — FilePickerService works there.
       if (!PlatformDetector.isTV() || PlatformDetector.isDesktopOS()) stage(7, (_) => _buildBackupSection()),
 
-      const SizedBox(height: 24),
+      spacer(24),
       stage(
         8,
         (_) => SettingsGroup(
@@ -338,7 +350,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
           ],
         ),
       ),
-      const SizedBox(height: 24),
+      spacer(24),
     ];
   }
 

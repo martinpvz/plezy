@@ -96,8 +96,8 @@ void main() {
     // The frame that pushes a page builds and lays out all of it before the
     // page can move. Counted for 390x844 at 3x (a phone, Kinora transitions)
     // with the sections all built at once: 515 builds and 378 layouts in that
-    // frame. The sections now follow one a frame while the page is still
-    // sliding in from the edge.
+    // frame. The sections now follow one a frame, and their rows two a frame
+    // (KStageQueue), while the page is still sliding in from the edge.
     Future<_SettingsHarness> pumpPhone(
       WidgetTester tester, {
       bool bouncing = false,
@@ -123,14 +123,14 @@ void main() {
       expect(find.byType(SettingsScreen, skipOffstage: false), findsOneWidget);
       expect(first.buildCount, lessThan(330), reason: '$first');
       expect(first.layoutCount, lessThan(200), reason: '$first');
-      expect(first.built(SettingsGroup), 0, reason: 'no section in the push frame: $first');
+      expect(first.built(SliverSettingsGroup), 0, reason: 'no section in the push frame: $first');
       expect(first.built(SettingNavigationTile), 0, reason: '$first');
 
       var groups = 0;
       var tiles = 0;
       for (var i = 1; i < 12; i++) {
         final frame = await auditFrame(tester);
-        groups += frame.built(SettingsGroup);
+        groups += frame.built(SliverSettingsGroup);
         tiles += frame.built(SettingNavigationTile);
         expect(frame.buildCount, lessThan(260), reason: 'frame $i: $frame');
         expect(frame.layoutCount, lessThan(200), reason: 'frame $i: $frame');
@@ -145,7 +145,7 @@ void main() {
       expect(find.text(t.settings.services), findsOneWidget);
       for (var i = 0; i < 20; i++) {
         final frame = await auditFrame(tester);
-        expect(frame.built(SettingsGroup), 0, reason: 'frame $i: $frame');
+        expect(frame.built(SliverSettingsGroup), 0, reason: 'frame $i: $frame');
         expect(frame.built(KSettingsRow), 0, reason: 'frame $i: $frame');
       }
     });
@@ -158,11 +158,14 @@ void main() {
       // A section waiting for its stage holds no height: one of those while
       // the list scrolls made it jump.
       void expectNoneWaiting(String when) {
-        for (final e in find.byType(KStaged, skipOffstage: false).evaluate()) {
+        for (final e in [
+          ...find.byType(KStaged, skipOffstage: false).evaluate(),
+          ...find.byType(KStagedRow, skipOffstage: false).evaluate(),
+        ]) {
           Widget? child;
           e.visitChildElements((c) => child = c.widget);
           final waiting = child is SizedBox && (child! as SizedBox).height == 0 && (child! as SizedBox).width == 0;
-          expect(waiting, isFalse, reason: 'a section is waiting for its stage $when');
+          expect(waiting, isFalse, reason: 'a section or row is waiting for its stage $when');
         }
       }
 
@@ -214,7 +217,7 @@ void main() {
       // corrects its offset for a child that changed height jumps in one
       // and not the other. The last group is always built at the bottom.
       double onScreen() {
-        final last = find.byType(SettingsGroup, skipOffstage: false).evaluate().last;
+        final last = find.byType(KSettingsRow, skipOffstage: false).evaluate().last;
         return -(last.renderObject! as RenderBox).localToGlobal(Offset.zero).dy;
       }
 
@@ -238,6 +241,50 @@ void main() {
       }
     });
 
+    testWidgets('no frame of the push, the slide or a fast scroll builds more than a few rows', (tester) async {
+      await pumpPhone(tester);
+      await tester.tap(find.text('Settings launcher'));
+      var most = 0;
+      var total = 0;
+      for (var i = 0; i < 60; i++) {
+        final frame = await auditFrame(tester);
+        most = most > frame.built(KSettingsRow) ? most : frame.built(KSettingsRow);
+        total += frame.built(KSettingsRow);
+      }
+      await tester.pumpAndSettle();
+      // Was 4 a frame in the slide and 9 in a scroll when a section was one child.
+      expect(most, lessThanOrEqualTo(3), reason: 'rows built in one frame of the slide');
+      expect(total, greaterThan(8), reason: 'the rows of the first screen arrive');
+
+      var scrollMost = 0;
+      var farthest = 0.0;
+      final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      // Fast flicks down the page and back, a frame audited at every step of
+      // the drag and of the glide that follows.
+      for (var pass = 0; pass < 3; pass++) {
+        for (final dy in [-400.0, 400.0]) {
+          for (var i = 0; i < 6; i++) {
+            final gesture = await tester.startGesture(const Offset(200, 500));
+            for (var m = 0; m < 2; m++) {
+              final frame = await auditFrames(() async {
+                await gesture.moveBy(Offset(0, dy / 2));
+                await tester.pump(const Duration(milliseconds: 8));
+              });
+              scrollMost = scrollMost > frame.built(KSettingsRow) ? scrollMost : frame.built(KSettingsRow);
+            }
+            await gesture.up();
+            for (var f = 0; f < 12; f++) {
+              final frame = await auditFrame(tester);
+              scrollMost = scrollMost > frame.built(KSettingsRow) ? scrollMost : frame.built(KSettingsRow);
+              farthest = farthest > position.pixels ? farthest : position.pixels;
+            }
+          }
+        }
+      }
+      expect(farthest, greaterThan(1000), reason: 'the list went down the page');
+      expect(scrollMost, lessThanOrEqualTo(3), reason: 'rows built in one frame of a fast scroll');
+    });
+
     testWidgets('leaving settings builds none of it', (tester) async {
       await pumpPhone(tester);
       await tester.tap(find.text('Settings launcher'));
@@ -246,7 +293,7 @@ void main() {
       for (var i = 0; i < 70; i++) {
         final frame = await auditFrame(tester);
         expect(frame.built(SettingsScreen), 0, reason: 'pop frame $i: $frame');
-        expect(frame.built(SettingsGroup), 0, reason: 'pop frame $i: $frame');
+        expect(frame.built(SliverSettingsGroup), 0, reason: 'pop frame $i: $frame');
         expect(frame.built(KSettingsRow), 0, reason: 'pop frame $i: $frame');
         expect(frame.buildCount, lessThan(130), reason: 'pop frame $i: $frame');
       }
@@ -268,6 +315,8 @@ void main() {
     );
     addTearDown(() => harness.dispose(tester));
 
+    // The rows of a page that just arrived follow a few a frame.
+    await tester.pumpAndSettle();
     await tester.tap(find.text(t.libraries.manageLibraries));
     await _pumpUi(tester);
     expect(find.text('Maestro Movies'), findsOneWidget);

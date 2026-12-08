@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../kinora/settings/settings_style.dart';
+import '../kinora/staged.dart';
 import '../theme/mono_tokens.dart';
 import '../utils/platform_detector.dart';
 import 'app_icon.dart';
@@ -98,36 +100,130 @@ class SettingsGroup extends StatelessWidget {
   /// (rather than through the setting tiles) pick up the row colours,
   /// geometry and the white-track switch from the themes below.
   Widget _buildKinora(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: .stretch,
       children: [
         if (title != null) KSettingsHeader(title!) else const SizedBox(height: 20),
         Theme(
-          data: theme.copyWith(
-            switchTheme: SwitchThemeData(
-              thumbColor: WidgetStateProperty.resolveWith(
-                (s) => s.contains(WidgetState.selected) ? KSettings.groupFill : const Color(0xFFFFFFFF),
-              ),
-              trackColor: WidgetStateProperty.resolveWith(
-                (s) => s.contains(WidgetState.selected) ? const Color(0xFFF2F2F7) : const Color(0x5C787880),
-              ),
-              trackOutlineColor: const WidgetStatePropertyAll(Color(0x00000000)),
-              thumbIcon: const WidgetStatePropertyAll(Icon(null)),
-            ),
-            listTileTheme: theme.listTileTheme.copyWith(
-              textColor: KSettings.title.color,
-              iconColor: KSettings.title.color,
-              subtitleTextStyle: KSettings.subtitle,
-              minLeadingWidth: KSettings.iconBox,
-              horizontalTitleGap: KSettings.iconGap,
-              contentPadding: const EdgeInsets.symmetric(horizontal: KSettings.rowPaddingH),
-              minTileHeight: KSettings.rowMinHeight,
-            ),
-          ),
+          data: _kinoraGroupTheme(context),
           child: KSettingsGroupBox(margin: margin, children: children),
         ),
       ],
+    );
+  }
+}
+
+/// The theme a Kinora group's rows read: the white-track switch and the row
+/// geometry for plain [ListTile]s.
+ThemeData _kinoraGroupTheme(BuildContext context) {
+  final theme = Theme.of(context);
+  return theme.copyWith(
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? KSettings.groupFill : const Color(0xFFFFFFFF),
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? const Color(0xFFF2F2F7) : const Color(0x5C787880),
+      ),
+      trackOutlineColor: const WidgetStatePropertyAll(Color(0x00000000)),
+      thumbIcon: const WidgetStatePropertyAll(Icon(null)),
+    ),
+    listTileTheme: theme.listTileTheme.copyWith(
+      textColor: KSettings.title.color,
+      iconColor: KSettings.title.color,
+      subtitleTextStyle: KSettings.subtitle,
+      minLeadingWidth: KSettings.iconBox,
+      horizontalTitleGap: KSettings.iconGap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: KSettings.rowPaddingH),
+      minTileHeight: KSettings.rowMinHeight,
+    ),
+  );
+}
+
+/// A Kinora [SettingsGroup] as a sliver: the same look (one rounded box, a
+/// hairline between rows), but the header and every row are children of a
+/// lazy list of their own. A phone's Settings page has some forty rows, and a
+/// group built whole costs all of its rows in one frame, when the page slides
+/// in and again each time the list makes a section it dropped; built row by
+/// row, a frame pays for the rows that came into view.
+///
+/// Each row draws its own slice of the box (top corners on the first, bottom
+/// corners on the last), so a row can be built without its neighbours.
+class SliverSettingsGroup extends StatelessWidget {
+  const SliverSettingsGroup({
+    super.key,
+    this.title,
+    required this.children,
+    this.margin = const EdgeInsets.symmetric(horizontal: KSettings.groupMarginH),
+    this.queue,
+    this.done,
+  });
+
+  SliverSettingsGroup.from(SettingsGroup group, {Key? key, KStageQueue? queue, ValueListenable<bool>? done})
+    : this(key: key, title: group.title, children: group.children, margin: group.margin, queue: queue, done: done);
+
+  final String? title;
+  final List<Widget> children;
+  final EdgeInsetsGeometry margin;
+
+  /// Spreads the rows over the frames of a page arriving; see [KStagedRow].
+  final KStageQueue? queue;
+  final ValueListenable<bool>? done;
+
+  static const _radius = Radius.circular(KSettings.groupRadius);
+
+  Widget _row(int i) {
+    final first = i == 0;
+    final last = i == children.length - 1;
+    final borderRadius = BorderRadius.vertical(
+      top: first ? _radius : Radius.zero,
+      bottom: last ? _radius : Radius.zero,
+    );
+    Widget content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!first)
+          const Padding(
+            padding: EdgeInsetsDirectional.only(start: KSettings.separatorInset),
+            child: SizedBox(height: 0.5, child: ColoredBox(color: KSettings.separator)),
+          ),
+        children[i],
+      ],
+    );
+    if (first) {
+      content = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: const Border(top: BorderSide(color: Color(0x0FFFFFFF), width: 1)),
+          borderRadius: borderRadius,
+        ),
+        child: content,
+      );
+    }
+    return Padding(
+      padding: margin,
+      child: Material(
+        color: KSettings.groupFill,
+        clipBehavior: first || last ? Clip.antiAlias : Clip.none,
+        shape: RoundedSuperellipseBorder(borderRadius: borderRadius),
+        child: content,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _kinoraGroupTheme(context),
+      child: SliverList(
+        delegate: SliverChildBuilderDelegate((context, index) {
+          if (index == 0) return title != null ? KSettingsHeader(title!) : const SizedBox(height: 20);
+          final row = _row(index - 1);
+          if (queue == null && done == null) return row;
+          return KStagedRow(queue: queue, done: done, placeholder: const SizedBox.shrink(), builder: (_) => row);
+        }, childCount: children.length + 1),
+      ),
     );
   }
 }

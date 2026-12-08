@@ -57,3 +57,82 @@ class _KStagedState extends State<KStaged> {
   @override
   Widget build(BuildContext context) => _framesLeft > 0 ? widget.placeholder : widget.builder(context);
 }
+
+/// Lets [perFrame] of the [KStagedRow]s made while a page slides in build per
+/// frame, in the order they were made (top to bottom), however many there are.
+///
+/// A [KStaged] with a fixed stage says "frame n", and the rows of a list do
+/// not know how many rows came before them. A queue does the counting.
+class KStageQueue {
+  KStageQueue({this.perFrame = 2});
+
+  /// Rows let through to build each frame.
+  final int perFrame;
+
+  final List<_KStagedRowState> _waiting = [];
+  bool _scheduled = false;
+
+  void _enter(_KStagedRowState row) {
+    _waiting.add(row);
+    _schedule();
+  }
+
+  void _leave(_KStagedRowState row) => _waiting.remove(row);
+
+  void _schedule() {
+    if (_scheduled) return;
+    _scheduled = true;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        _scheduled = false;
+        // The frame that made the rows has just been drawn; the next builds
+        // the first of them.
+        for (var i = 0; i < perFrame && _waiting.isNotEmpty; i++) {
+          _waiting.removeAt(0)._release();
+        }
+        if (_waiting.isNotEmpty) _schedule();
+      }, debugLabel: 'KStageQueue.release')
+      ..scheduleFrame();
+  }
+}
+
+/// A row of a lazy list that shows [placeholder] until its [queue] lets it
+/// through, then what [builder] makes, for good. With no [queue], or once
+/// [done] is true (the page has landed), it builds at once: a row the list
+/// makes again later must not wait, or it would hold the placeholder's size
+/// while in view.
+class KStagedRow extends StatefulWidget {
+  const KStagedRow({super.key, this.queue, this.done, required this.placeholder, required this.builder});
+
+  final KStageQueue? queue;
+  final ValueListenable<bool>? done;
+  final Widget placeholder;
+  final WidgetBuilder builder;
+
+  @override
+  State<KStagedRow> createState() => _KStagedRowState();
+}
+
+class _KStagedRowState extends State<KStagedRow> {
+  late bool _waiting = widget.queue != null && !(widget.done?.value ?? false);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_waiting) widget.queue!._enter(this);
+  }
+
+  void _release() {
+    if (!mounted) return;
+    setState(() => _waiting = false);
+  }
+
+  @override
+  void dispose() {
+    widget.queue?._leave(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _waiting ? widget.placeholder : widget.builder(context);
+}
