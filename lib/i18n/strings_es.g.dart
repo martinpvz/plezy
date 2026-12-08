@@ -572,6 +572,8 @@ class _Translations$settings$es extends Translations$settings$en {
 	@override String get exitFullscreenOnPlayerCloseDescription => 'Salir automáticamente del modo de pantalla completa al cerrar el reproductor de video';
 	@override String get autoHidePerformanceOverlay => 'Ocultar superposición de rendimiento automáticamente';
 	@override String get autoHidePerformanceOverlayDescription => 'Desvanecer la superposición de rendimiento con los controles de reproducción';
+	@override String get touchResampling => 'Remuestreo táctil';
+	@override String get touchResamplingDescription => 'Da a cada fotograma de un arrastre su propia posición del dedo en pantallas de 90 Hz o más. Se aplica al instante; desactívalo para comparar el desplazamiento';
 	@override String get showNavBarLabels => 'Mostrar etiquetas de la barra de navegación';
 	@override String get showNavBarLabelsDescription => 'Mostrar etiquetas de texto bajo los iconos de la barra de navegación';
 	@override String get startupSection => 'Sección de inicio';
@@ -4006,6 +4008,8 @@ extension on TranslationsEs {
 			'settings.exitFullscreenOnPlayerCloseDescription' => 'Salir automáticamente del modo de pantalla completa al cerrar el reproductor de video',
 			'settings.autoHidePerformanceOverlay' => 'Ocultar superposición de rendimiento automáticamente',
 			'settings.autoHidePerformanceOverlayDescription' => 'Desvanecer la superposición de rendimiento con los controles de reproducción',
+			'settings.touchResampling' => 'Remuestreo táctil',
+			'settings.touchResamplingDescription' => 'Da a cada fotograma de un arrastre su propia posición del dedo en pantallas de 90 Hz o más. Se aplica al instante; desactívalo para comparar el desplazamiento',
 			'settings.showNavBarLabels' => 'Mostrar etiquetas de la barra de navegación',
 			'settings.showNavBarLabelsDescription' => 'Mostrar etiquetas de texto bajo los iconos de la barra de navegación',
 			'settings.startupSection' => 'Sección de inicio',
@@ -4064,10 +4068,10 @@ extension on TranslationsEs {
 			'themeEditor.startFrom' => 'Partir de',
 			'themeEditor.startFromDescription' => 'Copia todos los colores de otro tema',
 			'themeEditor.colors' => 'Colores',
-			'themeEditor.preview' => 'Vista previa',
-			'themeEditor.slots.bg' => 'Fondo',
 			_ => null,
 		} ?? switch (path) {
+			'themeEditor.preview' => 'Vista previa',
+			'themeEditor.slots.bg' => 'Fondo',
 			'themeEditor.slots.surface' => 'Superficie',
 			'themeEditor.slots.outline' => 'Contorno',
 			'themeEditor.slots.text' => 'Texto',
@@ -4578,10 +4582,10 @@ extension on TranslationsEs {
 			'profiles.borrowFromProfile' => ({required Object displayName}) => 'De ${displayName}',
 			'profiles.borrowConnectionBorrowed' => 'Conexión tomada prestada.',
 			'profiles.borrowFailed' => 'No se pudo tomar prestada la conexión.',
-			'profiles.incorrectPin' => 'PIN incorrecto.',
-			'profiles.incorrectPinTryAgain' => 'PIN incorrecto. Inténtalo de nuevo.',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.incorrectPin' => 'PIN incorrecto.',
+			'profiles.incorrectPinTryAgain' => 'PIN incorrecto. Inténtalo de nuevo.',
 			'profiles.sourceProfileMissingParentAccount' => 'Al perfil de origen le falta su cuenta principal.',
 			'profiles.failedToLoadHomeUsers' => 'No se pudieron cargar tus usuarios de Plex Home. Comprueba tu conexión e inténtalo de nuevo.',
 			'profiles.failedToVerifyPin' => 'No se pudo verificar el PIN.',
@@ -5092,10 +5096,10 @@ extension on TranslationsEs {
 			'liveTv.unknownError' => 'Error desconocido',
 			'liveTv.channelNumber' => ({required Object number}) => 'Canal ${number}',
 			'liveTv.unknownChannel' => 'Canal desconocido',
-			'liveTv.live' => 'EN VIVO',
-			'liveTv.reloadGuide' => 'Recargar guía',
 			_ => null,
 		} ?? switch (path) {
+			'liveTv.live' => 'EN VIVO',
+			'liveTv.reloadGuide' => 'Recargar guía',
 			'liveTv.searchGuide' => 'Buscar en la guía',
 			'liveTv.searchHint' => 'Buscar canales y programas',
 			'liveTv.searchNoResults' => ({required Object query}) => 'Sin coincidencias para "${query}"',
@@ -5606,10 +5610,10 @@ extension on TranslationsEs {
 			'companionRemote.errors.connectionLostAfterAttempts' => ({required Object attempts}) => 'Conexión perdida tras ${attempts} intentos',
 			'companionRemote.errors.connectionLost' => 'Conexión perdida',
 			'companionRemote.closedBeforeAuth' => 'La conexión se cerró antes de la autenticación',
-			'videoSettings.playbackSpeed' => 'Velocidad de reproducción',
-			'videoSettings.normalSpeed' => 'Normal',
 			_ => null,
 		} ?? switch (path) {
+			'videoSettings.playbackSpeed' => 'Velocidad de reproducción',
+			'videoSettings.normalSpeed' => 'Normal',
 			'videoSettings.sleepTimerActive' => ({required Object duration}) => 'Activo (${duration})',
 			'videoSettings.zoom' => 'Zoom',
 			'videoSettings.sleepTimer' => 'Temporizador de apagado',

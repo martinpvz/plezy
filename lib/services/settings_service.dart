@@ -747,6 +747,12 @@ class SettingsService extends BaseSharedPreferencesService {
   /// app (MaterialApp.showPerformanceOverlay). Toggled by tapping the version
   /// in Settings > About seven times. Device-local, never exported.
   static const appPerformanceOverlay = BoolPref('app_performance_overlay');
+
+  /// Diagnostics switch (Settings > Advanced, Android phones): touch
+  /// resampling on high refresh rate displays, to compare a drag with and
+  /// without it on the device (see `KTouchResampling`, which follows this).
+  /// Device-local, never exported.
+  static const touchResampling = BoolPref('kinora_touch_resampling', defaultValue: true);
   static const enableDiscordRPC = BoolPref('enable_discord_rpc');
   static const enableTraktWatchedSync = BoolPref('enable_trakt_watched_sync', defaultValue: true);
   static const matchContentFrameRate = BoolPref('match_content_frame_rate');
@@ -1660,6 +1666,7 @@ class SettingsService extends BaseSharedPreferencesService {
     refusedVideoCodecs,
     audioOutputDevice,
     appPerformanceOverlay,
+    touchResampling,
   ];
 
   /// Settings that "Reset All Settings" actually resets.

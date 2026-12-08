@@ -1375,6 +1375,12 @@ class Translations$settings$en {
 	/// en: 'Fade the performance overlay with the playback controls'
 	String get autoHidePerformanceOverlayDescription => 'Fade the performance overlay with the playback controls';
 
+	/// en: 'Touch Resampling'
+	String get touchResampling => 'Touch Resampling';
+
+	/// en: 'Give every frame of a drag its own touch position on 90 Hz and faster displays. Applies at once; turn off to compare scrolling'
+	String get touchResamplingDescription => 'Give every frame of a drag its own touch position on 90 Hz and faster displays. Applies at once; turn off to compare scrolling';
+
 	/// en: 'Show Navigation Bar Labels'
 	String get showNavBarLabels => 'Show Navigation Bar Labels';
 
@@ -8918,6 +8924,8 @@ extension on Translations {
 			'settings.exitFullscreenOnPlayerCloseDescription' => 'Automatically exit fullscreen when closing the video player',
 			'settings.autoHidePerformanceOverlay' => 'Auto-Hide Performance Overlay',
 			'settings.autoHidePerformanceOverlayDescription' => 'Fade the performance overlay with the playback controls',
+			'settings.touchResampling' => 'Touch Resampling',
+			'settings.touchResamplingDescription' => 'Give every frame of a drag its own touch position on 90 Hz and faster displays. Applies at once; turn off to compare scrolling',
 			'settings.showNavBarLabels' => 'Show Navigation Bar Labels',
 			'settings.showNavBarLabelsDescription' => 'Display text labels under navigation bar icons',
 			'settings.startupSection' => 'Startup Section',
@@ -8976,10 +8984,10 @@ extension on Translations {
 			'themeEditor.startFrom' => 'Start from',
 			'themeEditor.startFromDescription' => 'Copy all colors from another theme',
 			'themeEditor.colors' => 'Colors',
-			'themeEditor.preview' => 'Preview',
-			'themeEditor.slots.bg' => 'Background',
 			_ => null,
 		} ?? switch (path) {
+			'themeEditor.preview' => 'Preview',
+			'themeEditor.slots.bg' => 'Background',
 			'themeEditor.slots.surface' => 'Surface',
 			'themeEditor.slots.outline' => 'Outline',
 			'themeEditor.slots.text' => 'Text',
@@ -9490,10 +9498,10 @@ extension on Translations {
 			'profiles.borrowExplain' => 'Borrow another profile\'s connection. PIN-protected profiles require a PIN.',
 			'profiles.borrowEmpty' => 'Nothing to borrow yet.',
 			'profiles.borrowEmptySubtitle' => 'Connect Plex, Jellyfin, or Emby to another profile first.',
-			'profiles.borrowLoadFailed' => 'Available connections could not be loaded. Try again.',
-			'profiles.borrowFromProfile' => ({required Object displayName}) => 'From ${displayName}',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.borrowLoadFailed' => 'Available connections could not be loaded. Try again.',
+			'profiles.borrowFromProfile' => ({required Object displayName}) => 'From ${displayName}',
 			'profiles.borrowConnectionBorrowed' => 'Connection borrowed.',
 			'profiles.borrowFailed' => 'Failed to borrow connection.',
 			'profiles.incorrectPin' => 'Incorrect PIN.',
@@ -10004,10 +10012,10 @@ extension on Translations {
 			'liveTv.noChannels' => 'No channels available',
 			'liveTv.noDvr' => 'No DVR configured on any server',
 			'liveTv.serverUnavailable' => 'Live TV server is not available.',
-			'liveTv.serverNotConnected' => 'Live TV server is not connected.',
-			'liveTv.noPrograms' => 'No program data available',
 			_ => null,
 		} ?? switch (path) {
+			'liveTv.serverNotConnected' => 'Live TV server is not connected.',
+			'liveTv.noPrograms' => 'No program data available',
 			'liveTv.liveStreamFailed' => 'Live stream failed',
 			'liveTv.unknownProgram' => 'Unknown Program',
 			'liveTv.unknownHub' => 'Unknown',
@@ -10518,10 +10526,10 @@ extension on Translations {
 			'companionRemote.remote.subtitles' => 'Subtitles',
 			'companionRemote.remote.audio' => 'Audio',
 			'companionRemote.remote.searchHint' => 'Search on desktop...',
-			'companionRemote.errors.noNetworkInterface' => 'No network interface found',
-			'companionRemote.errors.authenticationFailed' => 'Authentication failed',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.errors.noNetworkInterface' => 'No network interface found',
+			'companionRemote.errors.authenticationFailed' => 'Authentication failed',
 			'companionRemote.errors.serverStartFailed' => ({required Object error}) => 'Failed to start remote server: ${error}',
 			'companionRemote.errors.commandFailed' => ({required Object error}) => 'Failed to send remote command: ${error}',
 			'companionRemote.errors.joinTimedOut' => 'Timed out joining session',

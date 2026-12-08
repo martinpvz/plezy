@@ -288,6 +288,8 @@ Future<void> _optionalGatePhase(
 Future<_StartupDependencies> _initializeApplication() async {
   final settings = await _gatePhase(StartupPhase.preferences, SettingsService.getInstance);
   setLoggerLevel(settings.read(SettingsService.enableDebugLogging));
+  // The user's A/B switch for touch resampling, live from here on.
+  KTouchResampling.follow(settings.listenable(SettingsService.touchResampling));
 
   if (_enableSentry) {
     // Crash reporting is observability: it must never veto the launch it

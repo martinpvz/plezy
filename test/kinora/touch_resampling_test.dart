@@ -8,6 +8,9 @@ import 'package:plezy/kinora/detail_route.dart';
 import 'package:plezy/kinora/hero_source.dart';
 import 'package:plezy/kinora/scroll.dart';
 import 'package:plezy/kinora/touch_resampling.dart';
+import 'package:plezy/services/settings_service.dart';
+
+import '../test_helpers/prefs.dart';
 
 /// A finger on a 120 Hz phone: the panel reports a position every [inputMs]
 /// milliseconds, out of step with the display's 8 ms frames.
@@ -168,6 +171,94 @@ void main() {
       tester.view.display.refreshRate = 120;
       KTouchResampling.apply(binding, isTv: true);
       expect(binding.resamplingEnabled, isFalse);
+    });
+
+    group('the switch on the device', () {
+      setUp(KTouchResampling.debugReset);
+      tearDown(KTouchResampling.debugReset);
+
+      testWidgets('turns resampling off and back on at once, on a display that is resampled', (tester) async {
+        addTearDown(restore);
+        addTearDown(tester.view.display.reset);
+        tester.view.display.refreshRate = 120;
+        final binding = WidgetsBinding.instance;
+        final setting = ValueNotifier<bool>(true);
+        addTearDown(setting.dispose);
+
+        KTouchResampling.install(binding, supported: true);
+        KTouchResampling.follow(setting);
+        expect(binding.resamplingEnabled, isTrue, reason: 'on by default');
+        expect(binding.samplingOffset, const Duration(microseconds: -12500));
+
+        setting.value = false;
+        expect(KTouchResampling.enabled, isFalse);
+        expect(binding.resamplingEnabled, isFalse);
+        // A display change (the phone back from battery saver) does not
+        // switch it on behind the user's back.
+        binding.handleMetricsChanged();
+        expect(binding.resamplingEnabled, isFalse);
+
+        setting.value = true;
+        expect(binding.resamplingEnabled, isTrue);
+        expect(binding.samplingOffset, const Duration(microseconds: -12500));
+
+        // On, but a 60 Hz display is still left alone.
+        tester.view.display.refreshRate = 60;
+        binding.handleMetricsChanged();
+        expect(binding.resamplingEnabled, isFalse);
+      });
+
+      testWidgets('is the stored setting: written from Settings, applied without a restart, on after a reset', (
+        tester,
+      ) async {
+        addTearDown(restore);
+        addTearDown(tester.view.display.reset);
+        tester.view.display.refreshRate = 120;
+        resetSharedPreferencesForTest();
+        final settings = await SettingsService.getInstance();
+        final binding = WidgetsBinding.instance;
+        expect(settings.read(SettingsService.touchResampling), isTrue, reason: 'the default is unchanged: on');
+
+        KTouchResampling.install(binding, supported: true);
+        KTouchResampling.follow(settings.listenable(SettingsService.touchResampling));
+        expect(binding.resamplingEnabled, isTrue);
+
+        await settings.write(SettingsService.touchResampling, false);
+        expect(binding.resamplingEnabled, isFalse);
+
+        await settings.write(SettingsService.touchResampling, true);
+        expect(binding.resamplingEnabled, isTrue);
+      });
+
+      testWidgets('a stored "off" holds from startup', (tester) async {
+        addTearDown(restore);
+        addTearDown(tester.view.display.reset);
+        tester.view.display.refreshRate = 120;
+        final binding = WidgetsBinding.instance;
+        final setting = ValueNotifier<bool>(false);
+        addTearDown(setting.dispose);
+
+        // As in main(): installed before the settings are read.
+        KTouchResampling.install(binding, supported: true);
+        expect(binding.resamplingEnabled, isTrue);
+        KTouchResampling.follow(setting);
+        expect(binding.resamplingEnabled, isFalse);
+      });
+
+      testWidgets('does nothing where resampling is not installed (not an Android phone)', (tester) async {
+        addTearDown(restore);
+        addTearDown(tester.view.display.reset);
+        tester.view.display.refreshRate = 120;
+        final setting = ValueNotifier<bool>(true);
+        addTearDown(setting.dispose);
+
+        KTouchResampling.install(WidgetsBinding.instance, supported: false);
+        KTouchResampling.follow(setting);
+        expect(GestureBinding.instance.resamplingEnabled, isFalse);
+        setting.value = false;
+        setting.value = true;
+        expect(GestureBinding.instance.resamplingEnabled, isFalse);
+      });
     });
 
     /// A page of rows as on Home: it scrolls vertically, its first row scrolls

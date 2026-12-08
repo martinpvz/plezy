@@ -474,6 +474,8 @@
     "exitFullscreenOnPlayerCloseDescription": "Automatically exit fullscreen when closing the video player",
     "autoHidePerformanceOverlay": "Auto-Hide Performance Overlay",
     "autoHidePerformanceOverlayDescription": "Fade the performance overlay with the playback controls",
+    "touchResampling": "Touch Resampling",
+    "touchResamplingDescription": "Give every frame of a drag its own touch position on 90 Hz and faster displays. Applies at once; turn off to compare scrolling",
     "showNavBarLabels": "Show Navigation Bar Labels",
     "showNavBarLabelsDescription": "Display text labels under navigation bar icons",
     "startupSection": "Startup Section",

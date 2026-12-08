@@ -12,6 +12,7 @@ import '../../focus/focus_memory_tracker.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/touch_resampling.dart';
 import '../main_screen.dart';
 import '../../mixins/mounted_set_state_mixin.dart';
 import '../../mixins/refreshable.dart';
@@ -113,6 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   static const _kCrashReporting = 'crash_reporting';
   static const _kDebugLogging = 'debug_logging';
   static const _kAutoHidePerformanceOverlay = 'auto_hide_performance_overlay';
+  static const _kTouchResampling = 'touch_resampling';
   static const _kViewLogs = 'view_logs';
   static const _kClearImageCache = 'clear_image_cache';
   static const _kResetSettings = 'reset_settings';
@@ -599,6 +601,16 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
           title: t.settings.autoHidePerformanceOverlay,
           subtitle: t.settings.autoHidePerformanceOverlayDescription,
         ),
+        // Only where it does anything: Android phones and tablets. Applied
+        // at once by KTouchResampling, which follows the preference.
+        if (KTouchResampling.supported && !PlatformDetector.isTV())
+          SettingSwitchTile(
+            focusNode: _focusTracker.get(_kTouchResampling),
+            pref: settings.SettingsService.touchResampling,
+            icon: Symbols.swipe_vertical_rounded,
+            title: t.settings.touchResampling,
+            subtitle: t.settings.touchResamplingDescription,
+          ),
         SettingNavigationTile(
           focusNode: _focusTracker.get(_kViewLogs),
           icon: Symbols.article_rounded,

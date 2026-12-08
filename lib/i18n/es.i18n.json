@@ -474,6 +474,8 @@
     "exitFullscreenOnPlayerCloseDescription": "Salir automáticamente del modo de pantalla completa al cerrar el reproductor de video",
     "autoHidePerformanceOverlay": "Ocultar superposición de rendimiento automáticamente",
     "autoHidePerformanceOverlayDescription": "Desvanecer la superposición de rendimiento con los controles de reproducción",
+    "touchResampling": "Remuestreo táctil",
+    "touchResamplingDescription": "Da a cada fotograma de un arrastre su propia posición del dedo en pantallas de 90 Hz o más. Se aplica al instante; desactívalo para comparar el desplazamiento",
     "showNavBarLabels": "Mostrar etiquetas de la barra de navegación",
     "showNavBarLabelsDescription": "Mostrar etiquetas de texto bajo los iconos de la barra de navegación",
     "startupSection": "Sección de inicio",

@@ -49,9 +49,21 @@ import '../utils/platform_detector.dart';
 /// kept to Android handhelds whose display runs at 90 Hz or more, where the
 /// input and display rates are what make frames go missing.
 ///
-/// Build with `--dart-define=KINORA_TOUCH_RESAMPLING=false` to leave it off.
+/// Build with `--dart-define=KINORA_TOUCH_RESAMPLING=false` to leave it off
+/// for good. On a phone it is a switch (Settings > Advanced, stored as
+/// `SettingsService.touchResampling`, on by default) that applies at once,
+/// to compare a drag with and without it on the same build: see [follow].
 abstract final class KTouchResampling {
   static const bool _allowed = bool.fromEnvironment('KINORA_TOUCH_RESAMPLING', defaultValue: true);
+
+  /// Whether this build and platform resample at all: where the switch is
+  /// worth showing (TVs aside, which only the running device knows).
+  static bool get supported => _allowed && !kIsWeb && Platform.isAndroid;
+
+  /// The user's switch. Resampling also needs a fast enough display.
+  static bool get enabled => _enabled;
+  static bool _enabled = true;
+  static ValueListenable<bool>? _setting;
 
   /// Below this the display is slow enough for every vsync to have its move.
   static const double minRefreshRate = 90;
@@ -68,14 +80,40 @@ abstract final class KTouchResampling {
   /// Turns resampling on for the display the app is on, and keeps following
   /// it: the display is not always known at startup, and a phone can drop to
   /// 60 Hz (battery saver) or return to 120 Hz while the app runs.
-  static void install(WidgetsBinding binding) {
-    if (!_allowed || kIsWeb || !Platform.isAndroid || _observer != null) return;
+  static void install(WidgetsBinding binding, {@visibleForTesting bool? supported}) {
+    if (!(supported ?? KTouchResampling.supported) || _observer != null) return;
     binding.addObserver(_observer = _DisplayObserver(binding));
     apply(binding);
   }
 
+  /// Takes the user's switch from [setting] and keeps following it: flipping
+  /// it turns resampling off or back on for the very next touch, without a
+  /// restart. Does nothing where [install] did nothing.
+  static void follow(ValueListenable<bool> setting) {
+    _setting?.removeListener(_onSetting);
+    _setting = setting..addListener(_onSetting);
+    _onSetting();
+  }
+
+  static void _onSetting() {
+    _enabled = _setting?.value ?? true;
+    final observer = _observer;
+    if (observer != null) apply(observer._binding);
+  }
+
+  /// Forgets [install] and [follow].
+  @visibleForTesting
+  static void debugReset() {
+    final observer = _observer;
+    if (observer != null) observer._binding.removeObserver(observer);
+    _observer = null;
+    _setting?.removeListener(_onSetting);
+    _setting = null;
+    _enabled = true;
+  }
+
   /// Sets [GestureBinding.resamplingEnabled] and its offset from the fastest
-  /// display a view of [binding] is on.
+  /// display a view of [binding] is on. Off while the user's switch is off.
   @visibleForTesting
   static void apply(GestureBinding binding, {bool? isTv}) {
     var refreshRate = 0.0;
@@ -87,7 +125,7 @@ abstract final class KTouchResampling {
         // The engine has not told us about this view's display yet.
       }
     }
-    final offset = (isTv ?? PlatformDetector.isTVDevice()) ? null : offsetFor(refreshRate);
+    final offset = !_enabled || (isTv ?? PlatformDetector.isTVDevice()) ? null : offsetFor(refreshRate);
     if (offset == null) {
       binding.resamplingEnabled = false;
       return;
