@@ -66,6 +66,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$connections$es connections = _Translations$connections$es._(_root);
 	@override late final _Translations$accountPreferences$es accountPreferences = _Translations$accountPreferences$es._(_root);
 	@override late final _Translations$discover$es discover = _Translations$discover$es._(_root);
+	@override late final _Translations$kinoraMenu$es kinoraMenu = _Translations$kinoraMenu$es._(_root);
 	@override late final _Translations$kinoraHome$es kinoraHome = _Translations$kinoraHome$es._(_root);
 	@override late final _Translations$kinoraChannels$es kinoraChannels = _Translations$kinoraChannels$es._(_root);
 	@override late final _Translations$kinoraDetail$es kinoraDetail = _Translations$kinoraDetail$es._(_root);
@@ -1383,6 +1384,22 @@ class _Translations$discover$es extends Translations$discover$en {
 		other: '${n} títulos',
 	);
 	@override late final _Translations$discover$person$es person = _Translations$discover$person$es._(_root);
+}
+
+// Path: kinoraMenu
+class _Translations$kinoraMenu$es extends Translations$kinoraMenu$en {
+	_Translations$kinoraMenu$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get fromStart => 'Desde el inicio';
+	@override String get trailer => 'Tráiler';
+	@override String get markWatched => 'Marcar visto';
+	@override String get markUnwatched => 'Marcar no visto';
+	@override String get download => 'Descargar';
+	@override String get version => 'Versión';
+	@override String get manage => 'Administrar';
 }
 
 // Path: kinoraHome
@@ -4718,6 +4735,13 @@ extension on TranslationsEs {
 			'discover.person.birthplace' => 'Lugar de nacimiento',
 			'discover.person.dateWithAge' => ({required Object date, required Object age}) => '${date} (${age} años)',
 			'discover.person.dateWithAgeAtDeath' => ({required Object date, required Object age}) => '${date} (a los ${age} años)',
+			'kinoraMenu.fromStart' => 'Desde el inicio',
+			'kinoraMenu.trailer' => 'Tráiler',
+			'kinoraMenu.markWatched' => 'Marcar visto',
+			'kinoraMenu.markUnwatched' => 'Marcar no visto',
+			'kinoraMenu.download' => 'Descargar',
+			'kinoraMenu.version' => 'Versión',
+			'kinoraMenu.manage' => 'Administrar',
 			'kinoraHome.featuredCollection' => 'Colección destacada',
 			'kinoraHome.exploreAll' => 'Explorar todo',
 			'kinoraHome.seasonalCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} título de tu servidor.', other: '${n} películas y especiales de tu servidor.', ), 
@@ -5101,6 +5125,8 @@ extension on TranslationsEs {
 			'explore.detail.schedule' => 'Programación',
 			'explore.detail.recommendedByUsers' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: 'Recomendada por ${n} usuario', other: 'Recomendada por ${n} usuarios', ), 
 			'explore.detail.recommendedBy' => ({required Object who}) => 'Recomendada por ${who}',
+			_ => null,
+		} ?? switch (path) {
 			'explore.detail.favoritedBy' => ({required Object who}) => 'Marcada como favorita por ${who}',
 			'explore.detail.unairedEpisodes' => ({required Object n}) => '${n} sin estrenar',
 			'explore.detail.recommendedByPercent' => ({required Object percent}) => 'Recomendada por el ${percent} de los espectadores',
@@ -5108,8 +5134,6 @@ extension on TranslationsEs {
 			'explore.detail.background' => 'Antecedentes',
 			'explore.totalResults' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} resultado', other: '${n} resultados', ), 
 			'liveTv.title' => 'TV en vivo',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.guide' => 'Guía',
 			'liveTv.noChannels' => 'No hay canales disponibles',
 			'liveTv.noDvr' => 'No hay DVR configurado en ningún servidor',
@@ -5615,6 +5639,8 @@ extension on TranslationsEs {
 			'companionRemote.remote.previous' => 'Anterior',
 			'companionRemote.remote.playPause' => 'Reproducir/Pausar',
 			'companionRemote.remote.next' => 'Siguiente',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.remote.seekBack' => 'Retroceder',
 			'companionRemote.remote.stop' => 'Detener',
 			'companionRemote.remote.seekForward' => 'Avanzar',
@@ -5622,8 +5648,6 @@ extension on TranslationsEs {
 			'companionRemote.remote.volumeDown' => 'Bajar',
 			'companionRemote.remote.volumeUp' => 'Subir',
 			'companionRemote.remote.fullscreen' => 'Pantalla completa',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.remote.subtitles' => 'Subtítulos',
 			'companionRemote.remote.audio' => 'Audio',
 			'companionRemote.remote.searchHint' => 'Buscar en escritorio...',

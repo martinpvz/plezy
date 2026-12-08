@@ -52,6 +52,11 @@ import '../screens/metadata_edit_screen.dart';
 import '../screens/music/album_detail_screen.dart';
 import '../screens/music/artist_detail_screen.dart';
 import '../utils/smart_deletion_handler.dart';
+import '../kinora/phone_layout.dart';
+import '../utils/formatters.dart';
+import '../utils/resolution_label.dart';
+import 'media_action_sheet.dart';
+import 'optimized_media_image.dart';
 import '../utils/video_player_navigation.dart';
 import '../utils/deletion_notifier.dart';
 import '../widgets/app_menu.dart';
@@ -493,14 +498,16 @@ class MediaContextMenuState extends State<MediaContextMenu> {
     // below any screen-level OverlaySheetHost, while callers often pass a
     // screen context from ABOVE its host (which would skip the host and
     // fall back to a hostless modal sheet).
-    final selected = await showAdaptiveAppMenu<String>(
-      this.context,
-      title: _itemMenuTitle(),
-      entries: _menuEntries(menuActions),
-      position: position,
-      focusFirstItem: openedFromKeyboard,
-      isScrollControlled: true,
-    );
+    final selected = kinoraPhoneLayout(this.context) && !openedFromKeyboard
+        ? await _showPhoneActionSheet(menu, menuActions)
+        : await showAdaptiveAppMenu<String>(
+            this.context,
+            title: _itemMenuTitle(),
+            entries: _menuEntries(menuActions),
+            position: position,
+            focusFirstItem: openedFromKeyboard,
+            isScrollControlled: true,
+          );
 
     final outcome = _MenuOutcome();
     try {
@@ -527,6 +534,63 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         FocusUtils.restoreFocusAfterBuild(this, previousFocus);
       }
     }
+  }
+
+  /// Kinora phone presentation of the same entries (header, quick tiles,
+  /// grouped rows). Returns the picked entry value like the popup does.
+  Future<String?> _showPhoneActionSheet(_MenuContext menu, List<_MenuAction> actions) {
+    final item = menu.mediaItem;
+    final height = MediaQuery.sizeOf(context).height;
+    final posterPath = item?.posterThumb();
+    return OverlaySheetController.showAdaptive<String>(
+      context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(maxHeight: height * 0.9),
+      builder: (sheetContext) => MediaActionSheet(
+        title: _itemMenuTitle(),
+        subtitle: item == null ? null : _phoneMetaLine(item),
+        poster: posterPath == null
+            ? null
+            : OptimizedMediaImage.thumb(
+                client: menu.mediaClient,
+                imagePath: posterPath,
+                width: 40,
+                height: 60,
+                fit: BoxFit.cover,
+                placeholder: (_, _) => const ColoredBox(color: Color(0x14FFFFFF)),
+                errorWidget: (_, _, _) => const ColoredBox(color: Color(0x14FFFFFF)),
+              ),
+        versionValue: item == null ? null : _phoneVersionValue(item),
+        actions: [
+          for (final a in actions)
+            MediaSheetAction(value: a.value, icon: a.icon, label: a.label, destructive: a.destructive),
+        ],
+        onSelected: (value) => OverlaySheetController.closeAdaptive(sheetContext, value),
+        onClose: () => OverlaySheetController.closeAdaptive(sheetContext),
+      ),
+    );
+  }
+
+  /// "Película · 2025 · 1 h 52 min".
+  String _phoneMetaLine(MediaItem item) {
+    final duration = item.durationMs;
+    return toBulletedString([
+      item.kind.label,
+      if (item.year != null) '${item.year}',
+      if (duration != null && duration > 0) formatDurationTextual(duration),
+    ]);
+  }
+
+  /// Resolution of the version plain Play would use ("4K"), when known.
+  String? _phoneVersionValue(MediaItem item) {
+    final versions = item.mediaVersions;
+    if (versions == null || versions.isEmpty) return null;
+    final v = versions.first;
+    final res = (v.videoResolution != null && v.videoResolution!.isNotEmpty)
+        ? v.videoResolution
+        : resolutionLabelFromDimensions(v.width, v.height);
+    return res == null ? null : resolutionDisplayLabel(res);
   }
 
   /// Resolve everything the entry list depends on. The deletion probe is the

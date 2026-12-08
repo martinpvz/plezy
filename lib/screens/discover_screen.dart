@@ -47,10 +47,12 @@ import '../kinora/home/phone_layout.dart';
 import '../kinora/home/top10_row.dart';
 import '../kinora/home/press_scale.dart';
 import '../kinora/motion.dart';
+import '../kinora/profile_menu_sheet.dart';
 import '../kinora/shell/shell_menu.dart';
 import '../kinora/splash/kinora_launch_reveal.dart';
 import '../kinora/tokens.dart';
 import '../widgets/app_menu.dart';
+import '../widgets/overlay_sheet.dart';
 import '../widgets/clickable_cursor.dart';
 import '../widgets/loading_indicator_box.dart';
 import '../widgets/profile_switching_overlay.dart';
@@ -1576,32 +1578,65 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   Widget _buildPhoneAvatar(BuildContext context) {
     final activeProvider = context.watch<ActiveProfileProvider>();
     final active = activeProvider.active;
-    final profiles = activeProvider.profiles;
-    return AppMenuButton<String>(
-      key: _userMenuKey,
-      enabled: !_switchingProfile,
-      tooltip: t.profiles.sectionTitle,
-      adaptiveSheet: true,
-      anchorAlignment: AppMenuAnchorAlignment.end,
-      onSelected: (value) => unawaited(_handleUserMenuAction(context, value)),
-      entriesBuilder: (context) =>
-          _userMenuItems(context, activeProfile: active, profiles: profiles, activeProvider: activeProvider),
-      child: KPressScale(
-        child: KGlassAvatarRing(
-          child: active != null
-              ? ProfileAvatar(
-                  profile: active,
-                  size: 38,
-                  showLockBadge: false,
-                  avatarUrl: activeProvider.avatarUrlFor(active.id),
-                )
-              : const ColoredBox(
-                  color: Color(0x33FFFFFF),
-                  child: Center(child: AppIcon(Symbols.person_rounded, fill: 1, size: 24, color: Colors.white)),
-                ),
+    return Semantics(
+      button: true,
+      label: t.profiles.sectionTitle,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _switchingProfile ? null : () => unawaited(_showPhoneProfileSheet()),
+        child: KPressScale(
+          child: KGlassAvatarRing(
+            child: active != null
+                ? ProfileAvatar(
+                    profile: active,
+                    size: 38,
+                    showLockBadge: false,
+                    avatarUrl: activeProvider.avatarUrlFor(active.id),
+                  )
+                : const ColoredBox(
+                    color: Color(0x33FFFFFF),
+                    child: Center(child: AppIcon(Symbols.person_rounded, fill: 1, size: 24, color: Colors.white)),
+                  ),
+          ),
         ),
       ),
     );
+  }
+
+  /// Kinora phone profile menu: a [KSheet] with every profile, the shell
+  /// destinations and the tools. Picks run through [_handleUserMenuAction].
+  Future<void> _showPhoneProfileSheet() async {
+    final provider = context.read<ActiveProfileProvider>();
+    final shellEntries = [
+      for (final e in kinoraShellMenuEntries(context))
+        if (e is AppMenuItem<String>) e,
+    ];
+    final height = MediaQuery.sizeOf(context).height;
+    final value = await OverlaySheetController.showAdaptive<String>(
+      context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(maxHeight: height * 0.9),
+      builder: (sheetContext) => KProfileMenuSheet(
+        profiles: [
+          for (final p in provider.profiles)
+            KProfileChoice(
+              id: p.id,
+              name: p.displayName,
+              active: p.id == provider.active?.id,
+              avatar: ProfileAvatar(
+                profile: p,
+                size: KProfileMenuSheet.avatarSize,
+                avatarUrl: provider.avatarUrlFor(p.id),
+              ),
+            ),
+        ],
+        shellEntries: shellEntries,
+        onSelected: (value) => OverlaySheetController.closeAdaptive(sheetContext, value),
+      ),
+    );
+    if (value != null && mounted) await _handleUserMenuAction(context, value);
   }
 
   Widget _buildPhoneHero(BuildContext context) {

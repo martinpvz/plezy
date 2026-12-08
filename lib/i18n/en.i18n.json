@@ -1250,6 +1250,15 @@
       "dateWithAgeAtDeath": "${date} (aged ${age})"
     }
   },
+  "kinoraMenu": {
+    "fromStart": "From start",
+    "trailer": "Trailer",
+    "markWatched": "Mark watched",
+    "markUnwatched": "Mark unwatched",
+    "download": "Download",
+    "version": "Version",
+    "manage": "Manage"
+  },
   "kinoraHome": {
     "featuredCollection": "Featured Collection",
     "exploreAll": "Explore All",

@@ -67,6 +67,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$connections$en connections = Translations$connections$en.internal(_root);
 	late final Translations$accountPreferences$en accountPreferences = Translations$accountPreferences$en.internal(_root);
 	late final Translations$discover$en discover = Translations$discover$en.internal(_root);
+	late final Translations$kinoraMenu$en kinoraMenu = Translations$kinoraMenu$en.internal(_root);
 	late final Translations$kinoraHome$en kinoraHome = Translations$kinoraHome$en.internal(_root);
 	late final Translations$kinoraChannels$en kinoraChannels = Translations$kinoraChannels$en.internal(_root);
 	late final Translations$kinoraDetail$en kinoraDetail = Translations$kinoraDetail$en.internal(_root);
@@ -3439,6 +3440,36 @@ class Translations$discover$en {
 	);
 
 	late final Translations$discover$person$en person = Translations$discover$person$en.internal(_root);
+}
+
+// Path: kinoraMenu
+class Translations$kinoraMenu$en {
+	Translations$kinoraMenu$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'From start'
+	String get fromStart => 'From start';
+
+	/// en: 'Trailer'
+	String get trailer => 'Trailer';
+
+	/// en: 'Mark watched'
+	String get markWatched => 'Mark watched';
+
+	/// en: 'Mark unwatched'
+	String get markUnwatched => 'Mark unwatched';
+
+	/// en: 'Download'
+	String get download => 'Download';
+
+	/// en: 'Version'
+	String get version => 'Version';
+
+	/// en: 'Manage'
+	String get manage => 'Manage';
 }
 
 // Path: kinoraHome
@@ -9663,6 +9694,13 @@ extension on Translations {
 			'discover.person.birthplace' => 'Birthplace',
 			'discover.person.dateWithAge' => ({required Object date, required Object age}) => '${date} (age ${age})',
 			'discover.person.dateWithAgeAtDeath' => ({required Object date, required Object age}) => '${date} (aged ${age})',
+			'kinoraMenu.fromStart' => 'From start',
+			'kinoraMenu.trailer' => 'Trailer',
+			'kinoraMenu.markWatched' => 'Mark watched',
+			'kinoraMenu.markUnwatched' => 'Mark unwatched',
+			'kinoraMenu.download' => 'Download',
+			'kinoraMenu.version' => 'Version',
+			'kinoraMenu.manage' => 'Manage',
 			'kinoraHome.featuredCollection' => 'Featured Collection',
 			'kinoraHome.exploreAll' => 'Explore All',
 			'kinoraHome.seasonalCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} title from your server.', other: '${n} movies and specials from your server.', ), 
@@ -10041,6 +10079,8 @@ extension on Translations {
 			'explore.detail.links' => 'Links',
 			'explore.detail.watchOn' => 'Watch on',
 			'explore.detail.watchTrailer' => 'Watch trailer',
+			_ => null,
+		} ?? switch (path) {
 			'explore.detail.openOn' => ({required Object site}) => 'Open on ${site}',
 			'explore.detail.trailerUnavailable' => 'Couldn\'t open the trailer on this device',
 			'explore.detail.linkUnavailable' => 'Couldn\'t open this link on this device',
@@ -10048,8 +10088,6 @@ extension on Translations {
 			'explore.detail.ratings' => 'Ratings',
 			'explore.detail.schedule' => 'Schedule',
 			'explore.detail.recommendedByUsers' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Recommended by ${n} user', other: 'Recommended by ${n} users', ), 
-			_ => null,
-		} ?? switch (path) {
 			'explore.detail.recommendedBy' => ({required Object who}) => 'Recommended by ${who}',
 			'explore.detail.favoritedBy' => ({required Object who}) => 'Favorited by ${who}',
 			'explore.detail.unairedEpisodes' => ({required Object n}) => '${n} not aired yet',
@@ -10555,6 +10593,8 @@ extension on Translations {
 			'companionRemote.remote.tabPlay' => 'Play',
 			'companionRemote.remote.tabMore' => 'More',
 			'companionRemote.remote.menu' => 'Menu',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.remote.tabNavigation' => 'Tab Navigation',
 			'companionRemote.remote.tabDiscover' => 'Discover',
 			'companionRemote.remote.tabLibraries' => 'Libraries',
@@ -10562,8 +10602,6 @@ extension on Translations {
 			'companionRemote.remote.tabDownloads' => 'Downloads',
 			'companionRemote.remote.tabSettings' => 'Settings',
 			'companionRemote.remote.previous' => 'Previous',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.remote.playPause' => 'Play/Pause',
 			'companionRemote.remote.next' => 'Next',
 			'companionRemote.remote.seekBack' => 'Seek Back',
