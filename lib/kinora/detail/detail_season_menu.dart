@@ -73,6 +73,10 @@ Future<int?> showKSeasonMenu(
   );
 }
 
+/// Height of one row (16px label, 10px vertical padding), to decide which
+/// side of the header the menu opens on before it is laid out.
+const double _kItemExtent = 42;
+
 class _SeasonMenuRoute extends PopupRoute<int> {
   _SeasonMenuRoute({required this.anchor, required this.labels, required this.selected, required this.barrierLabel});
 
@@ -101,8 +105,14 @@ class _SeasonMenuRoute extends PopupRoute<int> {
     final padding = MediaQuery.paddingOf(context);
     const width = 220.0;
     final left = anchor.left.clamp(12.0, size.width - width - 12);
-    final top = anchor.bottom + 8;
-    final maxHeight = (size.height - top - padding.bottom - 24).clamp(120.0, 480.0);
+    // Below the header when the list fits there; otherwise, if there is more
+    // room above (the header sits low on the screen, e.g. with the page
+    // scrolled to the top), it opens upwards, as iOS menus do.
+    final below = size.height - anchor.bottom - 8 - padding.bottom - 24;
+    final above = anchor.top - 8 - padding.top - 12;
+    final natural = labels.length * _kItemExtent + 12;
+    final up = natural > below && above > below;
+    final maxHeight = (up ? above : below).clamp(120.0, 480.0);
     final curve = CurvedAnimation(parent: animation, curve: KMotion.springOut, reverseCurve: Curves.easeIn);
     final fade = CurvedAnimation(parent: animation, curve: KMotion.easeOut);
 
@@ -110,7 +120,8 @@ class _SeasonMenuRoute extends PopupRoute<int> {
       children: [
         Positioned(
           left: left,
-          top: top,
+          top: up ? null : anchor.bottom + 8,
+          bottom: up ? size.height - anchor.top + 8 : null,
           width: width,
           child: FadeTransition(
             opacity: fade,
@@ -118,6 +129,7 @@ class _SeasonMenuRoute extends PopupRoute<int> {
             // anyway): the labels are not rasterised once per scale.
             child: _MenuGrow(
               animation: curve,
+              alignment: up ? Alignment.bottomLeft : Alignment.topLeft,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: maxHeight),
                 // Flat glass: the menu fades and scales in, and a backdrop
@@ -209,15 +221,18 @@ class _SeasonMenuItem extends StatelessWidget {
   }
 }
 
-/// Grows the menu from 0.6 out of its top-left corner, as a bitmap.
+/// Grows the menu from 0.6 out of the corner nearest its header (top-left,
+/// or bottom-left when it opens upwards), as a bitmap.
 class _MenuGrow extends AnimatedWidget {
-  const _MenuGrow({required Animation<double> animation, required this.child}) : super(listenable: animation);
+  const _MenuGrow({required Animation<double> animation, required this.alignment, required this.child})
+    : super(listenable: animation);
 
+  final Alignment alignment;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final value = (listenable as Animation<double>).value;
-    return KBitmapScale(scale: 0.6 + 0.4 * value, alignment: Alignment.topLeft, child: child);
+    return KBitmapScale(scale: 0.6 + 0.4 * value, alignment: alignment, child: child);
   }
 }
