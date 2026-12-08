@@ -87,14 +87,9 @@ class KinoraHomeHero extends StatelessWidget {
                   // again, and neither is the rest of the hero outside.
                   child: RepaintBoundary(
                     child: ClipRect(
-                      child: AnimatedBuilder(
-                        animation: scrollController,
-                        builder: (context, child) {
-                          final offset = scrollController.hasClients && scrollController.positions.length == 1
-                              ? scrollController.offset.clamp(0.0, height)
-                              : 0.0;
-                          return Transform.translate(offset: Offset(0, offset * 0.3), child: child);
-                        },
+                      child: _HeroParallax(
+                        scrollController: scrollController,
+                        height: height,
                         child: RepaintBoundary(
                           child: ValueListenableBuilder<int>(
                             valueListenable: pageIndex,
@@ -186,6 +181,77 @@ class KinoraHomeHero extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Moves the artwork down at 0.3 of the page's scroll while the hero is on
+/// its way out of the screen.
+class _HeroParallax extends StatefulWidget {
+  const _HeroParallax({required this.scrollController, required this.height, required this.child});
+
+  final ScrollController scrollController;
+  final double height;
+  final Widget child;
+
+  @override
+  State<_HeroParallax> createState() => _HeroParallaxState();
+}
+
+class _HeroParallaxState extends State<_HeroParallax> {
+  late _ClampedScrollOffset _offset = _ClampedScrollOffset(widget.scrollController, widget.height);
+
+  @override
+  void didUpdateWidget(_HeroParallax old) {
+    super.didUpdateWidget(old);
+    if (old.scrollController != widget.scrollController || old.height != widget.height) {
+      _offset.dispose();
+      _offset = _ClampedScrollOffset(widget.scrollController, widget.height);
+    }
+  }
+
+  @override
+  void dispose() {
+    _offset.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<double>(
+    valueListenable: _offset,
+    builder: (context, offset, child) => Transform.translate(offset: Offset(0, offset * 0.3), child: child),
+    child: widget.child,
+  );
+}
+
+/// The page's scroll offset clamped to 0..[max]; notifies only when that
+/// value changes, so once the hero has scrolled off the page's scroll costs
+/// it nothing (a listener of the controller itself is rebuilt on every tick
+/// of every scroll, however deep in the page).
+class _ClampedScrollOffset extends ChangeNotifier implements ValueListenable<double> {
+  _ClampedScrollOffset(this.controller, this.max) {
+    controller.addListener(_update);
+    _update();
+  }
+
+  final ScrollController controller;
+  final double max;
+  double _value = 0;
+
+  @override
+  double get value => _value;
+
+  void _update() {
+    final offset = controller.hasClients && controller.positions.length == 1 ? controller.offset : 0.0;
+    final v = offset.clamp(0.0, max);
+    if (v == _value) return;
+    _value = v;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(_update);
+    super.dispose();
   }
 }
 
