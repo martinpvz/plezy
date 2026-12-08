@@ -135,8 +135,14 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   ///
   /// On phones ([isKinoraPhoneLook]) System — the default a fresh install
   /// gets — paints the Kinora look instead, which is dark only; every other
-  /// choice keeps its palette.
-  static MonoPalette? paletteFor(settings.ThemeMode mode, {MonoPalette? customPalette}) => switch (mode) {
+  /// choice keeps its palette, except on handsets ([isKinoraPhoneDevice]),
+  /// where the theme picker is hidden and every stored or imported choice
+  /// paints Kinora, so no Material part turns white under Kinora's black
+  /// screens.
+  static MonoPalette? paletteFor(settings.ThemeMode mode, {MonoPalette? customPalette}) =>
+      isKinoraPhoneDevice ? MonoPalette.kinora : _storedPaletteFor(mode, customPalette);
+
+  static MonoPalette? _storedPaletteFor(settings.ThemeMode mode, MonoPalette? customPalette) => switch (mode) {
     settings.ThemeMode.system => isKinoraPhoneLook ? MonoPalette.kinora : null,
     settings.ThemeMode.light => MonoPalette.light,
     settings.ThemeMode.dark => MonoPalette.dark,

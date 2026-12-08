@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 
+import '../utils/layout_constants.dart';
 import '../utils/platform_detector.dart';
 
 /// Whether the Kinora phone look applies: Android/iOS handsets and tablets,
@@ -16,6 +17,23 @@ bool get isKinoraPhoneLook =>
 /// Test-only override for [isKinoraPhoneLook].
 @visibleForTesting
 bool? debugKinoraPhoneLookOverride;
+
+/// Whether this is a handset running the Kinora look ([isKinoraPhoneLook] with
+/// a shortest side under the phone breakpoint, the same test as
+/// `kinoraPhoneLayout`), for code that has no BuildContext (theme palette
+/// resolution). Tablets keep every theme choice.
+bool get isKinoraPhoneDevice {
+  final override = debugKinoraPhoneDeviceOverride;
+  if (override != null) return override;
+  if (!isKinoraPhoneLook) return false;
+  final view = PlatformDispatcher.instance.views.firstOrNull;
+  if (view == null) return false;
+  return view.physicalSize.shortestSide / view.devicePixelRatio < ScreenBreakpoints.mobile;
+}
+
+/// Test-only override for [isKinoraPhoneDevice].
+@visibleForTesting
+bool? debugKinoraPhoneDeviceOverride;
 
 /// Font families the Kinora look draws with: Inter, with the bundled Go Noto
 /// families as fallback for scripts Inter lacks (CJK, Hangul…).
