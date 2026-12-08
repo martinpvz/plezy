@@ -1423,6 +1423,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
     final translations = t;
 
+    // "Canales" sits halfway down the library rows, never above the first
+    // one. Self-contained: takes no space until it has channels. Keyed, so it
+    // keeps its state when rows arrive above it.
+    const channels = KChannelsHomeSliver(key: ValueKey('kinora-channels'));
+    final channelsAt = _hubs.isEmpty ? 0 : (_hubs.length ~/ 2).clamp(1, _hubs.length);
+
     return Material(
       color: KColors.bg,
       child: Stack(
@@ -1458,9 +1464,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                         onNavigateToSidebar: _navigateToSidebar,
                       ),
                     ),
-                  // "Canales": self-contained, takes no space until it has channels.
-                  const KChannelsHomeSliver(),
-                  for (int i = 0; i < _hubs.length; i++)
+                  for (int i = 0; i < _hubs.length; i++) ...[
+                    if (i == channelsAt) channels,
                     // A seasonal collection gets the canvas's featured
                     // section instead of a plain row.
                     if (KSeasonTheme.forHub(_hubs[i]) case final seasonTheme? when _hubs[i].items.isNotEmpty)
@@ -1513,6 +1518,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                           ),
                         ),
                       ),
+                  ],
+                  if (channelsAt == _hubs.length) channels,
                   if (_areHubsLoading && _hubs.isEmpty)
                     for (int i = 0; i < 3; i++)
                       SliverPadding(
