@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../glass.dart';
 import '../pressable.dart';
 import '../tokens.dart';
 import 'detail_controls.dart';
@@ -371,12 +372,18 @@ class KDetailInfoSheet extends StatelessWidget {
           PositionedDirectional(
             top: 4,
             end: 18,
-            child: KGlassIconButton(
-              icon: Symbols.close_rounded,
-              iconSize: 20,
-              size: 40,
-              tooltip: closeLabel,
-              onTap: onClose,
+            // Flat: the sheet is an opaque surface, so a blur behind the button
+            // has nothing to show, and a backdrop filter in the sheet (a
+            // backdrop group of its own, over the page's own glass) made the
+            // engine allocate another screen-sized target when it opened.
+            child: FlatGlassScope(
+              child: KGlassIconButton(
+                icon: Symbols.close_rounded,
+                iconSize: 20,
+                size: 40,
+                tooltip: closeLabel,
+                onTap: onClose,
+              ),
             ),
           ),
         ],
