@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -14,9 +15,15 @@ import 'package:flutter/widgets.dart';
 /// first built, whatever is on screen; it does not start over when the
 /// widget is rebuilt.
 class KStaged extends StatefulWidget {
-  const KStaged({super.key, required this.stage, required this.placeholder, required this.builder});
+  const KStaged({super.key, required this.stage, required this.placeholder, required this.builder, this.done});
 
   final int stage;
+
+  /// Once true, a [KStaged] made from then on builds at once. For a lazy
+  /// list whose staging is only for its first frames: a child it drops and
+  /// makes again later (scrolled far off and back) must not wait again, or
+  /// it would hold the placeholder's size for a few frames while in view.
+  final ValueListenable<bool>? done;
   final Widget placeholder;
   final WidgetBuilder builder;
 
@@ -25,7 +32,7 @@ class KStaged extends StatefulWidget {
 }
 
 class _KStagedState extends State<KStaged> {
-  late int _framesLeft = widget.stage;
+  late int _framesLeft = (widget.done?.value ?? false) ? 0 : widget.stage;
 
   @override
   void initState() {

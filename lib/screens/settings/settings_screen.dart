@@ -147,6 +147,8 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
 
   @override
   void dispose() {
+    _arrival?.removeStatusListener(_onArrival);
+    _arrived.dispose();
     _focusTracker.dispose();
     super.dispose();
   }
@@ -259,14 +261,34 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     final route = ModalRoute.of(context);
     final arriving = route != null && (route.offstage || !route.animation!.isCompleted);
     _stageSections = useKinoraSettings(context) && arriving;
+    if (_stageSections) {
+      _arrival = route!.animation;
+      _arrival!.addStatusListener(_onArrival);
+    }
   }
+
+  Animation<double>? _arrival;
+
+  // Once the page has landed, a section the list makes again (it is lazy: a
+  // section scrolled far off is dropped and rebuilt when it comes back) is
+  // built at once. Staged again, it would hold no height for a few frames
+  // while it scrolls in, and the list would jump.
+  void _onArrival(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    _arrived.value = true;
+    _arrival?.removeStatusListener(_onArrival);
+    _arrival = null;
+  }
+
+  final ValueNotifier<bool> _arrived = ValueNotifier(false);
 
   List<Widget> _buildSections(BuildContext sheetContext, {required bool hasLibraries}) {
     // Each section is made only when its stage comes (stage 0 at once): the
     // closures hold everything a section reads or starts, so the ones below
     // the fold cost nothing in the frame that pushes the page.
-    Widget stage(int n, Widget Function(BuildContext context) build) =>
-        _stageSections ? KStaged(stage: n, placeholder: const SizedBox.shrink(), builder: build) : build(sheetContext);
+    Widget stage(int n, Widget Function(BuildContext context) build) => _stageSections
+        ? KStaged(stage: n, done: _arrived, placeholder: const SizedBox.shrink(), builder: build)
+        : build(sheetContext);
 
     return [
       stage(

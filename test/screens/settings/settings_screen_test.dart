@@ -13,6 +13,7 @@ import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/page_transitions.dart';
 import 'package:plezy/kinora/settings/settings_style.dart';
+import 'package:plezy/kinora/staged.dart';
 import 'package:plezy/media/media_backend.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_library.dart';
@@ -141,6 +142,36 @@ void main() {
         expect(frame.built(SettingsGroup), 0, reason: 'frame $i: $frame');
         expect(frame.built(KSettingsRow), 0, reason: 'frame $i: $frame');
       }
+    });
+
+    testWidgets('after landing, sections the list makes again while scrolling come at once (no jump)', (tester) async {
+      await pumpPhone(tester);
+      await tester.tap(find.text('Settings launcher'));
+      await tester.pumpAndSettle();
+
+      // A section waiting for its stage holds no height: one of those while
+      // the list scrolls made it jump.
+      void expectNoneWaiting(String when) {
+        for (final e in find.byType(KStaged, skipOffstage: false).evaluate()) {
+          Widget? child;
+          e.visitChildElements((c) => child = c.widget);
+          final waiting = child is SizedBox && (child! as SizedBox).height == 0 && (child! as SizedBox).width == 0;
+          expect(waiting, isFalse, reason: 'a section is waiting for its stage $when');
+        }
+      }
+
+      final list = find.byType(Scrollable).first;
+      for (var i = 0; i < 12; i++) {
+        await tester.drag(list, const Offset(0, -500));
+        await tester.pump();
+        expectNoneWaiting('going down, step $i');
+      }
+      for (var i = 0; i < 12; i++) {
+        await tester.drag(list, const Offset(0, 500));
+        await tester.pump();
+        expectNoneWaiting('going up, step $i');
+      }
+      await tester.pumpAndSettle();
     });
 
     testWidgets('leaving settings builds none of it', (tester) async {
