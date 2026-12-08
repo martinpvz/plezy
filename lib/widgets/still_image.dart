@@ -140,6 +140,8 @@ class _StillImageState extends State<StillImage> {
     }
   }
 
+  /// Call only from a lifecycle method that is followed by a build
+  /// ([didChangeDependencies], [didUpdateWidget]): see [_updateSourceStream].
   void _resolveImage() {
     final provider = ScrollAwareImageProvider<Object>(context: _scrollAwareContext, imageProvider: widget.image);
     final size = widget.width != null && widget.height != null ? Size(widget.width!, widget.height!) : null;
@@ -183,10 +185,10 @@ class _StillImageState extends State<StillImage> {
     if (_imageStream?.key == newStream.key) return;
     if (_listening) _imageStream!.removeListener(_getListener());
     // Gapless: the frame in hand stays until the new stream has one.
-    setState(() {
-      _frameNumber = null;
-      _wasSynchronouslyLoaded = false;
-    });
+    // No setState: this only runs from didChangeDependencies and
+    // didUpdateWidget, and the framework builds right after either.
+    _frameNumber = null;
+    _wasSynchronouslyLoaded = false;
     _imageStream = newStream;
     if (_listening) _imageStream!.addListener(_getListener());
   }
