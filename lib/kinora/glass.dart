@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'motion.dart';
 import 'reveal_alpha.dart';
@@ -141,44 +142,19 @@ class GlassSurface extends StatefulWidget {
   /// what is under it.
   final bool stableBackdropBounds;
 
-  /// Local rect (of this surface) the backdrop clip's bounds are stretched to,
-  /// for a surface whose size animates; needs [stableBackdropBounds].
+  /// What the backdrop clip's bounds are stretched to, for a surface that
+  /// moves or changes size while it is on screen; needs
+  /// [stableBackdropBounds]. See [BackdropCoverage].
   ///
   /// Impeller sizes the intermediate textures of a backdrop blur from the
   /// bounds of the clip (`Canvas::ClipGeometry` takes `geometry.GetCoverage()`,
   /// which for a path is `DlPath::GetBounds()`, and `Canvas::SaveLayer` floods
-  /// a backdrop filter's coverage to the clip's), and its render target cache
-  /// only reuses a target of exactly the same size. A surface that changes
-  /// size on every frame so allocates a fresh pair of targets per frame.
-  /// With a coverage the clip path is the visible shape plus a zero-area
-  /// subpath at each corner of this rect: the bounds are the rect's, nothing
-  /// else is painted outside the shape. The rect should be the union of every
-  /// shape the surface takes during the animation, and constant on screen
-  /// (expressed in this surface's moving local coordinates). Null: the bounds
+  /// a backdrop filter's coverage to the clip's, then intersects it with the
+  /// pass texture), and its render target cache only reuses a target of
+  /// exactly the same size. A surface whose bounds on screen change on every
+  /// frame so allocates a fresh pair of targets per frame. Null: the bounds
   /// are the shape's own.
-  final Rect? backdropCoverage;
-
-  /// The clip path of the backdrop: the shape of the surface plus (see
-  /// [backdropCoverage]) degenerate subpaths that stretch its bounds.
-  @visibleForTesting
-  static Path backdropClipPath(Size size, {required bool circle, required BorderRadius borderRadius, Rect? coverage}) {
-    final rect = Offset.zero & size;
-    final path = Path();
-    if (circle) {
-      path.addOval(rect);
-    } else {
-      path.addRRect(borderRadius.toRRect(rect));
-    }
-    if (coverage != null) {
-      // moveTo + lineTo to the same point: in the path's bounds, no area.
-      for (final p in [coverage.topLeft, coverage.topRight, coverage.bottomRight, coverage.bottomLeft]) {
-        path
-          ..moveTo(p.dx, p.dy)
-          ..lineTo(p.dx, p.dy);
-      }
-    }
-    return path;
-  }
+  final BackdropCoverage? backdropCoverage;
 
   /// [redOffset] is in 8-bit levels (0..255), as [ui.ColorFilter.matrix] takes it.
   static ui.ColorFilter _saturate(double s, {double redOffset = 0}) {
@@ -301,7 +277,12 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
           ? BackdropFilter.grouped(filter: filter, enabled: !held, child: content)
           : BackdropFilter(filter: filter, enabled: !held, child: content);
       content = widget.stableBackdropBounds
-          ? ClipPath(clipper: _BackdropClipper(isCircle, borderRadius, widget.backdropCoverage), child: content)
+          ? _BackdropClip(
+              circle: isCircle,
+              borderRadius: borderRadius,
+              coverage: widget.backdropCoverage,
+              child: content,
+            )
           : isCircle
           ? ClipOval(child: content)
           : ClipRRect(borderRadius: borderRadius, child: content);
@@ -323,19 +304,198 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
   }
 }
 
-class _BackdropClipper extends CustomClipper<Path> {
-  const _BackdropClipper(this.circle, this.borderRadius, this.coverage);
+/// The bounds a glass surface's backdrop clip is stretched to (see
+/// [GlassSurface.backdropCoverage]): the clip path is the visible shape plus
+/// a zero-area subpath at each corner of the stretched rect, so nothing but
+/// the shape is painted and the bounds are the rect's.
+@immutable
+class BackdropCoverage {
+  const BackdropCoverage(this.local, {this.fullWidth = false, this.repaint});
+
+  /// A rect in the surface's own coordinates that is constant on screen while
+  /// the surface changes size (e.g. the union of every shape of a morph).
+  final Rect local;
+
+  /// Also keeps the bounds constant on screen when an ancestor moves the
+  /// surface sideways (a page slide). The rect is then the full width of the
+  /// view and the rows [local] covers on screen, snapped out to whole
+  /// physical pixels, built at paint time from the surface's transform to the
+  /// screen: the part of the bounds that is on screen is the same whatever
+  /// the shift, as the shape never leaves those rows. [local] itself is not
+  /// used for the columns. Wider than the surface, so ask for it only while
+  /// it moves.
+  final bool fullWidth;
+
+  /// Repaints the clip when it fires: an ancestor's transform changes
+  /// without repainting the surface (it is behind a repaint boundary), and
+  /// the path depends on it. Needs [fullWidth].
+  final Listenable? repaint;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BackdropCoverage && other.local == local && other.fullWidth == fullWidth && other.repaint == repaint;
+
+  @override
+  int get hashCode => Object.hash(local, fullWidth, repaint);
+}
+
+/// A clip to the shape of a glass surface ([ClipPath]'s paint and hit test)
+/// with the bounds of [BackdropCoverage].
+class _BackdropClip extends SingleChildRenderObjectWidget {
+  const _BackdropClip({required this.circle, required this.borderRadius, required this.coverage, super.child});
+
   final bool circle;
   final BorderRadius borderRadius;
-  final Rect? coverage;
+  final BackdropCoverage? coverage;
 
   @override
-  Path getClip(Size size) =>
-      GlassSurface.backdropClipPath(size, circle: circle, borderRadius: borderRadius, coverage: coverage);
+  RenderObject createRenderObject(BuildContext context) => RenderBackdropClip(
+    circle: circle,
+    borderRadius: borderRadius,
+    coverage: coverage,
+    view: coverage?.fullWidth ?? false ? View.of(context) : null,
+  );
 
   @override
-  bool shouldReclip(_BackdropClipper old) =>
-      old.circle != circle || old.borderRadius != borderRadius || old.coverage != coverage;
+  void updateRenderObject(BuildContext context, RenderBackdropClip renderObject) {
+    renderObject
+      ..circle = circle
+      ..borderRadius = borderRadius
+      ..coverage = coverage
+      ..view = coverage?.fullWidth ?? false ? View.of(context) : null;
+  }
+}
+
+/// See [_BackdropClip].
+@visibleForTesting
+class RenderBackdropClip extends RenderProxyBox {
+  RenderBackdropClip({required this._circle, required this._borderRadius, required this._coverage, required this._view})
+    : _repaint = _coverage?.repaint;
+
+  bool _circle;
+  set circle(bool v) {
+    if (v == _circle) return;
+    _circle = v;
+    markNeedsPaint();
+  }
+
+  BorderRadius _borderRadius;
+  set borderRadius(BorderRadius v) {
+    if (v == _borderRadius) return;
+    _borderRadius = v;
+    markNeedsPaint();
+  }
+
+  BackdropCoverage? _coverage;
+  set coverage(BackdropCoverage? v) {
+    if (v == _coverage) return;
+    final old = _coverage?.repaint;
+    _coverage = v;
+    if (attached && old != v?.repaint) {
+      old?.removeListener(markNeedsPaint);
+      v?.repaint?.addListener(markNeedsPaint);
+    }
+    _repaint = v?.repaint;
+    markNeedsPaint();
+  }
+
+  Listenable? _repaint;
+
+  ui.FlutterView? _view;
+  set view(ui.FlutterView? v) {
+    if (v == _view) return;
+    _view = v;
+    markNeedsPaint();
+  }
+
+  /// The clip path of the last paint, in this box's coordinates.
+  Path? lastClip;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _repaint?.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _repaint?.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  Path _shape() {
+    final rect = Offset.zero & size;
+    final path = Path();
+    if (_circle) {
+      path.addOval(rect);
+    } else {
+      path.addRRect(_borderRadius.toRRect(rect));
+    }
+    return path;
+  }
+
+  /// The visible shape plus, with a [coverage], the zero-area points that
+  /// stretch its bounds.
+  @visibleForTesting
+  Path computeClip() {
+    final path = _shape();
+    final coverage = _coverage;
+    if (coverage == null) return path;
+    // moveTo + lineTo to the same point: in the path's bounds, no area.
+    void point(Offset p) => path
+      ..moveTo(p.dx, p.dy)
+      ..lineTo(p.dx, p.dy);
+    final view = _view;
+    final to = getTransformTo(null);
+    final from = coverage.fullWidth && view != null ? Matrix4.tryInvert(to) : null;
+    if (from == null) {
+      for (final p in [
+        coverage.local.topLeft,
+        coverage.local.topRight,
+        coverage.local.bottomRight,
+        coverage.local.bottomLeft,
+      ]) {
+        point(p);
+      }
+      return path;
+    }
+    // On screen: the width of the view, between the rows of the local rect
+    // snapped out to physical pixels (with a little slack, so float error in
+    // the transform cannot round the bounds to a pixel more or less).
+    final ratio = view!.devicePixelRatio;
+    final rows = MatrixUtils.transformRect(to, coverage.local);
+    final top = (rows.top * ratio + 1e-3).floorToDouble() / ratio - 0.5 / ratio;
+    final bottom = (rows.bottom * ratio - 1e-3).ceilToDouble() / ratio + 0.5 / ratio;
+    final left = -0.5 / ratio;
+    final right = view.physicalSize.width / ratio + 0.5 / ratio;
+    for (final p in [Offset(left, top), Offset(right, top), Offset(right, bottom), Offset(left, bottom)]) {
+      point(MatrixUtils.transformPoint(from, p));
+    }
+    return path;
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!_shape().contains(position)) return false;
+    return super.hitTest(result, position: position);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) {
+      layer = null;
+      return;
+    }
+    final path = lastClip = computeClip();
+    layer = context.pushClipPath(
+      needsCompositing,
+      offset,
+      path.getBounds(),
+      path,
+      super.paint,
+      oldLayer: layer as ClipPathLayer?,
+    );
+  }
 }
 
 /// Marks a subtree (a scrollable's content) where [GlassSurface] must not
@@ -393,7 +553,7 @@ class GlassCircle extends StatelessWidget {
 
   /// See [GlassSurface.stableBackdropBounds] / [GlassSurface.backdropCoverage].
   final bool stableBackdropBounds;
-  final Rect? backdropCoverage;
+  final BackdropCoverage? backdropCoverage;
 
   @override
   Widget build(BuildContext context) {

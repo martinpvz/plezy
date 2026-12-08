@@ -93,6 +93,11 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
 
   late final Listenable _ticks = Listenable.merge([_pill, _collapse, _search]);
 
+  /// The covering route's slide of this page (a page pushed over the shell
+  /// moves the whole shell, bar included). Null outside a route.
+  Animation<double>? _covered;
+  Listenable? _watched;
+
   // Targets the controllers were last sent to (set in initState: a lazy
   // initializer would first run in didUpdateWidget, against the new widget).
   late double _collapseGoal;
@@ -103,6 +108,16 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
     super.initState();
     _collapseGoal = _collapseTarget;
     _searchGoal = widget.searchSelected ? 1 : 0;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final covered = ModalRoute.of(context)?.secondaryAnimation;
+    if (!identical(covered, _covered) || _watched == null) {
+      _covered = covered;
+      _watched = covered == null ? _ticks : Listenable.merge([_ticks, covered]);
+    }
   }
 
   double get _collapseTarget => widget.collapsed || widget.searchSelected ? 1 : 0;
@@ -212,7 +227,7 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
                 : inner;
             return RepaintBoundary(
               child: AnimatedBuilder(
-                animation: _ticks,
+                animation: _watched!,
                 builder: (context, _) => _buildBar(context, capsuleWidth.toDouble()),
               ),
             );
@@ -230,22 +245,26 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
     final height = lerpDouble(KShellGeometry.barHeight, KShellGeometry.circle, mc)!;
     final searchSize = lerpDouble(KShellGeometry.barHeight, KShellGeometry.circle, mc)!;
     final searchOpacity = widget.showSearch ? 1 - s : 0.0;
-    // While the bar morphs, the clips of its two glass surfaces keep the
-    // bounds of the union of their shapes (see [GlassSurface.backdropCoverage]),
-    // so Impeller reuses the same blur targets on every frame.
+    // While the bar morphs, or a page slides it sideways (a page pushed over
+    // the shell, and back), the clips of its two glass surfaces keep the same
+    // bounds on screen (see [BackdropCoverage]), so Impeller reuses the same
+    // blur targets on every frame. Only then: the pinned bounds are wider
+    // than the shapes, and switching them costs one allocation.
     final morphing = _collapse.isAnimating || _search.isAnimating;
+    final sliding = (_covered?.status ?? AnimationStatus.dismissed) != AnimationStatus.dismissed;
     // Both surfaces are anchored by direction (capsule at the start, search
     // at the end), so the fixed rect hangs off the anchored edge.
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final capsuleCoverage = morphing
-        ? _inflate(
-            rtl
-                ? Rect.fromLTRB(width - capsuleWidth, height - KShellGeometry.barHeight, width, height)
-                : Rect.fromLTRB(0, height - KShellGeometry.barHeight, capsuleWidth, height),
-          )
-        : null;
     final searchScale = lerpDouble(0.7, 1, searchOpacity.clamp(0.0, 1.0))!;
-    final searchCoverage = morphing ? _inflate(_searchCoverage(searchSize, searchScale, rtl: rtl)) : null;
+    BackdropCoverage? coverage(Rect local) => morphing || sliding
+        ? BackdropCoverage(_inflate(local), fullWidth: sliding, repaint: sliding ? _covered : null)
+        : null;
+    final capsuleCoverage = coverage(
+      rtl
+          ? Rect.fromLTRB(width - capsuleWidth, height - KShellGeometry.barHeight, width, height)
+          : Rect.fromLTRB(0, height - KShellGeometry.barHeight, capsuleWidth, height),
+    );
+    final searchCoverage = coverage(_searchCoverage(searchSize, searchScale, rtl: rtl));
     final tabsOpacity = (1 - mc * 2.2).clamp(0.0, 1.0);
     final circleOpacity = ((mc - 0.45) / 0.55).clamp(0.0, 1.0);
     return Stack(

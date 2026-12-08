@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/kinora/glass.dart';
+import 'package:plezy/kinora/page_transitions.dart';
 import 'package:plezy/kinora/shell/kinora_shell.dart';
 import 'package:plezy/kinora/tokens.dart';
 
@@ -92,7 +94,13 @@ Future<void> _pumpHarness(WidgetTester tester, {int initial = 0, TextDirection? 
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: Colors.black),
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: Colors.black,
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {TargetPlatform.android: KinoraPageTransitionsBuilder()},
+        ),
+      ),
       home: RepaintBoundary(
         key: const ValueKey('shot'),
         child: direction == null
@@ -127,6 +135,22 @@ Rect _capsuleRect(WidgetTester tester) {
   final positioned = find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(PositionedDirectional));
   return tester.getRect(positioned.first);
 }
+
+/// The path bounds, on screen, of each glass clip of the bar (the capsule, then
+/// the search circle), as of the last paint.
+List<Rect> _clipBounds(WidgetTester tester) => [
+  for (final e
+      in find
+          .descendant(
+            of: find.byType(KinoraTabBar),
+            matching: find.byElementPredicate((e) => e.renderObject is RenderBackdropClip),
+          )
+          .evaluate())
+    MatrixUtils.transformRect(
+      (e.renderObject! as RenderBackdropClip).getTransformTo(null),
+      (e.renderObject! as RenderBackdropClip).lastClip!.getBounds(),
+    ),
+];
 
 void main() {
   setUpAll(() async {
@@ -332,20 +356,8 @@ void main() {
       'while the bar morphs, the clip bounds of its glass stay one size and the blur stays on${rtl ? ' (RTL)' : ''}',
       (tester) async {
         await _pumpHarness(tester, direction: rtl ? TextDirection.rtl : null);
-        final clips = find.descendant(
-          of: find.byType(KinoraTabBar),
-          matching: find.ancestor(of: find.byType(BackdropFilter), matching: find.byType(ClipPath)),
-        );
-
-        // Each glass clip's path bounds on screen, plus its visible size.
-        List<Rect> bounds() => [
-          for (final e in clips.evaluate())
-            () {
-              final box = e.renderObject! as RenderClipPath;
-              final path = box.clipper!.getClip(box.size);
-              return path.getBounds().shift(box.localToGlobal(Offset.zero));
-            }(),
-        ];
+        // Each glass clip's path bounds on screen.
+        List<Rect> bounds() => _clipBounds(tester);
         bool filtersOn() => tester
             .widgetList<BackdropFilter>(
               find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(BackdropFilter)),
@@ -406,6 +418,75 @@ void main() {
       },
     );
   }
+
+  testWidgets('while a page slides the shell sideways, the clip bounds of the bar\'s glass stay one rect on screen', (
+    tester,
+  ) async {
+    await _pumpHarness(tester);
+    final screen = Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
+    bool filtersOn() => tester
+        .widgetList<BackdropFilter>(
+          find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(BackdropFilter)),
+        )
+        .every((f) => f.enabled);
+
+    final restBounds = _clipBounds(tester);
+    expect(restBounds, hasLength(2));
+    final restLeft = _capsuleRect(tester).left;
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    var slid = false;
+
+    // The bounds that are on screen, per glass, on each frame.
+    Future<List<List<Rect>>> frames() async {
+      final out = <List<Rect>>[];
+      await tester.pump();
+      while (tester.binding.hasScheduledFrame && out.length < 200) {
+        expect(filtersOn(), isTrue);
+        slid |= _capsuleRect(tester).left < restLeft - 50;
+        out.add([for (final r in _clipBounds(tester)) r.intersect(screen)]);
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      expect(filtersOn(), isTrue);
+      return out;
+    }
+
+    void expectOneRect(List<List<Rect>> fs, {required bool push}) {
+      expect(fs.length, greaterThan(15));
+      // The first frame of a push and the last of a pop are where the bounds
+      // switch (one allocation); every frame in between is the same rect.
+      final inner = (push ? fs.skip(1) : fs.take(fs.length - 1)).toList();
+      final first = inner.first;
+      for (final f in inner) {
+        expect(f, hasLength(2));
+        for (var i = 0; i < 2; i++) {
+          expect(f[i].left, closeTo(first[i].left, 0.001));
+          expect(f[i].top, closeTo(first[i].top, 0.001));
+          expect(f[i].right, closeTo(first[i].right, 0.001));
+          expect(f[i].bottom, closeTo(first[i].bottom, 0.001));
+        }
+      }
+      // Shape and bounds cover the same rows as at rest.
+      for (var i = 0; i < 2; i++) {
+        expect(first[i].top, lessThanOrEqualTo(restBounds[i].top));
+        expect(first[i].bottom, greaterThanOrEqualTo(restBounds[i].bottom));
+      }
+    }
+
+    unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('Settings')))));
+    final pushed = await frames();
+    expectOneRect(pushed, push: true);
+    expect(slid, isTrue); // the bar did move
+    await tester.pumpAndSettle();
+
+    navigator.pop();
+    final popped = await frames();
+    expectOneRect(popped, push: false);
+    // The same rect going in and out.
+    expect(popped.first[0], pushed[2][0]);
+    expect(popped.first[1], pushed[2][1]);
+    await tester.pumpAndSettle();
+    expect(_capsuleRect(tester).left, closeTo(restLeft, 0.01));
+  });
 
   testWidgets('the bar keeps its glass while it changes size, and the change ends in about half a second', (
     tester,
