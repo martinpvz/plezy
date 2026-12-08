@@ -95,6 +95,11 @@ class GlassSurface extends StatefulWidget {
 
   static final Map<(double, double, int), ui.ImageFilter> _filters = {};
 
+  /// How many filters have been made so far (one per look and slot, kept for
+  /// good: nothing may make one per frame).
+  @visibleForTesting
+  static int get debugFilterCount => _filters.length;
+
   /// The backdrop filter for [blur] and [saturation]. Surfaces pass their own
   /// [slot] (see [shareFilter]); one instance per look and slot.
   static ui.ImageFilter filterFor(double blur, double saturation, {int slot = 0}) {
@@ -137,7 +142,8 @@ class GlassSurface extends StatefulWidget {
     ]);
   }
 
-  /// How long the blur takes to come back when a [GlassHold] lets go.
+  /// How long the tint takes to ease from flat back to the glass tint when a
+  /// [GlassHold] lets go.
   static const Duration settleDuration = KMotion.fast;
 
   /// Fill used instead of [tint] when there is no backdrop blur behind it
@@ -155,28 +161,29 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
   // Whether a [GlassHold] held this surface as of the last dependency change.
   bool _held = false;
 
-  // 0 → 1 while the blur comes back after a hold (null: never held).
+  // 0 → 1 while the tint eases back after a hold (null: never held).
   AnimationController? _settle;
 
-  /// The blur comes back in this many steps (each step is one more cached
-  /// filter per surface; the eye does not see steps this small).
-  static const int _settleSteps = 12;
-
-  ui.ImageFilter _filterAt(double blur, double saturation) {
+  /// The one filter this surface ever reads its backdrop through. It is never
+  /// animated: a blur's sigma decides the size Impeller downsamples and pads
+  /// to, so every step of an eased blur wanted intermediate textures of
+  /// another size (fresh allocations, on the frames right after a page
+  /// lands), and every step stayed in [GlassSurface._filters] for good.
+  ui.ImageFilter get _filter {
+    final GlassSurface(:blur, :saturation) = widget;
     if (GlassSurface.shareFilter) return GlassSurface.filterFor(blur, saturation);
     final slot = _slot ??= GlassSurface._nextSlot++ % GlassSurface._slots;
     return GlassSurface.filterFor(blur, saturation, slot: slot);
   }
-
-  ui.ImageFilter get _filter => _filterAt(widget.blur, widget.saturation);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final held = GlassHold.of(context);
     if (_held && !held && widget.backdrop && !KMotion.reduced(context) && !FlatGlassScope.of(context)) {
-      // Released (a sliding page has landed): the blur eases in instead of
-      // switching on in one frame, which read as the glass changing colour.
+      // Released (a sliding page has landed): the blur is back at once and
+      // the tint eases from flat to the glass tint, instead of both switching
+      // in one frame, which read as the glass changing colour.
       final settle = _settle ??= AnimationController(vsync: this, duration: GlassSurface.settleDuration);
       settle
         ..removeListener(_onSettle)
@@ -202,14 +209,14 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
     final flat = !reduced && FlatGlassScope.of(context);
     final held = GlassHold.of(context);
     final blurs = !reduced && !flat && backdrop;
-    // How far the blur is back: 0 while held (the surface wears the flat
+    // How far the tint is back: 0 while held (the surface wears the flat
     // tint, as glass that cannot blur does), 1 at rest.
     final settle = _settle;
     final double back = held
         ? 0
         : settle == null || !settle.isAnimating
         ? 1
-        : (KMotion.standard.transform(settle.value) * _settleSteps).ceil() / _settleSteps;
+        : KMotion.standard.transform(settle.value);
     // Inside a reveal the surface fades its own paint (see [KRevealAlpha]).
     final reveal = KRevealAlpha.of(context);
     final isCircle = shape == BoxShape.circle;
@@ -236,7 +243,7 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
     );
 
     if (blurs) {
-      final filter = back >= 1 || held ? _filter : _filterAt(widget.blur * back, 1 + (widget.saturation - 1) * back);
+      final filter = _filter;
       final hasGroup = BackdropGroup.of(context) != null;
       content = hasGroup
           ? BackdropFilter.grouped(filter: filter, enabled: !held, child: content)
@@ -280,7 +287,8 @@ class FlatGlassScope extends InheritedWidget {
 /// Marks a subtree (a page sliding in or out) whose [GlassSurface]s leave the
 /// backdrop alone for now: no blur behind them, and the denser flat tint
 /// ([GlassSurface.flatTint]) so they read the same over sharp content. When
-/// the hold lets go the blur eases back in over [GlassSurface.settleDuration].
+/// the hold lets go the blur is back at once (the filter is never animated)
+/// and the tint eases back over [GlassSurface.settleDuration].
 ///
 /// Unlike [FlatGlassScope] this is meant to be switched: the surface keeps
 /// its widgets (the filter is only disabled), so what is inside a glass
