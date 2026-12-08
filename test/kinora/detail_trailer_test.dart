@@ -98,6 +98,9 @@ class _Harness {
   Object? prepareError;
   bool holdPrepare = false;
 
+  /// Called as the page asks for a player, before it exists.
+  VoidCallback? onCreate;
+
   _FakePlayer get player => players.last;
 
   Widget _page() => Scaffold(
@@ -124,6 +127,7 @@ class _Harness {
                           return source;
                         },
                         playerFactory: (source) {
+                          onCreate?.call();
                           final player = _FakePlayer(source, prepareError: prepareError, holdPrepare: holdPrepare);
                           players.add(player);
                           return player;
@@ -589,5 +593,80 @@ void main() {
     final player = h.player;
     await tester.pumpWidget(const SizedBox());
     expect(player.disposed, isTrue);
+  });
+
+  testWidgets('players of pages just left are freed before this page asks for its own', (tester) async {
+    await h.pump(tester);
+    h.ready.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 950));
+
+    // Two pages closed a moment ago: their players wait for a quiet screen.
+    final source = KTrailerSource(uri: Uri.parse('https://server.test/earlier.mp4'));
+    final earlier = [_FakePlayer(source), _FakePlayer(source)];
+    earlier.forEach(KTrailerRelease.whenQuiet);
+    expect(KTrailerRelease.debugWaiting, 2);
+    expect(earlier.every((player) => !player.disposed), isTrue);
+
+    List<bool>? freedBeforeCreate;
+    h.onCreate = () => freedBeforeCreate = [for (final player in earlier) player.disposed];
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+    expect(h.players, hasLength(1));
+    expect(freedBeforeCreate, [true, true], reason: 'their decoders are back before a new one is taken');
+    expect(KTrailerRelease.debugWaiting, 0);
+    expect(h.player.disposed, isFalse);
+    expect(h.player.calls, contains('prepare'));
+  });
+
+  group('the page scroll is listened to only while it can matter', () {
+    // ignore: invalid_use_of_protected_member
+    bool listening() => h.scroll.hasListeners;
+
+    testWidgets('until the trailer has played out', (tester) async {
+      await h.pump(tester);
+      expect(listening(), isTrue);
+      await h.show(tester);
+      expect(listening(), isTrue, reason: 'scrolling the hero away pauses it');
+
+      h.player.end();
+      await tester.pump();
+      expect(listening(), isFalse);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump();
+      expect(h.player.disposed, isTrue);
+
+      // Scrolling the hero away and back starts nothing.
+      h.scroll.jumpTo(_heroHeight);
+      await tester.pump();
+      h.scroll.jumpTo(0);
+      await tester.pump(const Duration(seconds: 30));
+      expect(h.players, hasLength(1));
+      expect(listening(), isFalse);
+    });
+
+    testWidgets('until there turns out to be no trailer', (tester) async {
+      h.source = null;
+      await h.pump(tester);
+      expect(listening(), isTrue);
+      await h.start(tester);
+      expect(h.resolves, 1);
+      expect(listening(), isFalse);
+    });
+
+    testWidgets('until the player fails', (tester) async {
+      await h.pump(tester);
+      await h.show(tester);
+      h.player.fail();
+      await tester.pump();
+      expect(listening(), isFalse);
+    });
+
+    testWidgets('and a page that leaves takes its listener with it', (tester) async {
+      await h.pump(tester);
+      await h.show(tester);
+      await tester.pumpWidget(const SizedBox());
+      expect(listening(), isFalse);
+    });
   });
 }

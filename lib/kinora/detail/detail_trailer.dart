@@ -209,7 +209,11 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
   int _generation = 0;
 
   /// The trailer ended, failed or the page is leaving: nothing starts again.
+  /// Set through [_finish].
   bool _finished = false;
+
+  /// Whether [_onScroll] is on the page's scroll controller: until [_finish].
+  bool _watchingScroll = false;
   bool _showVideo = false;
   bool _leaving = false;
 
@@ -254,6 +258,7 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.scrollController.addListener(_onScroll);
+    _watchingScroll = true;
     OverlaySheetController.openSheetCount.addListener(_sync);
   }
 
@@ -284,7 +289,7 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
   @override
   void didUpdateWidget(KDetailHeroTrailer old) {
     super.didUpdateWidget(old);
-    if (!identical(old.scrollController, widget.scrollController)) {
+    if (_watchingScroll && !identical(old.scrollController, widget.scrollController)) {
       old.scrollController.removeListener(_onScroll);
       widget.scrollController.addListener(_onScroll);
     }
@@ -328,6 +333,16 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
     _sync();
   }
 
+  /// Nothing starts again. The page's scroll only ever decided whether and
+  /// when the trailer plays: from here on it is not listened to, so the rest
+  /// of the page's life its scroll ticks cost the hero nothing.
+  void _finish() {
+    _finished = true;
+    if (!_watchingScroll) return;
+    _watchingScroll = false;
+    widget.scrollController.removeListener(_onScroll);
+  }
+
   bool get _scrolling {
     final controller = widget.scrollController;
     if (!controller.hasClients || controller.positions.length != 1) return false;
@@ -338,7 +353,7 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
   /// any number of times.
   void _sync() {
     if (!mounted) return;
-    if (_closing) _finished = true;
+    if (_closing) _finish();
     if (!_mayRun) {
       _release(remember: !_finished);
       return;
@@ -401,6 +416,12 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
 
     final KTrailerPlayer player;
     try {
+      // A phone has a handful of hardware decoders, and players of pages
+      // just left may still be waiting for a quiet moment to be freed (up to
+      // seven seconds on a screen that keeps moving): this page has sat idle
+      // for its delay, so this is one, and theirs come back before another
+      // is asked for.
+      KTrailerRelease.flush();
       player = widget.playerFactory(source);
     } catch (_) {
       _giveUp();
@@ -476,7 +497,7 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
 
   /// The trailer played out: fade back to the backdrop and stop for good.
   void _end() {
-    _finished = true;
+    _finish();
     _leaving = true;
     _resumeAt = Duration.zero;
     _announce(false);
@@ -496,7 +517,7 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
 
   /// Anything went wrong: the hero keeps its picture and nothing is retried.
   void _giveUp() {
-    _finished = true;
+    _finish();
     _release(remember: false);
   }
 
@@ -567,7 +588,7 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    widget.scrollController.removeListener(_onScroll);
+    if (_watchingScroll) widget.scrollController.removeListener(_onScroll);
     OverlaySheetController.openSheetCount.removeListener(_sync);
     _routeAnimation?.removeStatusListener(_onRouteStatus);
     _userGesture?.removeListener(_onUserGesture);
@@ -752,6 +773,10 @@ abstract final class KTrailerRelease {
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
     _timer = Timer.periodic(_interval, (_) => _check());
   }
+
+  /// Players silenced and not freed yet.
+  @visibleForTesting
+  static int get debugWaiting => _waiting.length;
 
   /// Frees every waiting player.
   static void flush() {
