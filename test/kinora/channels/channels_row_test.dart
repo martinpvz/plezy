@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/channels/channel_logos.dart';
 import 'package:plezy/kinora/channels/channel_screen.dart';
 import 'package:plezy/kinora/channels/channel_source.dart';
 import 'package:plezy/kinora/channels/channel_widgets.dart';
@@ -66,6 +68,21 @@ class _Libraries extends LibrariesProvider {
   void ping() => notifyListeners();
 }
 
+/// The app's assets, held back until [open] completes.
+class _GatedBundle extends AssetBundle {
+  final Completer<void> open = Completer<void>();
+
+  @override
+  Future<ByteData> load(String key) async {
+    await open.future;
+    return rootBundle.load(key);
+  }
+
+  @override
+  Future<T> loadStructuredData<T>(String key, Future<T> Function(String value) parser) async =>
+      parser(await loadString(key));
+}
+
 void main() {
   late FakeChannelServer server;
   late FakeStudioLister lister;
@@ -73,6 +90,9 @@ void main() {
   final libraries = [fakeLibrary('1', MediaKind.movie), fakeLibrary('2', MediaKind.show)];
 
   MediaServerClient? clientFor(String? id) => id == 'srv' ? server : null;
+
+  // As on a device: the logos are held before the first channel is known.
+  setUpAll(KChannelLogos.preload);
 
   setUp(() async {
     LocaleSettings.setLocaleSync(AppLocale.en);
@@ -170,26 +190,41 @@ void main() {
     expect(art.height, closeTo(size.height * 2 / 3, 1));
     expect(art.client, same(server));
 
-    // The band below is the brand colour with the logo in white, a bitmap
-    // logo decoded at display size.
+    // The band below is the brand colour with the logo in white: a bitmap
+    // logo held decoded (never at its 1200 px source width) and painted in
+    // the tile's own frame, not resolved through the image cache.
     final band = tester.widget<ColoredBox>(find.descendant(of: disney, matching: find.byType(ColoredBox)).first);
     expect(band.color, const Color(0xFF0E1B4D));
-    final logo = tester.widget<Image>(
+    KChannelLogoPainter painterOf(Finder tile) =>
+        tester
+                .widget<CustomPaint>(
+                  find.descendant(
+                    of: find.descendant(of: tile, matching: find.byType(KChannelLogo)),
+                    matching: find.byType(CustomPaint),
+                  ),
+                )
+                .painter!
+            as KChannelLogoPainter;
+    final logo = painterOf(disney);
+    expect(logo.color, const Color(0xFFFFFFFF));
+    expect(logo.bitmap, isNotNull);
+    expect(logo.bitmap!.width, lessThanOrEqualTo(480));
+    expect(
       find.descendant(
         of: find.descendant(of: disney, matching: find.byType(KChannelLogo)),
         matching: find.byType(Image),
       ),
+      findsNothing,
     );
-    expect(logo.color, const Color(0xFFFFFFFF));
-    final resized = logo.image as ResizeImage;
-    expect((resized.imageProvider as AssetImage).assetName, 'assets/kinora/brands/disneyplus.png');
-    expect(resized.width, lessThanOrEqualTo(size.width * 2));
     expect(
       tester.getRect(find.descendant(of: disney, matching: find.byType(KChannelLogo))).center.dy,
       greaterThan(tester.getRect(disney).top + size.height * 2 / 3),
     );
-    // A vector logo is a tinted path.
-    expect(find.descendant(of: find.byType(KChannelTile).at(1), matching: find.byType(SvgPicture)), findsOneWidget);
+    // A vector logo is a tinted picture, held the same way.
+    final netflix = painterOf(find.byType(KChannelTile).at(1));
+    expect(netflix.vector, isNotNull);
+    expect(netflix.color, const Color(0xFFE50914));
+    expect(find.descendant(of: find.byType(KChannelTile).at(1), matching: find.byType(SvgPicture)), findsNothing);
   });
 
   testWidgets('tiles are labelled for screen readers and take D-pad focus', (tester) async {
@@ -296,6 +331,151 @@ void main() {
     await tester.pump();
     expect(repository.channels.value!.map((c) => c.channel.id), ['netflix', 'appletv']);
     expect(builds.values, everyElement(1));
+  });
+
+  /// How many pixels of [tile]'s logo box are painted in the logo's colour
+  /// (white, for the channels used here), in the frame just pumped. Null
+  /// when that frame did not paint the tile at all (its route was covered).
+  Future<int?> logoPixels(WidgetTester tester, Finder tile) async {
+    final boundaryFinder = find.descendant(of: tile, matching: find.byType(RepaintBoundary)).first;
+    final boundary = tester.renderObject<RenderRepaintBoundary>(boundaryFinder);
+    if (boundary.debugNeedsPaint) return null;
+    final logo = tester
+        .getRect(find.descendant(of: tile, matching: find.byType(KChannelLogo)))
+        .shift(-tester.getTopLeft(boundaryFinder));
+    return (await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      final data = (await image.toByteData())!;
+      var painted = 0;
+      for (var y = logo.top.ceil(); y < logo.bottom.floor(); y++) {
+        for (var x = logo.left.ceil(); x < logo.right.floor(); x++) {
+          final offset = (y * image.width + x) * 4;
+          if (data.getUint8(offset) > 200 && data.getUint8(offset + 1) > 200 && data.getUint8(offset + 2) > 200) {
+            painted++;
+          }
+        }
+      }
+      image.dispose();
+      return painted;
+    }))!;
+  }
+
+  /// Every tile on screen draws its logo from memory: nothing left to resolve.
+  void expectLogosHeld(WidgetTester tester) {
+    final tiles = find.byType(KChannelTile);
+    expect(tiles, findsWidgets);
+    for (final element in tiles.evaluate()) {
+      final logo = find.descendant(of: find.byWidget(element.widget), matching: find.byType(KChannelLogo));
+      final paint = tester.widget<CustomPaint>(find.descendant(of: logo, matching: find.byType(CustomPaint)));
+      final painter = paint.painter! as KChannelLogoPainter;
+      expect(painter.bitmap ?? painter.vector, isNotNull);
+      expect(find.descendant(of: logo, matching: find.byType(Image)), findsNothing);
+      expect(find.descendant(of: logo, matching: find.byType(SvgPicture)), findsNothing);
+    }
+  }
+
+  testWidgets('coming back from a channel, every frame has the logos, whatever the image cache dropped', (
+    tester,
+  ) async {
+    usePhone(tester);
+    stockLibrary();
+    await tester.pumpWidget(home({}));
+    await load(tester);
+    final disney = find.byKey(const ValueKey('disneyplus'));
+    final max = find.byKey(const ValueKey('max'));
+    final before = await logoPixels(tester, disney);
+    expect(before, greaterThan(50), reason: 'the Disney+ logo is painted in white');
+    expect(await logoPixels(tester, max), greaterThan(50));
+
+    await tester.tap(find.byType(KChannelTile).at(1));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(find.byType(KChannelScreen), findsOneWidget);
+
+    // The page's wall and shelves pushed everything else out of the cache.
+    imageCache
+      ..clear()
+      ..clearLiveImages();
+
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    // Every frame of the return, from the first that shows Home again.
+    var shown = 0;
+    for (var frame = 0; frame < 30; frame++) {
+      await tester.pump(frame == 0 ? Duration.zero : const Duration(milliseconds: 16));
+      expectLogosHeld(tester);
+      final pixels = await logoPixels(tester, disney);
+      if (pixels == null) {
+        expect(shown, 0, reason: 'frame $frame: Home is not painted only before it reappears');
+        expect(frame, lessThan(2));
+        continue;
+      }
+      shown++;
+      expect(pixels, before, reason: 'frame $frame');
+      expect(await logoPixels(tester, max), greaterThan(50), reason: 'frame $frame');
+    }
+    expect(shown, greaterThan(25));
+    expect(find.byType(KChannelScreen), findsNothing);
+    expect(await logoPixels(tester, disney), before);
+  });
+
+  testWidgets('a refreshed list keeps the tiles of the channels that stay, even when they move', (tester) async {
+    usePhone(tester);
+    stockLibrary();
+    await tester.pumpWidget(home({}));
+    await load(tester);
+    expect(repository.channels.value!.map((c) => c.channel.id), ['disneyplus', 'netflix', 'max', 'appletv']);
+    Element tile(String id) => tester.element(find.byKey(ValueKey(id)));
+    final mounted = {
+      for (final id in ['disneyplus', 'netflix', 'max']) id: tile(id),
+    };
+
+    // Same channels, new counts and artwork.
+    server.add('1', MediaKind.movie, studio: 'Pixar', count: 2);
+    await tester.runAsync(() => repository.load(libraries: libraries, clientFor: clientFor, force: true));
+    await tester.pump();
+    for (final MapEntry(key: id, value: element) in mounted.entries) {
+      expect(identical(tile(id), element), isTrue, reason: '$id was not remounted');
+    }
+    expectLogosHeld(tester);
+
+    // Netflix overtakes Disney+: the tiles swap places, none is rebuilt from scratch.
+    server.add('1', MediaKind.movie, studio: 'Netflix', count: 40);
+    await tester.runAsync(() => repository.load(libraries: libraries, clientFor: clientFor, force: true));
+    await tester.pump();
+    expect(repository.channels.value!.map((c) => c.channel.id).take(2), ['netflix', 'disneyplus']);
+    for (final MapEntry(key: id, value: element) in mounted.entries) {
+      expect(identical(tile(id), element), isTrue, reason: '$id kept its tile');
+    }
+    expectLogosHeld(tester);
+    expect(await logoPixels(tester, find.byKey(const ValueKey('disneyplus'))), greaterThan(50));
+  });
+
+  testWidgets('the row waits for the logos: no tile is ever shown without one', (tester) async {
+    usePhone(tester);
+    stockLibrary();
+    KChannelLogos.resetForTesting();
+    // A cold start whose logo assets take a while to come off disk.
+    final assets = _GatedBundle();
+    late Future<void> loading;
+    await tester.runAsync(() async {
+      loading = KChannelLogos.preload(bundle: assets);
+    });
+    await tester.pumpWidget(home({}));
+    await load(tester);
+    // Channels are known, the logos are not decoded yet.
+    expect(repository.channels.value, isNotEmpty);
+    expect(KChannelLogos.ready.value, isFalse);
+    expect(find.byType(KChannelTile), findsNothing);
+
+    await tester.runAsync(() {
+      assets.open.complete();
+      return loading;
+    });
+    await tester.pump();
+    expectLogosHeld(tester);
+    expect(await logoPixels(tester, find.byKey(const ValueKey('disneyplus'))), greaterThan(50));
   });
 
   testWidgets('a tile opens the channel page with its shelves', (tester) async {

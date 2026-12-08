@@ -23,13 +23,17 @@ import '../pressable.dart';
 import '../tokens.dart';
 import 'channel_availability.dart';
 import 'channel_catalog.dart';
+import 'channel_logos.dart';
 import 'channel_screen.dart';
 import 'channel_source.dart';
 
 /// A channel's logo in one colour, fitted inside [maxWidth]×[maxHeight].
 ///
-/// Bitmap logos are decoded at the size they are drawn at (not at their
-/// 1200 px source width), vector ones are tinted paths.
+/// Drawn from [KChannelLogos], where every logo is held decoded: it is on
+/// screen in the frame its widget is first painted, whatever the image cache
+/// has evicted meanwhile. Only before [KChannelLogos.preload] has finished
+/// (or for a logo it could not load) is the asset resolved asynchronously:
+/// bitmaps decoded at the size they are drawn at, vectors as tinted paths.
 class KChannelLogo extends StatelessWidget {
   const KChannelLogo({super.key, required this.channel, required this.maxWidth, required this.maxHeight, this.color});
 
@@ -43,8 +47,15 @@ class KChannelLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tint = color ?? Color(channel.foreground);
+    final bitmap = KChannelLogos.bitmapOf(channel);
+    final vector = bitmap == null ? KChannelLogos.vectorOf(channel) : null;
     final Widget logo;
-    if (channel.logoIsBitmap) {
+    if (bitmap != null || vector != null) {
+      logo = CustomPaint(
+        size: Size(maxWidth, maxHeight),
+        painter: KChannelLogoPainter(bitmap: bitmap, vector: vector, color: tint),
+      );
+    } else if (channel.logoIsBitmap) {
       final dpr = MediaQuery.devicePixelRatioOf(context);
       logo = Image.asset(
         channel.logoAsset,
@@ -55,6 +66,7 @@ class KChannelLogo extends StatelessWidget {
         color: tint,
         colorBlendMode: BlendMode.srcIn,
         filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
         excludeFromSemantics: true,
       );
     } else {
@@ -182,7 +194,9 @@ class KChannelTile extends StatelessWidget {
 /// tiles. Takes no space until [repository] knows of at least one channel.
 ///
 /// It listens to the repository itself, so a channel list that arrives (or
-/// changes) rebuilds this row and nothing else on Home.
+/// changes) rebuilds this row and nothing else on Home. It also waits for
+/// the logos to be held ([KChannelLogos]): a tile is never shown without its
+/// logo. A list that changes keeps the tiles of the channels that stay.
 class KChannelsRow extends StatelessWidget {
   const KChannelsRow({
     super.key,
@@ -215,69 +229,82 @@ class KChannelsRow extends StatelessWidget {
       valueListenable: repository.channels,
       builder: (context, channels, _) {
         if (channels == null || channels.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: padding,
-          child: RepaintBoundary(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(KSpace.screenH, 4, KSpace.screenH, 10),
-                  child: Semantics(
-                    header: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.kinoraChannels.title,
-                          style: KText.section,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          t.kinoraChannels.subtitle,
-                          style: KText.callout.copyWith(color: KColors.textTertiary),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final tileWidth = tileWidthFor(constraints.maxWidth);
-                    return SizedBox(
-                      height: KChannelTile.heightFor(tileWidth),
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        clipBehavior: Clip.none,
-                        addAutomaticKeepAlives: false,
-                        padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
-                        itemCount: channels.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: KSpace.rowGap),
-                        itemBuilder: (context, index) {
-                          final summary = channels[index];
-                          final art = summary.art.isEmpty ? null : summary.art.first;
-                          return KChannelTile(
-                            key: ValueKey(summary.channel.id),
-                            summary: summary,
-                            width: tileWidth,
-                            client: art == null ? null : clientFor(art.serverId),
-                            onTap: () => (onOpen ?? _open)(context, summary),
-                          );
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
+        return ValueListenableBuilder<bool>(
+          valueListenable: KChannelLogos.ready,
+          builder: (context, ready, _) {
+            if (!ready) {
+              unawaited(KChannelLogos.preload());
+              return const SizedBox.shrink();
+            }
+            return _row(context, channels);
+          },
         );
       },
+    );
+  }
+
+  Widget _row(BuildContext context, List<KChannelSummary> channels) {
+    return Padding(
+      padding: padding,
+      child: RepaintBoundary(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(KSpace.screenH, 4, KSpace.screenH, 10),
+              child: Semantics(
+                header: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.kinoraChannels.title, style: KText.section, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Text(
+                      t.kinoraChannels.subtitle,
+                      style: KText.callout.copyWith(color: KColors.textTertiary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final tileWidth = tileWidthFor(constraints.maxWidth);
+                return SizedBox(
+                  height: KChannelTile.heightFor(tileWidth),
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    addAutomaticKeepAlives: false,
+                    padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+                    itemCount: channels.length,
+                    // A channel that moves in the list keeps its tile.
+                    findItemIndexCallback: (key) {
+                      final index = channels.indexWhere((summary) => ValueKey(summary.channel.id) == key);
+                      return index < 0 ? null : index;
+                    },
+                    separatorBuilder: (_, _) => const SizedBox(width: KSpace.rowGap),
+                    itemBuilder: (context, index) {
+                      final summary = channels[index];
+                      final art = summary.art.isEmpty ? null : summary.art.first;
+                      return KChannelTile(
+                        key: ValueKey(summary.channel.id),
+                        summary: summary,
+                        width: tileWidth,
+                        client: art == null ? null : clientFor(art.serverId),
+                        onTap: () => (onOpen ?? _open)(context, summary),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -335,6 +362,13 @@ class _KChannelsHomeSliverState extends State<KChannelsHomeSliver> {
       profileConnections: profileConnections,
     );
     return session == null ? null : PlexAvailabilitySource(PlexDiscoverClient(session));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Decoded while Home settles, long before the first channel is known.
+    unawaited(KChannelLogos.preload());
   }
 
   @override
