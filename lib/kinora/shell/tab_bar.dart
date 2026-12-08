@@ -234,11 +234,18 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
     // bounds of the union of their shapes (see [GlassSurface.backdropCoverage]),
     // so Impeller reuses the same blur targets on every frame.
     final morphing = _collapse.isAnimating || _search.isAnimating;
+    // Both surfaces are anchored by direction (capsule at the start, search
+    // at the end), so the fixed rect hangs off the anchored edge.
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     final capsuleCoverage = morphing
-        ? _inflate(Rect.fromLTRB(0, height - KShellGeometry.barHeight, capsuleWidth, height))
+        ? _inflate(
+            rtl
+                ? Rect.fromLTRB(width - capsuleWidth, height - KShellGeometry.barHeight, width, height)
+                : Rect.fromLTRB(0, height - KShellGeometry.barHeight, capsuleWidth, height),
+          )
         : null;
     final searchScale = lerpDouble(0.7, 1, searchOpacity.clamp(0.0, 1.0))!;
-    final searchCoverage = morphing ? _inflate(_searchCoverage(searchSize, searchScale)) : null;
+    final searchCoverage = morphing ? _inflate(_searchCoverage(searchSize, searchScale, rtl: rtl)) : null;
     final tabsOpacity = (1 - mc * 2.2).clamp(0.0, 1.0);
     final circleOpacity = ((mc - 0.45) / 0.55).clamp(0.0, 1.0);
     return Stack(
@@ -317,9 +324,10 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
   /// its bottom end corner) in the local coordinates of the circle at [size],
   /// seen through the [Transform.scale] around its centre: on screen it does
   /// not move or change size while the circle shrinks and fades.
-  static Rect _searchCoverage(double size, double scale) {
+  static Rect _searchCoverage(double size, double scale, {required bool rtl}) {
     final center = Offset(size / 2, size / 2);
-    final full = Rect.fromLTRB(size - KShellGeometry.barHeight, size - KShellGeometry.barHeight, size, size);
+    const bar = KShellGeometry.barHeight;
+    final full = rtl ? Rect.fromLTRB(0, size - bar, bar, size) : Rect.fromLTRB(size - bar, size - bar, size, size);
     return Rect.fromPoints(center + (full.topLeft - center) / scale, center + (full.bottomRight - center) / scale);
   }
 
