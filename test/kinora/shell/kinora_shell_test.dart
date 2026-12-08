@@ -320,4 +320,23 @@ void main() {
     );
     await tester.pumpAndSettle();
   });
+
+  testWidgets('the bar\'s glass reads no backdrop while it changes size, and blurs again once settled', (tester) async {
+    await _pumpHarness(tester);
+    Iterable<BackdropFilter> barFilters() => tester.widgetList<BackdropFilter>(
+      find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(BackdropFilter)),
+    );
+    expect(barFilters(), isNotEmpty);
+    expect(barFilters().every((f) => f.enabled), isTrue, reason: 'at rest the bar is real glass');
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    // Mid-collapse: the capsule is changing size every frame.
+    expect(barFilters().where((f) => f.enabled), isEmpty);
+
+    await tester.pumpAndSettle();
+    expect(barFilters(), isNotEmpty);
+    expect(barFilters().every((f) => f.enabled), isTrue, reason: 'the blur is back once the circle has settled');
+  });
 }

@@ -218,72 +218,82 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
     final searchOpacity = widget.showSearch ? 1 - s : 0.0;
     final tabsOpacity = (1 - mc * 2.2).clamp(0.0, 1.0);
     final circleOpacity = ((mc - 0.45) / 0.55).clamp(0.0, 1.0);
+    // While the capsule or the Search circle changes size its glass holds its
+    // blur back (flat tint) and eases it in once the size settles. A backdrop
+    // filter's offscreen target is the size of its clip, and the engine only
+    // reuses a target of the exact same size: blurring through the morph
+    // allocated a new pair of targets on every frame of it, late frames that
+    // the page's own scrolling showed as judder.
+    final morphing = _collapse.isAnimating || _search.isAnimating;
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        PositionedDirectional(
-          start: KShellGeometry.side,
-          bottom: 0,
-          width: width,
-          height: height,
-          child: GlassSurface.nav(
-            child: ClipRRect(
-              borderRadius: const BorderRadius.all(Radius.circular(KRadii.capsule)),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (tabsOpacity > 0)
-                    OverflowBox(
-                      alignment: AlignmentDirectional.centerStart,
-                      minWidth: capsuleWidth,
-                      maxWidth: capsuleWidth,
-                      minHeight: KShellGeometry.barHeight,
-                      maxHeight: KShellGeometry.barHeight,
-                      // Faded through its colours, not an opacity layer: the
-                      // bar collapses while the page scrolls, and a layer
-                      // here is an offscreen pass on each of those frames.
-                      child: IgnorePointer(ignoring: mc > 0.3, child: _buildTabs(context, capsuleWidth, tabsOpacity)),
-                    ),
-                  if (circleOpacity > 0) _buildCircle(circleOpacity, s),
-                ],
+    return GlassHold(
+      held: morphing,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          PositionedDirectional(
+            start: KShellGeometry.side,
+            bottom: 0,
+            width: width,
+            height: height,
+            child: GlassSurface.nav(
+              child: ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(KRadii.capsule)),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (tabsOpacity > 0)
+                      OverflowBox(
+                        alignment: AlignmentDirectional.centerStart,
+                        minWidth: capsuleWidth,
+                        maxWidth: capsuleWidth,
+                        minHeight: KShellGeometry.barHeight,
+                        maxHeight: KShellGeometry.barHeight,
+                        // Faded through its colours, not an opacity layer: the
+                        // bar collapses while the page scrolls, and a layer
+                        // here is an offscreen pass on each of those frames.
+                        child: IgnorePointer(ignoring: mc > 0.3, child: _buildTabs(context, capsuleWidth, tabsOpacity)),
+                      ),
+                    if (circleOpacity > 0) _buildCircle(circleOpacity, s),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        if (searchOpacity > 0.01)
-          PositionedDirectional(
-            end: KShellGeometry.side,
-            bottom: 0,
-            width: searchSize,
-            height: searchSize,
-            child: IgnorePointer(
-              ignoring: s > 0.5,
-              child: Opacity(
-                opacity: searchOpacity.clamp(0.0, 1.0),
-                child: Transform.scale(
-                  scale: lerpDouble(0.7, 1, searchOpacity.clamp(0.0, 1.0))!,
-                  child: Semantics(
-                    button: true,
-                    selected: widget.searchSelected,
-                    label: widget.searchLabel,
-                    excludeSemantics: true,
-                    onTap: _tapSearch,
-                    child: Pressable(
+          if (searchOpacity > 0.01)
+            PositionedDirectional(
+              end: KShellGeometry.side,
+              bottom: 0,
+              width: searchSize,
+              height: searchSize,
+              child: IgnorePointer(
+                ignoring: s > 0.5,
+                child: Opacity(
+                  opacity: searchOpacity.clamp(0.0, 1.0),
+                  child: Transform.scale(
+                    scale: lerpDouble(0.7, 1, searchOpacity.clamp(0.0, 1.0))!,
+                    child: Semantics(
+                      button: true,
+                      selected: widget.searchSelected,
+                      label: widget.searchLabel,
+                      excludeSemantics: true,
                       onTap: _tapSearch,
-                      pressedScale: 0.92,
-                      child: GlassCircle(
-                        size: searchSize,
-                        nav: true,
-                        child: AppIcon(widget.searchIcon, size: 25, fill: 0, weight: 600, color: KColors.text),
+                      child: Pressable(
+                        onTap: _tapSearch,
+                        pressedScale: 0.92,
+                        child: GlassCircle(
+                          size: searchSize,
+                          nav: true,
+                          child: AppIcon(widget.searchIcon, size: 25, fill: 0, weight: 600, color: KColors.text),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
