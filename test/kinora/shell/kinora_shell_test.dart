@@ -321,22 +321,38 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('the bar\'s glass reads no backdrop while it changes size, and blurs again once settled', (tester) async {
+  testWidgets('the bar keeps its glass while it changes size, and the change ends in about half a second', (
+    tester,
+  ) async {
     await _pumpHarness(tester);
     Iterable<BackdropFilter> barFilters() => tester.widgetList<BackdropFilter>(
       find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(BackdropFilter)),
     );
     expect(barFilters(), isNotEmpty);
-    expect(barFilters().every((f) => f.enabled), isTrue, reason: 'at rest the bar is real glass');
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -300));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 40));
-    // Mid-collapse: the capsule is changing size every frame.
-    expect(barFilters().where((f) => f.enabled), isEmpty);
+    var frames = 0;
+    while (tester.binding.hasScheduledFrame && frames < 200) {
+      // Mid-collapse the capsule is still real glass: never see-through.
+      expect(barFilters().every((f) => f.enabled), isTrue);
+      await tester.pump(const Duration(milliseconds: 8));
+      frames++;
+    }
+    expect(_capsuleRect(tester).width, closeTo(KShellGeometry.circle, 0.5));
+    // ~520 ms of spring at 120 Hz (plus the drag's own settling), not ~810.
+    expect(frames * 8, lessThan(700));
+  });
 
+  testWidgets('a slow scroll drifting back a little does not expand the bar again', (tester) async {
+    await _pumpHarness(tester);
+    await tester.drag(find.text('Tab 0 row 2'), const Offset(0, -400));
     await tester.pumpAndSettle();
-    expect(barFilters(), isNotEmpty);
-    expect(barFilters().every((f) => f.enabled), isTrue, reason: 'the blur is back once the circle has settled');
+    expect(_capsuleRect(tester).width, closeTo(KShellGeometry.circle, 0.5));
+
+    // 40 px back up: past the way down's threshold, short of the way up's.
+    await tester.dragFrom(const Offset(200, 400), const Offset(0, 40));
+    await tester.pumpAndSettle();
+    expect(_capsuleRect(tester).width, closeTo(KShellGeometry.circle, 0.5));
   });
 }

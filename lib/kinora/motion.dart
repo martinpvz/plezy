@@ -10,13 +10,22 @@ class KMotion {
   KMotion._();
 
   /// Default UI spring: quick start, settles without visible bounce.
-  static final SpringDescription smooth = SpringDescription.withDurationAndBounce(duration: const Duration(milliseconds: 420), bounce: 0.0);
+  static final SpringDescription smooth = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 420),
+    bounce: 0.0,
+  );
 
   /// Snappy spring for small elements (pills, toggles, press release).
-  static final SpringDescription snappy = SpringDescription.withDurationAndBounce(duration: const Duration(milliseconds: 300), bounce: 0.12);
+  static final SpringDescription snappy = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 300),
+    bounce: 0.12,
+  );
 
   /// Light bounce for things that land (card returning to its slot, sheets).
-  static final SpringDescription bouncy = SpringDescription.withDurationAndBounce(duration: const Duration(milliseconds: 500), bounce: 0.22);
+  static final SpringDescription bouncy = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 500),
+    bounce: 0.22,
+  );
 
   /// Curve approximations for places that need a Curve (AnimatedFoo widgets).
   static const Curve easeOut = Cubic(0.2, 0.9, 0.25, 1.0);
@@ -29,13 +38,24 @@ class KMotion {
 
   /// True when the OS asks for reduced motion or the device is on the
   /// reduced performance tier. Replace movement with plain fades then.
-  static bool reduced(BuildContext context) => MediaQuery.maybeDisableAnimationsOf(context) == true || DevicePerformance.isReduced;
+  static bool reduced(BuildContext context) =>
+      MediaQuery.maybeDisableAnimationsOf(context) == true || DevicePerformance.isReduced;
 
   static Duration d(BuildContext context, Duration full) => reduced(context) ? Duration.zero : full;
 
   /// Drive [controller] to [target] with [spring], keeping current velocity.
-  static TickerFuture animateTo(AnimationController controller, double target, {SpringDescription? spring, double velocity = 0}) {
-    final sim = SpringSimulation(spring ?? smooth, controller.value, target, velocity);
+  ///
+  /// [tolerance] ends the spring once it is that close (and that slow): a
+  /// critically damped spring spends its last few hundred milliseconds moving
+  /// by fractions of a pixel, each of them a full frame of work.
+  static TickerFuture animateTo(
+    AnimationController controller,
+    double target, {
+    SpringDescription? spring,
+    double velocity = 0,
+    Tolerance tolerance = Tolerance.defaultTolerance,
+  }) {
+    final sim = SpringSimulation(spring ?? smooth, controller.value, target, velocity, tolerance: tolerance);
     return controller.animateWith(sim);
   }
 }

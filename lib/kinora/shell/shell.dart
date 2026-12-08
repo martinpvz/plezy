@@ -78,8 +78,13 @@ class _KinoraShellState extends State<KinoraShell> {
   final Map<Object, WeakReference<ScrollableState>> _scrollables = {};
   double _travel = 0;
 
-  /// Scroll distance in one direction that flips the bar.
-  static const double _flipDistance = 28;
+  /// Scroll distance downwards that minimises the bar.
+  static const double _collapseDistance = 28;
+
+  /// Scroll distance upwards that expands it again. Longer than the way down,
+  /// so a slow scroll that drifts back a little does not flip the bar back
+  /// and forth: each flip is half a second of the glass changing size.
+  static const double _expandDistance = 56;
 
   @override
   void didUpdateWidget(KinoraShell oldWidget) {
@@ -130,9 +135,9 @@ class _KinoraShellState extends State<KinoraShell> {
     if (delta == 0) return false;
     if ((delta > 0) != (_travel > 0)) _travel = 0;
     _travel += delta;
-    if (_travel > _flipDistance) {
+    if (_travel > _collapseDistance) {
       _setCollapsed(true);
-    } else if (_travel < -_flipDistance) {
+    } else if (_travel < -_expandDistance) {
       _setCollapsed(false);
     }
     return false;
