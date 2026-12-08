@@ -1407,11 +1407,6 @@ class _Translations$kinoraHome$es extends Translations$kinoraHome$en {
 	@override String get top10Title => 'Top 10 en tu servidor';
 	@override String get top10Subtitle => 'Lo más visto';
 	@override String get featuredRowSubtitle => 'Colección destacada';
-	@override String get trailerChip => 'Tráiler';
-	@override String seriesSeasons({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n,
-		one: 'Serie · ${n} temporada',
-		other: 'Serie · ${n} temporadas',
-	);
 }
 
 // Path: kinoraChannels
@@ -4734,8 +4729,6 @@ extension on TranslationsEs {
 			'kinoraHome.top10Title' => 'Top 10 en tu servidor',
 			'kinoraHome.top10Subtitle' => 'Lo más visto',
 			'kinoraHome.featuredRowSubtitle' => 'Colección destacada',
-			'kinoraHome.trailerChip' => 'Tráiler',
-			'kinoraHome.seriesSeasons' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: 'Serie · ${n} temporada', other: 'Serie · ${n} temporadas', ), 
 			'kinoraChannels.title' => 'Canales',
 			'kinoraChannels.subtitle' => 'Tu servidor, ordenado por servicio de origen',
 			'kinoraChannels.recentlyAdded' => 'Recién agregado',
@@ -5112,10 +5105,10 @@ extension on TranslationsEs {
 			'explore.detail.relatedTitles' => 'Títulos relacionados',
 			'explore.detail.background' => 'Antecedentes',
 			'explore.totalResults' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} resultado', other: '${n} resultados', ), 
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.title' => 'TV en vivo',
 			'liveTv.guide' => 'Guía',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.noChannels' => 'No hay canales disponibles',
 			'liveTv.noDvr' => 'No hay DVR configurado en ningún servidor',
 			'liveTv.serverUnavailable' => 'El servidor de TV en vivo no está disponible.',
@@ -5626,10 +5619,10 @@ extension on TranslationsEs {
 			'companionRemote.remote.volume' => 'Volumen',
 			'companionRemote.remote.volumeDown' => 'Bajar',
 			'companionRemote.remote.volumeUp' => 'Subir',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.remote.fullscreen' => 'Pantalla completa',
 			'companionRemote.remote.subtitles' => 'Subtítulos',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.remote.audio' => 'Audio',
 			'companionRemote.remote.searchHint' => 'Buscar en escritorio...',
 			'companionRemote.errors.noNetworkInterface' => 'No se encontró ninguna interfaz de red',

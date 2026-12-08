@@ -1,0 +1,393 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/detail/detail_trailer.dart';
+import 'package:plezy/kinora/home/featured_trailer_row.dart';
+import 'package:plezy/media/media_item.dart';
+import 'package:plezy/models/featured_collection_choice.dart';
+import 'package:plezy/services/settings_service.dart';
+
+import '../../test_helpers/media_items.dart';
+import '../../test_helpers/prefs.dart';
+
+const _videoKey = Key('featured-video');
+const _choice = FeaturedCollectionChoice(serverId: 's1', collectionId: 'c1', title: 'Tendencias');
+
+class _FakePlayer implements KTrailerPlayer {
+  _FakePlayer(this.source);
+
+  final KTrailerSource source;
+  final ValueNotifier<KTrailerPlayback> state = ValueNotifier(const KTrailerPlayback());
+  final List<String> calls = [];
+  bool disposed = false;
+
+  @override
+  ValueListenable<KTrailerPlayback> get playback => state;
+
+  @override
+  Future<void> prepare() async {
+    calls.add('prepare');
+    state.value = const KTrailerPlayback(size: Size(1920, 1080));
+  }
+
+  @override
+  Future<void> play() async {
+    calls.add('play');
+    _set(playing: true);
+  }
+
+  @override
+  Future<void> pause() async {
+    calls.add('pause');
+    _set(playing: false);
+  }
+
+  @override
+  Future<void> setVolume(double volume) async => calls.add('volume:$volume');
+
+  @override
+  Future<void> seekTo(Duration position) async => calls.add('seek');
+
+  @override
+  Widget buildView() => const ColoredBox(key: _videoKey, color: Colors.red);
+
+  @override
+  Future<void> dispose() async {
+    calls.add('dispose');
+    disposed = true;
+  }
+
+  void _set({Duration? position, bool? playing, bool ended = false}) {
+    final v = state.value;
+    state.value = KTrailerPlayback(
+      size: v.size,
+      position: position ?? v.position,
+      playing: playing ?? v.playing,
+      ended: ended,
+    );
+  }
+
+  void advance(Duration position) => _set(position: position);
+  void end() => _set(ended: true, playing: false);
+}
+
+class _Harness {
+  final ScrollController scroll = ScrollController();
+  final GlobalKey<NavigatorState> navigator = GlobalKey<NavigatorState>();
+  final List<_FakePlayer> players = [];
+  final List<int> aliveWhenCreated = [];
+  final List<String> opened = [];
+  int loads = 0;
+  int resolves = 0;
+  double topGap = 0;
+  bool hasTrailer = true;
+  List<MediaItem> items = [
+    for (var i = 0; i < 4; i++) testMediaItem(id: 'm$i', title: 'Movie $i', serverId: 's1', year: 2020 + i),
+  ];
+  Future<List<MediaItem>> Function(FeaturedCollectionChoice choice)? loader;
+
+  _FakePlayer get player => players.last;
+  int get alive => players.where((p) => !p.disposed).length;
+
+  Widget app() => MaterialApp(
+    navigatorKey: navigator,
+    home: Scaffold(
+      body: CustomScrollView(
+        controller: scroll,
+        slivers: [
+          SliverToBoxAdapter(child: SizedBox(height: topGap)),
+          SliverToBoxAdapter(
+            child: KFeaturedTrailerRow(
+              scrollController: scroll,
+              onOpenItem: (item) => opened.add(item.id),
+              itemsLoader:
+                  loader ??
+                  (choice) async {
+                    loads++;
+                    return items;
+                  },
+              resolveTrailer: (item) async {
+                resolves++;
+                return hasTrailer ? KTrailerSource(uri: Uri.parse('https://server.test/${item.id}.mp4')) : null;
+              },
+              playerFactory: (source) {
+                aliveWhenCreated.add(alive);
+                final player = _FakePlayer(source);
+                players.add(player);
+                return player;
+              },
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 3000)),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> pump(WidgetTester tester) async {
+    await tester.pumpWidget(app());
+    await tester.pump();
+    await tester.pump();
+  }
+
+  /// The row has settled on its card, waited out the delay, and the player is
+  /// open (not shown yet).
+  Future<void> start(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pump();
+  }
+
+  /// [start], then enough playback for the video to be shown.
+  Future<void> show(WidgetTester tester) async {
+    await start(tester);
+    player.advance(const Duration(milliseconds: 200));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+  }
+
+  void dispose() => scroll.dispose();
+}
+
+Finder get _video => find.byKey(_videoKey);
+Finder get _list => find.byType(ListView);
+
+void main() {
+  late _Harness h;
+
+  setUp(() async {
+    resetSharedPreferencesForTest();
+    final settings = await SettingsService.getInstance();
+    await settings.write(SettingsService.featuredCollection, _choice);
+    KFeaturedRowCache.clear();
+    h = _Harness();
+  });
+
+  tearDown(() {
+    KTrailerRelease.flush();
+    h.dispose();
+  });
+
+  testWidgets('no collection chosen: the row is not there at all', (tester) async {
+    final settings = await SettingsService.getInstance();
+    await settings.write(SettingsService.featuredCollection, null);
+    await h.pump(tester);
+
+    expect(_list, findsNothing);
+    expect(find.text('Tendencias'), findsNothing);
+    expect(tester.getSize(find.byType(KFeaturedTrailerRow, skipOffstage: false)).height, 0);
+    expect(h.loads, 0);
+    await tester.pump(const Duration(seconds: 3));
+    expect(h.players, isEmpty);
+  });
+
+  testWidgets('a failed or empty load leaves no row', (tester) async {
+    h.loader = (_) async => throw StateError('offline');
+    await h.pump(tester);
+    expect(_list, findsNothing);
+    expect(find.text('Tendencias'), findsNothing);
+  });
+
+  testWidgets('the row shows the collection title, its subtitle and the cards', (tester) async {
+    await h.pump(tester);
+
+    expect(find.text('Tendencias'), findsOneWidget);
+    expect(find.text('Featured collection'), findsOneWidget);
+    expect(find.text('Movie 0'), findsOneWidget);
+    // 300 x 400 cards.
+    final card = find.byType(ClipRRect).first;
+    expect(tester.getSize(card), const Size(300, 400));
+    // Cards past the viewport are not built.
+    expect(find.text('Movie 3'), findsNothing);
+    await tester.tap(find.text('Movie 0'));
+    expect(h.opened, ['m0']);
+  });
+
+  testWidgets('at most 20 cards, and only the setting decides which collection', (tester) async {
+    h.items = [for (var i = 0; i < 30; i++) testMediaItem(id: 'x$i', title: 'X$i', serverId: 's1')];
+    final seen = <String>[];
+    h.loader = (choice) async {
+      seen.add(choice.collectionId);
+      return h.items;
+    };
+    await h.pump(tester);
+    expect(seen, ['c1']);
+    expect(tester.widget<ListView>(_list).childrenDelegate.estimatedChildCount, 20);
+  });
+
+  testWidgets('the front card plays muted after the delay, with its mute button; it fades back at the end', (tester) async {
+    await h.pump(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(h.players, isEmpty, reason: 'inside the 600 ms delay');
+
+    await h.start(tester);
+    expect(h.players, hasLength(1));
+    expect(h.player.calls, containsAllInOrder(['prepare', 'volume:0.0', 'play']));
+    expect(_video, findsNothing, reason: 'hidden until it has drawn');
+    expect(find.bySemanticsLabel('Unmute trailer'), findsNothing);
+
+    h.player.advance(const Duration(milliseconds: 200));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(_video, findsOneWidget);
+    expect(find.bySemanticsLabel('Unmute trailer'), findsOneWidget);
+
+    h.player.end();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(_video, findsNothing);
+    expect(find.bySemanticsLabel('Unmute trailer'), findsNothing);
+    expect(h.player.disposed, isTrue);
+
+    // Not looped, not advanced to the next card.
+    await tester.pump(const Duration(seconds: 5));
+    expect(h.players, hasLength(1));
+  });
+
+  testWidgets('the mute button toggles the volume', (tester) async {
+    await h.pump(tester);
+    await h.show(tester);
+    await tester.tap(find.bySemanticsLabel('Unmute trailer'));
+    await tester.pump();
+    expect(h.player.calls.last, 'volume:1.0');
+    await tester.tap(find.bySemanticsLabel('Mute trailer'));
+    await tester.pump();
+    expect(h.player.calls.last, 'volume:0.0');
+  });
+
+  testWidgets('dragging the row stops the trailer; the next card gets its own, never two at once', (tester) async {
+    await h.pump(tester);
+    await h.show(tester);
+    final first = h.player;
+
+    final gesture = await tester.startGesture(tester.getCenter(_list));
+    await gesture.moveBy(const Offset(-40, 0));
+    await tester.pump();
+    // Silenced at once, fading out.
+    expect(first.calls.last, 'volume:0.0');
+    await gesture.moveBy(const Offset(-220, 0));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_video, findsNothing, reason: 'no video while the finger is on the row');
+    expect(h.players, hasLength(1), reason: 'nothing starts during the drag');
+
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 1));
+    // Snapped on the second card: its trailer starts after the delay.
+    await h.start(tester);
+    expect(h.players, hasLength(2));
+    expect(first.disposed, isTrue);
+    expect(h.aliveWhenCreated, everyElement(0), reason: 'the previous player is freed before the next exists');
+    expect(h.alive, 1);
+    expect(h.player.source.uri.path, '/m1.mp4');
+  });
+
+  testWidgets('paging across several cards never leaves more than one player alive', (tester) async {
+    await h.pump(tester);
+    for (var page = 0; page < 3; page++) {
+      await h.show(tester);
+      expect(h.alive, 1);
+      await tester.drag(_list, const Offset(-250, 0));
+      await tester.pump(const Duration(seconds: 2));
+      expect(h.alive, lessThanOrEqualTo(1));
+    }
+    await h.show(tester);
+    expect(h.players.length, greaterThanOrEqualTo(3));
+    expect(h.aliveWhenCreated, everyElement(0));
+    expect(h.alive, 1);
+  });
+
+  testWidgets('trailerAutoplay = never starts nothing, and turning it on mid-play stops it', (tester) async {
+    final settings = await SettingsService.getInstance();
+    await settings.write(SettingsService.trailerAutoplay, TrailerAutoplay.never);
+    await h.pump(tester);
+    await tester.pump(const Duration(seconds: 5));
+    expect(h.resolves, 0);
+    expect(h.players, isEmpty);
+
+    await settings.write(SettingsService.trailerAutoplay, TrailerAutoplay.always);
+    await tester.pump();
+    await h.show(tester);
+    expect(_video, findsOneWidget);
+
+    await settings.write(SettingsService.trailerAutoplay, TrailerAutoplay.never);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(_video, findsNothing);
+    expect(h.alive, 0);
+  });
+
+  testWidgets('a card without a trailer just shows its artwork, and is not asked twice', (tester) async {
+    h.hasTrailer = false;
+    await h.pump(tester);
+    await tester.pump(const Duration(seconds: 3));
+    expect(h.resolves, 1);
+    expect(h.players, isEmpty);
+    expect(_video, findsNothing);
+  });
+
+  testWidgets('a row mostly off screen does not start, and stops when it scrolls away', (tester) async {
+    h.topGap = 700;
+    await h.pump(tester);
+    await tester.pump(const Duration(seconds: 3));
+    expect(h.players, isEmpty, reason: 'below the fold');
+
+    h.scroll.jumpTo(500);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await h.show(tester);
+    expect(_video, findsOneWidget);
+
+    h.scroll.jumpTo(0);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_video, findsNothing);
+    expect(h.alive, 0);
+  });
+
+  testWidgets('the app going to the background stops it; coming back starts it again', (tester) async {
+    await h.pump(tester);
+    await h.show(tester);
+    expect(_video, findsOneWidget);
+
+    // No frames are drawn in the background: the player must go without
+    // waiting for a fade.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    expect(h.alive, 0);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(_video, findsNothing);
+    await h.start(tester);
+    expect(h.players, hasLength(2));
+    expect(h.alive, 1);
+  });
+
+  testWidgets('a page pushed over Home stops it', (tester) async {
+    await h.pump(tester);
+    await h.show(tester);
+    expect(_video, findsOneWidget);
+
+    unawaited(
+      h.navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('detail')))),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(seconds: 1));
+    expect(h.alive, 0);
+    expect(h.players, hasLength(1), reason: 'and nothing starts under the page');
+    await tester.pump(const Duration(seconds: 2));
+    expect(h.players, hasLength(1));
+  });
+
+  testWidgets('a cached collection is shown at once and not fetched again until Home refreshes', (tester) async {
+    await h.pump(tester);
+    expect(h.loads, 1);
+    await tester.pumpWidget(const SizedBox());
+    await h.pump(tester);
+    expect(find.text('Movie 0'), findsOneWidget);
+    expect(h.loads, 1);
+  });
+}

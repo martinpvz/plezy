@@ -3487,15 +3487,6 @@ class Translations$kinoraHome$en {
 
 	/// en: 'Featured collection'
 	String get featuredRowSubtitle => 'Featured collection';
-
-	/// en: 'Trailer'
-	String get trailerChip => 'Trailer';
-
-	/// en: '(one) {Series · ${n} season} (other) {Series · ${n} seasons}'
-	String seriesSeasons({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
-		one: 'Series · ${n} season',
-		other: 'Series · ${n} seasons',
-	);
 }
 
 // Path: kinoraChannels
@@ -9681,8 +9672,6 @@ extension on Translations {
 			'kinoraHome.top10Title' => 'Top 10 on your server',
 			'kinoraHome.top10Subtitle' => 'Most watched',
 			'kinoraHome.featuredRowSubtitle' => 'Featured collection',
-			'kinoraHome.trailerChip' => 'Trailer',
-			'kinoraHome.seriesSeasons' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Series · ${n} season', other: 'Series · ${n} seasons', ), 
 			'kinoraChannels.title' => 'Channels',
 			'kinoraChannels.subtitle' => 'Your server, sorted by where it comes from',
 			'kinoraChannels.recentlyAdded' => 'Recently Added',
@@ -10054,10 +10043,10 @@ extension on Translations {
 			'explore.detail.crew' => 'Crew',
 			'explore.detail.ratings' => 'Ratings',
 			'explore.detail.schedule' => 'Schedule',
-			_ => null,
-		} ?? switch (path) {
 			'explore.detail.recommendedByUsers' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Recommended by ${n} user', other: 'Recommended by ${n} users', ), 
 			'explore.detail.recommendedBy' => ({required Object who}) => 'Recommended by ${who}',
+			_ => null,
+		} ?? switch (path) {
 			'explore.detail.favoritedBy' => ({required Object who}) => 'Favorited by ${who}',
 			'explore.detail.unairedEpisodes' => ({required Object n}) => '${n} not aired yet',
 			'explore.detail.recommendedByPercent' => ({required Object percent}) => 'Recommended by ${percent} of viewers',
@@ -10568,10 +10557,10 @@ extension on Translations {
 			'companionRemote.remote.tabSearch' => 'Search',
 			'companionRemote.remote.tabDownloads' => 'Downloads',
 			'companionRemote.remote.tabSettings' => 'Settings',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.remote.previous' => 'Previous',
 			'companionRemote.remote.playPause' => 'Play/Pause',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.remote.next' => 'Next',
 			'companionRemote.remote.seekBack' => 'Seek Back',
 			'companionRemote.remote.stop' => 'Stop',

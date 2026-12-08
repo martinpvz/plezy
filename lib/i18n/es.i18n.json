@@ -1265,12 +1265,7 @@
     "minutesShort": "${minutes} min",
     "top10Title": "Top 10 en tu servidor",
     "top10Subtitle": "Lo más visto",
-    "featuredRowSubtitle": "Colección destacada",
-    "trailerChip": "Tráiler",
-    "seriesSeasons": {
-      "one": "Serie · ${n} temporada",
-      "other": "Serie · ${n} temporadas"
-    }
+    "featuredRowSubtitle": "Colección destacada"
   },
   "kinoraChannels": {
     "title": "Canales",

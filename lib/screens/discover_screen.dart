@@ -37,6 +37,7 @@ import '../widgets/row_proximity.dart';
 import '../kinora/glass.dart';
 import '../kinora/channels/channel_widgets.dart';
 import '../kinora/home/featured_collection.dart';
+import '../kinora/home/featured_trailer_row.dart';
 import '../kinora/home/home_header.dart';
 import '../kinora/home/home_hero.dart';
 import '../kinora/home/home_refresh.dart';
@@ -182,6 +183,16 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   /// it before the page had left anyway.
   bool _refreshOwed = false;
   bool _staleCheckOwed = false;
+
+  /// The phone Home's "Fila destacada". One instance for the screen's life,
+  /// so a rebuild of Home hands the row back the same widget and it is not
+  /// rebuilt; it follows the provider and the setting on its own.
+  late final Widget _featuredTrailerRow = KFeaturedTrailerRow(
+    scrollController: _scrollController,
+    refreshListenable: _discover,
+    refreshToken: () => _discover.hubs,
+    onOpenItem: (item) => unawaited(navigateToMediaItem(context, item, onRefresh: _discover.updateItem)),
+  );
 
   bool _switchingProfile = false;
   final PageController _heroController = PageController();
@@ -1466,6 +1477,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                       ),
                     ),
                   KTop10HomeSliver(key: const ValueKey('kinora-top10'), onRefresh: _discover.updateItem),
+                  // "Fila destacada": the collection chosen in Settings. Takes
+                  // no space until it has cards.
+                  SliverToBoxAdapter(key: const ValueKey('kinora-featured-trailer-row'), child: _featuredTrailerRow),
                   for (int i = 0; i < _hubs.length; i++) ...[
                     if (i == channelsAt) channels,
                     // A seasonal collection gets the canvas's featured
