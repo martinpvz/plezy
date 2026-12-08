@@ -1,4 +1,5 @@
 import '../kinora/detail_page_route.dart';
+import '../kinora/page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +14,7 @@ import '../services/device_performance.dart';
 import '../services/music/music_playback_service.dart';
 import '../services/playlist_items_loader.dart';
 import '../services/playback_initialization_types.dart';
+import '../theme/kinora_look.dart';
 import '../theme/mono_motion.dart';
 import '../theme/mono_tokens.dart';
 import '../i18n/strings.g.dart';
@@ -67,34 +69,51 @@ Future<void> navigateToAlbum(BuildContext context, MediaItem album, {bool isOffl
   );
 }
 
-/// Push the now-playing screen (slide-up + fade) on the profile navigator.
+/// Push the now-playing screen (slide-up; with a fade off phones) on the
+/// profile navigator.
 /// No-op when it is already on top (e.g. TV auto-push while open). Popping
 /// it never touches playback — audio continues under the mini-player.
 Future<void> openNowPlaying(BuildContext context) async {
   final navigator = _contentNavigatorOf(context);
   if (_isRouteOnTop(navigator, kNowPlayingRouteName)) return;
   final duration = DevicePerformance.reducedDuration(tokens(context).expressive);
-  await navigator.push(
-    PageRouteBuilder<void>(
-      settings: const RouteSettings(name: kNowPlayingRouteName),
-      transitionDuration: duration,
-      reverseTransitionDuration: duration,
-      pageBuilder: (context, animation, secondaryAnimation) => const NowPlayingScreen(),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: MonoMotion.emphasized,
-          reverseCurve: Curves.easeInCubic,
+  await navigator.push(nowPlayingRoute(duration: duration));
+}
+
+/// The now-playing screen's route ([builder]: a stand-in page, for tests).
+@visibleForTesting
+Route<void> nowPlayingRoute({required Duration duration, WidgetBuilder? builder}) {
+  late final PageRouteBuilder<void> route;
+  return route = PageRouteBuilder<void>(
+    settings: const RouteSettings(name: kNowPlayingRouteName),
+    transitionDuration: duration,
+    reverseTransitionDuration: duration,
+    pageBuilder: (context, animation, secondaryAnimation) => builder?.call(context) ?? const NowPlayingScreen(),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(parent: animation, curve: MonoMotion.emphasized, reverseCurve: Curves.easeInCubic);
+      // Phones: the page comes up from the bottom edge, opaque all the way
+      // (the iOS now-playing sheet). The fade below puts the whole page in
+      // an opacity layer: an offscreen target the size of what is on screen
+      // of it, and that size changes with every frame of the slide, so the
+      // engine's render-target cache (exact sizes only) cannot hand one
+      // back and each frame allocates its own.
+      //
+      // The page underneath stays live under it, with its glass, so this
+      // page's own waits until it has landed (see [KSlidePage]).
+      if (isKinoraPhoneLook) {
+        return SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero).animate(curved),
+          child: KSlidePage(route: route, animation: animation, child: child),
         );
-        return FadeTransition(
-          opacity: curved,
-          child: SlideTransition(
-            position: Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero).animate(curved),
-            child: child,
-          ),
-        );
-      },
-    ),
+      }
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero).animate(curved),
+          child: child,
+        ),
+      );
+    },
   );
 }
 
