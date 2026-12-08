@@ -1230,7 +1230,11 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
   Widget _buildSleepView() {
     final sleepTimer = SleepTimerService();
 
-    return SleepTimerContent(sleepTimer: sleepTimer, onCancel: () => OverlaySheetController.of(context).close());
+    return SleepTimerContent(
+      sleepTimer: sleepTimer,
+      defaultDuration: SettingsService.instanceOrNull?.read(SettingsService.sleepTimerDuration),
+      onCancel: () => OverlaySheetController.of(context).close(),
+    );
   }
 
   Widget _buildVersionQualityView() {

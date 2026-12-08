@@ -89,6 +89,16 @@ void main() {
     }
   });
 
+  testWidgets('the sleep timer picker offers the default duration from Settings', (tester) async {
+    await SettingsService.instance.write(SettingsService.sleepTimerDuration, 7);
+    await _pumpSheet(tester, canControl: true);
+
+    await tester.tap(find.text('Sleep Timer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('7minutes'), findsOneWidget);
+  });
+
   testWidgets('offers requested playback speeds through 8x and persists the selection', (tester) async {
     final appliedRates = <double>[];
     final player = _FakeSettingsPlayer(
