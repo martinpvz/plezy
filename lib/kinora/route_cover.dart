@@ -17,9 +17,14 @@ import 'package:flutter/widgets.dart';
 class KRouteCover extends ChangeNotifier {
   Animation<double>? _animation;
   bool _covered = false;
+  bool _moving = false;
 
   /// A page route is above the attached route, or still animating away.
   bool get covered => _covered;
+
+  /// The page above is on its way in or out right now: frames in which the
+  /// screen below should start nothing of its own.
+  bool get moving => _moving;
 
   /// Follows [route] (call from `didChangeDependencies` with
   /// `ModalRoute.of(context)`). Null detaches.
@@ -37,8 +42,10 @@ class KRouteCover extends ChangeNotifier {
   void _sync() {
     final animation = _animation;
     final covered = animation != null && !animation.isDismissed;
-    if (covered == _covered) return;
+    final moving = animation != null && animation.isAnimating;
+    if (covered == _covered && moving == _moving) return;
     _covered = covered;
+    _moving = moving;
     notifyListeners();
   }
 

@@ -9,6 +9,8 @@ import 'package:plezy/kinora/home/home_hero.dart';
 import 'package:plezy/kinora/detail_route.dart';
 import 'package:plezy/kinora/hero_source.dart';
 import 'package:plezy/widgets/hub_section.dart';
+import 'package:plezy/widgets/media_card.dart';
+import 'package:plezy/widgets/skeleton_media_card.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1235,6 +1237,263 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  group('Kinora phone Home rows', () {
+    MediaItem movie(String id, {String? title}) => testMediaItem(
+      id: id,
+      backend: MediaBackend.plex,
+      kind: MediaKind.movie,
+      title: title ?? 'Title $id',
+      serverId: 'server_1',
+      serverName: 'Server',
+    );
+
+    // A real Home: far more rows than fit on screen.
+    const rowCount = 30;
+    // Two wide Continue Watching cards, four posters in every other row.
+    const allCards = 2 + rowCount * 4;
+    List<MediaHub> Function() homeHubs({String suffix = ''}) =>
+        () => [
+          for (var h = 0; h < rowCount; h++)
+            MediaHub(
+              id: 'hub_$h',
+              title: 'Row $h',
+              type: 'movie',
+              serverId: 'server_1',
+              items: [for (var i = 0; i < 8; i++) movie('h${h}_$i', title: 'Movie $h.$i$suffix')],
+              size: 8,
+            ),
+        ];
+
+    Future<_FakeMediaServerClient> pumpHome(
+      WidgetTester tester, {
+      bool holdFirstLoad = false,
+      bool kinoraPageTransitions = false,
+    }) => _pumpDiscoverShell(
+      tester,
+      isTv: false,
+      size: const Size(390, 844),
+      continueWatching: [movie('a'), movie('b'), movie('c')],
+      hubs: homeHubs(),
+      holdFirstLoad: holdFirstLoad,
+      kinoraPageTransitions: kinoraPageTransitions,
+    );
+
+    int cardCount() => find.byType(MediaCard, skipOffstage: false).evaluate().length;
+    Finder rowOf(String hubId) =>
+        find.byWidgetPredicate((w) => w is HubSection && w.hub.id == hubId, skipOffstage: false);
+    Finder cardsOf(String hubId) =>
+        find.descendant(of: rowOf(hubId), matching: find.byType(MediaCard, skipOffstage: false), skipOffstage: false);
+
+    /// Counts what each frame builds until the returned callback is called.
+    ({Map<Type, int> builds, VoidCallback stop}) countBuilds() {
+      final builds = <Type, int>{};
+      final previous = debugOnRebuildDirtyWidget;
+      debugOnRebuildDirtyWidget = (element, builtOnce) {
+        builds.update(element.widget.runtimeType, (n) => n + 1, ifAbsent: () => 1);
+      };
+      void stop() => debugOnRebuildDirtyWidget = previous;
+      addTearDown(stop);
+      return (builds: builds, stop: stop);
+    }
+
+    /// Pumps frames until every row has its cards; what each frame built of
+    /// [type] comes back, frame by frame.
+    Future<List<int>> settle(WidgetTester tester, Map<Type, int> builds, {Type type = MediaCard}) async {
+      final perFrame = <int>[];
+      for (var i = 0; i < 400; i++) {
+        builds.clear();
+        await tester.pump(const Duration(milliseconds: 8));
+        perFrame.add(builds[type] ?? 0);
+        if (cardCount() == allCards && perFrame.last == 0) break;
+      }
+      return perFrame;
+    }
+
+    testWidgets('data landing builds the rows in sight; the rest follow a card a frame, at rest', (tester) async {
+      final client = await pumpHome(tester, holdFirstLoad: true);
+      expect(find.byType(HubSection, skipOffstage: false), findsNothing);
+
+      final counter = countBuilds();
+      client.gate!.complete();
+      client.gate = null;
+      final perFrame = await settle(tester, counter.builds);
+      counter.stop();
+
+      // Every row of a scroll view is built, however far below the fold; all
+      // 30 used to bring their cards with them in the frame the data landed.
+      expect(find.byType(HubSection, skipOffstage: false), findsNWidgets(rowCount + 1));
+      expect(cardCount(), allCards, reason: 'in the end every row has its cards: a fling finds them there');
+      final landing = perFrame.reduce((a, b) => a > b ? a : b);
+      expect(landing, lessThanOrEqualTo(4), reason: 'that frame builds the cards in sight, no more');
+      expect(perFrame.where((n) => n > 1).length, lessThanOrEqualTo(1), reason: 'the rest come one card a frame');
+      expect(perFrame.length, greaterThan(rowCount * 4));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('rows out of sight wait while the page scrolls, and a row coming near is built at once', (
+      tester,
+    ) async {
+      final client = await pumpHome(tester, holdFirstLoad: true);
+      client.gate!.complete();
+      client.gate = null;
+      await tester.pump();
+      await tester.pump();
+      final last = 'hub_${rowCount - 1}';
+      expect(rowOf(last), findsOneWidget);
+      expect(cardsOf(last), findsNothing);
+
+      // Scrolling: no slot goes to a row nobody is about to see.
+      final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      unawaited(scrollable.position.animateTo(600, duration: const Duration(milliseconds: 400), curve: Curves.linear));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      expect(cardsOf(last), findsNothing);
+
+      // Brought near: its cards are there on the next frames.
+      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+      await tester.pump(const Duration(milliseconds: 8));
+      await tester.pump(const Duration(milliseconds: 8));
+      await tester.pump(const Duration(milliseconds: 8));
+      expect(cardsOf(last), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('while a page flies in over Home, the rows out of sight wait', (tester) async {
+      // As on a phone: Home's route draws what a detail page does to it.
+      final client = await pumpHome(tester, holdFirstLoad: true, kinoraPageTransitions: true);
+      client.gate!.complete();
+      client.gate = null;
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 8));
+      final before = cardCount();
+      expect(before, lessThan(allCards));
+
+      final counter = countBuilds();
+      final navigator = Navigator.of(tester.element(find.byType(DiscoverScreen)));
+      final route = KDetailRoute<void>(
+        builder: (context) => const Scaffold(key: ValueKey('detail'), backgroundColor: Colors.blueGrey),
+      );
+      unawaited(navigator.push(route));
+      var flightFrames = 0;
+      do {
+        await tester.pump(const Duration(milliseconds: 8));
+        flightFrames++;
+      } while (!route.animation!.isCompleted && flightFrames < 200);
+      expect(flightFrames, greaterThan(10));
+      expect(counter.builds[MediaCard] ?? 0, 0, reason: 'the flight has its frames to itself');
+      expect(counter.builds[HubSection] ?? 0, 0);
+
+      // The page is in: Home goes on filling in underneath it.
+      await settle(tester, counter.builds);
+      counter.stop();
+      expect(cardCount(), allCards);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a refresh keeps the rows on screen and builds nothing until its answer lands', (tester) async {
+      final client = await pumpHome(tester);
+      final counter = countBuilds();
+      await settle(tester, counter.builds);
+      expect(cardCount(), allCards);
+      final firstCard = cardsOf('hub_0').first;
+      final cardState = tester.state(firstCard);
+      final rowState = tester.state(rowOf('hub_0'));
+
+      client
+        ..gate = Completer<void>()
+        ..freshHubs = homeHubs(suffix: ' (new)');
+      counter.builds.clear();
+      (tester.state(find.byType(DiscoverScreen)) as ManualRefreshable).manualRefresh();
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+
+      // In flight: the provider says "loading", Home keeps what it shows.
+      expect(tester.element(find.byType(DiscoverScreen)).read<DiscoverProvider>().isLoading, isTrue);
+      expect(find.byType(CircularProgressIndicator, skipOffstage: false), findsNothing);
+      expect(find.byType(SkeletonMediaCard, skipOffstage: false), findsNothing);
+      expect(find.byType(HubSection, skipOffstage: false), findsNWidgets(rowCount + 1));
+      expect(cardCount(), allCards);
+      expect(tester.state(firstCard), same(cardState));
+      expect(counter.builds[HubSection] ?? 0, 0, reason: 'no row is rebuilt while the refresh is in flight');
+      expect(counter.builds[MediaCard] ?? 0, 0);
+      expect(counter.builds[DiscoverScreen] ?? 0, 0);
+
+      client.gate!.complete();
+      client.gate = null;
+      final perFrame = await settle(tester, counter.builds);
+      counter.stop();
+
+      // Swapped in place: the same rows with new cards, the ones in sight in
+      // the frame the answer landed and the others a card a frame.
+      expect(tester.state(rowOf('hub_0')), same(rowState));
+      expect(find.text('Movie 0.0 (new)', skipOffstage: false), findsWidgets);
+      expect(find.text('Movie ${rowCount - 1}.0 (new)', skipOffstage: false), findsWidgets);
+      expect(find.byType(SkeletonMediaCard, skipOffstage: false), findsNothing);
+      expect(cardCount(), allCards);
+      expect(perFrame.reduce((a, b) => a > b ? a : b), 1, reason: 'never two cards in a frame');
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a row out of sight that is handed new items comes back where it was scrolled to', (tester) async {
+      final client = await pumpHome(tester);
+      final counter = countBuilds();
+      await settle(tester, counter.builds);
+      ScrollPosition rowPosition() => tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: rowOf('hub_0'),
+              matching: find.byType(Scrollable, skipOffstage: false),
+              skipOffstage: false,
+            ),
+          )
+          .position;
+      // The user has scrolled this row sideways, then gone to the end of Home.
+      rowPosition().jumpTo(150);
+      final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+      await tester.pump(const Duration(milliseconds: 8));
+      await tester.pump(const Duration(milliseconds: 8));
+      final heightBefore = tester.getSize(rowOf('hub_0')).height;
+
+      client.freshHubs = homeHubs(suffix: ' (new)');
+      (tester.state(find.byType(DiscoverScreen)) as ManualRefreshable).manualRefresh();
+      final perFrame = await settle(tester, counter.builds);
+      counter.stop();
+
+      expect(perFrame.reduce((a, b) => a > b ? a : b), 1, reason: 'never two cards in a frame');
+      expect(find.text('Movie ${rowCount - 1}.0 (new)'), findsWidgets);
+      expect(find.text('Movie 0.1 (new)', skipOffstage: false), findsWidgets);
+      expect(tester.getSize(rowOf('hub_0')).height, heightBefore, reason: 'the page does not move');
+      expect(rowPosition().pixels, 150, reason: 'the row comes back where it was left');
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('rows filling in during a fling rebuild their cards, not themselves', (tester) async {
+      final client = await pumpHome(tester, holdFirstLoad: true);
+      client.gate!.complete();
+      client.gate = null;
+      await tester.pump();
+      await tester.pump();
+      // Flung before the rows below had their cards.
+      final counter = countBuilds();
+      await tester.fling(find.byType(Scrollable).first, const Offset(0, -600), 4000);
+      var skeletons = 0;
+      for (var i = 0; i < 90; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        skeletons += find.byType(SkeletonMediaCard, skipOffstage: false).evaluate().length;
+      }
+      counter.stop();
+      expect(skeletons, greaterThan(0), reason: 'the fling brought rows in faster than one card a frame');
+      // A row with a placeholder to upgrade used to setState itself every
+      // frame: header, settings builder, layout builder, list.
+      expect(counter.builds[HubSection] ?? 0, 0);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   testWidgets('Kinora phone hero stops scheduling idle progress frames when Home tab is hidden', (tester) async {
     final items = [
       testMediaItem(
@@ -1479,12 +1738,14 @@ Future<_GatedDiscover> _pumpGatedDiscover(
 /// How often a [_FakeMediaServerClient] was asked for Continue Watching.
 int _continueWatchingFetches = 0;
 
-Future<void> _pumpDiscoverShell(
+Future<_FakeMediaServerClient> _pumpDiscoverShell(
   WidgetTester tester, {
   required bool isTv,
   WatchTogetherProvider? watchTogether,
   Size size = const Size(1280, 720),
   List<MediaItem> continueWatching = const [],
+  List<MediaHub> Function()? hubs,
+  bool holdFirstLoad = false,
   bool kinoraPageTransitions = false,
 }) async {
   TvDetectionService.debugSetAppleTVOverride(isTv);
@@ -1496,7 +1757,8 @@ Future<void> _pumpDiscoverShell(
     tester.view.resetPhysicalSize();
   });
 
-  final client = _FakeMediaServerClient(hubs: const [], continueWatching: continueWatching);
+  final client = _FakeMediaServerClient(hubs: const [], continueWatching: continueWatching, freshHubs: hubs);
+  if (holdFirstLoad) client.gate = Completer<void>();
   final manager = MultiServerManager()..debugRegisterClientForTesting(client);
   final multiServerProvider = testMultiServerProvider(manager);
   final hiddenLibrariesProvider = HiddenLibrariesProvider();
@@ -1581,13 +1843,20 @@ Future<void> _pumpDiscoverShell(
   // pumpAndSettle would never settle.
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
+  return client;
 }
 
 class _FakeMediaServerClient implements MediaServerClient {
   final List<MediaHub> hubs;
   List<MediaItem> continueWatching;
 
-  _FakeMediaServerClient({required this.hubs, this.continueWatching = const []});
+  _FakeMediaServerClient({required this.hubs, this.continueWatching = const [], this.freshHubs});
+
+  /// The server's hubs as parsed from one answer: new objects every time.
+  List<MediaHub> Function()? freshHubs;
+
+  /// While set, every fetch waits for it: a refresh genuinely in flight.
+  Completer<void>? gate;
 
   @override
   ServerId get serverId => ServerId('server_1');
@@ -1604,6 +1873,7 @@ class _FakeMediaServerClient implements MediaServerClient {
   @override
   Future<List<MediaItem>> fetchContinueWatching({int? count = 20, Set<String> excludedLibraryIds = const {}}) async {
     _continueWatchingFetches++;
+    await gate?.future;
     // As parsed from a server's answer: new objects every time.
     return [for (final item in continueWatching) item.copyWith()];
   }
@@ -1613,7 +1883,10 @@ class _FakeMediaServerClient implements MediaServerClient {
     int limit = defaultHubPreviewLimit,
     bool includePlaybackHubs = true,
     HubFetchDiagnostics? diagnostics,
-  }) async => hubs;
+  }) async {
+    await gate?.future;
+    return freshHubs?.call() ?? hubs;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -31,7 +31,9 @@ import '../widgets/system_clock.dart';
 import '../providers/discover_provider.dart';
 import '../providers/multi_server_provider.dart';
 import '../providers/watch_state_store.dart';
+import '../widgets/card_inflation_budget.dart';
 import '../widgets/hub_section.dart';
+import '../widgets/row_proximity.dart';
 import '../kinora/glass.dart';
 import '../kinora/home/featured_collection.dart';
 import '../kinora/home/home_header.dart';
@@ -122,6 +124,16 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   String? get _shownError => _held != null ? _held!.$6 : _discover.errorMessage;
   String? get _errorMessage => _shownError == null ? null : t.errors.unableToLoad(context: t.discover.title);
 
+  /// Phone Home keeps the rows it has while a refresh is in flight and swaps
+  /// them when the answer lands. A pass marks the provider as loading from
+  /// its first notify; taking that at its word unmounted every row for the
+  /// spinner and, one answer later, built all of them again from nothing —
+  /// in the middle of the refresh control's own retraction.
+  bool get _showLoading => _isLoading && !(_phoneLayout && (_onDeck.isNotEmpty || _hubs.isNotEmpty));
+
+  /// The phone only shows hub placeholders where there are no hubs yet.
+  bool get _showHubsLoading => _phoneLayout ? _areHubsLoading && _hubs.isEmpty : _areHubsLoading;
+
   /// Phone Home keeps what it shows while a page covers it and until that
   /// page has completely left (see [KRouteCover]): this is what it showed
   /// when the page went up. Whatever the provider has loaded meanwhile is
@@ -136,6 +148,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   void _onCoverChanged() {
     if (!mounted) return;
+    // Rows out of sight get their cards a frame at a time while Home is at
+    // rest; not in the frames of a page flying in or out over it.
+    CardInflationBudget.background.setHeld(this, _cover.moving);
     if (_cover.covered) {
       if (_phoneLayout && !PlatformDetector.isTV()) _held ??= _liveRender;
       return;
@@ -522,7 +537,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   );
 
   _DiscoverRender get _renderSignature =>
-      (_onDeck, _hubs, _hasMoreContinueWatching, _isLoading, _areHubsLoading, _shownError);
+      (_onDeck, _hubs, _hasMoreContinueWatching, _showLoading, _showHubsLoading, _shownError);
 
   _DiscoverRender? _seenRenderSignature;
 
@@ -639,6 +654,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _releaseLaunchHold = null;
     _discover.removeListener(_onDiscoverChanged);
     _cover.dispose();
+    CardInflationBudget.background.setHeld(this, false);
     WidgetsBinding.instance.removeObserver(this);
     _autoScrollTimer?.cancel();
     _indicatorTimer?.cancel();
@@ -1371,6 +1387,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     );
   }
 
+  /// The phone's hub rows as last built, by hub, with what each was built from.
+  Map<MediaHub, (Object, Widget)> _phoneRows = Map.identity();
+
   /// Kinora phone Home (Main board): fixed logo + avatar header over a
   /// full-bleed hero, Plezy's hubs as rows, pull-to-refresh, iOS bounce.
   Widget _buildPhoneContent(BuildContext context, {required bool showHeroSection}) {
@@ -1381,11 +1400,27 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final showHero = _onDeck.isNotEmpty && showHeroSection;
 
     // Each row is its own layer: scrolling the page moves the rows instead
-    // of painting their titles and cards into the page's picture again.
+    // of painting their titles and cards into the page's picture again. A
+    // scroll view builds every sliver it is given, so each row is also told
+    // how near the viewport it is and keeps its cards out until then.
     Widget row(Widget hub, {bool first = false}) => SliverPadding(
       padding: EdgeInsets.only(top: first && !showHero ? 0 : KSpace.sectionGap - 10),
-      sliver: SliverToBoxAdapter(child: RepaintBoundary(child: hub)),
+      sliver: SliverProximityRow(child: RepaintBoundary(child: hub)),
     );
+
+    // A row whose inputs are the ones it was last built from is handed back
+    // as the same widget, and so is not rebuilt: of a refresh's three
+    // notifies only the one carrying new hubs touches the hub rows.
+    final staleRows = _phoneRows;
+    final rows = _phoneRows = Map<MediaHub, (Object, Widget)>.identity();
+    Widget cachedRow(MediaHub hub, Object inputs, Widget Function() build) {
+      final cached = staleRows[hub];
+      final entry = cached != null && cached.$1 == inputs ? cached : (inputs, build());
+      rows[hub] = entry;
+      return entry.$2;
+    }
+
+    final translations = t;
 
     return Material(
       color: KColors.bg,
@@ -1402,9 +1437,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                   _buildPhoneHero(context)
                 else
                   SliverToBoxAdapter(child: SizedBox(height: padding.top + KinoraHomeHeader.contentHeight + 8)),
-                if (_isLoading) LoadingIndicatorBox.sliver,
+                if (_showLoading) LoadingIndicatorBox.sliver,
                 if (_errorMessage != null) SliverErrorState(message: _errorMessage!, onRetry: _discover.load),
-                if (!_isLoading && _errorMessage == null) ...[
+                if (!_showLoading && _errorMessage == null) ...[
                   if (continueWatchingHub != null)
                     row(
                       first: true,
@@ -1426,38 +1461,53 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                     // A seasonal collection gets the canvas's featured
                     // section instead of a plain row.
                     if (KSeasonTheme.forHub(_hubs[i]) case final seasonTheme? when _hubs[i].items.isNotEmpty)
-                      SliverToBoxAdapter(
-                        child: RepaintBoundary(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: KFeaturedCollection(
-                              key: ValueKey('featured:${_hubs[i].id}'),
-                              hub: _hubs[i],
-                              theme: seasonTheme,
-                              onItemTap: (item) =>
-                                  unawaited(navigateToMediaItem(context, item, onRefresh: _discover.updateItem)),
-                              onExplore: () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(builder: (context) => HubDetailScreen(hub: _hubs[i])),
+                      cachedRow(
+                        _hubs[i],
+                        (i, seasonTheme, translations),
+                        () => SliverToBoxAdapter(
+                          child: RepaintBoundary(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: KFeaturedCollection(
+                                key: ValueKey('featured:${_hubs[i].id}'),
+                                hub: _hubs[i],
+                                theme: seasonTheme,
+                                onItemTap: (item) =>
+                                    unawaited(navigateToMediaItem(context, item, onRefresh: _discover.updateItem)),
+                                onExplore: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(builder: (context) => HubDetailScreen(hub: _hubs[i])),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       )
                     else
-                      row(
-                        first: i == 0 && continueWatchingHub == null,
-                        HubSection(
-                          key: i < _orderedHubKeys.length ? _orderedHubKeys[i] : null,
-                          hub: _hubs[i],
-                          focusMemory: _hubFocusMemory,
-                          icon: hubIconFor(_hubs[i]),
-                          showServerName: showServerName,
-                          onRefresh: _discover.updateItem,
-                          onVerticalNavigation: (isUp) =>
-                              _handleVerticalNavigation(_onDeck.isNotEmpty ? i + 1 : i, isUp),
-                          onNavigateUp: (i == 0 && _onDeck.isEmpty) ? _focusTopBoundary : null,
-                          onNavigateToSidebar: _navigateToSidebar,
+                      cachedRow(
+                        _hubs[i],
+                        (
+                          i,
+                          i < _orderedHubKeys.length ? _orderedHubKeys[i] : null,
+                          showServerName,
+                          showHero,
+                          _onDeck.isEmpty,
+                          translations,
+                        ),
+                        () => row(
+                          first: i == 0 && continueWatchingHub == null,
+                          HubSection(
+                            key: i < _orderedHubKeys.length ? _orderedHubKeys[i] : null,
+                            hub: _hubs[i],
+                            focusMemory: _hubFocusMemory,
+                            icon: hubIconFor(_hubs[i]),
+                            showServerName: showServerName,
+                            onRefresh: _discover.updateItem,
+                            onVerticalNavigation: (isUp) =>
+                                _handleVerticalNavigation(_onDeck.isNotEmpty ? i + 1 : i, isUp),
+                            onNavigateUp: (i == 0 && _onDeck.isEmpty) ? _focusTopBoundary : null,
+                            onNavigateToSidebar: _navigateToSidebar,
+                          ),
                         ),
                       ),
                   if (_areHubsLoading && _hubs.isEmpty)
