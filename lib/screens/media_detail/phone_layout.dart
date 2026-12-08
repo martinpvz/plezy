@@ -263,13 +263,9 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     return TrailerPreview.resolve(client: client, trailer: trailer);
   }
 
+  // Always the kind: "new" is left to the artwork's own overlays (e.g.
+  // Kometa's), which a second "Nuevo" here would only repeat.
   String _phoneKindLabel(MediaItem metadata) {
-    final added = metadata.addedAt;
-    if (added != null && !metadata.isWatched && !metadata.hasActiveProgress) {
-      final ms = added < 100000000000 ? added * 1000 : added;
-      final age = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ms));
-      if (!age.isNegative && age.inDays < 14) return t.kinoraDetail.newBadge;
-    }
     return switch (metadata.kind) {
       MediaKind.show => t.common.mediaKind.show,
       MediaKind.season => t.common.mediaKind.season,
