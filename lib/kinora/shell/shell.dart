@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../hero_source.dart';
 import '../motion.dart';
 import 'geometry.dart';
 import 'tab_bar.dart';
@@ -108,6 +109,12 @@ class _KinoraShellState extends State<KinoraShell> {
       }
     }
     if (widget.searchSelected || n is! ScrollUpdateNotification) return false;
+    // A page flying back into its card scrolled the card clear of this bar:
+    // not the user, so the bar stays as it is.
+    if (KHeroRegistry.revealing) {
+      _travel = 0;
+      return false;
+    }
 
     final m = n.metrics;
     if (!m.hasContentDimensions || m.maxScrollExtent - m.minScrollExtent < 120) return false;

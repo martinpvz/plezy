@@ -637,7 +637,19 @@ class KDetailRoute<T> extends PageRoute<T> {
     final g = _geometry(size, t);
     final dragged = fromDrag || _dragOffset != Offset.zero;
     final hero = this.hero;
-    final card = hero != null ? _cardRectNow(size) : null;
+    // A card under the floating tab bar would take the flight on top of the
+    // bar and then drop behind it: scroll it clear first (the list is still
+    // covered by this page), and land where it will be.
+    var moved = Offset.zero;
+    if (hero != null && !_reduced) {
+      final reveal = KHeroRegistry.revealFor(hero);
+      if (reveal != null) {
+        moved = reveal;
+        // The texture of the page underneath shows the list where it was.
+        _underSnapshot.clear();
+      }
+    }
+    final card = hero != null ? _cardRectNow(size, shift: moved) : null;
 
     final _KClose style;
     if (_reduced) {
@@ -776,12 +788,13 @@ class KDetailRoute<T> extends PageRoute<T> {
 
   /// The card's rect now, in route coordinates, if it is mostly on screen.
   /// Only call between frames (event handlers, post-frame callbacks).
-  Rect? _cardRectNow(Size size) {
+  /// [shift] is a move already made that the next layout will show.
+  Rect? _cardRectNow(Size size, {Offset shift = Offset.zero}) {
     final hero = this.hero;
     if (hero == null) return null;
     final global = KHeroRegistry.rectFor(hero);
     if (global == null || global.isEmpty) return null;
-    final r = global.shift(-_origin);
+    final r = global.shift(shift - _origin);
     final visible = r.intersect(Offset.zero & size);
     if (visible.width <= 0 || visible.height <= 0) return null;
     if (visible.width * visible.height < 0.4 * r.width * r.height) return null;
