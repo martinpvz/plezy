@@ -106,6 +106,9 @@ enum EpisodePosterMode { seriesPoster, seasonPoster, episodeThumbnail }
 
 enum ContinueWatchingAction { play, details }
 
+/// When the phone detail page plays a title's trailer, muted, over its hero.
+enum TrailerAutoplay { always, wifiOnly, never }
+
 enum EpisodeAction { play, details }
 
 /// How Specials (season 0) are placed in the episode watch order — the
@@ -1039,6 +1042,13 @@ class SettingsService extends BaseSharedPreferencesService {
     values: EpisodeAction.values,
     defaultValue: EpisodeAction.play,
   );
+
+  /// Whether the phone detail hero plays the title's trailer by itself.
+  static const trailerAutoplay = EnumPref<TrailerAutoplay>(
+    'trailer_autoplay',
+    values: TrailerAutoplay.values,
+    defaultValue: TrailerAutoplay.always,
+  );
   static const mpvConfigText = _MpvConfigTextPref();
 
   static final keyboardHotkeys = JsonPref<Map<String, HotKey?>>(
@@ -1589,6 +1599,7 @@ class SettingsService extends BaseSharedPreferencesService {
     episodePosterMode,
     continueWatchingAction,
     episodeAction,
+    trailerAutoplay,
     keyboardHotkeys,
     // Library filters, one pair per tracker service.
     for (final s in TrackerService.values) ...[trackerFilterModePref(s), trackerFilterIdsPref(s)],

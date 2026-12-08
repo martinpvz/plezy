@@ -228,6 +228,10 @@
     "episodeAction": "Episode Action",
     "episodePlay": "Play",
     "episodeDetails": "Open Details",
+    "trailerAutoplay": "Autoplay trailers",
+    "trailerAutoplayAlways": "Always",
+    "trailerAutoplayWifiOnly": "Wi-Fi only",
+    "trailerAutoplayNever": "Never",
     "useGlobalHubs": "Use Home Layout",
     "useGlobalHubsDescription": "Show unified home hubs. Otherwise use library recommendations.",
     "showServerNameOnHubs": "Show Server Name on Hubs",
@@ -1251,6 +1255,8 @@
     "recentlyAddedBadge": "Recently Added"
   },
   "kinoraDetail": {
+    "unmuteTrailer": "Unmute trailer",
+    "muteTrailer": "Mute trailer",
     "more": "MORE",
     "newBadge": "New",
     "information": "Information",

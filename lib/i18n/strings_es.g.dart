@@ -325,6 +325,10 @@ class _Translations$settings$es extends Translations$settings$en {
 	@override String get episodeAction => 'Acción de episodio';
 	@override String get episodePlay => 'Reproducir';
 	@override String get episodeDetails => 'Abrir detalles';
+	@override String get trailerAutoplay => 'Reproducir tráilers automáticamente';
+	@override String get trailerAutoplayAlways => 'Siempre';
+	@override String get trailerAutoplayWifiOnly => 'Solo con Wi-Fi';
+	@override String get trailerAutoplayNever => 'Nunca';
 	@override String get useGlobalHubs => 'Usar secciones de inicio';
 	@override String get useGlobalHubsDescription => 'Mostrar secciones de inicio unificadas. De lo contrario, usar las recomendaciones de cada biblioteca.';
 	@override String get showServerNameOnHubs => 'Mostrar el nombre del servidor en las secciones';
@@ -1398,6 +1402,8 @@ class _Translations$kinoraDetail$es extends Translations$kinoraDetail$en {
 	final TranslationsEs _root; // ignore: unused_field
 
 	// Translations
+	@override String get unmuteTrailer => 'Activar sonido del tráiler';
+	@override String get muteTrailer => 'Silenciar tráiler';
 	@override String get more => 'MÁS';
 	@override String get newBadge => 'Nuevo';
 	@override String get information => 'Información';
@@ -3734,6 +3740,10 @@ extension on TranslationsEs {
 			'settings.episodeAction' => 'Acción de episodio',
 			'settings.episodePlay' => 'Reproducir',
 			'settings.episodeDetails' => 'Abrir detalles',
+			'settings.trailerAutoplay' => 'Reproducir tráilers automáticamente',
+			'settings.trailerAutoplayAlways' => 'Siempre',
+			'settings.trailerAutoplayWifiOnly' => 'Solo con Wi-Fi',
+			'settings.trailerAutoplayNever' => 'Nunca',
 			'settings.useGlobalHubs' => 'Usar secciones de inicio',
 			'settings.useGlobalHubsDescription' => 'Mostrar secciones de inicio unificadas. De lo contrario, usar las recomendaciones de cada biblioteca.',
 			'settings.showServerNameOnHubs' => 'Mostrar el nombre del servidor en las secciones',
@@ -4036,12 +4046,12 @@ extension on TranslationsEs {
 			'themeEditor.colors' => 'Colores',
 			'themeEditor.preview' => 'Vista previa',
 			'themeEditor.slots.bg' => 'Fondo',
+			_ => null,
+		} ?? switch (path) {
 			'themeEditor.slots.surface' => 'Superficie',
 			'themeEditor.slots.outline' => 'Contorno',
 			'themeEditor.slots.text' => 'Texto',
 			'themeEditor.slots.textMuted' => 'Texto secundario',
-			_ => null,
-		} ?? switch (path) {
 			'themeEditor.slots.accent' => 'Acento',
 			'themeEditor.opacity' => 'Opacidad',
 			'themeEditor.hexHint' => '#RRGGBB o #AARRGGBB',
@@ -4550,12 +4560,12 @@ extension on TranslationsEs {
 			'profiles.borrowFailed' => 'No se pudo tomar prestada la conexión.',
 			'profiles.incorrectPin' => 'PIN incorrecto.',
 			'profiles.incorrectPinTryAgain' => 'PIN incorrecto. Inténtalo de nuevo.',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.sourceProfileMissingParentAccount' => 'Al perfil de origen le falta su cuenta principal.',
 			'profiles.failedToLoadHomeUsers' => 'No se pudieron cargar tus usuarios de Plex Home. Comprueba tu conexión e inténtalo de nuevo.',
 			'profiles.failedToVerifyPin' => 'No se pudo verificar el PIN.',
 			'profiles.newProfile' => 'Nuevo perfil',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.profileNameHint' => 'p. ej., Invitados, Niños, Sala familiar',
 			'profiles.pinProtectionOptional' => 'Protección con PIN (opcional)',
 			'profiles.pinExplain' => 'Se requiere PIN de 4 dígitos para cambiar de perfil.',
@@ -4673,6 +4683,8 @@ extension on TranslationsEs {
 			'kinoraHome.christmasTitle' => 'Noches de\nNavidad',
 			'kinoraHome.halloweenTitle' => 'Noches de\nTerror',
 			'kinoraHome.recentlyAddedBadge' => 'Recién agregado',
+			'kinoraDetail.unmuteTrailer' => 'Activar sonido del tráiler',
+			'kinoraDetail.muteTrailer' => 'Silenciar tráiler',
 			'kinoraDetail.more' => 'MÁS',
 			'kinoraDetail.newBadge' => 'Nuevo',
 			'kinoraDetail.information' => 'Información',
@@ -5062,14 +5074,14 @@ extension on TranslationsEs {
 			'liveTv.programsSection' => 'Programas',
 			'liveTv.now' => 'Ahora',
 			'liveTv.today' => 'Hoy',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.tomorrow' => 'Mañana',
 			'liveTv.midnight' => 'Medianoche',
 			'liveTv.overnight' => 'Madrugada',
 			'liveTv.morning' => 'Mañana',
 			'liveTv.daytime' => 'Día',
 			'liveTv.evening' => 'Noche',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.lateNight' => 'Trasnoche',
 			'liveTv.whatsOn' => 'En emisión',
 			'liveTv.watchChannel' => 'Ver canal',
@@ -5576,14 +5588,14 @@ extension on TranslationsEs {
 			'videoSettings.subtitleSync' => 'Sincronización de subtítulos',
 			'videoSettings.hdr' => 'HDR',
 			'videoSettings.hdrUnsupported' => 'HDR no está disponible aquí: este compositor de escritorio o esta salida de vídeo no pueden transmitirlo.',
+			_ => null,
+		} ?? switch (path) {
 			'videoSettings.hdrToneMapping' => 'Mapeo de tonos HDR',
 			'videoSettings.hdrToneMappingCompositor' => 'Compositor',
 			'videoSettings.hdrToneMappingCompositorDescription' => 'Transmite los metadatos HDR de la fuente y deja que el compositor de escritorio haga el mapeo.',
 			'videoSettings.hdrToneMappingPlayer' => 'Reproductor',
 			'videoSettings.hdrToneMappingPlayerDescription' => 'Realiza en el reproductor el mapeo al brillo máximo de la pantalla y luego comunica el resultado al compositor.',
 			'videoSettings.hdrToneMappingFailed' => 'No se pudo cambiar el mapeo de tonos HDR; el modo anterior sigue activo.',
-			_ => null,
-		} ?? switch (path) {
 			'videoSettings.audioOutput' => 'Salida de audio',
 			'videoSettings.performanceOverlay' => 'Indicador de rendimiento',
 			'videoSettings.audioOutputDolbyAtmos' => 'Dolby Atmos',

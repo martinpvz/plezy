@@ -228,6 +228,10 @@
     "episodeAction": "Acción de episodio",
     "episodePlay": "Reproducir",
     "episodeDetails": "Abrir detalles",
+    "trailerAutoplay": "Reproducir tráilers automáticamente",
+    "trailerAutoplayAlways": "Siempre",
+    "trailerAutoplayWifiOnly": "Solo con Wi-Fi",
+    "trailerAutoplayNever": "Nunca",
     "useGlobalHubs": "Usar secciones de inicio",
     "useGlobalHubsDescription": "Mostrar secciones de inicio unificadas. De lo contrario, usar las recomendaciones de cada biblioteca.",
     "showServerNameOnHubs": "Mostrar el nombre del servidor en las secciones",
@@ -1251,6 +1255,8 @@
     "recentlyAddedBadge": "Recién agregado"
   },
   "kinoraDetail": {
+    "unmuteTrailer": "Activar sonido del tráiler",
+    "muteTrailer": "Silenciar tráiler",
     "more": "MÁS",
     "newBadge": "Nuevo",
     "information": "Información",

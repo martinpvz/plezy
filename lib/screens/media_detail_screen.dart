@@ -60,6 +60,7 @@ import '../services/download_storage_service.dart';
 import '../utils/download_version_utils.dart';
 import '../utils/download_utils.dart';
 import '../services/settings_service.dart';
+import '../services/trailer_preview.dart';
 import '../services/watch_actions.dart';
 import '../widgets/settings_builder.dart';
 import '../utils/layout_constants.dart';
@@ -311,6 +312,11 @@ class MediaDetailScreen extends StatefulWidget {
     this.initialEpisodeId,
   });
 
+  /// Replaces the player the phone hero's trailer uses (tests: no platform
+  /// video plugin there).
+  @visibleForTesting
+  static KTrailerPlayerFactory? debugTrailerPlayerFactory;
+
   @override
   State<MediaDetailScreen> createState() => _MediaDetailScreenState();
 }
@@ -421,6 +427,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   // Kinora phone layout: the compact glass header shows once the hero has
   // scrolled away. A bool (not the offset) so it notifies twice per pass.
   final ValueNotifier<bool> _phoneHeaderRevealed = ValueNotifier<bool>(false);
+
+  // Kinora phone: the hero's inline trailer shares its mute switch (and
+  // whether the video is on screen) with the top bar through this.
+  final KDetailTrailerController _phoneTrailer = KDetailTrailerController();
   double _phoneHeroHeight = 640;
   bool _suppressBackAfterPop = false;
   bool _tvDetailRevealed = false;
@@ -1297,6 +1307,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     _scrollController.dispose();
     _scrollOffset.dispose();
     _phoneHeaderRevealed.dispose();
+    _phoneTrailer.dispose();
     KDetailHeroImage.release(widget.metadata.globalKey);
     _tvDetailFocusedEpisode.dispose();
     _focusedEpisodeRatingsRevision.dispose();

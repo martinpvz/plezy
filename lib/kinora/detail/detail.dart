@@ -9,4 +9,6 @@ export 'detail_hero_image.dart';
 export 'detail_info.dart';
 export 'detail_season_menu.dart';
 export 'detail_staging.dart';
+export 'detail_trailer.dart';
+export 'detail_trailer_player.dart';
 export 'detail_traits.dart';

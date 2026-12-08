@@ -636,6 +636,18 @@ class Translations$settings$en {
 	/// en: 'Open Details'
 	String get episodeDetails => 'Open Details';
 
+	/// en: 'Autoplay trailers'
+	String get trailerAutoplay => 'Autoplay trailers';
+
+	/// en: 'Always'
+	String get trailerAutoplayAlways => 'Always';
+
+	/// en: 'Wi-Fi only'
+	String get trailerAutoplayWifiOnly => 'Wi-Fi only';
+
+	/// en: 'Never'
+	String get trailerAutoplayNever => 'Never';
+
 	/// en: 'Use Home Layout'
 	String get useGlobalHubs => 'Use Home Layout';
 
@@ -3444,6 +3456,12 @@ class Translations$kinoraDetail$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// en: 'Unmute trailer'
+	String get unmuteTrailer => 'Unmute trailer';
+
+	/// en: 'Mute trailer'
+	String get muteTrailer => 'Mute trailer';
 
 	/// en: 'MORE'
 	String get more => 'MORE';
@@ -8620,6 +8638,10 @@ extension on Translations {
 			'settings.episodeAction' => 'Episode Action',
 			'settings.episodePlay' => 'Play',
 			'settings.episodeDetails' => 'Open Details',
+			'settings.trailerAutoplay' => 'Autoplay trailers',
+			'settings.trailerAutoplayAlways' => 'Always',
+			'settings.trailerAutoplayWifiOnly' => 'Wi-Fi only',
+			'settings.trailerAutoplayNever' => 'Never',
 			'settings.useGlobalHubs' => 'Use Home Layout',
 			'settings.useGlobalHubsDescription' => 'Show unified home hubs. Otherwise use library recommendations.',
 			'settings.showServerNameOnHubs' => 'Show Server Name on Hubs',
@@ -8922,12 +8944,12 @@ extension on Translations {
 			'themeEditor.colors' => 'Colors',
 			'themeEditor.preview' => 'Preview',
 			'themeEditor.slots.bg' => 'Background',
+			_ => null,
+		} ?? switch (path) {
 			'themeEditor.slots.surface' => 'Surface',
 			'themeEditor.slots.outline' => 'Outline',
 			'themeEditor.slots.text' => 'Text',
 			'themeEditor.slots.textMuted' => 'Secondary text',
-			_ => null,
-		} ?? switch (path) {
 			'themeEditor.slots.accent' => 'Accent',
 			'themeEditor.opacity' => 'Opacity',
 			'themeEditor.hexHint' => '#RRGGBB or #AARRGGBB',
@@ -9436,12 +9458,12 @@ extension on Translations {
 			'profiles.borrowEmptySubtitle' => 'Connect Plex, Jellyfin, or Emby to another profile first.',
 			'profiles.borrowLoadFailed' => 'Available connections could not be loaded. Try again.',
 			'profiles.borrowFromProfile' => ({required Object displayName}) => 'From ${displayName}',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.borrowConnectionBorrowed' => 'Connection borrowed.',
 			'profiles.borrowFailed' => 'Failed to borrow connection.',
 			'profiles.incorrectPin' => 'Incorrect PIN.',
 			'profiles.incorrectPinTryAgain' => 'Incorrect PIN. Please try again.',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.sourceProfileMissingParentAccount' => 'Source profile is missing its parent account.',
 			'profiles.failedToLoadHomeUsers' => 'Could not load your Plex Home users. Check your connection and try again.',
 			'profiles.failedToVerifyPin' => 'Failed to verify PIN.',
@@ -9564,6 +9586,8 @@ extension on Translations {
 			'kinoraHome.christmasTitle' => 'Christmas\nNights',
 			'kinoraHome.halloweenTitle' => 'Fright\nNights',
 			'kinoraHome.recentlyAddedBadge' => 'Recently Added',
+			'kinoraDetail.unmuteTrailer' => 'Unmute trailer',
+			'kinoraDetail.muteTrailer' => 'Mute trailer',
 			'kinoraDetail.more' => 'MORE',
 			'kinoraDetail.newBadge' => 'New',
 			'kinoraDetail.information' => 'Information',
@@ -9948,14 +9972,14 @@ extension on Translations {
 			'liveTv.channelNumber' => ({required Object number}) => 'Channel ${number}',
 			'liveTv.unknownChannel' => 'Unknown channel',
 			'liveTv.live' => 'LIVE',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.premiereBadge' => 'NEW',
 			'liveTv.reloadGuide' => 'Reload Guide',
 			'liveTv.searchGuide' => 'Search Guide',
 			'liveTv.searchHint' => 'Search channels & programs',
 			'liveTv.searchNoResults' => ({required Object query}) => 'No matches for "${query}"',
 			'liveTv.channelsSection' => 'Channels',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.programsSection' => 'Programs',
 			'liveTv.now' => 'Now',
 			'liveTv.today' => 'Today',
@@ -10462,14 +10486,14 @@ extension on Translations {
 			'companionRemote.errors.connectionLostAfterAttempts' => ({required Object attempts}) => 'Connection lost after ${attempts} attempts',
 			'companionRemote.errors.connectionLost' => 'Connection lost',
 			'companionRemote.closedBeforeAuth' => 'The connection closed before authentication',
+			_ => null,
+		} ?? switch (path) {
 			'videoSettings.playbackSpeed' => 'Playback Speed',
 			'videoSettings.normalSpeed' => 'Normal',
 			'videoSettings.sleepTimerActive' => ({required Object duration}) => 'Active (${duration})',
 			'videoSettings.zoom' => 'Zoom',
 			'videoSettings.sleepTimer' => 'Sleep Timer',
 			'videoSettings.audioSync' => 'Audio Sync',
-			_ => null,
-		} ?? switch (path) {
 			'videoSettings.subtitleSync' => 'Subtitle Sync',
 			'videoSettings.hdr' => 'HDR',
 			'videoSettings.hdrUnsupported' => 'HDR isn\'t available here — this desktop compositor or video output can\'t carry it.',

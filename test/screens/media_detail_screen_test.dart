@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:plezy/widgets/media_progress_bar.dart';
 import 'package:plezy/media/ids.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +36,7 @@ import 'package:plezy/providers/watch_state_store.dart';
 import 'package:plezy/screens/media_detail_screen.dart';
 import 'package:plezy/models/download_models.dart';
 import 'package:plezy/navigation/profile_navigation_scope.dart';
+import 'package:plezy/services/playback_initialization_types.dart';
 import 'package:plezy/services/plex_mappers.dart';
 
 import '../test_helpers/download_fixtures.dart';
@@ -2549,12 +2551,11 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Kinora phone flight keeps KDetailTopBar flat until completion; supplemental fetches start with the page', (
-      tester,
-    ) async {
+    testWidgets('Kinora phone hero plays the trailer only after the page has landed and sat idle; a close shows the '
+        'backdrop at once', (tester) async {
       final movie = testMediaItem(
-        id: 'kinora_defer',
-        backend: MediaBackend.plex,
+        id: 'kinora_trailer',
+        backend: MediaBackend.jellyfin,
         kind: MediaKind.movie,
         title: 'Norte',
         thumbPath: '/poster.jpg',
@@ -2563,13 +2564,31 @@ void main() {
         serverId: 'server_1',
         serverName: 'Server',
       );
-      final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+      final client = _FakeMediaServerClient(show: movie, childrenByParent: const {})
+        ..extras = [
+          testMediaItem(
+            id: 'trailer_1',
+            backend: MediaBackend.jellyfin,
+            kind: MediaKind.clip,
+            title: 'Trailer',
+            raw: const {'ExtraType': 'Trailer'},
+          ),
+        ];
+      final players = <_FakeTrailerPlayer>[];
+      MediaDetailScreen.debugTrailerPlayerFactory = (source) {
+        final player = _FakeTrailerPlayer(source);
+        players.add(player);
+        return player;
+      };
+      KDetailTrailerController.sessionMuted = true;
+      addTearDown(() => MediaDetailScreen.debugTrailerPlayerFactory = null);
+
       await pumpPhoneDetail(
         tester,
         client,
         movie,
         pushedFromCard: KHeroSnapshot(
-          id: 'kinora_defer',
+          id: 'kinora_trailer',
           rect: const Rect.fromLTWH(20, 300, 100, 150),
           borderRadius: BorderRadius.circular(10),
           image: MemoryImage(_transparentPixel),
@@ -2577,44 +2596,134 @@ void main() {
       );
       tester.view.physicalSize = const Size(390, 844);
       await tester.pump();
-
       await tester.tap(find.text('open'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 64));
 
-      Finder topBarBlur() => find.descendant(of: find.byType(KDetailTopBar), matching: find.byType(BackdropFilter));
-      expect(topBarBlur(), findsNothing, reason: 'no live BackdropFilter while the route is flying in');
-      // Still mid-flight (the route lands at ~0.985, ~415 ms).
-      await tester.pump(const Duration(milliseconds: 120));
-      expect(
-        client.relatedHubReads,
-        greaterThan(0),
-        reason: 'related hubs are asked for with the page, so the row is in hand when it lands (no row pops in later)',
-      );
-      expect(find.byType(KPlayPill), findsNothing, reason: 'results that arrive mid-flight do not build the page yet');
+      Finder video() => find.byKey(const ValueKey('trailer-video'));
+      Finder muteButton() =>
+          find.descendant(of: find.byType(KDetailTrailerMuteButton), matching: find.byType(KGlassIconButton));
 
-      // Pump until the hero content lands (at ~0.985) before full spring completion.
-      bool sawLandedWithoutBlur = false;
-      for (var i = 0; i < 80; i++) {
+      // The whole flight and the content reveal: nothing about the trailer.
+      for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 16));
-        if (find.byType(KPlayPill).evaluate().isNotEmpty && topBarBlur().evaluate().isEmpty) {
-          sawLandedWithoutBlur = true;
-          break;
-        }
+        expect(client.playbackRequests, isEmpty);
+        expect(players, isEmpty);
       }
-      expect(
-        sawLandedWithoutBlur,
-        isTrue,
-        reason: 'hero content lands at 0.985 while KDetailTopBar stays flat until full completion',
-      );
+      expect(find.byType(KPlayPill), findsOneWidget, reason: 'landed, content shown');
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(client.playbackRequests, isEmpty, reason: 'still inside the idle delay');
+      expect(players, isEmpty);
 
-      // Let the spring finish completely so KDetailTopBar upgrades to real glass at rest.
-      for (var i = 0; i < 40; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      expect(topBarBlur(), findsWidgets, reason: 'KDetailTopBar regains real glass once the route is at rest');
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump();
+      await tester.pump();
+      expect(client.playbackRequests.single.metadata.id, 'trailer_1');
+      expect(players, hasLength(1));
+      expect(players.single.source.uri.path, '/Videos/trailer_1/stream.mp4');
+      expect(players.single.calls, ['volume:0.0']);
+      expect(video(), findsNothing, reason: 'hidden until it has drawn a frame');
+      expect(muteButton(), findsNothing);
+
+      players.single.advance(const Duration(milliseconds: 200));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump();
+      // In the hero's artwork: under its scrims and content, over the backdrop.
+      expect(find.descendant(of: find.byType(KDetailHero), matching: video()), findsOneWidget);
+      expect(tester.getSize(find.byType(KDetailHeroTrailer)), tester.getSize(find.byType(KDetailHero)));
+      expect(
+        find.descendant(of: find.byType(KDetailHero), matching: find.byType(CyclingMediaBackdrop)),
+        findsOneWidget,
+      );
+      expect(find.descendant(of: find.byType(KDetailTopBar), matching: muteButton()), findsOneWidget);
+      expect(tester.getSize(muteButton()), const Size(42, 42));
+
+      await tester.tap(muteButton());
+      await tester.pump();
+      expect(players.single.calls.last, 'volume:1.0');
+
+      // Leaving: the first frame of the close already has no video in it.
+      Navigator.of(tester.element(find.byType(MediaDetailScreen))).pop();
+      await tester.pump();
+      expect(video(), findsNothing);
+      expect(players.single.disposed, isTrue);
+      await tester.pumpAndSettle();
+      expect(players, hasLength(1));
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'Kinora phone flight keeps KDetailTopBar flat until completion; supplemental fetches start with the page',
+      (tester) async {
+        final movie = testMediaItem(
+          id: 'kinora_defer',
+          backend: MediaBackend.plex,
+          kind: MediaKind.movie,
+          title: 'Norte',
+          thumbPath: '/poster.jpg',
+          summary: 'A mountain guide crosses the valley.',
+          year: 2024,
+          serverId: 'server_1',
+          serverName: 'Server',
+        );
+        final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+        await pumpPhoneDetail(
+          tester,
+          client,
+          movie,
+          pushedFromCard: KHeroSnapshot(
+            id: 'kinora_defer',
+            rect: const Rect.fromLTWH(20, 300, 100, 150),
+            borderRadius: BorderRadius.circular(10),
+            image: MemoryImage(_transparentPixel),
+          ),
+        );
+        tester.view.physicalSize = const Size(390, 844);
+        await tester.pump();
+
+        await tester.tap(find.text('open'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 64));
+
+        Finder topBarBlur() => find.descendant(of: find.byType(KDetailTopBar), matching: find.byType(BackdropFilter));
+        expect(topBarBlur(), findsNothing, reason: 'no live BackdropFilter while the route is flying in');
+        // Still mid-flight (the route lands at ~0.985, ~415 ms).
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(
+          client.relatedHubReads,
+          greaterThan(0),
+          reason:
+              'related hubs are asked for with the page, so the row is in hand when it lands (no row pops in later)',
+        );
+        expect(
+          find.byType(KPlayPill),
+          findsNothing,
+          reason: 'results that arrive mid-flight do not build the page yet',
+        );
+
+        // Pump until the hero content lands (at ~0.985) before full spring completion.
+        bool sawLandedWithoutBlur = false;
+        for (var i = 0; i < 80; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (find.byType(KPlayPill).evaluate().isNotEmpty && topBarBlur().evaluate().isEmpty) {
+            sawLandedWithoutBlur = true;
+            break;
+          }
+        }
+        expect(
+          sawLandedWithoutBlur,
+          isTrue,
+          reason: 'hero content lands at 0.985 while KDetailTopBar stays flat until full completion',
+        );
+
+        // Let the spring finish completely so KDetailTopBar upgrades to real glass at rest.
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(topBarBlur(), findsWidgets, reason: 'KDetailTopBar regains real glass once the route is at rest');
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('Kinora phone hero keeps one picture: pinned, no rotation', (tester) async {
       final movie = testMediaItem(
@@ -4026,11 +4135,67 @@ class _FakeMediaServerClient implements MediaServerClient {
     return '';
   }
 
+  /// The item's "Trailers & Extras"; null leaves the call unimplemented.
+  List<MediaItem>? extras;
+  final playbackRequests = <PlaybackInitializationOptions>[];
+
+  @override
+  Future<List<MediaItem>> fetchExtras(String id) async => extras ?? (throw UnimplementedError());
+
+  @override
+  Map<String, String> get streamHeaders => const {};
+
+  @override
+  Future<PlaybackInitializationResult> getPlaybackInitialization(PlaybackInitializationOptions options) async {
+    playbackRequests.add(options);
+    return PlaybackInitializationResult(
+      availableVersions: const [MediaVersion(id: 'v', videoCodec: 'h264', container: 'mp4', height: 1080)],
+      videoUrl: 'https://server.test/Videos/${options.metadata.id}/stream.mp4',
+    );
+  }
+
   @override
   void close() {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeTrailerPlayer implements KTrailerPlayer {
+  _FakeTrailerPlayer(this.source);
+
+  final KTrailerSource source;
+  final ValueNotifier<KTrailerPlayback> state = ValueNotifier(const KTrailerPlayback());
+  final calls = <String>[];
+  bool disposed = false;
+
+  void advance(Duration position) =>
+      state.value = KTrailerPlayback(size: state.value.size, position: position, playing: state.value.playing);
+
+  @override
+  ValueListenable<KTrailerPlayback> get playback => state;
+
+  @override
+  Future<void> prepare() async => state.value = const KTrailerPlayback(size: Size(1920, 1080));
+
+  @override
+  Future<void> play() async =>
+      state.value = KTrailerPlayback(size: state.value.size, position: state.value.position, playing: true);
+
+  @override
+  Future<void> pause() async => state.value = KTrailerPlayback(size: state.value.size, position: state.value.position);
+
+  @override
+  Future<void> setVolume(double volume) async => calls.add('volume:$volume');
+
+  @override
+  Future<void> seekTo(Duration position) async {}
+
+  @override
+  Widget buildView() => const ColoredBox(key: ValueKey('trailer-video'), color: Color(0xFF112233));
+
+  @override
+  Future<void> dispose() async => disposed = true;
 }
 
 class _RecordingNavigatorObserver extends NavigatorObserver {

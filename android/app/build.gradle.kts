@@ -506,6 +506,13 @@ dependencies {
   implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
   implementation("androidx.media3:media3-ui:$media3Version")
   implementation("androidx.media3:media3-common:$media3Version")
+  // video_player (the detail hero's inline trailer) brings its own ExoPlayer
+  // modules at an older Media3. Gradle already lifts the ones shared with the
+  // app to media3Version; these three it would leave behind, and Media3
+  // modules of different versions are not meant to be mixed.
+  implementation("androidx.media3:media3-exoplayer-dash:$media3Version")
+  implementation("androidx.media3:media3-exoplayer-rtsp:$media3Version")
+  implementation("androidx.media3:media3-exoplayer-smoothstreaming:$media3Version")
 
   // Cronet for HTTP/2 multiplexing + better connection management
   implementation("androidx.media3:media3-datasource-cronet:$media3Version")

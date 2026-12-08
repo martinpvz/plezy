@@ -66,6 +66,15 @@ Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas 
   pide al tocarla; el toque espera como mucho 120 ms, y solo si el archivo ya está en el dispositivo). Si no,
   muestra el arte de la tarjeta desenfocado (`KDetailHeroPlaceholder`, que escucha `KDetailRoute.heroArt`) y el
   fondo se funde encima una sola vez. Nunca negro, nunca un cambio de una imagen a otra.
+- Tráiler en el héroe de la ficha (`KDetailHeroTrailer`, solo teléfono, película o serie): nada del tráiler existe
+  hasta que la ruta terminó, el contenido está en pantalla y pasó ~1 s sin desplazar. El reproductor
+  (`video_player`: textura de Flutter, no la superficie nativa del reproductor) se prepara oculto y en silencio; solo
+  tras su primer cuadro se funde una vez sobre el fondo, que sigue debajo. Al terminar se funde de vuelta al fondo
+  (sin bucle). Se pausa si el héroe sale de pantalla o hay una hoja abierta; se libera si otra ruta cubre la ficha o
+  la app pasa a segundo plano. Al empezar el arrastre o el cierre el vídeo se quita en ese mismo cuadro: los vuelos y
+  las texturas congeladas nunca llevan vídeo vivo. Botón de sonido (`KDetailTrailerMuteButton`) a la izquierda de
+  Compartir, solo mientras el tráiler se ve; apagado por defecto, la elección dura la sesión. Ajuste: Reproducción ›
+  «Reproducir tráilers automáticamente» (Siempre / Solo con Wi-Fi / Nunca). Con movimiento reducido no se reproduce.
 - Cambiar de temporada: la fila de episodios mide siempre lo mismo (`KRowSwapSlot`). Las tarjetas anteriores
   quedan atenuadas hasta que llegan las nuevas, que empiezan en el primer episodio. Nada salta en vertical.
 - Botones/tarjetas tocables: `Pressable` (se hunden 4 % y regresan con resorte). Las tarjetas de las filas

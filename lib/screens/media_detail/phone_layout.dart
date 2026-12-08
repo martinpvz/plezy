@@ -60,15 +60,27 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                         onBack: _popMediaDetail,
                         backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
                         backFocusNode: _backButtonFocusNode,
-                        trailing: !loading && !widget.isOffline && canLinkItem(metadata)
-                            ? KGlassIconButton(
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Takes no room until the hero's trailer is on
+                            // screen; then it sits left of Share.
+                            KDetailTrailerMuteButton(
+                              controller: _phoneTrailer,
+                              muteTooltip: t.kinoraDetail.muteTrailer,
+                              unmuteTooltip: t.kinoraDetail.unmuteTrailer,
+                              gap: !loading && !widget.isOffline && canLinkItem(metadata) ? 10 : 0,
+                            ),
+                            if (!loading && !widget.isOffline && canLinkItem(metadata))
+                              KGlassIconButton(
                                 icon: Symbols.ios_share_rounded,
                                 size: 42,
                                 iconSize: 20,
                                 tooltip: t.kinoraDetail.share,
                                 onTap: () => unawaited(showItemLinkDialog(context, metadata)),
-                              )
-                            : null,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -131,7 +143,15 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     return KDetailHero(
       height: height,
       scrollController: _scrollController,
-      artwork: _buildPhoneHeroArtwork(context, metadata, width, height),
+      artwork: Stack(
+        fit: StackFit.expand,
+        children: [
+          _buildPhoneHeroArtwork(context, metadata, width, height),
+          // Last, so it covers the backdrop it cross-fades from. Builds
+          // nothing until its video has drawn a frame.
+          _buildPhoneHeroTrailer(context, metadata, height, loading: loading),
+        ],
+      ),
       // While the page flies in the slot stays empty (the content is built
       // when it lands); a spinner only shows if the record is still loading
       // after that, so the common case has nothing flash by.
@@ -198,6 +218,44 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       ),
     );
     return Stack(fit: StackFit.expand, children: [standIn, backdrop]);
+  }
+
+  /// The hero's trailer (see [KDetailHeroTrailer]). It stays inert until the
+  /// page is at rest with its content and its extras: the route has finished
+  /// ([_phoneRouteCompleted], not just landed), the record is in, and the
+  /// "Trailers & Extras" fetch has answered with something to preview. Only
+  /// then does its idle delay start; nothing about it exists during the
+  /// flight or the content reveal.
+  Widget _buildPhoneHeroTrailer(BuildContext context, MediaItem metadata, double height, {required bool loading}) {
+    final ready =
+        !loading &&
+        _phoneRouteCompleted &&
+        !widget.isOffline &&
+        _hasLoadedExtras &&
+        !KMotion.reduced(context) &&
+        SettingsService.instanceOrNull?.read(SettingsService.trailerAutoplay) != TrailerAutoplay.never &&
+        TrailerPreview.pick(metadata, _extras) != null;
+    return KDetailHeroTrailer(
+      key: ValueKey<String>('trailer:${metadata.globalKey}'),
+      controller: _phoneTrailer,
+      ready: ready,
+      resolve: _resolvePhoneTrailer,
+      playerFactory: MediaDetailScreen.debugTrailerPlayerFactory ?? VideoPlayerTrailerPlayer.create,
+      scrollController: _scrollController,
+      heroHeight: height,
+    );
+  }
+
+  /// Asked once the page has sat idle: where the trailer plays from, or null
+  /// (none, not on this connection, the server has nothing playable).
+  Future<KTrailerSource?> _resolvePhoneTrailer() async {
+    if (!_canUseDetail) return null;
+    final trailer = TrailerPreview.pick(_metadata, _extras);
+    final client = getServerBoundMediaClient(context);
+    if (trailer == null || client == null) return null;
+    if (!await TrailerPreview.allowedNow()) return null;
+    if (!_canUseDetail) return null;
+    return TrailerPreview.resolve(client: client, trailer: trailer);
   }
 
   String _phoneKindLabel(MediaItem metadata) {

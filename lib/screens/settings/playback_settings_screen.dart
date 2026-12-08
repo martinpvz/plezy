@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../kinora/phone_layout.dart';
 import '../../models/audio_channel_limit.dart';
 import '../../models/audio_quality_preset.dart';
 import '../../models/transcode_quality_preset.dart';
@@ -77,6 +78,8 @@ class PlaybackSettingsScreen extends StatelessWidget {
                 if (exoActive) _playbackBufferTile(),
                 if (exoActive) _tunneledPlaybackTile(),
                 if (PlatformDetector.supportsPictureInPicture()) _autoPipTile(),
+                // The trailer plays in the Kinora phone detail hero only.
+                if (kinoraPhoneLayout(context)) _trailerAutoplayTile(),
               ],
             ),
 
@@ -465,6 +468,17 @@ class PlaybackSettingsScreen extends StatelessWidget {
     icon: Symbols.picture_in_picture_alt_rounded,
     title: t.settings.autoPip,
     subtitle: t.settings.autoPipDescription,
+  );
+
+  Widget _trailerAutoplayTile() => SettingSegmentedTile<TrailerAutoplay>(
+    pref: SettingsService.trailerAutoplay,
+    icon: Symbols.smart_display_rounded,
+    title: t.settings.trailerAutoplay,
+    segments: [
+      ButtonSegment(value: TrailerAutoplay.always, label: Text(t.settings.trailerAutoplayAlways)),
+      ButtonSegment(value: TrailerAutoplay.wifiOnly, label: Text(t.settings.trailerAutoplayWifiOnly)),
+      ButtonSegment(value: TrailerAutoplay.never, label: Text(t.settings.trailerAutoplayNever)),
+    ],
   );
 
   Widget _matchContentFrameRateTile() => SettingSwitchTile(
