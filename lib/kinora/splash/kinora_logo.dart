@@ -3,49 +3,37 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
-/// The Kinora "K" mark as a [ui.Path], built synchronously (no asset load) so
+/// The Kinora mark (a K built from a circle, a play triangle, two bars and a
+/// quarter disc) as a [ui.Path], built synchronously (no asset load) so
 /// it can be painted on the very first Flutter frame: the launch animation
 /// needs it before any asset-bundle future could resolve.
 ///
-/// Source: `assets/kinora/logo.svg` (one even-odd path, viewBox
-/// `324 269 375 482`). Keep both in sync if the mark ever changes; the
-/// Android splash vector (`res/drawable/splash_icon.xml`) uses it too.
+/// Source: `assets/kinora/logo.svg` (five non-overlapping subpaths, viewBox
+/// `0 0 912 912`). Keep both in sync if the mark ever changes; the Android
+/// splash vector (`res/drawable/splash_icon.xml`) and launcher icon
+/// (`res/drawable/ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`)
+/// use it too.
 class KinoraLogoPath {
   KinoraLogoPath._();
 
   /// The SVG viewBox the path coordinates live in.
-  static const Rect viewBox = Rect.fromLTWH(324, 269, 375, 482);
+  static const Rect viewBox = Rect.fromLTWH(0, 0, 912, 912);
 
   /// Width / height of the mark.
-  static const double aspectRatio = 375 / 482;
+  static const double aspectRatio = 1;
 
-  /// Scale origin of the launch reveal: inside the logo's middle (diagonal)
-  /// block, as a fraction of the logo box.
-  static const Offset revealOrigin = Offset(0.629, 0.604);
+  /// Scale origin of the launch reveal: the centre of the mark's circle, its
+  /// largest solid block, as a fraction of the logo box.
+  static const Offset revealOrigin = Offset(218 / 912, 218 / 912);
 
   static const String _d =
-      'M326.0 667.4 C326.0 587.8 326.1 584.4 328.1 574.7 C331.8 556.4 339.7 541.3 351.9 529.0 C359.9 520.9 366.9 516.0 417.0 483.5 '
-      'C432.1 473.7 459.5 455.8 477.8 443.8 C496.2 431.8 511.4 422.0 511.6 422.0 C511.8 422.0 512.1 448.8 512.2 481.5 '
-      'L512.5 541.0 L544.0 520.3 C561.3 509.0 601.1 482.8 632.5 462.2 C663.9 441.6 690.5 424.1 691.8 423.2 '
-      'L694.0 421.8 L694.0 488.4 L694.0 555.0 L651.8 583.2 C628.5 598.7 591.3 623.5 569.0 638.3 C546.7 653.1 524.9 667.6 520.5 670.6 '
-      'L512.5 676.1 L512.2 615.5 C512.1 582.2 511.7 555.0 511.4 555.0 C510.5 555.0 449.1 595.9 444.6 599.4 '
-      'C439.0 603.9 433.2 612.5 431.0 619.8 C429.4 624.9 429.0 629.1 429.0 639.9 C429.0 665.2 426.2 679.8 418.5 695.5 '
-      'C404.9 723.1 378.5 742.3 345.8 748.5 C341.4 749.3 335.1 750.0 331.9 750.0 L326.0 750.0 L326.0 667.4 '
-      'Z M599.8 748.9 C593.2 747.4 583.9 742.0 579.1 737.0 C574.9 732.7 566.7 720.0 547.6 688.7 C544.0 682.7 541.0 677.5 541.0 677.1 '
-      'C541.0 676.7 558.8 664.5 580.5 650.0 C614.4 627.4 620.3 623.8 621.4 625.1 C622.2 625.9 626.6 632.8 631.3 640.5 '
-      'C635.9 648.2 646.8 666.0 655.5 680.0 C682.5 723.6 698.0 749.0 698.0 749.5 C698.0 750.4 603.6 749.8 599.8 748.9 '
-      'Z M326.0 386.5 L326.0 270.7 L335.2 271.4 C360.1 273.3 380.1 281.2 397.3 295.8 C410.4 306.9 420.7 323.9 425.7 342.5 '
-      'C428.4 352.4 428.4 352.8 428.5 386.5 C428.5 418.4 428.4 421.0 426.3 429.2 C423.3 441.0 419.8 448.9 413.4 458.8 '
-      'C397.3 483.5 367.7 499.9 336.2 501.7 L326.0 502.3 L326.0 386.5 Z M589.0 423.0 C579.6 420.7 573.4 418.0 566.3 413.3 '
-      'C543.9 398.4 530.9 375.0 530.8 349.0 C530.7 335.5 532.8 326.1 538.4 314.6 C550.8 289.2 575.0 273.0 603.0 271.3 '
-      'C640.6 269.1 674.8 295.1 682.6 331.9 C684.7 341.8 684.4 357.1 682.0 366.6 C674.8 394.6 653.8 415.9 626.2 422.9 '
-      'C615.8 425.6 599.7 425.6 589.0 423.0 Z';
+      'M436 218 C436 338.4 338.4 436 218 436 C97.6 436 0 338.4 0 218 C-0 97.6 97.6 0 218 0 C338.4 -0 436 97.6 436 218 Z M32 476 L181 476 C194.25 476 205 486.75 205 500 L205 888 C205 901.25 194.25 912 181 912 L32 912 C18.75 912 8 901.25 8 888 L8 500 C8 486.75 18.75 476 32 476 Z M255 476 L404 476 C417.25 476 428 486.75 428 500 L428 888 C428 901.25 417.25 912 404 912 L255 912 C241.75 912 231 901.25 231 888 L231 500 C231 486.75 241.75 476 255 476 Z M543.77 6.1 L841.54 178.98 C855.44 187.06 864 201.92 864 218 C864 234.08 855.44 248.94 841.54 257.02 L543.77 429.9 C529.82 438 512.59 438.04 498.61 429.98 C484.62 421.93 476 407.02 476 390.88 L476 45.12 C476 28.98 484.62 14.07 498.61 6.02 C512.59 -2.04 529.82 -2 543.77 6.1 Z M476 888 L476 500.7 C476 494.09 478.72 487.78 483.53 483.24 C488.34 478.71 494.8 476.36 501.4 476.74 C722.2 489.62 898.38 665.8 911.26 886.6 C911.64 893.2 909.29 899.66 904.76 904.47 C900.22 909.28 893.91 912 887.3 912 L500 912 C486.75 912 476 901.25 476 888 Z';
 
   static ui.Path? _cached;
 
   /// The mark in viewBox coordinates. Cached: transform it with
   /// [ui.Path.transform] (which returns a copy), never mutate it.
-  static ui.Path get path => _cached ??= parseSvgPathData(_d)..fillType = ui.PathFillType.evenOdd;
+  static ui.Path get path => _cached ??= parseSvgPathData(_d);
 
   /// The mark fitted into [box] (a box with aspect ratio [aspectRatio]).
   static ui.Path fitted(Rect box) {

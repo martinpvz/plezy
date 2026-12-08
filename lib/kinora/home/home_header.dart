@@ -146,7 +146,7 @@ class _Logo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      SvgPicture.asset('assets/kinora/logo.svg', height: 26, excludeFromSemantics: true);
+      SvgPicture.asset('assets/kinora/logo.svg', height: 24, excludeFromSemantics: true);
 }
 
 /// Real-glass variant of the settings `KAvatarRing` (one floating control, so
