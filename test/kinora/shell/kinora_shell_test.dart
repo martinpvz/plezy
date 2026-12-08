@@ -355,12 +355,12 @@ void main() {
       return frames;
     }
 
-    void expectStable(List<List<Rect>> frames) {
+    void expectStable(List<List<Rect>> frames, {int glasses = 2}) {
       expect(frames.length, greaterThan(15));
-      expect(frames.first, hasLength(2)); // the capsule and the search circle
+      expect(frames.first.length, greaterThanOrEqualTo(glasses)); // the capsule, and the search circle
       // The last frame is the bar at rest (the clip is the shape again).
       for (final f in frames.take(frames.length - 1)) {
-        for (var i = 0; i < f.length; i++) {
+        for (var i = 0; i < f.length && i < glasses; i++) {
           expect(f[i].left, closeTo(frames.first[i].left, 0.001));
           expect(f[i].top, closeTo(frames.first[i].top, 0.001));
           expect(f[i].right, closeTo(frames.first[i].right, 0.001));
@@ -378,6 +378,19 @@ void main() {
     await tester.tapAt(_capsuleRect(tester).center);
     expectStable(await morph());
     expect(_capsuleRect(tester).width, greaterThan(KShellGeometry.circle * 2));
+    await tester.pumpAndSettle();
+
+    // Search selected: the capsule shrinks to the Home circle while the Search
+    // circle shrinks, fades and scales away.
+    // (The Search circle itself is also scaled by its press feedback right
+    // after the tap, which the bar cannot compensate: check the capsule.)
+    await tester.tap(find.bySemanticsLabel('Search'));
+    expectStable(await morph(), glasses: 1);
+    await tester.pumpAndSettle();
+
+    // And back home.
+    await tester.tapAt(_capsuleRect(tester).center);
+    expectStable(await morph(), glasses: 1);
     await tester.pumpAndSettle();
   });
 
