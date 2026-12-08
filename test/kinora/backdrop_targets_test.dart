@@ -301,6 +301,58 @@ void main() {
     expect(homeFrames, 5);
   });
 
+  testWidgets('leaving, Home touched mid-flight: it goes live under a plain transform, with nothing drawn offscreen', (
+    tester,
+  ) async {
+    final h = await _pumpHome(tester);
+    await tester.tap(find.byKey(const ValueKey('card')));
+    await tester.pumpAndSettle();
+
+    h.route!.navigator!.pop();
+    await tester.pump();
+    final c = h.route!.animation!;
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(_frame120);
+    }
+    expect(c.value, greaterThan(0.3), reason: 'still well inside the flight');
+    expect(backdropPasses(tester).where((pass) => !_isKeepAlive(pass)), isEmpty, reason: 'Home is a texture');
+
+    // The user is already scrolling Home: its texture goes, it is drawn live.
+    final gesture = await tester.startGesture(const Offset(300, 700));
+    var liveScaledFrames = 0;
+    final scales = <double>[];
+    var homeFrames = 0;
+    for (var i = 0; i < 400 && homeFrames < 5; i++) {
+      await tester.pump(_frame120);
+      final gone = find.byKey(const ValueKey('detail')).evaluate().isEmpty;
+      final when = 'frame $i after the touch, route value ${gone ? 'gone' : c.value}';
+      final all = offscreenPasses(tester);
+      final backdrops = backdropPasses(tester);
+      // A filtered transform around Home (Transform.filterQuality) is an
+      // image filter layer: an offscreen target larger than the screen with
+      // Home's glass, and so a second one, inside it.
+      expect(tester.layers.whereType<ImageFilterLayer>(), isEmpty, reason: when);
+      expect(all.length, backdrops.length, reason: '$when: $all');
+      _expectBounded(tester, when);
+      expect(backdrops.where((pass) => !_isKeepAlive(pass)), hasLength(3), reason: '$when: Home is live');
+      expect(backdrops.where(_isKeepAlive), isEmpty, reason: '$when: no keep-alive next to Home\'s glass');
+      if (gone) {
+        homeFrames++;
+        continue;
+      }
+      final scale = h.route!.debugUnderScale;
+      scales.add(scale);
+      if (scale < 1) liveScaledFrames++;
+    }
+    await gesture.up();
+    expect(homeFrames, 5);
+    expect(liveScaledFrames, inInclusiveRange(4, 20), reason: 'the scale eases out over a few frames: $scales');
+    for (var i = 1; i < scales.length; i++) {
+      expect(scales[i], greaterThanOrEqualTo(scales[i - 1] - 1e-9), reason: 'it only grows back: $scales');
+    }
+    expect(scales.last, 1);
+  });
+
   testWidgets('dragging the page: its frames keep the backdrop target too', (tester) async {
     final h = await _pumpHome(tester);
     await tester.tap(find.byKey(const ValueKey('card')));

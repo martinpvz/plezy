@@ -288,7 +288,8 @@ class KDetailRoute<T> extends PageRoute<T> {
     }
     if (now) {
       // The page underneath goes live in this very frame (a close that has
-      // arrived: its texture is dropped by the same tick), so its own glass
+      // arrived, or a touch on it mid-exit: its texture is dropped by the
+      // same tick or pointer event), so its own glass
       // is what keeps the target from here on. One more frame of this filter
       // next to that glass is a third screen-sized target: Home's glass is a
       // backdrop group, whose pass gives up its second texture once the group
@@ -320,6 +321,30 @@ class KDetailRoute<T> extends PageRoute<T> {
   // at the end of the exit spring.
   bool _underTouched = false;
 
+  // 1 while the page underneath is a texture; eased to 0 once it is drawn
+  // live mid-exit, and the scale of that page goes to 1 with it. A live page
+  // under a scale is either drawn through a filtered transform (an offscreen
+  // target larger than the screen for the whole shell, and a second one for
+  // the glass inside it: ~170 MB allocated in the frame of the touch) or has
+  // its text rasterised again at every scale of the flight. So the transform
+  // is a plain one, and the scale is over in a few frames.
+  AnimationController? _underLive;
+
+  void _markUnderTouched() {
+    _underTouched = true;
+    final live = _underLive;
+    if (live != null && live.value > 0 && !live.isAnimating) {
+      live.animateTo(0, duration: const Duration(milliseconds: 120), curve: Curves.easeOutCubic);
+    }
+  }
+
+  /// The scale the page underneath is drawn at right now.
+  @visibleForTesting
+  double get debugUnderScale => _underScaleAt(_underExposure(controller?.value ?? 0));
+
+  /// Scale of the page underneath at exposure [e].
+  double _underScaleAt(double e) => _reduced ? 1.0 : 1 - _underScale * e * (_underLive?.value ?? 1);
+
   void _handleUnderPointerDown(PointerDownEvent event) {
     final c = controller;
     if (c == null || (_close == null && c.status != AnimationStatus.reverse)) return;
@@ -332,7 +357,7 @@ class KDetailRoute<T> extends PageRoute<T> {
       return;
     }
     if (_underTouched || !_underSnapshot.allowSnapshotting) return;
-    _underTouched = true;
+    _markUnderTouched();
     _syncSnapshots();
   }
 
@@ -460,7 +485,8 @@ class KDetailRoute<T> extends PageRoute<T> {
     super.install();
     _dragK = AnimationController.unbounded(vsync: navigator!, debugLabel: 'KDetailRoute.drag');
     _art = AnimationController(vsync: navigator!, debugLabel: 'KDetailRoute.art');
-    _visual = Listenable.merge([controller!, _dragK!, _dragDelta, _art!]);
+    _underLive = AnimationController(vsync: navigator!, value: 1, debugLabel: 'KDetailRoute.underLive');
+    _visual = Listenable.merge([controller!, _dragK!, _dragDelta, _art!, _underLive!]);
     controller!
       ..addStatusListener(_handleStatus)
       ..addListener(_handleTick);
@@ -512,7 +538,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     _pageSnapshot.allowSnapshotting = !_reduced && (dragging || _close != null) && !c.isDismissed;
     _setWarm(
       keepBackdropTargetWarm && !_reduced && moving && !c.isDismissed && !_underTouched && !_arrived,
-      now: _arrived,
+      now: _arrived || _underTouched,
     );
   }
 
@@ -622,6 +648,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     _dropHeroArt();
     _heroArtImage.dispose();
     _dragK?.dispose();
+    _underLive?.dispose();
     _art?.dispose();
     _pageSnapshot.dispose();
     _disposed = true;
@@ -692,13 +719,10 @@ class KDetailRoute<T> extends PageRoute<T> {
       animation: _visual ?? secondaryAnimation,
       builder: (context, child) {
         final e = _underExposure(secondaryAnimation.value);
-        final scale = _reduced ? 1.0 : 1 - _underScale * e;
+        // Never a filtered transform: see [_underLive].
         return Transform.scale(
-          scale: scale,
+          scale: _underScaleAt(e),
           alignment: const Alignment(0, -0.2),
-          filterQuality: scale != 1 && !(allowSnapshotting && _underSnapshot.allowSnapshotting)
-              ? FilterQuality.low
-              : null,
           child: Stack(
             fit: StackFit.passthrough,
             children: [
@@ -756,6 +780,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     switch (status) {
       case AnimationStatus.completed:
         _underTouched = false;
+        _underLive?.value = 1;
         _arrived = false;
         _art?.value = 0;
         if (_dragActive || _dragOffset != Offset.zero) {
@@ -1014,7 +1039,7 @@ class KDetailRoute<T> extends PageRoute<T> {
     _closeSource = null;
     // The texture of the page underneath has a hole where the card was, and
     // may show rows that have moved since: draw that page live from here on.
-    _underTouched = true;
+    _markUnderTouched();
     _syncSnapshots();
     if (t <= 0.01) {
       c
@@ -1669,7 +1694,7 @@ class _KUnderneathState extends State<KUnderneath> {
         var dim = 0.0;
         if (detail != null) {
           final e = detail._underExposure(detail.animation?.value ?? 0);
-          scale = detail._reduced ? 1.0 : 1 - KDetailRoute._underScale * e;
+          scale = detail._underScaleAt(e);
           dim = KDetailRoute._underDim * e;
         }
         // A plain transform of a cached layer plus a translucent box: no
@@ -1677,10 +1702,9 @@ class _KUnderneathState extends State<KUnderneath> {
         return Transform.scale(
           scale: scale,
           alignment: const Alignment(0, -0.2),
-          // Live under the scale only once the user has touched it mid-exit
-          // (or its route does not allow snapshots): as a bitmap then, so
-          // its text is not rasterised again at every scale.
-          filterQuality: scale != 1 && !(allowSnapshotting && snapshot.allowSnapshotting) ? FilterQuality.low : null,
+          // A plain transform also when the page is live (touched mid-exit,
+          // or its route does not allow snapshots): see
+          // [KDetailRoute._underLive].
           child: Stack(
             fit: StackFit.passthrough,
             children: [
