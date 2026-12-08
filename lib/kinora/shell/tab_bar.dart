@@ -265,8 +265,8 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
           : Rect.fromLTRB(0, height - KShellGeometry.barHeight, capsuleWidth, height),
     );
     final searchCoverage = coverage(_searchCoverage(searchSize, searchScale, rtl: rtl));
-    final tabsOpacity = (1 - mc * 2.2).clamp(0.0, 1.0);
-    final circleOpacity = ((mc - 0.45) / 0.55).clamp(0.0, 1.0);
+    final tabsOpacity = _step((1 - mc * 2.2).clamp(0.0, 1.0));
+    final circleOpacity = _step(((mc - 0.45) / 0.55).clamp(0.0, 1.0));
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -293,7 +293,7 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
                       // Faded through its colours, not an opacity layer: the
                       // bar collapses while the page scrolls, and a layer
                       // here is an offscreen pass on each of those frames.
-                      child: IgnorePointer(ignoring: mc > 0.3, child: _buildTabs(context, capsuleWidth, tabsOpacity)),
+                      child: IgnorePointer(ignoring: mc > 0.3, child: _tabs(context, capsuleWidth, tabsOpacity)),
                     ),
                   if (circleOpacity > 0) _buildCircle(circleOpacity, s),
                 ],
@@ -327,7 +327,7 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
                         nav: true,
                         stableBackdropBounds: true,
                         backdropCoverage: searchCoverage,
-                        child: AppIcon(widget.searchIcon, size: 25, fill: 0, weight: 600, color: KColors.text),
+                        child: _searchGlyph(),
                       ),
                     ),
                   ),
@@ -355,9 +355,70 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
   /// frame (Impeller rounds the clip's bounds out).
   static Rect _inflate(Rect r) => r.inflate(0.01);
 
+  /// Steps in a fade. The tabs and the circle's icon fade through their
+  /// colours (see [_buildTabs]), and a colour that changes makes every glyph
+  /// shape its text again: with a step the fade changes them a few times
+  /// instead of on every frame of the morph, and the frames in between reuse
+  /// the widgets of the last step ([_tabs], [_buildCircle]).
+  static const int _fadeSteps = 6;
+
+  static double _step(double opacity) => (opacity * _fadeSteps).round() / _fadeSteps;
+
+  // The tabs as of the last build, and what they were built from.
+  Widget? _tabsBuilt;
+  Object? _tabsKey;
+
+  /// [_buildTabs], built again only when something it shows has changed (not
+  /// for the width and height of the capsule, which it does not depend on).
+  Widget _tabs(BuildContext context, double capsuleWidth, double opacity) {
+    final key = (
+      capsuleWidth,
+      opacity,
+      _pill.value,
+      _pill.velocity,
+      widget.items,
+      widget.selectedIndex,
+      widget.showLabels,
+      Directionality.of(context),
+    );
+    if (_tabsKey != key || _tabsBuilt == null) {
+      _tabsKey = key;
+      // Behind its own boundary: its picture is painted again only when it
+      // changes, not on every frame of the capsule's size.
+      _tabsBuilt = RepaintBoundary(child: _buildTabs(context, capsuleWidth, opacity));
+    }
+    return _tabsBuilt!;
+  }
+
+  // The Search circle's icon: the same widget on every frame of a morph.
+  Widget? _searchGlyphBuilt;
+  IconData? _searchGlyphIcon;
+
+  Widget _searchGlyph() {
+    if (_searchGlyphIcon != widget.searchIcon || _searchGlyphBuilt == null) {
+      _searchGlyphIcon = widget.searchIcon;
+      _searchGlyphBuilt = AppIcon(widget.searchIcon, size: 25, fill: 0, weight: 600, color: KColors.text);
+    }
+    return _searchGlyphBuilt!;
+  }
+
+  Widget? _circleBuilt;
+  Object? _circleKey;
+
   /// The collapsed circle's content: the active tab's icon, cross-fading to
   /// the Home icon in Search mode. The whole circle is the tap target.
   Widget _buildCircle(double opacity, double s) {
+    final activeAlpha = _step(opacity * (1 - s));
+    final homeAlpha = _step(opacity * s);
+    final key = (activeAlpha, homeAlpha, widget.items, widget.selectedIndex, widget.searchSelected);
+    if (_circleKey != key || _circleBuilt == null) {
+      _circleKey = key;
+      _circleBuilt = _circle(activeAlpha, homeAlpha);
+    }
+    return _circleBuilt!;
+  }
+
+  Widget _circle(double activeAlpha, double homeAlpha) {
     final items = widget.items;
     final active = widget.selectedIndex >= 0 && widget.selectedIndex < items.length
         ? items[widget.selectedIndex]
@@ -376,8 +437,9 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
         child: Stack(
           alignment: Alignment.center,
           children: [
-            if (active != null && s < 1) _icon(active.icon, _faded(KColors.tabActive, opacity * (1 - s)), filled: true),
-            if (home != null && s > 0) _icon(home.icon, _faded(KColors.tabActive, opacity * s), filled: true),
+            if (active != null && activeAlpha > 0)
+              _icon(active.icon, _faded(KColors.tabActive, activeAlpha), filled: true),
+            if (home != null && homeAlpha > 0) _icon(home.icon, _faded(KColors.tabActive, homeAlpha), filled: true),
           ],
         ),
       ),

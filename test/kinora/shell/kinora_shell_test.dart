@@ -12,6 +12,8 @@ import 'package:plezy/kinora/page_transitions.dart';
 import 'package:plezy/kinora/shell/kinora_shell.dart';
 import 'package:plezy/kinora/tokens.dart';
 
+import '../../test_helpers/frame_audit.dart';
+
 // The phone bar: Inicio, Películas, Series, TV (+ the Search circle).
 const _items = [
   KinoraTabItem(icon: Symbols.home_rounded, label: 'Home'),
@@ -486,6 +488,26 @@ void main() {
     expect(popped.first[1], pushed[2][1]);
     await tester.pumpAndSettle();
     expect(_capsuleRect(tester).left, closeTo(restLeft, 0.01));
+  });
+
+  testWidgets('a morph frame builds little: the tabs are not rebuilt on every tick', (tester) async {
+    await _pumpHarness(tester);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    final frames = <FrameCost>[];
+    await tester.pump();
+    while (tester.binding.hasScheduledFrame && frames.length < 200) {
+      frames.add(await auditFrame(tester));
+    }
+    expect(frames.length, greaterThan(15));
+    final builds = [for (final f in frames) f.buildCount]..sort();
+    // The tabs (four labels and icons, and the Pressables around them) were
+    // rebuilt on every frame of the fade (~48 builds a frame, ~25 frames).
+    // Now only when its colours step.
+    final withTabs = frames.where((f) => f.built(Text) > 0).length;
+    expect(withTabs, lessThanOrEqualTo(8), reason: 'frames that rebuilt the tab labels');
+    expect(frames.fold<int>(0, (sum, f) => sum + f.built(Text)), lessThanOrEqualTo(4 * 8));
+    expect(builds[builds.length ~/ 2], lessThanOrEqualTo(14), reason: 'median builds of a morph frame');
+    expect(builds.fold<int>(0, (a, b) => a + b) / builds.length, lessThanOrEqualTo(20), reason: 'mean builds');
   });
 
   testWidgets('the bar keeps its glass while it changes size, and the change ends in about half a second', (
