@@ -27,6 +27,11 @@ abstract final class CardInflationBudget {
   static int _taken = 0;
   static bool _resetScheduled = false;
 
+  /// Work for what nobody can see yet (rows and cards far from the viewport,
+  /// built a slot a frame while the screen is at rest): held back while a
+  /// screen says its frames are spoken for, such as a page flying in or out.
+  static final BackgroundInflation background = BackgroundInflation();
+
   /// Claims an inflation slot for the current frame. Returns false when the
   /// frame's budget is already spent.
   static bool tryTake() {
@@ -61,6 +66,59 @@ abstract final class CardInflationBudget {
   }
 }
 
+/// See [CardInflationBudget.background].
+class BackgroundInflation extends ChangeNotifier {
+  final Set<Object> _holds = {};
+
+  bool get paused => _holds.isNotEmpty;
+
+  /// [owner] holds background work back ([held]) or lets it go on. Waiters
+  /// are told when the last hold goes.
+  void setHeld(Object owner, bool held) {
+    if (held) {
+      _holds.add(owner);
+    } else if (_holds.remove(owner) && _holds.isEmpty) {
+      notifyListeners();
+    }
+  }
+}
+
+/// For a state that waits on [CardInflationBudget.background]: instead of
+/// asking again every frame while it is paused (which would keep the app
+/// drawing frames for nothing), wait to be told.
+mixin _WaitsForBackground<T extends StatefulWidget> on State<T> {
+  bool _waiting = false;
+
+  /// True, and a rebuild is on its way for when it ends, if background work
+  /// is paused.
+  bool waitWhilePaused() {
+    if (!CardInflationBudget.background.paused) return false;
+    if (!_waiting) {
+      _waiting = true;
+      CardInflationBudget.background.addListener(_resumed);
+    }
+    return true;
+  }
+
+  void _resumed() {
+    CardInflationBudget.background.removeListener(_resumed);
+    _waiting = false;
+    // Not in the frame the hold ends in: that is the last frame of whatever
+    // held it (the frame a page lands in).
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      })
+      ..scheduleFrame();
+  }
+
+  @override
+  void dispose() {
+    if (_waiting) CardInflationBudget.background.removeListener(_resumed);
+    super.dispose();
+  }
+}
+
 /// Re-arms a post-frame rebuild while budgeted skeletons are pending, so
 /// every skeleton is upgraded to its real card within a frame or two of the
 /// budget freeing up. The chain stops by itself: a build that emits no
@@ -77,9 +135,10 @@ mixin SkeletonUpgradeScheduler<T extends StatefulWidget> on State<T> {
     });
   }
 
-  /// Memoized card for [index], or a budgeted [skeleton] when [memo] misses
-  /// while an enclosing scrollable is moving and this frame's
-  /// [CardInflationBudget] is spent (the skeleton upgrades a frame later).
+  /// Memoized card for [index]. A card not built yet when an enclosing
+  /// scrollable is moving and this frame's [CardInflationBudget] is spent
+  /// shows [skeleton] and builds on a following frame. [far], [offscreen] and
+  /// [swapEpoch] are [BudgetedCard.whileScrolling]'s.
   ///
   /// Keyboard mode never shows a skeleton where the user can see it — focus
   /// moves onto whatever is on screen. With [isOnScreen], cells realized off
@@ -95,6 +154,9 @@ mixin SkeletonUpgradeScheduler<T extends StatefulWidget> on State<T> {
     Object? salt,
     required bool keyboardMode,
     bool Function()? isOnScreen,
+    bool Function()? far,
+    bool Function()? offscreen,
+    Object? swapEpoch,
     required Widget Function() build,
     Widget Function() skeleton = _plainSkeleton,
   }) {
@@ -110,11 +172,23 @@ mixin SkeletonUpgradeScheduler<T extends StatefulWidget> on State<T> {
         build: () => BudgetedCard(urgent: isOnScreen, placeholder: skeleton(), builder: (_) => build()),
       );
     }
-    if (CardInflationBudget.isScrollingContext(context) && !CardInflationBudget.tryTake()) {
-      scheduleSkeletonUpgrade();
-      return skeleton();
-    }
-    return memo.widgetFor(index, item, epoch: epoch, salt: salt, build: build);
+    // The cell budgets itself (see [BudgetedCard.whileScrolling]). The list
+    // used to hand out a skeleton and setState itself on every frame until
+    // none was left, which cost a hub row its header, its layout builder and
+    // its list on each of those frames.
+    return memo.widgetFor(
+      index,
+      item,
+      epoch: epoch,
+      salt: salt,
+      build: () => BudgetedCard.whileScrolling(
+        placeholderBuilder: skeleton,
+        far: far,
+        offscreen: offscreen,
+        swapEpoch: swapEpoch,
+        builder: (_) => build(),
+      ),
+    );
   }
 }
 
@@ -132,34 +206,117 @@ mixin SkeletonUpgradeScheduler<T extends StatefulWidget> on State<T> {
 class BudgetedCard extends StatefulWidget {
   const BudgetedCard({
     super.key,
-    required this.urgent,
+    required bool Function() this.urgent,
     required this.builder,
     this.placeholder = const SizedBox.shrink(),
-  });
+  }) : placeholderBuilder = null,
+       swapEpoch = null,
+       far = null,
+       offscreen = null;
 
-  final bool Function() urgent;
+  /// A card that waits for a slot only while a scrollable around it is
+  /// moving, and builds at once when everything is at rest.
+  ///
+  /// The built card is kept: rebuilding this widget does not rebuild it. A
+  /// new instance in its place (the cell's item changed) starts over.
+  ///
+  /// With a [swapEpoch], a new instance under the same one keeps showing the
+  /// card of the instance it replaces until a slot comes for its own, at
+  /// rest too: a list handed new data swaps its cards one a frame, without a
+  /// placeholder in between, instead of building them all in the frame the
+  /// data lands. Give another [swapEpoch] whenever the old card must not stay
+  /// (another size or layout; or cells trading items, when cards carry a
+  /// [GlobalKey] of their item: the old card and the new one for the same
+  /// item would be on screen together).
+  ///
+  /// While [offscreen] answers true nobody can see the card yet, and it
+  /// waits for a slot even at rest. While [far] answers true it is not even
+  /// about to be seen, and takes no slot from a scroll either: those belong
+  /// to what the scroll brings in.
+  const BudgetedCard.whileScrolling({
+    super.key,
+    required this.builder,
+    this.placeholderBuilder,
+    this.swapEpoch,
+    this.far,
+    this.offscreen,
+  }) : urgent = null,
+       placeholder = const SizedBox.shrink();
+
+  final bool Function()? urgent;
   final WidgetBuilder builder;
   final Widget placeholder;
+
+  /// [placeholder], made only if it is shown.
+  final Widget Function()? placeholderBuilder;
+
+  /// The rest is [BudgetedCard.whileScrolling]'s. [far] and [offscreen] are
+  /// asked on every attempt.
+  final Object? swapEpoch;
+  final bool Function()? far;
+  final bool Function()? offscreen;
 
   @override
   State<BudgetedCard> createState() => _BudgetedCardState();
 }
 
-class _BudgetedCardState extends State<BudgetedCard> {
+class _BudgetedCardState extends State<BudgetedCard> with _WaitsForBackground {
   bool _built = false;
   bool _retryScheduled = false;
 
+  /// [BudgetedCard.whileScrolling] only: what the cell shows — its card once
+  /// built, before that its placeholder or the card of the widget it replaced.
+  Widget? _shown;
+
+  /// [_shown] is a card (this widget's, or the one it replaced).
+  bool _showsCard = false;
+
+  @override
+  void didUpdateWidget(BudgetedCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.urgent == null && oldWidget.urgent == null && !identical(widget.builder, oldWidget.builder)) {
+      _built = false;
+      if (widget.swapEpoch == null || widget.swapEpoch != oldWidget.swapEpoch) {
+        _shown = null;
+        _showsCard = false;
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final urgent = widget.urgent;
     if (!_built) {
+      final bool isUrgent;
+      var mayTake = true;
+      if (urgent != null) {
+        isUrgent = urgent();
+      } else {
+        final scrolling = CardInflationBudget.isScrollingContext(context);
+        final far = widget.far?.call() ?? false;
+        final offscreen = far || (widget.offscreen?.call() ?? false);
+        final swapping = _showsCard;
+        isUrgent = !scrolling && !offscreen && !swapping;
+        mayTake = !(scrolling && far);
+        if ((offscreen || swapping) && waitWhilePaused()) {
+          return _shown ??= widget.placeholderBuilder?.call() ?? widget.placeholder;
+        }
+      }
       // The slot is claimed even for urgent cards so deferred ones in the same
       // frame wait for the next.
-      if (!CardInflationBudget.tryTake() && !widget.urgent()) {
+      final took = mayTake && CardInflationBudget.tryTake();
+      if (!took && !isUrgent) {
         _scheduleRetry();
-        return widget.placeholder;
+        if (urgent != null) return widget.placeholder;
+        return _shown ??= widget.placeholderBuilder?.call() ?? widget.placeholder;
       }
       _built = true;
+      if (urgent == null) {
+        _showsCard = true;
+        return _shown = widget.builder(context);
+      }
     }
+    if (urgent == null) return _shown ??= widget.builder(context);
     return widget.builder(context);
   }
 
@@ -169,6 +326,75 @@ class _BudgetedCardState extends State<BudgetedCard> {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _retryScheduled = false;
       if (mounted && !_built) setState(() {});
+    });
+  }
+}
+
+/// What a row shows (its list of cards), for a row that a scroll view built
+/// far from its viewport: left out until [show], or until the screen is at
+/// rest and a frame has a free [CardInflationBudget] slot for it.
+///
+/// A scroll view builds every sliver it is given. Rows that bring their
+/// cards with them cost a Home of 37 rows ~150 cards in the frame its data
+/// lands; rows that never build them make every fling pay for them instead.
+/// So: nothing for the rows out of sight in that frame, then one row or one
+/// card per frame while nothing moves, until all of them are there.
+class BudgetedRow extends StatefulWidget {
+  const BudgetedRow({
+    super.key,
+    required this.show,
+    required this.generation,
+    required this.onAdmitted,
+    required this.builder,
+  });
+
+  /// Build the content now: the row is near the viewport, or already built.
+  final bool show;
+
+  /// Bumped by the owner to take the content out again (until [show] or the
+  /// next free slot).
+  final int generation;
+
+  /// The content went in on a free slot; the owner passes [show] from now on.
+  /// Called while building: it must not mark anything dirty.
+  final VoidCallback onAdmitted;
+
+  final WidgetBuilder builder;
+
+  @override
+  State<BudgetedRow> createState() => _BudgetedRowState();
+}
+
+class _BudgetedRowState extends State<BudgetedRow> with _WaitsForBackground {
+  bool _admitted = false;
+  bool _retryScheduled = false;
+
+  @override
+  void didUpdateWidget(BudgetedRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.generation != oldWidget.generation) _admitted = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.show && !_admitted) {
+      if (waitWhilePaused()) return const SizedBox.shrink();
+      if (CardInflationBudget.isScrollingContext(context) || !CardInflationBudget.tryTake()) {
+        _scheduleRetry();
+        return const SizedBox.shrink();
+      }
+      widget.onAdmitted();
+    }
+    _admitted = true;
+    return widget.builder(context);
+  }
+
+  void _scheduleRetry() {
+    if (_retryScheduled) return;
+    _retryScheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _retryScheduled = false;
+      if (mounted && !_admitted && !widget.show) setState(() {});
     });
   }
 }
