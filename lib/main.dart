@@ -1,3 +1,4 @@
+import 'kinora/idle_gate.dart';
 import 'kinora/touch_resampling.dart';
 import 'kinora/kinora.dart';
 import 'kinora/splash/kinora_launch_reveal.dart';
@@ -2023,7 +2024,10 @@ class _AppShell extends StatelessWidget {
                       },
                       builder: (context, child) {
                         // One shared backdrop for every Liquid Glass surface.
-                        final shell = KinoraLaunchReveal(child: BackdropGroup(child: rootShell(child)));
+                        // The idle gate hears every route's scrolls from here.
+                        final shell = KIdleGateScope(
+                          child: KinoraLaunchReveal(child: BackdropGroup(child: rootShell(child))),
+                        );
                         if (!agentControlEnabled) return shell;
                         return AgentControlScope(
                           commandContext: () => rootNavigatorKey.currentState?.overlay?.context,

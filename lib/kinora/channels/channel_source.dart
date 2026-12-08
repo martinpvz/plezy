@@ -16,6 +16,7 @@ import '../../services/plex_client.dart';
 import '../../services/plex_discover_client.dart';
 import '../../utils/app_logger.dart';
 import 'channel_availability.dart';
+import '../idle_gate.dart';
 import 'channel_catalog.dart';
 
 /// Filter field of a title's production studio (Plex `studio`, MediaBrowser
@@ -102,6 +103,13 @@ class KChannelLeg {
     'filters': [for (final filter in filters) filter.toStorageJson()],
   };
 
+  /// Whether [other] selects the same titles.
+  bool sameAs(KChannelLeg other) =>
+      serverId == other.serverId &&
+      libraryId == other.libraryId &&
+      kind == other.kind &&
+      listEquals(filters, other.filters);
+
   static KChannelLeg? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final libraryId = raw['library'];
@@ -170,6 +178,9 @@ class KChannelArt {
 
   Map<String, Object?> toJson() => {'server': serverId, 'poster': ?posterPath, 'backdrop': ?backdropPath};
 
+  bool sameAs(KChannelArt other) =>
+      serverId == other.serverId && posterPath == other.posterPath && backdropPath == other.backdropPath;
+
   static KChannelArt? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final poster = raw['poster'] as String?;
@@ -202,6 +213,13 @@ class KChannelExtra {
   final String released;
 
   List<Object?> toJson() => [serverId, id, kind == MediaKind.show ? 's' : 'm', addedAt, released];
+
+  bool sameAs(KChannelExtra other) =>
+      serverId == other.serverId &&
+      id == other.id &&
+      kind == other.kind &&
+      addedAt == other.addedAt &&
+      released == other.released;
 
   static KChannelExtra? fromJson(Object? raw) {
     if (raw is! List || raw.length < 5 || raw[1] is! String) return null;
@@ -250,6 +268,15 @@ class KChannelSummary {
     'art': [for (final entry in art) entry.toJson()],
   };
 
+  /// Whether [other] says the same about the same channel: what the saved
+  /// copy of a list holds, compared without writing either out.
+  bool sameAs(KChannelSummary other) =>
+      channel.id == other.channel.id &&
+      count == other.count &&
+      _sameList(legs, other.legs, (a, b) => a.sameAs(b)) &&
+      _sameList(extras, other.extras, (a, b) => a.sameAs(b)) &&
+      _sameList(art, other.art, (a, b) => a.sameAs(b));
+
   static KChannelSummary? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final channel = raw['id'] is String ? KChannelCatalog.byId(raw['id'] as String) : null;
@@ -265,6 +292,15 @@ class KChannelSummary {
       art: [for (final entry in (raw['art'] as List?) ?? const <Object?>[]) ?KChannelArt.fromJson(entry)],
     );
   }
+}
+
+bool _sameList<T>(List<T> a, List<T> b, bool Function(T, T) same) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (!same(a[i], b[i])) return false;
+  }
+  return true;
 }
 
 /// Persisted copy of the last channel list, so the Home row is there on the
@@ -335,7 +371,8 @@ class KChannelsRepository {
     this._availabilityStore = const KAvailabilityFileStore(),
     this._indexer = listLibraryIndex,
     this._itemsByIds = fetchItemsByIds,
-  });
+    KIdleGate? idle,
+  }) : _idle = idle ?? KIdleGate.instance;
 
   static KChannelsRepository instance = KChannelsRepository();
 
@@ -381,6 +418,15 @@ class KChannelsRepository {
   final KLibraryIndexer _indexer;
   final KItemsByIds _itemsByIds;
 
+  /// Everything here that costs the UI thread something (a list published
+  /// to the Home row, a cache written out, the next lookup's answer) waits
+  /// while the user is scrolling or a page is flying in or out.
+  final KIdleGate _idle;
+
+  /// Titles of a library's listing turned into index entries between two
+  /// yields to the event loop.
+  static const int _indexSlice = 500;
+
   /// The user's channels (at least [kChannelMinTitles] titles each, largest
   /// first), or null while unknown.
   ValueListenable<List<KChannelSummary>?> get channels => _channels;
@@ -389,7 +435,6 @@ class KChannelsRepository {
   String? _signature;
   String? _stamp;
   DateTime? _loadedAt;
-  String? _encoded;
   bool _storeRead = false;
   Future<void>? _inFlight;
   String? _inFlightSignature;
@@ -426,7 +471,6 @@ class KChannelsRepository {
       _signature = signature;
       _stamp = null;
       _loadedAt = null;
-      _encoded = null;
       _origin = null;
       _extraSamples.clear();
       _shelves.clear();
@@ -501,17 +545,28 @@ class KChannelsRepository {
       ];
       _stamp = decoded['stamp'] as String?;
       _loadedAt = savedAt is int ? DateTime.fromMillisecondsSinceEpoch(savedAt) : null;
+      if (!await _rested(signature)) return;
       _publish(list);
     } catch (e) {
       appLogger.d('Channels: cached list unreadable', error: e);
     }
   }
 
+  /// Waits for the user to stop scrolling (and for a page on its way in or
+  /// out to land). False when the libraries changed meanwhile: what the
+  /// caller was about to do is no longer wanted.
+  Future<bool> _rested(String signature) async {
+    if (_idle.busy) await _idle.whenIdle();
+    return signature == _signature;
+  }
+
+  /// Call only after [_rested]: a new list rebuilds the Home row.
   void _publish(List<KChannelSummary> list) {
-    final encoded = jsonEncode([for (final summary in list) summary.toJson()]);
     // An unchanged list keeps its identity: the Home row does not rebuild.
-    if (encoded == _encoded && _channels.value != null) return;
-    _encoded = encoded;
+    // Compared as it stands, not through its JSON: writing every channel's
+    // titles out just to compare two strings was UI-thread time on each pass.
+    final current = _channels.value;
+    if (current != null && _sameList(current, list, (a, b) => a.sameAs(b))) return;
     _shelves.clear();
     _channels.value = List.unmodifiable(list);
   }
@@ -762,7 +817,8 @@ class KChannelsRepository {
     required String stamp,
   }) async {
     final summaries = await _compose(origin, libraries, clientFor, cache);
-    if (signature != _signature) return;
+    // Not in the middle of a scroll: the row is rebuilt for a new list.
+    if (!await _rested(signature)) return;
     // A partial answer (a server did not respond) never replaces a list
     // that is already known, and is never written to disk.
     if (!origin.complete && _channels.value != null && _channels.value!.isNotEmpty) return;
@@ -806,11 +862,18 @@ class KChannelsRepository {
       final client = clientFor(library.serverId);
       if (client == null) continue;
       try {
+        if (!await _rested(signature)) return;
         final rows = await _indexer(client, library);
         if (signature != _signature) return;
         if (rows == null) continue;
-        final titles = [
-          for (final row in rows)
+        final titles = <KIndexedTitle>[];
+        for (final row in rows) {
+          // A library of thousands is not matched in one go.
+          if (titles.isNotEmpty && titles.length % _indexSlice == 0) {
+            await Future<void>.delayed(Duration.zero);
+            if (!await _rested(signature)) return;
+          }
+          titles.add(
             KIndexedTitle(
               id: row.ratingKey,
               discoverId: discoverIdOfGuid(row.guid),
@@ -818,7 +881,8 @@ class KChannelsRepository {
               released: row.released ?? '',
               origin: KChannelCatalog.match(row.studio)?.channel.id,
             ),
-        ];
+          );
+        }
         final unmatched = titles.where((title) => title.discoverId == null).length;
         if (unmatched > 0) {
           appLogger.d('Channels: $unmatched of ${titles.length} titles of ${library.globalKey} have no plex:// guid');
@@ -854,6 +918,8 @@ class KChannelsRepository {
     if (pending.length > maxLookupsPerRefresh) pending.length = maxLookupsPerRefresh;
 
     Future<bool> checkpoint() async {
+      // Writing the cache out and composing the list are the heavy part.
+      if (!await _rested(signature)) return false;
       if (dirty) {
         dirty = false;
         await writeAvailabilityCache(_availabilityStore, cache);
@@ -882,6 +948,12 @@ class KChannelsRepository {
         var next = start;
         Future<void> worker() async {
           while (next < end && !stop) {
+            // The lookups step aside for a scroll and go on when it is over.
+            if (_idle.busy) {
+              await _idle.whenIdle();
+              if (signature != _signature) stop = true;
+              continue;
+            }
             final id = pending[next++];
             try {
               final channels = await source.channelsFor(id);

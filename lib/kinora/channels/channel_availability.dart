@@ -21,6 +21,7 @@ import '../../media/media_server_client.dart';
 import '../../services/plex_client.dart';
 import '../../services/plex_discover_client.dart';
 import '../../utils/app_logger.dart';
+import '../idle_gate.dart';
 import 'channel_catalog.dart';
 
 /// Maps the streaming services Discover names to [KChannelCatalog] channels.
@@ -326,6 +327,8 @@ Future<List<PlexLibraryIndexRow>?> listLibraryIndex(
   if (library.kind != MediaKind.movie && library.kind != MediaKind.show) return null;
   final rows = <PlexLibraryIndexRow>[];
   for (var page = 0; page < _indexMaxPages; page++) {
+    // A page is up to 500 rows to take in: not during a scroll.
+    if (KIdleGate.instance.busy) await KIdleGate.instance.whenIdle();
     final result = await client.fetchLibraryIndexPage(
       library.id,
       kind: library.kind,

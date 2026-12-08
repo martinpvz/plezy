@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/kinora/channels/channel_availability.dart';
 import 'package:plezy/kinora/channels/channel_source.dart';
+import 'package:plezy/kinora/idle_gate.dart';
 import 'package:plezy/media/library_query.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
@@ -87,9 +88,13 @@ class _FakeSource implements KAvailabilitySource {
   int maxInFlight = 0;
   int closed = 0;
 
+  /// Called as each lookup starts, after it is in [asked].
+  void Function()? onAsk;
+
   @override
   Future<Set<String>> channelsFor(String discoverId) async {
     asked.add(_itemId(discoverId));
+    onAsk?.call();
     inFlight++;
     if (inFlight > maxInFlight) maxInFlight = inFlight;
     await Future<void>.delayed(Duration.zero);
@@ -453,6 +458,7 @@ void main() {
     late DateTime now;
     late int indexCalls;
     late List<List<String>> idRequests;
+    late KIdleGate gate;
     var movies = fakeLibrary('1', MediaKind.movie);
     var shows = fakeLibrary('2', MediaKind.show);
 
@@ -503,6 +509,7 @@ void main() {
       availabilityStore: availabilityStore,
       indexer: indexer,
       itemsByIds: itemsByIds,
+      idle: gate,
     );
 
     /// Ids of the titles of [library] whose name starts with [title].
@@ -529,8 +536,96 @@ void main() {
       now = DateTime(2026, 12, 8, 12);
       indexCalls = 0;
       idRequests = [];
+      gate = KIdleGate(settle: const Duration(milliseconds: 20), poll: const Duration(milliseconds: 10));
       movies = fakeLibrary('1', MediaKind.movie, updatedAt: 1);
       shows = fakeLibrary('2', MediaKind.show, updatedAt: 1);
+    });
+
+    group('while the user scrolls', () {
+      const scroll = Object();
+      Future<void> aWhile() => Future<void>.delayed(const Duration(milliseconds: 80));
+
+      test('nothing is listed, asked or published until the scroll is over', () async {
+        server.add('1', MediaKind.movie, studio: 'Apple Studios', count: 3);
+        final repo = repository();
+        gate.setBusy(scroll, true);
+        final loading = repo.load(libraries: [movies], clientFor: clientFor, availability: factory);
+
+        await aWhile();
+        expect(repo.channels.value, isNull, reason: 'the row is not built in the middle of a scroll');
+        expect(indexCalls, 0);
+        expect(source.asked, isEmpty);
+        expect(availabilityStore.writes, 0);
+
+        gate.setBusy(scroll, false);
+        await loading;
+        expect(channel(repo, 'appletv')!.count, 3);
+        expect(indexCalls, 1);
+        expect(source.asked, hasLength(3));
+      });
+
+      test('a pass under way stops asking, and goes on where it was', () async {
+        server.add('1', MediaKind.movie, studio: 'Apple Studios', count: 12);
+        final repo = repository();
+        source.onAsk = () {
+          if (source.asked.length == 4) gate.setBusy(scroll, true);
+        };
+        final loading = repo.load(libraries: [movies], clientFor: clientFor, availability: factory);
+
+        await aWhile();
+        // The lookups already on their way land; no new one starts.
+        expect(source.asked, hasLength(4));
+        expect(source.inFlight, 0);
+
+        gate.setBusy(scroll, false);
+        await loading;
+        expect(source.asked, hasLength(12));
+        expect(source.asked.toSet(), hasLength(12), reason: 'each title once');
+        expect(source.closed, 1);
+      });
+
+      test('a list that availability changed is published when the scroll is over, not during it', () async {
+        server.add('1', MediaKind.movie, studio: 'Apple Studios', count: 3);
+        server.add('1', MediaKind.movie, studio: 'Imagine Documentaries', title: 'Tenzing');
+        available('1', 'Tenzing', {'appletv'});
+        final repo = repository();
+        var notifications = 0;
+        repo.channels.addListener(() => notifications++);
+        // The scroll starts as the last answer is on its way.
+        source.onAsk = () {
+          if (source.asked.length == 4) gate.setBusy(scroll, true);
+        };
+        final loading = repo.load(libraries: [movies], clientFor: clientFor, availability: factory);
+
+        await aWhile();
+        expect(source.asked, hasLength(4));
+        expect(source.inFlight, 0);
+        // The origin-only list went out before the scroll. The one with
+        // Tenzing in it, and the cache with the answers, wait.
+        expect(notifications, 1);
+        expect(channel(repo, 'appletv')!.count, 3);
+        final writes = availabilityStore.writes;
+
+        gate.setBusy(scroll, false);
+        await loading;
+        expect(notifications, 2);
+        expect(channel(repo, 'appletv')!.count, 4);
+        expect(availabilityStore.writes, greaterThan(writes));
+      });
+
+      test('libraries that changed meanwhile: what waited is dropped', () async {
+        server.add('1', MediaKind.movie, studio: 'Apple Studios', count: 3);
+        server.add('2', MediaKind.show, network: 'Netflix', count: 3);
+        final repo = repository();
+        gate.setBusy(scroll, true);
+        final first = repo.load(libraries: [movies], clientFor: clientFor, availability: factory);
+        await aWhile();
+        final second = repo.load(libraries: [shows], clientFor: clientFor, availability: factory);
+        gate.setBusy(scroll, false);
+        await Future.wait([first, second]);
+        expect(channel(repo, 'appletv'), isNull);
+        expect(channel(repo, 'netflix')!.count, 3);
+      });
     });
 
     test('a film of another studio that streams on Apple TV+ is in Apple TV, once', () async {
