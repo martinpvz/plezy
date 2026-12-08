@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,7 +13,9 @@ import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
 import '../../services/jellyfin_client.dart';
 import '../../services/plex_client.dart';
+import '../../services/plex_discover_client.dart';
 import '../../utils/app_logger.dart';
+import 'channel_availability.dart';
 import 'channel_catalog.dart';
 
 /// Filter field of a title's production studio (Plex `studio`, MediaBrowser
@@ -176,17 +179,65 @@ class KChannelArt {
   }
 }
 
+/// A title that is in a channel because it can be watched on the service
+/// today, not because of who made it.
+@immutable
+class KChannelExtra {
+  const KChannelExtra({
+    required this.serverId,
+    required this.id,
+    required this.kind,
+    required this.addedAt,
+    required this.released,
+  });
+
+  final String? serverId;
+
+  /// Server item id.
+  final String id;
+  final MediaKind kind;
+  final int addedAt;
+
+  /// Release date or year, comparable as text.
+  final String released;
+
+  List<Object?> toJson() => [serverId, id, kind == MediaKind.show ? 's' : 'm', addedAt, released];
+
+  static KChannelExtra? fromJson(Object? raw) {
+    if (raw is! List || raw.length < 5 || raw[1] is! String) return null;
+    return KChannelExtra(
+      serverId: raw[0] as String?,
+      id: raw[1] as String,
+      kind: raw[2] == 's' ? MediaKind.show : MediaKind.movie,
+      addedAt: raw[3] is int ? raw[3] as int : 0,
+      released: raw[4] is String ? raw[4] as String : '',
+    );
+  }
+}
+
 /// A channel the user has titles of.
 @immutable
 class KChannelSummary {
-  const KChannelSummary({required this.channel, required this.count, required this.legs, required this.art});
+  const KChannelSummary({
+    required this.channel,
+    required this.count,
+    required this.legs,
+    required this.art,
+    this.extras = const [],
+  });
 
   final KChannel channel;
 
-  /// Titles in the channel (an upper bound when a show matches by both its
-  /// network and its studio).
+  /// Titles in the channel, by origin or by availability (an upper bound
+  /// when a show matches by both its network and its studio).
   final int count;
+
+  /// The selections of the titles that come from the channel.
   final List<KChannelLeg> legs;
+
+  /// The titles available on the channel's service that [legs] do not
+  /// select, most recently added first.
+  final List<KChannelExtra> extras;
 
   /// Most recently added first.
   final List<KChannelArt> art;
@@ -195,6 +246,7 @@ class KChannelSummary {
     'id': channel.id,
     'count': count,
     'legs': [for (final leg in legs) leg.toJson()],
+    if (extras.isNotEmpty) 'extras': [for (final extra in extras) extra.toJson()],
     'art': [for (final entry in art) entry.toJson()],
   };
 
@@ -203,11 +255,13 @@ class KChannelSummary {
     final channel = raw['id'] is String ? KChannelCatalog.byId(raw['id'] as String) : null;
     final count = raw['count'];
     final legs = [for (final entry in (raw['legs'] as List?) ?? const <Object?>[]) ?KChannelLeg.fromJson(entry)];
-    if (channel == null || count is! int || legs.isEmpty) return null;
+    final extras = [for (final entry in (raw['extras'] as List?) ?? const <Object?>[]) ?KChannelExtra.fromJson(entry)];
+    if (channel == null || count is! int || (legs.isEmpty && extras.isEmpty)) return null;
     return KChannelSummary(
       channel: channel,
       count: count,
       legs: legs,
+      extras: extras,
       art: [for (final entry in (raw['art'] as List?) ?? const <Object?>[]) ?KChannelArt.fromJson(entry)],
     );
   }
@@ -244,25 +298,66 @@ class KChannelShelf {
   final bool more;
 }
 
+/// What the servers said about the titles that come from each channel.
+class _Origin {
+  _Origin(this.probes, {required this.complete, required this.at});
+  final Map<String, List<(KChannelLeg, LibraryPage<MediaItem>)>> probes;
+
+  /// False when a server did not answer.
+  final bool complete;
+  final DateTime at;
+
+  /// Ids of the shows a network selection picks, asked once per origin.
+  final Map<String, Future<Set<String>?>> networkMembers = {};
+}
+
 /// Finds the user's channels and serves their titles, with every result
-/// cached: nothing here runs per frame or scans a library.
+/// cached: nothing here runs per frame.
+///
+/// A title is in a channel by origin (its studio or network, asked of the
+/// server as a filter) or, for Plex users signed in to plex.tv, because the
+/// service carries it today (see `channel_availability.dart`).
 ///
 /// The channel list is cached per set of libraries (server and library ids):
 /// in memory for the session and on disk across launches. A cached list is
 /// shown at once and refreshed in the background when it is older than
 /// [listTtl], when a library's server-side update stamp moved, or on demand
 /// ([load] with `force`). Shelves are cached in memory for [shelfTtl].
+///
+/// Availability is asked per title and kept for [availabilityTtl] in its own
+/// cache file; each launch asks only for the titles it does not know or
+/// whose answer expired, at most [maxLookupsPerRefresh] of them.
 class KChannelsRepository {
   KChannelsRepository({
     this._studioLister = listLibraryStudioValues,
     this._store = const _PrefsChannelsStore(),
     this._now = DateTime.now,
+    this._availabilityStore = const KAvailabilityFileStore(),
+    this._indexer = listLibraryIndex,
+    this._itemsByIds = fetchItemsByIds,
   });
 
   static KChannelsRepository instance = KChannelsRepository();
 
   static const Duration listTtl = Duration(hours: 6);
   static const Duration shelfTtl = Duration(minutes: 5);
+
+  /// How long Discover's answer for a title is trusted.
+  static const Duration availabilityTtl = Duration(days: 3);
+
+  /// A library is listed again when its update stamp moved, or this old.
+  static const Duration indexTtl = Duration(days: 1);
+
+  /// Discover lookups per [load], newest titles first; the rest wait for
+  /// the next launch.
+  static const int maxLookupsPerRefresh = 1000;
+
+  /// Lookups between two saves of the cache (and updates of the row).
+  static const int _lookupChunk = 250;
+  static const int _lookupConcurrency = 3;
+
+  /// Failures in a row after which a pass gives up until the next launch.
+  static const int _lookupMaxFailures = 5;
 
   /// Requests in flight at once while counting channels.
   static const int _probeConcurrency = 3;
@@ -273,9 +368,18 @@ class KChannelsRepository {
   static const int shelfSize = 24;
   static const int _maxDrained = 3000;
 
+  /// Ids per `/library/metadata/{ids}` request.
+  static const int _idBatch = 50;
+
+  /// Availability titles looked at for the "in progress" row.
+  static const int _progressScan = 100;
+
   final KStudioLister _studioLister;
   final KChannelsStore _store;
   final DateTime Function() _now;
+  final KAvailabilityStore _availabilityStore;
+  final KLibraryIndexer _indexer;
+  final KItemsByIds _itemsByIds;
 
   /// The user's channels (at least [kChannelMinTitles] titles each, largest
   /// first), or null while unknown.
@@ -289,17 +393,26 @@ class KChannelsRepository {
   bool _storeRead = false;
   Future<void>? _inFlight;
   String? _inFlightSignature;
+  _Origin? _origin;
+  Future<KAvailabilityCache>? _availability;
+  final Map<String, (String, List<MediaItem>)> _extraSamples = {};
   final Map<(String, KChannelShelfKind), (DateTime, KChannelShelf)> _shelves = {};
 
   static bool _eligible(MediaLibrary library) =>
       (library.kind == MediaKind.movie || library.kind == MediaKind.show) && !library.hidden && !library.isShared;
 
   /// Makes [channels] current for [libraries] (hidden ones already left
-  /// out). Returns once the list is known; a stale cached list is published
-  /// first and replaced when the refresh lands.
+  /// out). A stale cached list is published first and replaced when the
+  /// refresh lands.
+  ///
+  /// With [availability], titles also join the channels they can be watched
+  /// on; its lookups run after the list is published and update it when
+  /// they change it. Without it (or when it yields no source) channels are
+  /// origin-only.
   Future<void> load({
     required List<MediaLibrary> libraries,
     required KChannelClientFor clientFor,
+    KAvailabilitySourceFactory? availability,
     bool force = false,
   }) async {
     final eligible = [
@@ -314,6 +427,8 @@ class KChannelsRepository {
       _stamp = null;
       _loadedAt = null;
       _encoded = null;
+      _origin = null;
+      _extraSamples.clear();
       _shelves.clear();
       _channels.value = eligible.isEmpty ? const [] : null;
       _storeRead = false;
@@ -326,12 +441,8 @@ class KChannelsRepository {
       if (signature != _signature) return;
     }
 
-    final loadedAt = _loadedAt;
-    final fresh = loadedAt != null && _stamp == stamp && _now().difference(loadedAt) < listTtl;
-    if (fresh && !force) return;
-
     if (_inFlight != null && _inFlightSignature == signature) return _inFlight;
-    final run = _refresh(eligible, clientFor, signature: signature, stamp: stamp);
+    final run = _run(eligible, clientFor, availability, signature: signature, stamp: stamp, force: force);
     _inFlightSignature = signature;
     _inFlight = run;
     try {
@@ -341,6 +452,40 @@ class KChannelsRepository {
         _inFlight = null;
         _inFlightSignature = null;
       }
+    }
+  }
+
+  Future<void> _run(
+    List<MediaLibrary> libraries,
+    KChannelClientFor clientFor,
+    KAvailabilitySourceFactory? availability, {
+    required String signature,
+    required String stamp,
+    required bool force,
+  }) async {
+    final cache = availability == null ? null : (_availability ??= readAvailabilityCache(_availabilityStore));
+    final loadedAt = _loadedAt;
+    final fresh = loadedAt != null && _stamp == stamp && _now().difference(loadedAt) < listTtl;
+    if (!fresh || force) {
+      final origin = await _gatherOrigin(libraries, clientFor);
+      if (signature != _signature) return;
+      _origin = origin;
+      await _publishComposed(
+        origin,
+        libraries,
+        clientFor,
+        cache: cache == null ? null : await cache,
+        signature: signature,
+        stamp: stamp,
+      );
+      if (signature != _signature) return;
+    }
+    if (availability == null || cache == null) return;
+    try {
+      await _syncAvailability(libraries, clientFor, availability, await cache, signature: signature, stamp: stamp);
+    } catch (e) {
+      // Origin-only channels are what the user keeps.
+      appLogger.d('Channels: availability pass failed', error: e);
     }
   }
 
@@ -371,12 +516,9 @@ class KChannelsRepository {
     _channels.value = List.unmodifiable(list);
   }
 
-  Future<void> _refresh(
-    List<MediaLibrary> libraries,
-    KChannelClientFor clientFor, {
-    required String signature,
-    required String stamp,
-  }) async {
+  /// Asks the servers which channels the libraries' studios and networks
+  /// belong to, and counts each with one small page per selection.
+  Future<_Origin> _gatherOrigin(List<MediaLibrary> libraries, KChannelClientFor clientFor) async {
     var complete = true;
     final perLibrary = await Future.wait([
       for (final library in libraries)
@@ -391,7 +533,6 @@ class KChannelsRepository {
           }
         }(),
     ]);
-    if (signature != _signature) return;
 
     final legsByChannel = <String, List<KChannelLeg>>{};
     for (final legs in perLibrary) {
@@ -400,7 +541,6 @@ class KChannelsRepository {
       }
     }
 
-    // Count each candidate with one small page per selection.
     final jobs = <(String, KChannelLeg)>[
       for (final MapEntry(key: id, value: legs) in legsByChannel.entries)
         for (final leg in legs) (id, leg),
@@ -421,12 +561,156 @@ class KChannelsRepository {
     }
 
     await Future.wait([for (var i = 0; i < _probeConcurrency; i++) worker()]);
-    if (signature != _signature) return;
+    return _Origin(probes, complete: complete, at: _now());
+  }
+
+  static bool _sameTitles(List<KIndexedTitle> a, List<KIndexedTitle> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (x.id != y.id ||
+          x.discoverId != y.discoverId ||
+          x.addedAt != y.addedAt ||
+          x.released != y.released ||
+          x.origin != y.origin) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _isNetworkLeg(KChannelLeg leg) =>
+      leg.filters.length == 1 &&
+      leg.filters.first.field == kChannelNetworkField &&
+      leg.filters.first.op == LibraryFilterOperator.is_;
+
+  /// The titles each channel gains by availability: those a service carries
+  /// that the channel's origin selections do not already pick.
+  Future<Map<String, List<KChannelExtra>>> _extrasFor(
+    _Origin origin,
+    List<MediaLibrary> libraries,
+    KChannelClientFor clientFor,
+    KAvailabilityCache cache,
+  ) async {
+    final byChannel = <String, List<KChannelExtra>>{};
+    // Shows whose origin cannot be told from the index alone: the server
+    // files their network apart from their studio.
+    final byNetwork = <(MediaLibrary, KChannelLeg, String), List<KChannelExtra>>{};
+    for (final library in libraries) {
+      final index = cache.libraries[library.globalKey];
+      if (index == null) continue;
+      for (final title in index.titles) {
+        final channels = cache.titles[title.discoverId]?.channels;
+        if (channels == null || channels.isEmpty) continue;
+        for (final id in channels) {
+          if (title.origin == id) continue;
+          final extra = KChannelExtra(
+            serverId: library.serverId,
+            id: title.id,
+            kind: library.kind,
+            addedAt: title.addedAt,
+            released: title.released,
+          );
+          KChannelLeg? network;
+          if (library.kind == MediaKind.show) {
+            for (final (leg, _) in origin.probes[id] ?? const <(KChannelLeg, LibraryPage<MediaItem>)>[]) {
+              if (leg.serverId == library.serverId && leg.libraryId == library.id && _isNetworkLeg(leg)) network = leg;
+            }
+          }
+          if (network == null) {
+            byChannel.putIfAbsent(id, () => []).add(extra);
+          } else {
+            byNetwork.putIfAbsent((library, network, id), () => []).add(extra);
+          }
+        }
+      }
+    }
+
+    for (final MapEntry(key: (library, leg, id), value: candidates) in byNetwork.entries) {
+      final members = await origin.networkMembers.putIfAbsent('${library.globalKey}#$id', () async {
+        final client = clientFor(library.serverId);
+        if (client == null) return null;
+        try {
+          final rows = await _indexer(client, library, filters: leg.filters);
+          return rows == null ? null : {for (final row in rows) row.ratingKey};
+        } catch (e) {
+          appLogger.d('Channels: network members unavailable for $id', error: e);
+          return null;
+        }
+      });
+      byChannel.putIfAbsent(id, () => []).addAll([
+        for (final extra in candidates)
+          if (members == null || !members.contains(extra.id)) extra,
+      ]);
+    }
+    for (final list in byChannel.values) {
+      list.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+    }
+    return byChannel;
+  }
+
+  /// The items behind [extras], asked by id in batches. Titles a server no
+  /// longer has, and batches that fail, are left out.
+  Future<List<MediaItem>> _fetchExtras(List<KChannelExtra> extras, KChannelClientFor clientFor) async {
+    if (extras.isEmpty) return const [];
+    final byServer = <String?, List<String>>{};
+    for (final extra in extras) {
+      byServer.putIfAbsent(extra.serverId, () => []).add(extra.id);
+    }
+    final lists = await Future.wait([
+      for (final MapEntry(key: serverId, value: ids) in byServer.entries)
+        () async {
+          final client = clientFor(serverId);
+          final items = <MediaItem>[];
+          if (client == null) return items;
+          for (var start = 0; start < ids.length; start += _idBatch) {
+            try {
+              items.addAll(await _itemsByIds(client, ids.sublist(start, math.min(start + _idBatch, ids.length))));
+            } catch (e) {
+              appLogger.d('Channels: availability titles unavailable', error: e);
+            }
+          }
+          return items;
+        }(),
+    ]);
+    return [for (final list in lists) ...list];
+  }
+
+  /// Builds the channel list from [origin] and what [cache] knows.
+  Future<List<KChannelSummary>> _compose(
+    _Origin origin,
+    List<MediaLibrary> libraries,
+    KChannelClientFor clientFor,
+    KAvailabilityCache? cache,
+  ) async {
+    final extras = cache == null
+        ? const <String, List<KChannelExtra>>{}
+        : await _extrasFor(origin, libraries, clientFor, cache);
+
+    // The newest availability titles of each channel, for its artwork. Asked
+    // again only when they changed.
+    final wanted = [
+      for (final MapEntry(key: id, value: list) in extras.entries)
+        if (list.isNotEmpty) (id, list.take(_probeSize).toList()),
+    ];
+    var next = 0;
+    Future<void> worker() async {
+      while (next < wanted.length) {
+        final (id, newest) = wanted[next++];
+        final key = [for (final extra in newest) '${extra.serverId}/${extra.id}'].join(',');
+        if (_extraSamples[id]?.$1 == key) continue;
+        _extraSamples[id] = (key, await _fetchExtras(newest, clientFor));
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < _probeConcurrency; i++) worker()]);
 
     final summaries = <KChannelSummary>[];
     for (final channel in KChannelCatalog.channels) {
-      final results = probes[channel.id];
-      if (results == null) continue;
+      final results = origin.probes[channel.id] ?? const <(KChannelLeg, LibraryPage<MediaItem>)>[];
+      final added = extras[channel.id] ?? const <KChannelExtra>[];
+      if (results.isEmpty && added.isEmpty) continue;
       final seen = <String>{};
       final sample = <MediaItem>[];
       var total = 0;
@@ -439,8 +723,13 @@ class KChannelsRepository {
         }
       }
       // Every selection fit in its page: the de-duplicated sample is the count.
-      final count = exact ? sample.length : total;
+      final count = (exact ? sample.length : total) + added.length;
       if (count < kChannelMinTitles) continue;
+      if (added.isNotEmpty) {
+        for (final item in _extraSamples[channel.id]?.$2 ?? const <MediaItem>[]) {
+          if (seen.add(item.globalKey)) sample.add(item);
+        }
+      }
       sample.sort((a, b) => (b.addedAt ?? 0).compareTo(a.addedAt ?? 0));
       summaries.add(
         KChannelSummary(
@@ -450,8 +739,9 @@ class KChannelsRepository {
             for (final (leg, page) in results)
               if (page.totalCount > 0 || page.items.isNotEmpty) leg,
           ],
+          extras: List.unmodifiable(added),
           art: [
-            for (final item in sample)
+            for (final item in sample.take(_probeSize * 2))
               if (item.thumbPath != null || item.artPath != null)
                 KChannelArt(serverId: item.serverId, posterPath: item.thumbPath, backdropPath: item.artPath),
           ],
@@ -460,26 +750,163 @@ class KChannelsRepository {
     }
     // Largest first; the catalogue's order breaks ties (the sort is stable).
     summaries.sort((a, b) => b.count.compareTo(a.count));
+    return summaries;
+  }
 
+  Future<void> _publishComposed(
+    _Origin origin,
+    List<MediaLibrary> libraries,
+    KChannelClientFor clientFor, {
+    required KAvailabilityCache? cache,
+    required String signature,
+    required String stamp,
+  }) async {
+    final summaries = await _compose(origin, libraries, clientFor, cache);
+    if (signature != _signature) return;
     // A partial answer (a server did not respond) never replaces a list
     // that is already known, and is never written to disk.
-    if (!complete && _channels.value != null && _channels.value!.isNotEmpty) return;
+    if (!origin.complete && _channels.value != null && _channels.value!.isNotEmpty) return;
     _publish(summaries);
-    if (!complete) return;
+    if (!origin.complete) return;
     _stamp = stamp;
-    _loadedAt = _now();
+    _loadedAt = origin.at;
     unawaited(
       _store
           .write(
             jsonEncode({
               'signature': signature,
               'stamp': stamp,
-              'savedAt': _loadedAt!.millisecondsSinceEpoch,
+              'savedAt': origin.at.millisecondsSinceEpoch,
               'channels': [for (final summary in summaries) summary.toJson()],
             }),
           )
           .catchError((Object e) => appLogger.d('Channels: list not saved', error: e)),
     );
+  }
+
+  /// Brings [cache] up to date (the libraries' titles, then Discover's
+  /// answer for the titles that lack a current one) and republishes the
+  /// list whenever that changed who is in a channel.
+  Future<void> _syncAvailability(
+    List<MediaLibrary> libraries,
+    KChannelClientFor clientFor,
+    KAvailabilitySourceFactory factory,
+    KAvailabilityCache cache, {
+    required String signature,
+    required String stamp,
+  }) async {
+    final now = _now().millisecondsSinceEpoch;
+    var dirty = false;
+    var changed = false;
+
+    for (final library in libraries) {
+      final known = cache.libraries[library.globalKey];
+      final libraryStamp = library.updatedAt ?? 0;
+      if (known != null && known.stamp == libraryStamp && now - known.listedAt < indexTtl.inMilliseconds) continue;
+      final client = clientFor(library.serverId);
+      if (client == null) continue;
+      try {
+        final rows = await _indexer(client, library);
+        if (signature != _signature) return;
+        if (rows == null) continue;
+        final titles = [
+          for (final row in rows)
+            KIndexedTitle(
+              id: row.ratingKey,
+              discoverId: discoverIdOfGuid(row.guid),
+              addedAt: row.addedAt ?? 0,
+              released: row.released ?? '',
+              origin: KChannelCatalog.match(row.studio)?.channel.id,
+            ),
+        ];
+        final unmatched = titles.where((title) => title.discoverId == null).length;
+        if (unmatched > 0) {
+          appLogger.d('Channels: $unmatched of ${titles.length} titles of ${library.globalKey} have no plex:// guid');
+        }
+        if (known == null || !_sameTitles(known.titles, titles)) changed = true;
+        cache.libraries[library.globalKey] = KLibraryIndex(stamp: libraryStamp, listedAt: now, titles: titles);
+        dirty = true;
+      } catch (e) {
+        appLogger.d('Channels: index unavailable for ${library.globalKey}', error: e);
+      }
+    }
+
+    // Never asked first (newest titles first), then expired answers, oldest
+    // first. An expired answer stays in use until it is replaced.
+    final unknown = <String, int>{};
+    final expired = <String, int>{};
+    for (final library in libraries) {
+      for (final title in cache.libraries[library.globalKey]?.titles ?? const <KIndexedTitle>[]) {
+        final id = title.discoverId;
+        if (id == null) continue;
+        final entry = cache.titles[id];
+        if (entry == null) {
+          if ((unknown[id] ?? -1) < title.addedAt) unknown[id] = title.addedAt;
+        } else if (now - entry.checkedAt >= availabilityTtl.inMilliseconds) {
+          expired[id] = entry.checkedAt;
+        }
+      }
+    }
+    final pending = [
+      ...unknown.keys.toList()..sort((a, b) => unknown[b]!.compareTo(unknown[a]!)),
+      ...expired.keys.toList()..sort((a, b) => expired[a]!.compareTo(expired[b]!)),
+    ];
+    if (pending.length > maxLookupsPerRefresh) pending.length = maxLookupsPerRefresh;
+
+    Future<bool> checkpoint() async {
+      if (dirty) {
+        dirty = false;
+        await writeAvailabilityCache(_availabilityStore, cache);
+      }
+      if (signature != _signature) return false;
+      if (!changed) return true;
+      changed = false;
+      // The list came from disk: its origin half has to be asked again
+      // before the two can be merged.
+      final origin = _origin ??= await _gatherOrigin(libraries, clientFor);
+      if (signature != _signature) return false;
+      await _publishComposed(origin, libraries, clientFor, cache: cache, signature: signature, stamp: stamp);
+      return signature == _signature;
+    }
+
+    final source = pending.isEmpty ? null : await factory();
+    if (source == null) {
+      await checkpoint();
+      return;
+    }
+    try {
+      var failures = 0;
+      var stop = false;
+      for (var start = 0; start < pending.length && !stop; start += _lookupChunk) {
+        final end = math.min(start + _lookupChunk, pending.length);
+        var next = start;
+        Future<void> worker() async {
+          while (next < end && !stop) {
+            final id = pending[next++];
+            try {
+              final channels = await source.channelsFor(id);
+              failures = 0;
+              final before = cache.titles[id]?.channels;
+              if (before == null ? channels.isNotEmpty : !setEquals(before, channels)) changed = true;
+              cache.titles[id] = KTitleAvailability(channels: channels, checkedAt: _now().millisecondsSinceEpoch);
+              dirty = true;
+            } catch (e) {
+              // Refused or throttled: asking for more will not help.
+              final refused = e is PlexDiscoverException && const {401, 403, 429}.contains(e.statusCode);
+              if (refused || ++failures >= _lookupMaxFailures) {
+                if (!stop) appLogger.d('Channels: availability lookups stopped', error: e);
+                stop = true;
+              }
+            }
+          }
+        }
+
+        await Future.wait([for (var i = 0; i < _lookupConcurrency; i++) worker()]);
+        if (!await checkpoint()) return;
+      }
+    } finally {
+      source.close();
+    }
   }
 
   static LibrarySort _sortFor(KChannelShelfKind kind) => switch (kind) {
@@ -502,6 +929,20 @@ class KChannelsRepository {
     _ => summary.legs,
   };
 
+  /// The availability titles of one row, in the row's order.
+  static List<KChannelExtra> _extrasOf(KChannelSummary summary, KChannelShelfKind kind) {
+    switch (kind) {
+      case KChannelShelfKind.recentlyAdded || KChannelShelfKind.continueWatching:
+        return summary.extras;
+      case KChannelShelfKind.movies || KChannelShelfKind.shows:
+        final wanted = kind == KChannelShelfKind.movies ? MediaKind.movie : MediaKind.show;
+        return [
+          for (final extra in summary.extras)
+            if (extra.kind == wanted) extra,
+        ]..sort((a, b) => b.released.compareTo(a.released));
+    }
+  }
+
   static bool _inProgress(MediaItem item) => item.hasActiveProgress || item.isPartiallyWatched;
 
   Future<LibraryPage<MediaItem>> _fetch(
@@ -520,34 +961,46 @@ class KChannelsRepository {
     );
   }
 
-  /// The first titles of one row of [summary]'s page. Cached; a selection
-  /// that fails is left out (the row shows what the others returned).
+  /// The first titles of one row of [summary]'s page: its origin selections
+  /// and its availability titles, merged. Cached; a selection that fails is
+  /// left out (the row shows what the others returned).
   Future<KChannelShelf> shelf(KChannelSummary summary, KChannelShelfKind kind, KChannelClientFor clientFor) async {
     final key = (summary.channel.id, kind);
     final cached = _shelves[key];
     if (cached != null && _now().difference(cached.$1) < shelfTtl) return cached.$2;
 
     final legs = _legsFor(summary, kind).toList();
-    if (legs.isEmpty) return KChannelShelf.empty;
-    final pages = await Future.wait([
+    final extras = _extrasOf(summary, kind);
+    if (legs.isEmpty && extras.isEmpty) return KChannelShelf.empty;
+    // The row's first titles are among the first of each source.
+    final reach = kind == KChannelShelfKind.continueWatching ? _progressScan : shelfSize;
+    final pagesFuture = Future.wait([
       for (final leg in legs)
         _fetch(leg, clientFor, sort: _sortFor(kind), limit: shelfSize).catchError((Object e) {
           appLogger.d('Channels: ${kind.name} unavailable for ${summary.channel.id}', error: e);
           return const LibraryPage<MediaItem>(items: [], totalCount: 0);
         }),
     ]);
+    final extraItems = await _fetchExtras(extras.take(reach).toList(), clientFor);
+    final pages = await pagesFuture;
     final seen = <String>{};
     var merged = <MediaItem>[
       for (final page in pages)
         for (final item in page.items)
           if (seen.add(item.globalKey)) item,
+      for (final item in extraItems)
+        if (seen.add(item.globalKey)) item,
     ];
-    var more = pages.any((page) => page.totalCount > page.items.length) || merged.length > shelfSize;
+    var more =
+        pages.any((page) => page.totalCount > page.items.length) ||
+        extras.length > extraItems.length ||
+        merged.length > shelfSize;
     if (kind == KChannelShelfKind.continueWatching) {
       merged = merged.where(_inProgress).toList();
       more = false;
     }
-    if (legs.length > 1) merged.sort(_orderFor(kind));
+    // Titles asked by id come back in the server's order, not the row's.
+    if (legs.length > 1 || extraItems.isNotEmpty) merged.sort(_orderFor(kind));
     if (merged.length > shelfSize) merged = merged.sublist(0, shelfSize);
     final result = KChannelShelf(items: List.unmodifiable(merged), more: more);
     _shelves[key] = (_now(), result);
@@ -573,7 +1026,13 @@ class KChannelsRepository {
         if (seen.add(item.globalKey)) all.add(item);
       }
     }
-    if (legs.length > 1) all.sort(_orderFor(kind));
+    final extras = _extrasOf(summary, kind);
+    final room = math.max(0, _maxDrained - all.length);
+    final extraItems = await _fetchExtras(extras.take(room).toList(), clientFor);
+    for (final item in extraItems) {
+      if (seen.add(item.globalKey)) all.add(item);
+    }
+    if (legs.length > 1 || extraItems.isNotEmpty) all.sort(_orderFor(kind));
     return all;
   }
 }

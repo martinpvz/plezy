@@ -302,6 +302,31 @@ class PlexDiscoverClient {
     return firstFlexibleMap(_mediaContainer(data)['Metadata']);
   }
 
+  /// Where a title can be watched in the account's region: the rows Plex's
+  /// own apps list under "Disponible en …". Each row names a streaming
+  /// service (`platform` slug, `title`) and how it offers the title
+  /// (`offerType`: subscription, free, rent, buy).
+  ///
+  /// Returns null when Discover does not know the title (404), and the raw
+  /// rows otherwise (empty when it is on no service).
+  Future<List<Map<String, dynamic>>?> getAvailabilities(String ratingKey) async {
+    final data = await _request(
+      'GET',
+      '/library/metadata/${Uri.encodeComponent(ratingKey)}/availabilities',
+      allowNotFound: true,
+    );
+    if (data == null) return null;
+    final container = _mediaContainer(data);
+    final rows = flexibleMapList(container['Availability']);
+    if (rows.isNotEmpty) return rows;
+    // Tolerated: the rows nested under the title itself.
+    final nested = flexibleMapList(firstFlexibleMap(container['Metadata'])?['Availability']);
+    if (nested.isEmpty && container['Availability'] == null && (flexibleInt(container['size']) ?? 0) != 0) {
+      appLogger.d('Discover: availabilities answered an unknown shape (keys: ${container.keys.join(',')})');
+    }
+    return nested;
+  }
+
   Future<List<Map<String, dynamic>>> getRelated(String ratingKey) async {
     final data = await _request(
       'GET',

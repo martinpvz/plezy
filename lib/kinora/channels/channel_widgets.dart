@@ -9,13 +9,19 @@ import '../../i18n/strings.g.dart';
 import '../../media/ids.dart';
 import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
+import '../../connection/connection_registry.dart';
+import '../../profiles/active_profile_provider.dart';
+import '../../profiles/profile_connection_registry.dart';
+import '../../providers/catalog_sources_provider.dart' show resolvePlexDiscoverSession;
 import '../../providers/hidden_libraries_provider.dart';
 import '../../providers/libraries_provider.dart';
 import '../../providers/multi_server_provider.dart';
+import '../../services/plex_discover_client.dart';
 import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../pressable.dart';
 import '../tokens.dart';
+import 'channel_availability.dart';
 import 'channel_catalog.dart';
 import 'channel_screen.dart';
 import 'channel_source.dart';
@@ -287,10 +293,14 @@ class KChannelsRow extends StatelessWidget {
 /// Self-contained: it depends only on the set of libraries, so no other Home
 /// state rebuilds it, and it rebuilds nothing but itself.
 class KChannelsHomeSliver extends StatefulWidget {
-  const KChannelsHomeSliver({super.key, this.repository});
+  const KChannelsHomeSliver({super.key, this.repository, this.availability});
 
   /// Defaults to [KChannelsRepository.instance].
   final KChannelsRepository? repository;
+
+  /// Where titles can be watched today. Defaults to Plex Discover with the
+  /// active profile's plex.tv session (none: channels are origin-only).
+  final KAvailabilitySourceFactory? availability;
 
   /// Home paints and settles before the first channel request goes out.
   static const Duration startDelay = Duration(milliseconds: 600);
@@ -305,8 +315,27 @@ class _KChannelsHomeSliverState extends State<KChannelsHomeSliver> {
   String? _signature;
   Timer? _start;
 
+  ActiveProfileProvider? _activeProfile;
+  ConnectionRegistry? _connections;
+  ProfileConnectionRegistry? _profileConnections;
+
   MediaServerClient? _clientFor(String? serverId) =>
       serverId == null ? null : _servers?.getClientForServer(ServerId(serverId));
+
+  /// Resolved when the lookups start, never at build: the session is only
+  /// needed if some title's availability is unknown or expired.
+  Future<KAvailabilitySource?> _availability() async {
+    final activeProfile = _activeProfile;
+    final connections = _connections;
+    final profileConnections = _profileConnections;
+    if (activeProfile == null || connections == null || profileConnections == null) return null;
+    final session = await resolvePlexDiscoverSession(
+      activeProfile: activeProfile,
+      connections: connections,
+      profileConnections: profileConnections,
+    );
+    return session == null ? null : PlexAvailabilitySource(PlexDiscoverClient(session));
+  }
 
   @override
   void dispose() {
@@ -321,7 +350,14 @@ class _KChannelsHomeSliverState extends State<KChannelsHomeSliver> {
     _start?.cancel();
     void load() {
       if (!mounted) return;
-      unawaited(_repository.load(libraries: libraries, clientFor: _clientFor));
+      unawaited(
+        _repository.load(
+          libraries: libraries,
+          clientFor: _clientFor,
+          // No profile session to ask with: channels stay origin-only.
+          availability: widget.availability ?? (_activeProfile == null ? null : _availability),
+        ),
+      );
     }
 
     if (first) {
@@ -335,6 +371,9 @@ class _KChannelsHomeSliverState extends State<KChannelsHomeSliver> {
   @override
   Widget build(BuildContext context) {
     _servers = Provider.of<MultiServerProvider?>(context, listen: false);
+    _activeProfile = Provider.of<ActiveProfileProvider?>(context, listen: false);
+    _connections = Provider.of<ConnectionRegistry?>(context, listen: false);
+    _profileConnections = Provider.of<ProfileConnectionRegistry?>(context, listen: false);
     // One string per set of browsable libraries: unrelated notifications of
     // either provider do not rebuild this widget.
     final signature = context.select<LibrariesProvider?, String?>((provider) {

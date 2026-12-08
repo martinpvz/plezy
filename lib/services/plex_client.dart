@@ -171,6 +171,10 @@ String _buildPlexHlsClientProfileExtra({required String videoTranscodeTarget, in
   return clauses.join('+');
 }
 
+/// One title of a section listing, reduced to its identity (see
+/// [PlexClient.fetchLibraryIndexPage]).
+typedef PlexLibraryIndexRow = ({String ratingKey, String? guid, int? addedAt, String? released, String? studio});
+
 /// Result of a paginated library content fetch
 class _LibraryContentResult {
   final List<PlexMetadataDto> items;
@@ -4702,6 +4706,65 @@ class PlexClient
   }) async {
     final result = await _getLibraryContent(sectionId, start: start, size: size, filters: filters, abort: abort);
     return (items: result.items.map((m) => PlexMappers.mediaItem(m)).toList(), totalSize: result.totalSize);
+  }
+
+  /// Plex-specific: one page of a section's titles reduced to what an index
+  /// of the library needs (key, `plex://` guid, dates, studio), newest
+  /// first. Cast, genres, media and summaries are left out server-side where
+  /// the server honours `excludeElements`/`excludeFields` (others ignore
+  /// them and answer the full rows).
+  Future<({List<PlexLibraryIndexRow> rows, int totalSize})> fetchLibraryIndexPage(
+    String sectionId, {
+    required MediaKind kind,
+    List<LibraryFilter> filters = const [],
+    int start = 0,
+    int size = 500,
+  }) async {
+    final response = await _getWithFailover(
+      '/library/sections/$sectionId/all',
+      queryParameters: {
+        ...const PlexLibraryQueryTranslator().toQueryParameters(
+          LibraryQuery(
+            kind: kind,
+            sort: const LibrarySort(field: 'addedAt'),
+            filters: filters,
+          ),
+        ),
+        ..._buildPaginationParams(start, size),
+        'excludeElements': 'Media,Role,Genre,Director,Writer,Producer,Country,Collection,Label,Image,UltraBlurColors',
+        'excludeFields': 'summary,tagline',
+      },
+    );
+    final rows = <PlexLibraryIndexRow>[];
+    for (final entry in flexibleMapList(_getMediaContainer(response)?['Metadata'])) {
+      final ratingKey = entry['ratingKey']?.toString();
+      if (ratingKey == null || ratingKey.isEmpty) continue;
+      rows.add((
+        ratingKey: ratingKey,
+        guid: entry['guid']?.toString(),
+        addedAt: flexibleInt(entry['addedAt']),
+        released: entry['originallyAvailableAt']?.toString() ?? entry['year']?.toString(),
+        studio: entry['studio']?.toString(),
+      ));
+    }
+    return (
+      rows: rows,
+      totalSize: _responseTotalSize(response, itemCount: rows.length, start: start, requestedSize: size),
+    );
+  }
+
+  /// Plex-specific: several items in one round-trip
+  /// (`/library/metadata/{id1},{id2},…`). Ids the server no longer has are
+  /// simply absent from the answer.
+  Future<List<MediaItem>> fetchItemsByIds(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    try {
+      final response = await _getWithFailover('/library/metadata/${ids.join(',')}');
+      return _extractLibraryContentResult(response).items.map((m) => PlexMappers.mediaItem(m)).toList();
+    } on MediaServerHttpException catch (error) {
+      if (error.statusCode == 404) return const [];
+      rethrow;
+    }
   }
 
   /// Full item with on-deck episode from a single `/library/metadata/{id}`
