@@ -13,8 +13,7 @@ import 'tokens.dart';
 abstract final class KSheetMenu {
   /// Group fill inside a sheet: one step lighter than the sheet surface so the
   /// group reads (white 7 %).
-  // TODO: switch to KSettings.sheetGroupFill once the settings restyle lands.
-  static const Color groupFill = Color(0x12FFFFFF);
+  static const Color groupFill = KSettings.sheetGroupFill;
 
   /// Quick-action tile fill (white 9 %).
   static const Color tileFill = Color(0x17FFFFFF);
