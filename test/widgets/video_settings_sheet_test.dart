@@ -200,7 +200,7 @@ void main() {
     LocaleSettings.setLocaleSync(AppLocale.ru);
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData(extensions: const [testMonoTokensAnimated]),
+        theme: ThemeData(platform: TargetPlatform.linux, extensions: const [testMonoTokensAnimated]),
         home: const SubtitleStylingScreen(),
       ),
     );

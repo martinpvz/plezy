@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:drift/native.dart';
+import 'package:plezy/kinora/settings/choice_sheets.dart';
 import 'package:plezy/widgets/media_progress_bar.dart';
 import 'package:plezy/media/ids.dart';
 
@@ -2173,9 +2174,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // The existing version picker, listing every version. Scoped to the
-      // dialog: the hero's quality chip also renders the resolution label.
-      Finder inDialog(String text) => find.descendant(of: find.byType(Dialog), matching: find.text(text));
+      // The existing version picker (a choice sheet on phones), listing every
+      // version. Scoped to the sheet: the hero's quality chip also renders the
+      // resolution label.
+      Finder inDialog(String text) => find.descendant(of: find.byType(KChoiceSheetBody), matching: find.text(text));
       expect(inDialog(t.mediaMenu.playVersion), findsOneWidget);
       expect(inDialog(versions[0].displayLabel), findsOneWidget);
       expect(inDialog(versions[1].displayLabel), findsOneWidget);

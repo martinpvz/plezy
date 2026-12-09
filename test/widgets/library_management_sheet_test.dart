@@ -74,7 +74,7 @@ Future<({int Function() selects, int Function() backs, LibrariesProvider librari
             ChangeNotifierProvider<MultiServerProvider>.value(value: effectiveMultiServerProvider),
           ],
           child: MaterialApp(
-            theme: monoTheme(MonoPalette.dark),
+            theme: monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.linux),
             home: Focus(
               onKeyEvent: (_, event) {
                 if (event is KeyDownEvent && event.logicalKey.isSelectKey) underlyingSelects++;

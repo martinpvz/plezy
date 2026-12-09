@@ -335,6 +335,7 @@ void main() {
             child: const Text('Open playlist'),
           ),
         ),
+        platform: TargetPlatform.linux,
       ),
     );
     await tester.tap(find.text('Open playlist'));
@@ -361,6 +362,7 @@ void main() {
             child: const Text('Navigate to playlist'),
           ),
         ),
+        platform: TargetPlatform.linux,
       ),
     );
     await tester.tap(find.text('Navigate to playlist'));
@@ -383,6 +385,7 @@ void main() {
             child: MediaCard(item: _playlist, viewModeOverride: ViewMode.list, onListRefresh: () => reloads++),
           ),
         ),
+        platform: TargetPlatform.linux,
       ),
     );
     await tester.pumpAndSettle();
@@ -408,6 +411,7 @@ void main() {
             child: MediaCard(item: _playlist, viewModeOverride: ViewMode.list, onListRefresh: () => reloads++),
           ),
         ),
+        platform: TargetPlatform.linux,
       ),
     );
     await tester.pumpAndSettle();

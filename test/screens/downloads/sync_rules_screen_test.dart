@@ -179,7 +179,10 @@ void main() {
         ChangeNotifierProvider<DownloadProvider>.value(value: downloadProvider),
         ChangeNotifierProvider<MultiServerProvider>.value(value: multiServerProvider!),
       ],
-      child: const MaterialApp(home: SyncRulesScreen()),
+      child: MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
+        home: const SyncRulesScreen(),
+      ),
     );
 
     if (!keyboardMode) {

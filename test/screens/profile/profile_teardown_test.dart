@@ -354,6 +354,7 @@ Future<_Harness> _pumpHarness(
         ChangeNotifierProvider<PlaybackStateProvider>.value(value: _Playback()),
       ],
       child: MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: Scaffold(
           body: Builder(
             builder: (context) {
