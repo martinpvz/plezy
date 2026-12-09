@@ -72,11 +72,11 @@ class _KinoraHomeHeaderState extends State<KinoraHomeHeader> {
               ),
             ),
           ),
-          // The K matches the avatar ring beside it: same 52pt height, same
-          // top, same 16pt inset from its edge.
+          // The K is the size of the avatar photo inside the ring (38pt),
+          // centred on the ring's centre line and inset like the photo is.
           Positioned(
-            left: 16,
-            top: top + 6,
+            left: 22,
+            top: top + 6 + (KGlassAvatarRing.defaultSize - KGlassAvatarRing.defaultAvatarSize) / 2,
             child: Semantics(label: widget.logoLabel, image: true, child: const _Logo()),
           ),
           Positioned(right: 16, top: top + 6, child: widget.avatar),
@@ -147,16 +147,24 @@ class _Logo extends StatelessWidget {
   const _Logo();
 
   @override
-  Widget build(BuildContext context) => const KinoraLogo(height: KGlassAvatarRing.defaultSize);
+  Widget build(BuildContext context) => const KinoraLogo(height: KGlassAvatarRing.defaultAvatarSize);
 }
 
 /// Real-glass variant of the settings `KAvatarRing` (one floating control, so
 /// a backdrop read is fine). The canvas `.ring`: a 52pt glass disc whose 7pt rim frames a 38pt avatar.
 class KGlassAvatarRing extends StatelessWidget {
-  const KGlassAvatarRing({super.key, required this.child, this.size = defaultSize, this.avatarSize = 38});
+  const KGlassAvatarRing({
+    super.key,
+    required this.child,
+    this.size = defaultSize,
+    this.avatarSize = defaultAvatarSize,
+  });
 
-  /// The ring's diameter; the Home K is drawn at the same height.
+  /// The ring's diameter.
   static const double defaultSize = 52;
+
+  /// The photo's diameter; the Home K is drawn at the same height.
+  static const double defaultAvatarSize = 38;
 
   final Widget child;
   final double size;
