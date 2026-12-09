@@ -7,9 +7,11 @@ import '../../../media/ids.dart';
 import '../../../media/media_item.dart';
 import '../../../models/livetv_channel.dart';
 import '../../../models/livetv_program.dart';
+import '../../../mpv/mpv.dart';
 import '../../../providers/multi_server_provider.dart';
 import '../../../utils/formatters.dart';
 import '../../../utils/live_tv_matching.dart';
+import '../tv_focus.dart';
 
 /// What the TV OSD needs to present live TV (Kinora style): the channel, what
 /// is on now, and the channel zap callbacks. Passing one to `KTvVideoControls`
@@ -23,6 +25,10 @@ class KTvLiveInfo {
     this.loadProgram,
     this.onChannelUp,
     this.onChannelDown,
+    this.canTimeShift = false,
+    this.isAtLiveEdge = true,
+    this.epochForPosition,
+    this.onJumpToLive,
   });
 
   final String channelName;
@@ -37,6 +43,20 @@ class KTvLiveInfo {
   /// Zap to the next / previous channel (null at the end of the list).
   final VoidCallback? onChannelUp;
   final VoidCallback? onChannelDown;
+
+  /// The stream supports time-shift (a capture buffer): the OSD then offers
+  /// +/-10 s, shows the playback position against the live edge and, while
+  /// behind it, the "En vivo" jump-to-live capsule.
+  final bool canTimeShift;
+
+  /// Playback is at the live edge (always true without time-shift).
+  final bool isAtLiveEdge;
+
+  /// Maps a player position to the wall-clock epoch seconds it shows.
+  final int Function(Duration position)? epochForPosition;
+
+  /// Jumps back to the live edge (null when already there / unsupported).
+  final VoidCallback? onJumpToLive;
 }
 
 /// The programme airing now on [channel]'s server, from the EPG window around
@@ -117,6 +137,56 @@ class KTvLiveBadge extends StatelessWidget {
   }
 }
 
+/// The "En vivo" capsule that jumps back to the live edge; shown (focusable)
+/// only while time-shifted behind it. Same pill language as the VOD buttons.
+class KTvGoLiveCapsule extends StatelessWidget {
+  const KTvGoLiveCapsule({super.key, required this.node, required this.onSelect, required this.onKey});
+
+  final FocusNode node;
+  final VoidCallback? onSelect;
+  final KeyEventResult Function(FocusNode node, KeyEvent event) onKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return KTvFocusable(
+      focusNode: node,
+      scrollIntoView: false,
+      borderRadius: const BorderRadius.all(Radius.circular(44)),
+      semanticLabel: t.liveTv.goToLive,
+      onSelect: onSelect,
+      onKeyEvent: onKey,
+      child: Container(
+        height: 88,
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(color: Color(0xBF3C3C42), borderRadius: BorderRadius.all(Radius.circular(44))),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 14,
+              height: 14,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: Color(0xFFFF3B30), shape: BoxShape.circle),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              t.liveTv.live,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// How far into [program] the wall clock is, 0..1 (0 when unknown).
 double liveProgramFraction(LiveTvProgram? program, DateTime now) {
   final begins = program?.beginsAt;
@@ -130,9 +200,21 @@ double liveProgramFraction(LiveTvProgram? program, DateTime now) {
 /// bar and its start / end times. Ticks every 15 s on its own; nothing else
 /// of the OSD rebuilds with it.
 class KTvLiveProgress extends StatefulWidget {
-  const KTvLiveProgress({super.key, required this.program});
+  const KTvLiveProgress({
+    super.key,
+    required this.program,
+    this.player,
+    this.epochForPosition,
+    this.isAtLiveEdge = true,
+  });
 
   final LiveTvProgram? program;
+
+  /// With [epochForPosition] (time-shift): the bar shows the playback position
+  /// and a live-edge tick, and the badge gives way to the offset behind live.
+  final Player? player;
+  final int Function(Duration position)? epochForPosition;
+  final bool isAtLiveEdge;
 
   @override
   State<KTvLiveProgress> createState() => _KTvLiveProgressState();
@@ -156,10 +238,29 @@ class _KTvLiveProgressState extends State<KTvLiveProgress> {
     super.dispose();
   }
 
+  bool get _timeShift => widget.player != null && widget.epochForPosition != null;
+
   @override
   Widget build(BuildContext context) {
+    if (!_timeShift) return _buildStrip(context, playbackEpoch: null);
+    final player = widget.player!;
+    return StreamBuilder<int>(
+      stream: player.streams.position.map((p) => p.inSeconds).distinct(),
+      initialData: player.state.position.inSeconds,
+      builder: (context, snapshot) =>
+          _buildStrip(context, playbackEpoch: widget.epochForPosition!(Duration(seconds: snapshot.requireData))),
+    );
+  }
+
+  Widget _buildStrip(BuildContext context, {required int? playbackEpoch}) {
     final program = widget.program;
-    final fraction = liveProgramFraction(program, _now);
+    final behind = playbackEpoch != null && !widget.isAtLiveEdge;
+    final fraction = liveProgramFraction(
+      program,
+      playbackEpoch == null || !behind ? _now : DateTime.fromMillisecondsSinceEpoch(playbackEpoch * 1000),
+    );
+    final edgeFraction = liveProgramFraction(program, _now);
+    final behindSeconds = behind ? (_now.millisecondsSinceEpoch ~/ 1000 - playbackEpoch).clamp(0, 86400) : 0;
     final begins = program?.beginsAt;
     final ends = program?.endsAt;
     final is24 = MediaQuery.alwaysUse24HourFormatOf(context);
@@ -179,7 +280,16 @@ class _KTvLiveProgressState extends State<KTvLiveProgress> {
         children: [
           Row(
             children: [
-              const KTvLiveBadge(),
+              if (behind)
+                Container(
+                  key: const ValueKey('ktv-live-behind'),
+                  height: 44,
+                  constraints: const BoxConstraints(minWidth: 96),
+                  alignment: Alignment.center,
+                  child: Text('-${formatDurationTimestamp(Duration(seconds: behindSeconds))}', style: timeStyle),
+                )
+              else
+                const KTvLiveBadge(),
               const SizedBox(width: 24),
               Expanded(
                 child: Semantics(
@@ -198,6 +308,11 @@ class _KTvLiveProgressState extends State<KTvLiveProgress> {
                             widthFactor: fraction,
                             child: const ColoredBox(color: Colors.white),
                           ),
+                          if (behind)
+                            Align(
+                              alignment: Alignment(edgeFraction * 2 - 1, 0),
+                              child: const SizedBox(width: 6, child: ColoredBox(color: Color(0xFFFF3B30))),
+                            ),
                         ],
                       ),
                     ),

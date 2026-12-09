@@ -270,7 +270,19 @@ void main() {
     var downs = 0;
     late int now;
 
-    Future<void> pumpLive(WidgetTester tester, {bool withChannels = true}) async {
+    var jumps = 0;
+    var backSeeks = 0;
+    var fwdSeeks = 0;
+
+    Future<void> pumpLive(
+      WidgetTester tester, {
+      bool withChannels = true,
+      bool timeShift = false,
+      bool atEdge = true,
+    }) async {
+      jumps = 0;
+      backSeeks = 0;
+      fwdSeeks = 0;
       tvScreen(tester);
       ups = 0;
       downs = 0;
@@ -286,6 +298,8 @@ void main() {
               chapters: const [],
               seekTimeSmall: 10,
               onSeekEnd: seeks.add,
+              onSeekBackward: () => backSeeks++,
+              onSeekForward: () => fwdSeeks++,
               getReplayIcon: (_) => Icons.replay_10,
               getForwardIcon: (_) => Icons.forward_10,
               onBack: () => backs++,
@@ -301,6 +315,10 @@ void main() {
                 loadProgram: () async => LiveTvProgram(title: 'Telediario', beginsAt: now - 900, endsAt: now + 2700),
                 onChannelUp: withChannels ? () => ups++ : null,
                 onChannelDown: withChannels ? () => downs++ : null,
+                canTimeShift: timeShift,
+                isAtLiveEdge: atEdge,
+                epochForPosition: timeShift ? (p) => now - 120 + p.inSeconds : null,
+                onJumpToLive: timeShift && !atEdge ? () => jumps++ : null,
               ),
             ),
           ),
@@ -339,6 +357,47 @@ void main() {
       expect(ups, 1);
       await key(tester, LogicalKeyboardKey.arrowUp);
       expect(focusLabel(), 'KTvOsd.back', reason: 'live has no scrubber to land on');
+    });
+
+    testWidgets('time-shift buttons only appear when the stream supports it', (tester) async {
+      await pumpLive(tester);
+      expect(find.bySemanticsLabel(t.videoControls.seekBackwardButton(seconds: 10)), findsNothing);
+      expect(find.bySemanticsLabel(t.liveTv.goToLive), findsNothing);
+    });
+
+    testWidgets('time-shift: +/-10 s, no jump-to-live at the live edge', (tester) async {
+      await pumpLive(tester, timeShift: true);
+      expect(find.bySemanticsLabel(t.videoControls.seekBackwardButton(seconds: 10)), findsWidgets);
+      expect(find.bySemanticsLabel(t.videoControls.seekForwardButton(seconds: 10)), findsWidgets);
+      expect(find.bySemanticsLabel(t.liveTv.goToLive), findsNothing);
+      expect(find.text(t.liveTv.live), findsOneWidget);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusLabel(), 'KTvOsd.rewind');
+      await key(tester, LogicalKeyboardKey.select);
+      expect(backSeeks, 1);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusLabel(), 'KTvOsd.forward');
+      await key(tester, LogicalKeyboardKey.select);
+      expect(fwdSeeks, 1);
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
+
+    testWidgets('behind live: En vivo capsule jumps to live', (tester) async {
+      await pumpLive(tester, timeShift: true, atEdge: false);
+      expect(find.byKey(const ValueKey('ktv-live-behind')), findsOneWidget);
+      expect(find.text(t.liveTv.live), findsOneWidget, reason: 'the capsule only; the badge gives way to the offset');
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.arrowLeft); // rewind
+      await key(tester, LogicalKeyboardKey.arrowLeft); // go live
+      expect(focusLabel(), 'KTvOsd.goLive');
+      await key(tester, LogicalKeyboardKey.select);
+      expect(jumps, 1);
     });
 
     testWidgets('opens the audio and subtitles panel', (tester) async {

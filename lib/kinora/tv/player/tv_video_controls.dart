@@ -124,6 +124,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   final _bar = FocusNode(debugLabel: 'KTvOsd.bar');
   final _quality = FocusNode(debugLabel: 'KTvOsd.quality');
   final _rewind = FocusNode(debugLabel: 'KTvOsd.rewind');
+  final _goLive = FocusNode(debugLabel: 'KTvOsd.goLive');
   final _playPause = FocusNode(debugLabel: 'KTvOsd.playPause');
   final _forward = FocusNode(debugLabel: 'KTvOsd.forward');
   final _tracks = FocusNode(debugLabel: 'KTvOsd.tracks');
@@ -151,6 +152,8 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   bool get _hasStripContent =>
       widget.chapters.isNotEmpty || (widget.showQueueTab && widget.onQueueItemSelected != null);
   bool get _isLive => widget.live != null;
+  bool get _timeShift => widget.live?.canTimeShift ?? false;
+  bool get _showGoLive => _timeShift && !widget.live!.isAtLiveEdge && widget.live!.onJumpToLive != null;
   bool get _nextEnabled => widget.onNext != null && _canControl;
 
   @override
@@ -226,7 +229,19 @@ class KTvVideoControlsState extends State<KTvVideoControls>
     _panelCtl.dispose();
     _barFocused.dispose();
     _preview.dispose();
-    for (final node in [_back, _bar, _quality, _rewind, _playPause, _forward, _tracks, _next, _chDown, _chUp]) {
+    for (final node in [
+      _back,
+      _bar,
+      _quality,
+      _rewind,
+      _playPause,
+      _forward,
+      _tracks,
+      _next,
+      _chDown,
+      _chUp,
+      _goLive,
+    ]) {
       node.dispose();
     }
     super.dispose();
@@ -275,6 +290,12 @@ class KTvVideoControlsState extends State<KTvVideoControls>
     }
   }
 
+  void _jumpToLive() {
+    widget.live?.onJumpToLive?.call();
+    // The capsule disappears once live; keep focus on the transport.
+    _playPause.requestFocus();
+  }
+
   // Panels -------------------------------------------------------------------
 
   void _openPanel() {
@@ -314,7 +335,8 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   List<FocusNode> get _rowOrder => _isLive
       ? [
           _quality,
-          _playPause,
+          if (_showGoLive) _goLive,
+          if (_timeShift && _canControl) ...[_rewind, _playPause, _forward] else _playPause,
           _tracks,
           if (widget.live!.onChannelDown != null) _chDown,
           if (widget.live!.onChannelUp != null) _chUp,
@@ -452,7 +474,12 @@ class KTvVideoControlsState extends State<KTvVideoControls>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (_isLive)
-                                KTvLiveProgress(program: _program)
+                                KTvLiveProgress(
+                                  program: _program,
+                                  player: widget.live!.canTimeShift ? widget.player : null,
+                                  epochForPosition: widget.live!.epochForPosition,
+                                  isAtLiveEdge: widget.live!.isAtLiveEdge,
+                                )
                               else
                                 Focus(
                                   focusNode: _bar,
@@ -771,31 +798,51 @@ class KTvVideoControlsState extends State<KTvVideoControls>
       isTranscoding: state.isTranscoding,
       preset: state.selectedQualityPreset,
     );
+    final seek = widget.seekTimeSmall;
+    final shift = _timeShift && _canControl;
     return Row(
       children: [
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
-            child: KTvOsdButton(
-              node: _quality,
-              label: t.videoControls.settingsButton,
-              onSelect: _openSettings,
-              onKey: _onRowKey,
-              wide: qualityLabel != null,
-              child: qualityLabel == null
-                  ? const AppIcon(Symbols.tune_rounded, size: 40)
-                  : Text(
-                      qualityLabel,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KTvOsdButton(
+                  node: _quality,
+                  label: t.videoControls.settingsButton,
+                  onSelect: _openSettings,
+                  onKey: _onRowKey,
+                  wide: qualityLabel != null,
+                  child: qualityLabel == null
+                      ? const AppIcon(Symbols.tune_rounded, size: 40)
+                      : Text(
+                          qualityLabel,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                ),
+                if (_showGoLive) ...[
+                  const SizedBox(width: 20),
+                  KTvGoLiveCapsule(node: _goLive, onSelect: _jumpToLive, onKey: _onRowKey),
+                ],
+              ],
             ),
           ),
         ),
+        if (shift)
+          KTvOsdButton(
+            node: _rewind,
+            label: t.videoControls.seekBackwardButton(seconds: seek),
+            onSelect: widget.onSeekBackward,
+            onKey: _onRowKey,
+            child: AppIcon(widget.getReplayIcon(seek), size: 42),
+          ),
+        if (shift) const SizedBox(width: 32),
         PlayPauseStreamBuilder(
           player: widget.player,
           builder: (context, playing) => KTvFocusable(
@@ -816,6 +863,15 @@ class KTvVideoControlsState extends State<KTvVideoControls>
             ),
           ),
         ),
+        if (shift) const SizedBox(width: 32),
+        if (shift)
+          KTvOsdButton(
+            node: _forward,
+            label: t.videoControls.seekForwardButton(seconds: seek),
+            onSelect: widget.onSeekForward,
+            onKey: _onRowKey,
+            child: AppIcon(widget.getForwardIcon(seek), size: 42),
+          ),
         Expanded(
           child: Align(
             alignment: Alignment.centerRight,

@@ -126,6 +126,10 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
       loadProgram: multiServer == null ? null : () => loadKinoraTvLiveProgram(multiServer!, metadata),
       onChannelUp: widget.onNext,
       onChannelDown: widget.onPrevious,
+      canTimeShift: widget.captureBuffer != null,
+      isAtLiveEdge: widget.isAtLiveEdge,
+      epochForPosition: widget.liveEpochForPosition,
+      onJumpToLive: _abandoningBurst(widget.onJumpToLive),
     );
   }
 
