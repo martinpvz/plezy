@@ -265,7 +265,7 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
     if (!_showControls) _releaseSkipMarkerFocusToSurface();
   }
 
-  Widget _buildSkipMarkerButton({bool touchStyle = false}) {
+  Widget _buildSkipMarkerButton({bool touchStyle = false, bool tvStyle = false}) {
     return ValueListenableBuilder<double>(
       valueListenable: _autoSkipProgress,
       builder: (context, autoSkipProgress, _) {
@@ -282,8 +282,9 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
               autoSkipProgress: autoSkipProgress,
               focusNode: _skipMarkerFocusNode,
               onActivate: _activateSkipMarker,
-              onFocusDown: () => _desktopControlsKey.currentState?.requestPlayPauseFocus(),
+              onFocusDown: () => _chromeHost?.requestPlayPauseFocus(),
               touchStyle: touchStyle,
+              tvStyle: tvStyle,
             );
           },
         );

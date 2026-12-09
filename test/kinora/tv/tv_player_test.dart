@@ -1,0 +1,337 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/tv/player/tv_play_next.dart';
+import 'package:plezy/kinora/tv/player/tv_video_controls.dart';
+import 'package:plezy/kinora/tv/tv_layout.dart';
+import 'package:plezy/media/media_kind.dart';
+import 'package:plezy/mpv/mpv.dart';
+import 'package:plezy/services/settings_service.dart';
+import 'package:plezy/utils/platform_detector.dart';
+import 'package:plezy/widgets/video_controls/models/track_controls_state.dart';
+import 'package:plezy/widgets/video_controls/player_chrome_controller.dart';
+
+import '../../test_helpers/media_items.dart';
+import '../../test_helpers/prefs.dart';
+import '../../test_helpers/watch_together_fakes.dart';
+
+class _TrackPlayer extends FakeSyncPlayer {
+  _TrackPlayer() : super(duration: const Duration(minutes: 49), position: const Duration(minutes: 20));
+
+  final picked = <String>[];
+
+  @override
+  PlayerState get state => super.state.copyWith(
+    tracks: const Tracks(
+      audio: [
+        AudioTrack(id: '1', language: 'spa', title: 'Español', codec: 'eac3', channels: 8),
+        AudioTrack(id: '2', language: 'eng', title: 'Inglés', codec: 'ac3', channels: 6),
+      ],
+      subtitle: [
+        SubtitleTrack(id: '1', language: 'spa', title: 'Español'),
+        SubtitleTrack(id: '2', language: 'eng'),
+      ],
+    ),
+    track: const TrackSelection(
+      audio: AudioTrack(id: '1'),
+      subtitle: SubtitleTrack(id: '1'),
+    ),
+  );
+
+  @override
+  Future<void> selectAudioTrack(AudioTrack track) async => picked.add('audio:${track.id}');
+
+  @override
+  Future<void> selectSubtitleTrack(SubtitleTrack track) async => picked.add('sub:${track.id}');
+}
+
+void main() {
+  late _TrackPlayer player;
+  late PlayerChromeController chrome;
+  final seeks = <Duration>[];
+  var playPauses = 0;
+  var backs = 0;
+  var nexts = 0;
+  var contentStrip = <bool>[];
+
+  setUp(() async {
+    LocaleSettings.setLocaleSync(AppLocale.en);
+    await initializeDateFormatting('en');
+    resetSharedPreferencesForTest();
+    await SettingsService.getInstance();
+    debugKinoraTvLookOverride = true;
+    TvDetectionService.debugSetAppleTVOverride(true);
+    player = _TrackPlayer();
+    chrome = PlayerChromeController();
+    seeks.clear();
+    contentStrip = [];
+    playPauses = 0;
+    backs = 0;
+    nexts = 0;
+  });
+
+  tearDown(() {
+    debugKinoraTvLookOverride = null;
+    TvDetectionService.debugReset();
+    chrome.dispose();
+  });
+
+  void tvScreen(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
+  Future<void> pumpOsd(WidgetTester tester) async {
+    tvScreen(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          backgroundColor: Colors.black,
+          body: KTvVideoControls(
+            player: player,
+            metadata: testMediaItem(
+              id: 'e5',
+              kind: MediaKind.episode,
+              title: 'Aguas quietas',
+              grandparentTitle: 'Marea Alta',
+              parentIndex: 1,
+              index: 5,
+            ),
+            onPlayPause: () => playPauses++,
+            onNext: () => nexts++,
+            chapters: const [],
+            seekTimeSmall: 10,
+            onSeekEnd: seeks.add,
+            getReplayIcon: (_) => Icons.replay_10,
+            getForwardIcon: (_) => Icons.forward_10,
+            onBack: () => backs++,
+            onContentStripVisibilityChanged: (visible) {
+              contentStrip.add(visible);
+              chrome.setContentStripVisible(visible);
+            },
+            chromeController: chrome,
+            trackControlsState: const TrackControlsState(canControl: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  Future<void> key(WidgetTester tester, LogicalKeyboardKey k) async {
+    await tester.sendKeyEvent(k);
+    await tester.pump();
+  }
+
+  String? focusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
+
+  group('TV OSD', () {
+    testWidgets('renders title, episode line, scrubber times and the control buttons', (tester) async {
+      await pumpOsd(tester);
+      expect(find.text('Marea Alta'), findsOneWidget);
+      expect(find.text('S1, E5 · Aguas quietas'), findsOneWidget);
+      expect(find.text('20:00'), findsOneWidget);
+      expect(find.text('-29:00'), findsOneWidget);
+      for (final label in [
+        t.common.back,
+        t.videoControls.seekBackwardButton(seconds: 10),
+        t.videoControls.seekForwardButton(seconds: 10),
+        t.videoControls.tracksButton,
+        t.videoControls.nextButton,
+        t.videoControls.playButton,
+      ]) {
+        expect(find.bySemanticsLabel(label), findsWidgets, reason: label);
+      }
+    });
+
+    testWidgets('has no BackdropFilter anywhere (flat fills over the video)', (tester) async {
+      await pumpOsd(tester);
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(
+        find.byWidgetPredicate((w) => w is ImageFiltered && w.imageFilter.runtimeType == ui.ImageFilter),
+        findsNothing,
+      );
+    });
+
+    testWidgets('D-pad: Up goes to the bar, Left / Right seek, the seek commits after the burst', (tester) async {
+      await pumpOsd(tester);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      expect(focusLabel(), 'KTvOsd.playPause');
+
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusLabel(), 'KTvOsd.bar');
+
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      // The key release commits the accumulated target with one seek.
+      expect(seeks, [const Duration(minutes: 20, seconds: 10)]);
+      expect(find.text('20:10'), findsWidgets, reason: 'the bar follows the pending target');
+
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(seeks.last, const Duration(minutes: 20));
+
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusLabel(), 'KTvOsd.playPause');
+      await tester.pump(const Duration(seconds: 12));
+    });
+
+    testWidgets('Select on play/pause and the buttons calls the screen', (tester) async {
+      await pumpOsd(tester);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.select);
+      expect(playPauses, 1);
+      await key(tester, LogicalKeyboardKey.arrowRight); // +10
+      await key(tester, LogicalKeyboardKey.arrowRight); // tracks
+      await key(tester, LogicalKeyboardKey.arrowRight); // next
+      expect(focusLabel(), 'KTvOsd.next');
+      await key(tester, LogicalKeyboardKey.select);
+      expect(nexts, 1);
+    });
+
+    testWidgets('the audio and subtitles panel opens, picks a track and closes with Back', (tester) async {
+      await pumpOsd(tester);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.arrowRight); // +10
+      await key(tester, LogicalKeyboardKey.arrowRight); // tracks
+      await key(tester, LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(contentStrip, [true], reason: 'the chrome is held while the panel is open');
+      expect(find.text(t.videoControls.audioLabel), findsOneWidget);
+      expect(find.text(t.videoControls.subtitlesLabel), findsOneWidget);
+
+      // The active audio row has the focus; Down walks the rows, Select picks.
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      await key(tester, LogicalKeyboardKey.select);
+      expect(player.picked, ['audio:2']);
+
+      // Back is the screen's (it asks the host to dismiss the panel).
+      state.dismissContentStrip();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(contentStrip.last, isFalse);
+      expect(find.text(t.videoControls.subtitlesLabel), findsNothing);
+      expect(focusLabel(), 'KTvOsd.tracks');
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('Left closes the panel', (tester) async {
+      await pumpOsd(tester);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 400));
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(find.text(t.videoControls.subtitlesLabel), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('Back button Select leaves the player', (tester) async {
+      await pumpOsd(tester);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusLabel(), 'KTvOsd.back');
+      await key(tester, LogicalKeyboardKey.select);
+      expect(backs, 1);
+    });
+  });
+
+  group('End-of-episode card', () {
+    late ValueNotifier<int> countdown;
+    late FocusNode play;
+    late FocusNode cancel;
+    var played = 0;
+    var cancelled = 0;
+
+    Future<void> pumpCard(WidgetTester tester) async {
+      tvScreen(tester);
+      countdown = ValueNotifier(10);
+      play = FocusNode(debugLabel: 'play');
+      cancel = FocusNode(debugLabel: 'cancel');
+      played = 0;
+      cancelled = 0;
+      addTearDown(countdown.dispose);
+      addTearDown(play.dispose);
+      addTearDown(cancel.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomRight,
+              child: KTvPlayNextCard(
+                episode: testMediaItem(
+                  id: 'e6',
+                  kind: MediaKind.episode,
+                  title: 'El muelle viejo',
+                  summary: 'Noa encuentra un cuaderno.',
+                  grandparentTitle: 'Marea Alta',
+                  parentIndex: 1,
+                  index: 6,
+                  durationMs: 55 * 60 * 1000,
+                ),
+                countdown: countdown,
+                thumbnail: null,
+                playFocusNode: play,
+                cancelFocusNode: cancel,
+                onPlayNext: () => played++,
+                onCancel: () => cancelled++,
+              ),
+            ),
+          ),
+        ),
+      );
+      play.requestFocus();
+      await tester.pump();
+    }
+
+    testWidgets('shows the next episode, counts down and Play next triggers it', (tester) async {
+      await pumpCard(tester);
+      expect(find.text('NEXT EPISODE'), findsOneWidget);
+      expect(find.text('El muelle viejo'), findsOneWidget);
+      expect(find.text('Noa encuentra un cuaderno.'), findsOneWidget);
+      expect(find.text('10'), findsOneWidget);
+
+      countdown.value = 9;
+      await tester.pump();
+      expect(find.text('9'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(played, 1);
+      expect(cancelled, 0);
+    });
+
+    testWidgets('Right reaches View credits, which cancels the auto-play', (tester) async {
+      await pumpCard(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(cancel.hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(cancelled, 1);
+      expect(played, 0);
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
+  });
+}

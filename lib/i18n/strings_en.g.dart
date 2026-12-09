@@ -2601,6 +2601,9 @@ class Translations$kinoraPlayer$en {
 
 	/// en: 'Speed'
 	String get speed => 'Speed';
+
+	/// en: 'View credits'
+	String get viewCredits => 'View credits';
 }
 
 // Path: messages
@@ -9409,6 +9412,7 @@ extension on Translations {
 			'kinoraPlayer.nextEpisode' => 'Next Episode',
 			'kinoraPlayer.episodeLine' => ({required Object season, required Object episode}) => 'S${season}, E${episode}',
 			'kinoraPlayer.speed' => 'Speed',
+			'kinoraPlayer.viewCredits' => 'View credits',
 			'messages.markedAsWatched' => 'Marked as watched',
 			'messages.markedAsUnwatched' => 'Marked as unwatched',
 			'messages.markedAsWatchedOffline' => 'Marked as watched (will sync when online)',
@@ -9564,9 +9568,9 @@ extension on Translations {
 			'profiles.connectionDefault' => 'Default',
 			'profiles.connectionAs' => ({required Object displayName}) => 'as ${displayName}',
 			'profiles.makeDefault' => 'Make default',
-			'profiles.removeConnection' => 'Remove',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.removeConnection' => 'Remove',
 			'profiles.profileRenamed' => 'Profile renamed.',
 			'profiles.borrowAddTo' => ({required Object displayName}) => 'Add to ${displayName}',
 			'profiles.borrowExplain' => 'Borrow another profile\'s connection. PIN-protected profiles require a PIN.',
@@ -10078,9 +10082,9 @@ extension on Translations {
 			'explore.detail.revealSpoilerTags' => 'Show spoiler tags',
 			'explore.detail.links' => 'Links',
 			'explore.detail.watchOn' => 'Watch on',
-			'explore.detail.watchTrailer' => 'Watch trailer',
 			_ => null,
 		} ?? switch (path) {
+			'explore.detail.watchTrailer' => 'Watch trailer',
 			'explore.detail.openOn' => ({required Object site}) => 'Open on ${site}',
 			'explore.detail.trailerUnavailable' => 'Couldn\'t open the trailer on this device',
 			'explore.detail.linkUnavailable' => 'Couldn\'t open this link on this device',
@@ -10592,9 +10596,9 @@ extension on Translations {
 			'companionRemote.remote.tabRemote' => 'Remote',
 			'companionRemote.remote.tabPlay' => 'Play',
 			'companionRemote.remote.tabMore' => 'More',
-			'companionRemote.remote.menu' => 'Menu',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.remote.menu' => 'Menu',
 			'companionRemote.remote.tabNavigation' => 'Tab Navigation',
 			'companionRemote.remote.tabDiscover' => 'Discover',
 			'companionRemote.remote.tabLibraries' => 'Libraries',

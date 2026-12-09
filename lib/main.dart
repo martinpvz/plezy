@@ -3,6 +3,7 @@ import 'kinora/idle_gate.dart';
 import 'kinora/touch_resampling.dart';
 import 'kinora/kinora.dart';
 import 'kinora/splash/kinora_launch_reveal.dart';
+import 'kinora/tv/tv_layout.dart';
 import 'dart:async';
 import 'dart:io' show Directory, Platform, ProcessInfo;
 import 'dart:ui' show AppExitResponse;
@@ -2608,7 +2609,9 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    if (PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive()) return _buildPhoneSplash(context);
+    if ((PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive()) || kinoraTvLayout(context)) {
+      return _buildPhoneSplash(context);
+    }
     const coralColor = Color(0xFFE5A00D);
     final height = MediaQuery.sizeOf(context).height;
     // The stacked layout below hangs its two rows off fixed ±170/180 offsets from the middle, which

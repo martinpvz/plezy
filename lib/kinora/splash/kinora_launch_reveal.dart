@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../../utils/platform_detector.dart';
 import '../motion.dart';
+import '../tv/tv_layout.dart';
 import 'font_warmup.dart';
 import 'kinora_logo.dart';
 
@@ -57,7 +58,8 @@ class KinoraLaunchLogo extends StatelessWidget {
 /// the glyph atlas and stalls the raster thread in the middle of the
 /// animation, and again later each time the bloated atlas has to be rebuilt.
 ///
-/// Phone/tablet only and once per process; TV and desktop get [child] as is.
+/// Phone/tablet and Android TV / Fire TV (the Splash TV mockup is the same
+/// choreography), once per process; desktop gets [child] as is.
 /// With reduced motion the overlay simply fades out.
 class KinoraLaunchReveal extends StatefulWidget {
   const KinoraLaunchReveal({super.key, required this.child});
@@ -98,7 +100,9 @@ class KinoraLaunchReveal extends StatefulWidget {
   /// pushed next is covered until it is ready, so it needs no transition of
   /// its own.
   static bool willPlay(BuildContext context) =>
-      !_played && !_started && PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive();
+      !_played &&
+      !_started &&
+      ((PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive()) || kinoraTvLayout(context));
 
   /// Asks the cover to stay until the returned callback is called (the first
   /// content is on screen) or [contentCap] passes. The first screen calls it

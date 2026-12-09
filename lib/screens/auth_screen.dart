@@ -23,6 +23,8 @@ import '../kinora/onboarding/plex_link_code.dart';
 import '../kinora/onboarding/servers_found_screen.dart';
 import '../kinora/motion.dart';
 import '../kinora/onboarding/welcome_view.dart';
+import '../kinora/tv/onboarding/tv_connect_view.dart';
+import '../kinora/tv/tv_layout.dart';
 import '../kinora/settings/settings_style.dart';
 import '../kinora/tokens.dart';
 import '../utils/app_logger.dart';
@@ -70,6 +72,9 @@ class _AuthScreenState extends State<AuthScreen> {
   /// Phones get the Kinora onboarding; TV, desktop, automotive and the tvOS
   /// recovery notice keep the original layout.
   bool _usePhoneOnboarding(BuildContext context) => useKinoraSettings(context) && !widget.databaseRecoveryRequired;
+
+  /// Android TV / Fire TV: the Kinora TV connect screen (Conectar mockup).
+  bool _useTvOnboarding(BuildContext context) => kinoraTvLayout(context) && !widget.databaseRecoveryRequired;
 
   @override
   void initState() {
@@ -360,8 +365,52 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
+  Widget _buildTv(BuildContext context) {
+    final Widget body = _isAuthenticating
+        ? Center(
+            key: const ValueKey('authenticating'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox.square(
+                  dimension: 56,
+                  child: CircularProgressIndicator(strokeWidth: 4, color: KColors.text),
+                ),
+                const SizedBox(height: 28),
+                Text(
+                  t.auth.waitingForAuth,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 30, color: KColors.text),
+                ),
+              ],
+            ),
+          )
+        : KTvConnectView(
+            key: const ValueKey('connect'),
+            plexBuilder: (context, firstButton, onUp) => KPlexLinkCode(
+              tv: true,
+              tvFocusNode: firstButton,
+              onTvUp: onUp,
+              onTokenReceived: _connectToAllServersAndNavigate,
+              initializeService: widget.initializeServices,
+            ),
+            onJellyfin: () => unawaited(_connectToMediaBrowser(MediaBrowserDialect.jellyfin)),
+            onEmby: () => unawaited(_connectToMediaBrowser(MediaBrowserDialect.emby)),
+            error: _errorMessage,
+          );
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (_, event) => handleBackKeyNavigation(context, event),
+      child: Scaffold(
+        backgroundColor: KColors.bg,
+        body: AnimatedSwitcher(duration: KMotion.d(context, KMotion.normal), child: body),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_useTvOnboarding(context)) return _buildTv(context);
     if (_usePhoneOnboarding(context)) return _buildPhone(context);
 
     // Use two-column layout on desktop, single column on mobile

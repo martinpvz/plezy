@@ -1052,6 +1052,7 @@ class _Translations$kinoraPlayer$es extends Translations$kinoraPlayer$en {
 	@override String get nextEpisode => 'Siguiente episodio';
 	@override String episodeLine({required Object season, required Object episode}) => 'T${season}, E${episode}';
 	@override String get speed => 'Velocidad';
+	@override String get viewCredits => 'Ver créditos';
 }
 
 // Path: messages
@@ -4452,6 +4453,7 @@ extension on TranslationsEs {
 			'kinoraPlayer.nextEpisode' => 'Siguiente episodio',
 			'kinoraPlayer.episodeLine' => ({required Object season, required Object episode}) => 'T${season}, E${episode}',
 			'kinoraPlayer.speed' => 'Velocidad',
+			'kinoraPlayer.viewCredits' => 'Ver créditos',
 			'messages.markedAsWatched' => 'Marcado como visto',
 			'messages.markedAsUnwatched' => 'Marcado como no visto',
 			'messages.markedAsWatchedOffline' => 'Marcado como visto (se sincronizará al estar en línea)',
@@ -4610,9 +4612,9 @@ extension on TranslationsEs {
 			'profiles.profileRenamed' => 'Se cambió el nombre del perfil.',
 			'profiles.borrowAddTo' => ({required Object displayName}) => 'Añadir a ${displayName}',
 			'profiles.borrowExplain' => 'Toma prestada la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
-			'profiles.borrowEmpty' => 'Todavía no hay ninguna conexión que tomar prestada.',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.borrowEmpty' => 'Todavía no hay ninguna conexión que tomar prestada.',
 			'profiles.borrowEmptySubtitle' => 'Conecta primero Plex, Jellyfin o Emby a otro perfil.',
 			'profiles.borrowLoadFailed' => 'No se pudieron cargar las conexiones disponibles. Inténtalo de nuevo.',
 			'profiles.borrowFromProfile' => ({required Object displayName}) => 'De ${displayName}',
@@ -5124,9 +5126,9 @@ extension on TranslationsEs {
 			'explore.detail.ratings' => 'Valoraciones',
 			'explore.detail.schedule' => 'Programación',
 			'explore.detail.recommendedByUsers' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: 'Recomendada por ${n} usuario', other: 'Recomendada por ${n} usuarios', ), 
-			'explore.detail.recommendedBy' => ({required Object who}) => 'Recomendada por ${who}',
 			_ => null,
 		} ?? switch (path) {
+			'explore.detail.recommendedBy' => ({required Object who}) => 'Recomendada por ${who}',
 			'explore.detail.favoritedBy' => ({required Object who}) => 'Marcada como favorita por ${who}',
 			'explore.detail.unairedEpisodes' => ({required Object n}) => '${n} sin estrenar',
 			'explore.detail.recommendedByPercent' => ({required Object percent}) => 'Recomendada por el ${percent} de los espectadores',
@@ -5638,9 +5640,9 @@ extension on TranslationsEs {
 			'companionRemote.remote.tabSettings' => 'Configuración',
 			'companionRemote.remote.previous' => 'Anterior',
 			'companionRemote.remote.playPause' => 'Reproducir/Pausar',
-			'companionRemote.remote.next' => 'Siguiente',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.remote.next' => 'Siguiente',
 			'companionRemote.remote.seekBack' => 'Retroceder',
 			'companionRemote.remote.stop' => 'Detener',
 			'companionRemote.remote.seekForward' => 'Avanzar',

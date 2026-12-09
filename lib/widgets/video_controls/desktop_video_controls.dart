@@ -21,6 +21,7 @@ import '../../i18n/strings.g.dart';
 import '../../models/livetv_capture_buffer.dart';
 import 'models/track_controls_state.dart';
 import 'player_chrome_controller.dart';
+import 'player_chrome_host.dart';
 import 'widgets/content_strip.dart';
 import 'widgets/content_strip_panel.dart';
 import 'widgets/live_timeline_bar.dart';
@@ -164,7 +165,7 @@ class DesktopVideoControls extends StatefulWidget {
   State<DesktopVideoControls> createState() => DesktopVideoControlsState();
 }
 
-class DesktopVideoControlsState extends State<DesktopVideoControls> {
+class DesktopVideoControlsState extends State<DesktopVideoControls> implements PlayerChromeHost {
   TrackControlsState get _trackControlsState => widget.trackControlsState;
   bool get _canControl => _trackControlsState.canControl;
   bool get _isLive => _trackControlsState.isLive;
@@ -246,6 +247,7 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
 
   /// Drop a coalesced timeline burst that will never be committed, because what
   /// it was seeking through is being replaced.
+  @override
   void abandonPendingSeek() => _timelineSeek.cancel();
 
   void _bindChapterLabelStreams() {
@@ -308,11 +310,13 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
   /// `eventRequestsFocusNavigation` before queueing a play/pause focus request
   /// on the chrome; internal hand-offs (the skip-marker button's
   /// ArrowDown, an item swap) are already inside a focus session.
+  @override
   void requestPlayPauseFocus() {
     _playPauseFocusNode.requestFocus();
   }
 
   /// Hide content strip (called by parent when controls hide)
+  @override
   void hideContentStrip() {
     if (_contentStripVisible) {
       setState(() {
@@ -323,6 +327,7 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
   }
 
   /// Dismiss content strip and restore focus (called by parent on BACK key)
+  @override
   void dismissContentStrip() {
     if (!_contentStripVisible) return;
     _onContentStripNavigateUp();

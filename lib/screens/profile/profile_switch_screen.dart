@@ -27,6 +27,8 @@ import '../../widgets/deep_link_dialog.dart';
 import '../libraries/state_messages.dart';
 import '../../kinora/settings/settings_style.dart';
 import 'add_local_profile_screen.dart';
+import '../../kinora/tv/onboarding/tv_profile_picker.dart';
+import '../../kinora/tv/tv_layout.dart';
 import 'profile_picker_phone.dart';
 import 'pin_entry_dialog.dart';
 import 'profile_teardown.dart';
@@ -143,55 +145,105 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
           unawaited(AppExitService.requestExit());
         }
       },
-      child: PhoneProfilePicker(
-        provider: activeProvider,
-        loading: loading,
-        switchingId: _switching ? (_switchingProfileId ?? '') : null,
-        canGoBack: !widget.requireSelection,
-        onBack: exitOrBack,
-        onSelect: (profile) {
-          if (profile.id == activeProvider.activeId && !widget.requireSelection) {
-            Navigator.of(context).maybePop();
-            return;
-          }
-          unawaited(_switchTo(profile));
-        },
-        onAdd: _addLocalProfile,
-        actionsFor: (profile) {
-          if (widget.requireSelection) return const [];
-          return [
-            ProfilePickerAction(
-              icon: Symbols.manage_accounts_rounded,
-              label: t.profiles.manage,
-              onSelected: () => unawaited(_manageProfile(profile)),
-            ),
-            ProfilePickerAction(
-              icon: Symbols.link_rounded,
-              label: t.deepLinks.showProfileLink,
-              onSelected: () => unawaited(_showProfileLink(profile)),
-            ),
-            if (profile.isLocal)
-              ProfilePickerAction(
-                icon: Symbols.delete_rounded,
-                label: t.profiles.delete,
-                destructive: true,
-                onSelected: () => unawaited(_deleteProfile(profile)),
+      child: kinoraTvLayout(context)
+          ? KTvProfilePicker(
+              provider: activeProvider,
+              loading: loading,
+              switchingId: _switching ? (_switchingProfileId ?? '') : null,
+              canGoBack: !widget.requireSelection,
+              onBack: exitOrBack,
+              onSelect: (profile) {
+                if (profile.id == activeProvider.activeId && !widget.requireSelection) {
+                  Navigator.of(context).maybePop();
+                  return;
+                }
+                unawaited(_switchTo(profile));
+              },
+              onAdd: _addLocalProfile,
+              actionsFor: (profile) {
+                if (widget.requireSelection) return const [];
+                return [
+                  ProfilePickerAction(
+                    icon: Symbols.manage_accounts_rounded,
+                    label: t.profiles.manage,
+                    onSelected: () => unawaited(_manageProfile(profile)),
+                  ),
+                  ProfilePickerAction(
+                    icon: Symbols.link_rounded,
+                    label: t.deepLinks.showProfileLink,
+                    onSelected: () => unawaited(_showProfileLink(profile)),
+                  ),
+                  if (profile.isLocal)
+                    ProfilePickerAction(
+                      icon: Symbols.delete_rounded,
+                      label: t.profiles.delete,
+                      destructive: true,
+                      onSelected: () => unawaited(_deleteProfile(profile)),
+                    ),
+                  if (profile.isPlexHome && profile.parentConnectionId != null)
+                    ProfilePickerAction(
+                      icon: Symbols.logout_rounded,
+                      label: t.profiles.signOut,
+                      destructive: true,
+                      onSelected: () => unawaited(_signOutPlexAccount(profile)),
+                    ),
+                ];
+              },
+              emptyState: EmptyStateWidget(
+                message: t.messages.noProfilesAvailable,
+                subtitle: t.messages.contactAdminForProfiles,
+                icon: Symbols.person_off_rounded,
               ),
-            if (profile.isPlexHome && profile.parentConnectionId != null)
-              ProfilePickerAction(
-                icon: Symbols.logout_rounded,
-                label: t.profiles.signOut,
-                destructive: true,
-                onSelected: () => unawaited(_signOutPlexAccount(profile)),
+            )
+          : PhoneProfilePicker(
+              provider: activeProvider,
+              loading: loading,
+              switchingId: _switching ? (_switchingProfileId ?? '') : null,
+              canGoBack: !widget.requireSelection,
+              onBack: exitOrBack,
+              onSelect: (profile) {
+                if (profile.id == activeProvider.activeId && !widget.requireSelection) {
+                  Navigator.of(context).maybePop();
+                  return;
+                }
+                unawaited(_switchTo(profile));
+              },
+              onAdd: _addLocalProfile,
+              actionsFor: (profile) {
+                if (widget.requireSelection) return const [];
+                return [
+                  ProfilePickerAction(
+                    icon: Symbols.manage_accounts_rounded,
+                    label: t.profiles.manage,
+                    onSelected: () => unawaited(_manageProfile(profile)),
+                  ),
+                  ProfilePickerAction(
+                    icon: Symbols.link_rounded,
+                    label: t.deepLinks.showProfileLink,
+                    onSelected: () => unawaited(_showProfileLink(profile)),
+                  ),
+                  if (profile.isLocal)
+                    ProfilePickerAction(
+                      icon: Symbols.delete_rounded,
+                      label: t.profiles.delete,
+                      destructive: true,
+                      onSelected: () => unawaited(_deleteProfile(profile)),
+                    ),
+                  if (profile.isPlexHome && profile.parentConnectionId != null)
+                    ProfilePickerAction(
+                      icon: Symbols.logout_rounded,
+                      label: t.profiles.signOut,
+                      destructive: true,
+                      onSelected: () => unawaited(_signOutPlexAccount(profile)),
+                    ),
+                ];
+              },
+              emptyState: EmptyStateWidget(
+                message: t.messages.noProfilesAvailable,
+                subtitle: t.messages.contactAdminForProfiles,
+                icon: Symbols.person_off_rounded,
               ),
-          ];
-        },
-        emptyState: EmptyStateWidget(
-          message: t.messages.noProfilesAvailable,
-          subtitle: t.messages.contactAdminForProfiles,
-          icon: Symbols.person_off_rounded,
-        ),
-      ),
+            ),
     );
   }
 

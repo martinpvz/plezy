@@ -58,7 +58,7 @@ extension _PlexVideoControlsVisibilityMethods on _PlexVideoControlsState {
     if (!videoPlayerNavigationPreference()) return false;
     final isMobile = PlatformDetector.isMobile(context) && !PlatformDetector.isTV();
     if (isMobile || !InputModeTracker.isKeyboardMode(context, listen: false)) return false;
-    final controls = _desktopControlsKey.currentState;
+    final controls = _chromeHost;
     if (controls == null) return false;
     controls.requestPlayPauseFocus();
     return true;
@@ -248,7 +248,7 @@ extension _PlexVideoControlsVisibilityMethods on _PlexVideoControlsState {
     if (requestFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        _desktopControlsKey.currentState?.requestPlayPauseFocus();
+        _chromeHost?.requestPlayPauseFocus();
       });
     } else {
       // When not requesting focus on play/pause, ensure main focus node keeps focus
@@ -287,7 +287,7 @@ extension _PlexVideoControlsVisibilityMethods on _PlexVideoControlsState {
     _lastControlsVisible = controlsVisible;
 
     if (visibilityChanged && !controlsVisible) {
-      _desktopControlsKey.currentState?.hideContentStrip();
+      _chromeHost?.hideContentStrip();
       _cancelSkipButtonDismissTimer();
       // When the chrome never reached full opacity, hide() already retired the
       // presented flag — no fade-out will run, so AnimatedOpacity.onEnd never
@@ -371,7 +371,7 @@ extension _PlexVideoControlsVisibilityMethods on _PlexVideoControlsState {
       // Never steal focus from an open sheet (same rule as
       // _claimPlayerSurfaceFocus).
       if (OverlaySheetController.maybeOf(context)?.isOpen ?? false) return;
-      _desktopControlsKey.currentState?.requestPlayPauseFocus();
+      _chromeHost?.requestPlayPauseFocus();
     });
   }
 }

@@ -86,6 +86,10 @@ import 'mobile_video_controls.dart';
 import '../../kinora/motion.dart';
 import '../../kinora/player/chrome_reveal.dart';
 import 'desktop_video_controls.dart';
+import 'player_chrome_host.dart';
+import '../../kinora/tv/player/tv_video_controls.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_tokens.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/shader_preset.dart';
@@ -815,6 +819,16 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
   // GlobalKey to access DesktopVideoControls state for focus management
   final GlobalKey<DesktopVideoControlsState> _desktopControlsKey = GlobalKey<DesktopVideoControlsState>();
 
+  // The Kinora TV OSD, when it replaces the desktop controls on a TV.
+  final GlobalKey<KTvVideoControlsState> _tvControlsKey = GlobalKey<KTvVideoControlsState>();
+
+  /// Whichever chrome is mounted (desktop controls or the Kinora TV OSD).
+  PlayerChromeHost? get _chromeHost => _desktopControlsKey.currentState ?? _tvControlsKey.currentState;
+
+  /// Kinora TV OSD: a TV with a VOD item (live TV keeps Plezy's time-shift
+  /// controls).
+  bool _useKinoraTvOsd(BuildContext context) => kinoraTvLayout(context) && !widget.isLive;
+
   // Double-tap feedback state
   bool _showDoubleTapFeedback = false;
   double _doubleTapFeedbackOpacity = 0.0;
@@ -1091,7 +1105,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
       // completion, a peer, an external change — so it also has to reach the
       // desktop timeline's own accumulator and the shared readout.
       _hiddenSeek.cancel();
-      _desktopControlsKey.currentState?.abandonPendingSeek();
+      _chromeHost?.abandonPendingSeek();
       _dismissSkipFeedback();
       _setControlsState(() {
         _chapters = [];
@@ -1217,6 +1231,15 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
     stops: [0.0, 0.28, 0.55, 1.0],
   );
 
+  /// Kinora TV scrim (Reproductor TV mockup): a top shade for the title row
+  /// and a deep bottom shade behind the scrubber.
+  static const LinearGradient _kinoraTvScrim = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xBF000000), Color(0x00000000), Color(0x00000000), Color(0xE6000000)],
+    stops: [0.0, 0.26, 0.52, 1.0],
+  );
+
   /// Touch skip-intro/credits pill: on the pill row's right end in landscape
   /// (mockup), above the bottom block in portrait where the pills may wrap.
   double _touchSkipButtonRight(BuildContext context) {
@@ -1248,6 +1271,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
   @override
   Widget build(BuildContext context) {
     final isMobile = PlatformDetector.isMobile(context) && !PlatformDetector.isTV();
+    final tvOsd = _useKinoraTvOsd(context);
     // Auto-hide only fades the performance card out; the same flag also has to
     // stop its 500 ms native stats poll, which would otherwise keep running
     // behind a fully transparent widget.
@@ -1367,6 +1391,8 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                                           return RasterizedGradient(
                                             gradient: hasFrame && isMobile
                                                 ? _kinoraTouchScrim
+                                                : hasFrame && tvOsd
+                                                ? _kinoraTvScrim
                                                 : hasFrame
                                                 ? LinearGradient(
                                                     begin: Alignment.topCenter,
@@ -1525,7 +1551,23 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                       ),
                     ),
                   // Skip intro/credits button (auto-dismisses after 7s, then only shows with controls)
-                  if (_isSkipMarkerButtonVisible)
+                  if (_isSkipMarkerButtonVisible && tvOsd)
+                    Positioned.fill(
+                      child: KTvCanvas(
+                        child: Stack(
+                          children: [
+                            AnimatedPositioned(
+                              duration: KMotion.normal,
+                              curve: KMotion.easeOut,
+                              right: KTv.padH,
+                              bottom: _showControls ? 318 : 80,
+                              child: _buildSkipMarkerButton(tvStyle: true),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else if (_isSkipMarkerButtonVisible)
                     AnimatedPositioned(
                       duration: isMobile ? KMotion.normal : const Duration(milliseconds: 200),
                       curve: isMobile ? KMotion.easeOut : Curves.easeInOut,

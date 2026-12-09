@@ -8,6 +8,42 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
       onToggleAlwaysOnTop: Platform.isMacOS ? null : _toggleAlwaysOnTop,
     );
     final useDpad = playerDirectionalNavigationEnabled();
+    final canShowQueue = playbackState.isQueueActive && widget.canNavigateMediaItems;
+
+    if (_useKinoraTvOsd(context)) {
+      return _holdChromeWhilePressed(
+        child: KTvVideoControls(
+          key: _tvControlsKey,
+          player: widget.player,
+          metadata: widget.metadata,
+          onNext: _abandoningBurst(widget.onNext),
+          onPlayPause: () => unawaited(_playOrPause()),
+          chapters: _chapters,
+          seekTimeSmall: _seekTimeSmall,
+          onSeekBackward: () => unawaited(_seekByTime(forward: false)),
+          onSeekForward: () => unawaited(_seekByTime(forward: true)),
+          onSeekEnd: _finalizeSeek,
+          getReplayIcon: getReplayIcon,
+          getForwardIcon: getForwardIcon,
+          onFocusActivity: _restartHideTimerForCurrentPlaybackState,
+          onHideControls: _hideControlsFromKeyboard,
+          trackControlsState: trackControlsState,
+          onBack: widget.onBack,
+          hasFirstFrame: widget.hasFirstFrame,
+          thumbnailDataBuilder: widget.thumbnailDataBuilder,
+          serverId: widget.metadata.serverId,
+          showQueueTab: canShowQueue,
+          onQueueItemSelected: canShowQueue ? _onQueueItemSelected : null,
+          onCancelAutoHide: widget.chromeController.cancelAutoHide,
+          onStartAutoHide: _startHideTimer,
+          onSeekRequested: widget.onSeekRequested,
+          onSeekCompleted: widget.onSeekCompleted,
+          onContentStripVisibilityChanged: widget.chromeController.setContentStripVisible,
+          chromeController: widget.chromeController,
+          skipMarkerFocusNode: _isSkipMarkerButtonVisible ? _skipMarkerFocusNode : null,
+        ),
+      );
+    }
 
     return _holdChromeWhilePressed(
       child: DesktopVideoControls(
@@ -65,7 +101,7 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
     // Same contract as next/previous: the switch is asynchronous, so a burst
     // still armed here would debounce into a seek on the outgoing item.
     _hiddenSeek.cancel();
-    _desktopControlsKey.currentState?.abandonPendingSeek();
+    _chromeHost?.abandonPendingSeek();
     _dismissSkipFeedback();
     final videoPlayerState = context.findAncestorStateOfType<VideoPlayerScreenState>();
     videoPlayerState?.navigateToQueueItem(item);

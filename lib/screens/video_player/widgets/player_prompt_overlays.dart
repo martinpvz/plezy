@@ -7,6 +7,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../../focus/focusable_button.dart';
+import '../../../kinora/tv/player/tv_play_next.dart';
+import '../../../kinora/tv/tv_layout.dart';
+import '../../../kinora/tv/tv_tokens.dart';
 import '../../../focus/input_mode_tracker.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../media/ids.dart';
@@ -330,6 +333,23 @@ class VideoPlayerPlayNextOverlay extends StatelessWidget {
     // visible=false for the whole episode, and the lookup hashes the artwork
     // path per call.
     final backdrop = visible ? _buildThumbnailBackdrop(context, episode) : null;
+    if (kinoraTvLayout(context)) {
+      if (!visible) return const SizedBox.shrink();
+      return _KTvPlayNextPrompt(
+        chromeController: chromeController,
+        playFocusNode: confirmFocusNode,
+        cancelFocusNode: cancelFocusNode,
+        child: KTvPlayNextCard(
+          episode: episode,
+          countdown: autoPlayCountdown,
+          thumbnail: backdrop,
+          playFocusNode: confirmFocusNode,
+          cancelFocusNode: cancelFocusNode,
+          onPlayNext: onPlayNext,
+          onCancel: onCancel,
+        ),
+      );
+    }
     return _VideoPlayerPromptShell(
       visible: visible,
       chromeController: chromeController,
@@ -401,6 +421,60 @@ class VideoPlayerPlayNextOverlay extends StatelessWidget {
           child: ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12), child: image),
         );
       },
+    );
+  }
+}
+
+/// Places the TV end-of-episode card bottom right on the 1920 canvas and
+/// clears the OSD under it: the card is the whole bottom-right of the screen
+/// at the end of an episode, so the chrome (raised by the completed signal)
+/// is dropped, with focus kept on the card.
+class _KTvPlayNextPrompt extends StatefulWidget {
+  const _KTvPlayNextPrompt({
+    required this.chromeController,
+    required this.playFocusNode,
+    required this.cancelFocusNode,
+    required this.child,
+  });
+
+  final PlayerChromeController chromeController;
+  final FocusNode playFocusNode;
+  final FocusNode cancelFocusNode;
+  final Widget child;
+
+  @override
+  State<_KTvPlayNextPrompt> createState() => _KTvPlayNextPromptState();
+}
+
+class _KTvPlayNextPromptState extends State<_KTvPlayNextPrompt> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final hadFocus = widget.playFocusNode.hasFocus || widget.cancelFocusNode.hasFocus;
+      widget.chromeController.hide(ignoreHolds: true);
+      if (!hadFocus) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !widget.cancelFocusNode.hasFocus && widget.playFocusNode.context != null) {
+          widget.playFocusNode.requestFocus();
+        }
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: PipService().isPipActive,
+      builder: (context, isInPip, child) => isInPip ? const SizedBox.shrink() : child!,
+      child: Positioned.fill(
+        child: KTvCanvas(
+          child: Stack(
+            children: [Positioned(right: KTv.padH, bottom: KTv.padH, child: widget.child)],
+          ),
+        ),
+      ),
     );
   }
 }

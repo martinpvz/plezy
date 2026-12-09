@@ -94,7 +94,7 @@ extension _PlexVideoControlsKeyEventMethods on _PlexVideoControlsState {
 
     if (widget.chromeController.contentStripVisible) {
       return handlePlayerNavigationKeyAction(event, navigationKey, () {
-        _desktopControlsKey.currentState?.dismissContentStrip();
+        _chromeHost?.dismissContentStrip();
         widget.chromeController.setContentStripVisible(false);
         _restartHideTimerForCurrentPlaybackState();
       });
@@ -350,7 +350,7 @@ extension _PlexVideoControlsKeyEventMethods on _PlexVideoControlsState {
       // key into nothing. This is the same key that just switched the app into
       // keyboard mode, so focus has to become visible or the two diverge.
       if (_focusNode.hasPrimaryFocus) {
-        _desktopControlsKey.currentState?.requestPlayPauseFocus();
+        _chromeHost?.requestPlayPauseFocus();
       }
       return KeyEventResult.handled;
     }

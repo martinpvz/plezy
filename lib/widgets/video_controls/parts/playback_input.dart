@@ -763,7 +763,7 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
       // desktop timeline coalesces into its own accumulator, so it needs the
       // same treatment.
       _hiddenSeek.cancel();
-      _desktopControlsKey.currentState?.abandonPendingSeek();
+      _chromeHost?.abandonPendingSeek();
       _dismissSkipFeedback();
       action();
     };

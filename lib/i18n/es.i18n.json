@@ -928,7 +928,8 @@
     "episodes": "Episodios",
     "nextEpisode": "Siguiente episodio",
     "episodeLine": "T${season}, E${episode}",
-    "speed": "Velocidad"
+    "speed": "Velocidad",
+    "viewCredits": "Ver créditos"
   },
   "userStatus": {},
   "messages": {

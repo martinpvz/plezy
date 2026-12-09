@@ -7,6 +7,7 @@ import '../../../focus/focusable_wrapper.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_source_info.dart';
 import '../../../kinora/kinora.dart';
+import '../../../kinora/tv/tv_focus.dart';
 import '../../../theme/mono_tokens.dart';
 import '../../app_icon.dart';
 
@@ -26,6 +27,9 @@ class SkipMarkerButton extends StatelessWidget {
   /// the auto-skip countdown filling it left to right.
   final bool touchStyle;
 
+  /// Kinora TV look: a 72 px capsule with the TV focus (scale + white ring).
+  final bool tvStyle;
+
   const SkipMarkerButton({
     super.key,
     required this.marker,
@@ -39,6 +43,7 @@ class SkipMarkerButton extends StatelessWidget {
     required this.onActivate,
     required this.onFocusDown,
     this.touchStyle = false,
+    this.tvStyle = false,
   });
 
   @override
@@ -65,6 +70,10 @@ class SkipMarkerButton extends StatelessWidget {
         ? '$baseButtonText ($remainingSeconds)'
         : baseButtonText;
     final buttonIcon = showNextEpisode ? Symbols.skip_next_rounded : Symbols.fast_forward_rounded;
+
+    if (tvStyle) {
+      return _buildTvCapsule(buttonText, buttonIcon, showAutoSkipCountdown);
+    }
 
     if (touchStyle) {
       return _buildTouchPill(buttonText, buttonIcon, showAutoSkipCountdown);
@@ -143,6 +152,61 @@ class SkipMarkerButton extends StatelessWidget {
   }
 
   void _activate() => onActivate();
+
+  Widget _buildTvCapsule(String text, IconData icon, bool showCountdown) {
+    return KTvFocusable(
+      focusNode: focusNode,
+      scrollIntoView: false,
+      borderRadius: const BorderRadius.all(Radius.circular(36)),
+      semanticLabel: text,
+      onSelect: _activate,
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          onFocusDown();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Container(
+        height: 72,
+        clipBehavior: Clip.antiAlias,
+        padding: const EdgeInsets.symmetric(horizontal: 36),
+        decoration: const BoxDecoration(color: Color(0xD93C3C42), borderRadius: BorderRadius.all(Radius.circular(36))),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (showCountdown)
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: autoSkipProgress.clamp(0.0, 1.0),
+                    child: const ColoredBox(color: Color(0x33FFFFFF)),
+                  ),
+                ),
+              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  text,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 27,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                AppIcon(icon, fill: 1, color: Colors.white, size: 26),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildTouchPill(String text, IconData icon, bool showCountdown) {
     return FocusableWrapper(
