@@ -1023,6 +1023,7 @@ class _Translations$videoControls$es extends Translations$videoControls$en {
 	@override String get noQueueItems => 'No hay elementos en la cola';
 	@override String get noAudioDevicesAvailable => 'No hay dispositivos de audio disponibles';
 	@override String get searchSubtitles => 'Buscar subtítulos';
+	@override String get noTracksAvailable => 'No hay pistas disponibles';
 	@override String get language => 'Idioma';
 	@override String get noSubtitlesFound => 'No se encontraron subtítulos';
 	@override String get subtitleDownloaded => 'Subtítulo descargado';
@@ -4441,6 +4442,7 @@ extension on TranslationsEs {
 			'videoControls.noQueueItems' => 'No hay elementos en la cola',
 			'videoControls.noAudioDevicesAvailable' => 'No hay dispositivos de audio disponibles',
 			'videoControls.searchSubtitles' => 'Buscar subtítulos',
+			'videoControls.noTracksAvailable' => 'No hay pistas disponibles',
 			'videoControls.language' => 'Idioma',
 			'videoControls.noSubtitlesFound' => 'No se encontraron subtítulos',
 			'videoControls.subtitleDownloaded' => 'Subtítulo descargado',
@@ -4619,9 +4621,9 @@ extension on TranslationsEs {
 			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} a través de ${account}',
 			'profiles.connectionDefault' => 'Predeterminada',
 			'profiles.connectionAs' => ({required Object displayName}) => 'como ${displayName}',
-			'profiles.makeDefault' => 'Establecer como predeterminada',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.makeDefault' => 'Establecer como predeterminada',
 			'profiles.removeConnection' => 'Eliminar',
 			'profiles.profileRenamed' => 'Se cambió el nombre del perfil.',
 			'profiles.borrowAddTo' => ({required Object displayName}) => 'Añadir a ${displayName}',
@@ -5133,9 +5135,9 @@ extension on TranslationsEs {
 			'explore.detail.watchOn' => 'Ver en',
 			'explore.detail.watchTrailer' => 'Ver tráiler',
 			'explore.detail.openOn' => ({required Object site}) => 'Abrir en ${site}',
-			'explore.detail.trailerUnavailable' => 'No se pudo abrir el tráiler en este dispositivo',
 			_ => null,
 		} ?? switch (path) {
+			'explore.detail.trailerUnavailable' => 'No se pudo abrir el tráiler en este dispositivo',
 			'explore.detail.linkUnavailable' => 'No se pudo abrir el enlace en este dispositivo',
 			'explore.detail.crew' => 'Equipo',
 			'explore.detail.ratings' => 'Valoraciones',
@@ -5647,9 +5649,9 @@ extension on TranslationsEs {
 			'companionRemote.remote.menu' => 'Menú',
 			'companionRemote.remote.tabNavigation' => 'Navegación por pestañas',
 			'companionRemote.remote.tabDiscover' => 'Descubrir',
-			'companionRemote.remote.tabLibraries' => 'Bibliotecas',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.remote.tabLibraries' => 'Bibliotecas',
 			'companionRemote.remote.tabSearch' => 'Buscar',
 			'companionRemote.remote.tabDownloads' => 'Descargas',
 			'companionRemote.remote.tabSettings' => 'Configuración',

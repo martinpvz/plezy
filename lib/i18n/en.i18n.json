@@ -907,6 +907,7 @@
     "noQueueItems": "No items in queue",
     "noAudioDevicesAvailable": "No audio devices available",
     "searchSubtitles": "Search Subtitles",
+    "noTracksAvailable": "No tracks available",
     "language": "Language",
     "noSubtitlesFound": "No subtitles found",
     "subtitleDownloaded": "Subtitle downloaded",

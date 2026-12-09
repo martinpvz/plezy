@@ -137,6 +137,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
 
   late final DebouncedSeekAccumulator _timelineSeek;
   late final AnimationController _panelCtl;
+  late final CurvedAnimation _panelCurve;
   final _stripKey = GlobalKey<ContentStripState>();
 
   LogicalKeyboardKey? _seekDirection;
@@ -160,6 +161,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   void initState() {
     super.initState();
     _panelCtl = AnimationController(vsync: this, duration: const Duration(milliseconds: 350));
+    _panelCurve = CurvedAnimation(parent: _panelCtl, curve: const Cubic(.2, .8, .2, 1));
     _timelineSeek = DebouncedSeekAccumulator(
       currentPosition: () => widget.player.state.position,
       duration: () => widget.player.state.duration,
@@ -215,6 +217,8 @@ class KTvVideoControlsState extends State<KTvVideoControls>
       setState(() => _program = null);
       _startProgramUpdates();
     }
+    // The go-live capsule leaves with the live edge; do not strand focus on it.
+    if (!_showGoLive && _goLive.hasFocus) _playPause.requestFocus();
     if (!identical(oldWidget.player, widget.player)) {
       _timelineSeek.attachPlayheadJumps(widget.player.streams.playheadJump);
     }
@@ -226,6 +230,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
     widget.chromeController?.removeListener(_onChromeChanged);
     _bar.removeListener(_onBarFocus);
     _timelineSeek.dispose();
+    _panelCurve.dispose();
     _panelCtl.dispose();
     _barFocused.dispose();
     _preview.dispose();
@@ -926,7 +931,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   }
 
   Widget _panel() {
-    final curved = CurvedAnimation(parent: _panelCtl, curve: const Cubic(.2, .8, .2, 1));
+    final curved = _panelCurve;
     return Positioned.fill(
       child: Stack(
         children: [

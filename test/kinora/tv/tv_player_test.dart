@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/tv/player/tv_live_osd.dart';
 import 'package:plezy/kinora/tv/player/tv_play_next.dart';
+import 'package:plezy/kinora/tv/player/tv_track_panel.dart';
 import 'package:plezy/kinora/tv/tv_list.dart';
 import 'package:plezy/kinora/tv/tv_side_panel.dart';
 import 'package:plezy/models/livetv_channel.dart';
@@ -52,6 +54,44 @@ class _TrackPlayer extends FakeSyncPlayer {
 
   @override
   Future<void> selectSubtitleTrack(SubtitleTrack track) async => picked.add('sub:${track.id}');
+}
+
+/// Position stream under test control, counting how often it is listened to.
+class _PositionPlayer extends FakeSyncPlayer {
+  _PositionPlayer() : super(duration: const Duration(hours: 3), position: const Duration(minutes: 1));
+
+  final controller = StreamController<Duration>.broadcast(); // ignore: close_sinks
+  var listens = 0;
+
+  @override
+  PlayerStreams get streams {
+    final s = super.streams;
+    return PlayerStreams(
+      playing: s.playing,
+      completed: s.completed,
+      buffering: s.buffering,
+      position: Stream<Duration>.multi((c) {
+        listens++;
+        final sub = controller.stream.listen(c.add);
+        c.onCancel = sub.cancel;
+      }),
+      duration: s.duration,
+      seekable: s.seekable,
+      buffer: s.buffer,
+      volume: s.volume,
+      rate: s.rate,
+      tracks: s.tracks,
+      track: s.track,
+      log: s.log,
+      error: s.error,
+      audioDevice: s.audioDevice,
+      audioDevices: s.audioDevices,
+      bufferRanges: s.bufferRanges,
+      playbackRestart: s.playbackRestart,
+      fileStarted: s.fileStarted,
+      backendSwitched: s.backendSwitched,
+    );
+  }
 }
 
 void main() {
@@ -411,6 +451,115 @@ void main() {
       expect(find.byType(KTvPanelScaffold), findsOneWidget);
       expect(find.text(t.kinoraPlayer.channelHint), findsNothing);
       await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('behind-live counter follows the clock between ticks and keeps one position subscription', (
+      tester,
+    ) async {
+      final p = _PositionPlayer();
+      addTearDown(p.controller.close);
+      tvScreen(tester);
+      final stamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      Future<void> pumpStrip() => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: KTvLiveProgress(
+              program: LiveTvProgram(title: 'x', beginsAt: stamp - 900, endsAt: stamp + 2700),
+              player: p,
+              // Fixed behind-live offset of 120 s at wall-clock `now`.
+              epochForPosition: (pos) => DateTime.now().millisecondsSinceEpoch ~/ 1000 - 120,
+              isAtLiveEdge: false,
+            ),
+          ),
+        ),
+      );
+      await pumpStrip();
+      await tester.pump();
+      final subs = p.listens;
+      expect(subs, 1);
+      await pumpStrip(); // a parent rebuild must not resubscribe
+      await tester.pump();
+      expect(p.listens, subs);
+      p.controller.add(const Duration(minutes: 2));
+      await tester.pump();
+      final text = tester.widget<Text>(
+        find.descendant(of: find.byKey(const ValueKey('ktv-live-behind')), matching: find.byType(Text)),
+      );
+      expect(text.data, startsWith('-2:0'));
+    });
+
+    testWidgets('go-live focus moves to play/pause when the live edge is reached', (tester) async {
+      tvScreen(tester);
+      final edge = ValueNotifier(false);
+      addTearDown(edge.dispose);
+      final stamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: edge,
+              builder: (context, atEdge, _) => KTvVideoControls(
+                player: player,
+                metadata: testMediaItem(id: 'ch1', kind: MediaKind.clip, title: 'La 1'),
+                onPlayPause: () {},
+                chapters: const [],
+                seekTimeSmall: 10,
+                onSeekEnd: seeks.add,
+                getReplayIcon: (_) => Icons.replay_10,
+                getForwardIcon: (_) => Icons.forward_10,
+                onBack: () {},
+                onContentStripVisibilityChanged: chrome.setContentStripVisible,
+                chromeController: chrome,
+                trackControlsState: const TrackControlsState(canControl: true, isLive: true),
+                live: KTvLiveInfo(
+                  channelName: 'La 1',
+                  loadProgram: () async => LiveTvProgram(title: 'T', beginsAt: stamp - 900, endsAt: stamp + 2700),
+                  canTimeShift: true,
+                  isAtLiveEdge: atEdge,
+                  epochForPosition: (p) => stamp - 120 + p.inSeconds,
+                  onJumpToLive: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls)).requestPlayPauseFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusLabel(), 'KTvOsd.goLive');
+      edge.value = true;
+      await tester.pump();
+      await tester.pump();
+      expect(focusLabel(), 'KTvOsd.playPause');
+    });
+
+    testWidgets('track panel with no tracks still takes focus and Left closes it', (tester) async {
+      tvScreen(tester);
+      var closed = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.centerRight,
+              child: KTvTrackPanel(
+                player: FakeSyncPlayer(),
+                state: const TrackControlsState(canControl: true),
+                onClose: () => closed++,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(t.videoControls.noTracksAvailable), findsOneWidget);
+      expect(FocusManager.instance.primaryFocus, isNotNull);
+      expect(find.byKey(const ValueKey('ktv-track-empty')), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(closed, 1);
     });
 
     test('pickAiringProgram takes the programme airing on the channel', () {

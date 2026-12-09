@@ -89,7 +89,6 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
                 KTvListRow(
                   key: ValueKey('ktv-track-${firstIndex + i}'),
                   autofocus: firstIndex + i == autofocusIndex,
-                  icon: options[i].icon,
                   selected: options[i].selected,
                   semanticLabel: options[i].label.joined,
                   onSelect: options[i].onSelect,
@@ -101,6 +100,23 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Nothing to pick yet (e.g. live TV before its tracks load): a focusable
+  /// row so focus lands inside the panel and Left / Back still close it.
+  Widget _emptyState() {
+    return KTvListGroup(
+      children: [
+        KTvListRow(
+          key: const ValueKey('ktv-track-empty'),
+          autofocus: true,
+          label: t.videoControls.noTracksAvailable,
+          fontSize: 24,
+          semanticLabel: t.videoControls.noTracksAvailable,
+          onKeyEvent: _onKey,
+        ),
+      ],
     );
   }
 
@@ -172,6 +188,7 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
                         _group(t.videoControls.subtitlesLabel, subs, firstIndex: audio.length, autofocusIndex: auto),
                       if (search != null)
                         _group(null, [search], firstIndex: all.length, autofocusIndex: all.isEmpty ? 0 : -1),
+                      if (all.isEmpty && search == null) _emptyState(),
                     ],
                   ),
                 ),

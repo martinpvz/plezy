@@ -224,12 +224,27 @@ class _KTvLiveProgressState extends State<KTvLiveProgress> {
   late DateTime _now = DateTime.now();
   Timer? _timer;
 
+  /// The player's position in whole seconds; cached so the StreamBuilder keeps
+  /// one subscription across rebuilds.
+  Stream<int>? _positionSeconds;
+
   @override
   void initState() {
     super.initState();
+    _bindPlayer();
     _timer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
+  }
+
+  @override
+  void didUpdateWidget(KTvLiveProgress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.player, widget.player)) _bindPlayer();
+  }
+
+  void _bindPlayer() {
+    _positionSeconds = widget.player?.streams.position.map((p) => p.inSeconds).distinct();
   }
 
   @override
@@ -242,25 +257,30 @@ class _KTvLiveProgressState extends State<KTvLiveProgress> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_timeShift) return _buildStrip(context, playbackEpoch: null);
+    if (!_timeShift) return _buildStrip(context, now: _now, playbackEpoch: null);
     final player = widget.player!;
     return StreamBuilder<int>(
-      stream: player.streams.position.map((p) => p.inSeconds).distinct(),
+      stream: _positionSeconds,
       initialData: player.state.position.inSeconds,
-      builder: (context, snapshot) =>
-          _buildStrip(context, playbackEpoch: widget.epochForPosition!(Duration(seconds: snapshot.requireData))),
+      // "Now" is read per rebuild (once a second, with the position) so the
+      // behind-live counter holds steady instead of drifting between ticks.
+      builder: (context, snapshot) => _buildStrip(
+        context,
+        now: DateTime.now(),
+        playbackEpoch: widget.epochForPosition!(Duration(seconds: snapshot.requireData)),
+      ),
     );
   }
 
-  Widget _buildStrip(BuildContext context, {required int? playbackEpoch}) {
+  Widget _buildStrip(BuildContext context, {required DateTime now, required int? playbackEpoch}) {
     final program = widget.program;
     final behind = playbackEpoch != null && !widget.isAtLiveEdge;
     final fraction = liveProgramFraction(
       program,
-      playbackEpoch == null || !behind ? _now : DateTime.fromMillisecondsSinceEpoch(playbackEpoch * 1000),
+      playbackEpoch == null || !behind ? now : DateTime.fromMillisecondsSinceEpoch(playbackEpoch * 1000),
     );
-    final edgeFraction = liveProgramFraction(program, _now);
-    final behindSeconds = behind ? (_now.millisecondsSinceEpoch ~/ 1000 - playbackEpoch).clamp(0, 86400) : 0;
+    final edgeFraction = liveProgramFraction(program, now);
+    final behindSeconds = behind ? (now.millisecondsSinceEpoch ~/ 1000 - playbackEpoch).clamp(0, 86400) : 0;
     final begins = program?.beginsAt;
     final ends = program?.endsAt;
     final is24 = MediaQuery.alwaysUse24HourFormatOf(context);
