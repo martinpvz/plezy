@@ -695,10 +695,21 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
 
     _lastSkipTapWasForward = isForward;
 
+    // The intent is fixed at tap time. Resolving it with a plain toggle 300 ms
+    // later would invert it whenever the chrome changed in the window (an
+    // auto-hide expiring, a hover or a transport command raising it): a tap that
+    // meant "show" then hid the chrome the instant it appeared, or one that
+    // meant "hide" re-raised it.
+    final raiseChrome = !_showControls;
+
     // No partner within the window, and this resolves as a lone tap.
     _singleTapTimer = Timer(kDoubleTapTimeout, () {
-      if (mounted) {
-        _toggleControls();
+      if (!mounted) return;
+      if (raiseChrome) {
+        // Also when already up: the tap still earns a full hide delay.
+        widget.chromeController.show();
+      } else {
+        widget.chromeController.hide();
       }
     });
   }

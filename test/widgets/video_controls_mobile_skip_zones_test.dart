@@ -410,6 +410,57 @@ void main() {
     await settleFeedback(tester);
   });
 
+  testWidgets('a lone side tap that meant "show" never hides a chrome raised during its pairing window', (
+    tester,
+  ) async {
+    await pumpControls(tester);
+
+    await tester.tapAt(forwardZoneOf(tester));
+    await tester.pump(const Duration(milliseconds: 100));
+    // Something else raises the chrome while the tap is still unresolved.
+    chrome.show();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(chrome.controlsVisible, isTrue, reason: 'resolving the tap must not toggle the chrome back down');
+
+    // The resolved tap restarted the hide delay: 2.5 s later it is still up.
+    await tester.pump(const Duration(milliseconds: 2500));
+    expect(chrome.controlsVisible, isTrue);
+
+    await settleFeedback(tester);
+  });
+
+  testWidgets('a lone side tap that meant "hide" does not re-raise a chrome that hid meanwhile', (tester) async {
+    await pumpControls(tester);
+    chrome.show();
+    await tester.pump();
+
+    await tester.tapAt(forwardZoneOf(tester));
+    await tester.pump(const Duration(milliseconds: 100));
+    chrome.hide();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(chrome.controlsVisible, isFalse);
+
+    await settleFeedback(tester);
+  });
+
+  testWidgets('every lone tap that raises the chrome keeps it up for a full hide delay', (tester) async {
+    await pumpControls(tester);
+
+    for (final zone in [neutralZoneOf(tester), forwardZoneOf(tester), backwardZoneOf(tester)]) {
+      await loneTap(tester, zone);
+      expect(chrome.controlsVisible, isTrue);
+      await tester.pump(const Duration(milliseconds: 2500));
+      expect(chrome.controlsVisible, isTrue, reason: 'a tap at $zone must give the full delay');
+      chrome.hide();
+      chrome.markControlsHidden();
+      await tester.pump();
+    }
+
+    await settleFeedback(tester);
+  });
+
   testWidgets('a lone tap outside the skip zones toggles the chrome', (tester) async {
     await pumpControls(tester);
 
