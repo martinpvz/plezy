@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_item.dart';
+import '../../resume_progress.dart';
 import '../../../media/media_rating.dart';
 import '../../../media/media_server_client.dart';
 import '../../../utils/formatters.dart';
@@ -576,7 +577,7 @@ class KTvEpisodeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final duration = episode.durationMs ?? 0;
     final offset = episode.viewOffsetMs ?? 0;
-    final started = duration > 0 && offset > 0 && !episode.isWatched;
+    final started = hasMeaningfulProgress(offset, duration) && !episode.isWatched;
     final art = kinoraTvArtworkOf(episode);
     const radius = BorderRadius.all(Radius.circular(KTv.wideRadius));
     final title = episode.displayTitle;

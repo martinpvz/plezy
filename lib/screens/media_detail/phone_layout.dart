@@ -436,7 +436,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     final MediaItem progressItem = episode == null ? metadata : _fresh(episode);
     final offset = progressItem.viewOffsetMs ?? 0;
     final duration = progressItem.durationMs ?? 0;
-    final resume = offset > 0 && !(metadata.isSeason);
+    final resume = hasMeaningfulProgress(offset, duration) && !(metadata.isSeason);
     final progress = resume && duration > 0 ? offset / duration : null;
     final String label;
     if (metadata.isShow) {

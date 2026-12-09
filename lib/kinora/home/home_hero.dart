@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../media/media_item.dart';
+import '../resume_progress.dart';
 import '../../media/media_item_types.dart';
 import '../../media/media_server_client.dart';
 import '../../utils/content_utils.dart';
@@ -373,7 +374,7 @@ class KinoraHeroPage extends StatelessWidget {
                           onTap: onPlay,
                           child: _TvFocusFrame(
                             focused: tv && tvFocused,
-                            child: _PlayPill(resume: item.hasActiveProgress, tv: tv),
+                            child: _PlayPill(resume: item.hasResumeProgress, tv: tv),
                           ),
                         ),
                         SizedBox(width: tv ? 18 : 12),

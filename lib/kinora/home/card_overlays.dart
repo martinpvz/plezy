@@ -8,6 +8,7 @@ import '../../media/media_kind.dart';
 import '../../services/settings_service.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/media_progress_bar.dart';
+import '../resume_progress.dart';
 import '../tokens.dart';
 
 /// Kinora phone version of `WatchedIndicator` for card artwork: a white
@@ -33,7 +34,7 @@ class KCardWatchOverlay extends StatelessWidget {
     final settings = SettingsService.instance;
     final showCount = settings.read(SettingsService.showUnwatchedCount);
     final showWatched = settings.read(SettingsService.showWatchedIndicators);
-    final hasActiveProgress = item.hasActiveProgress;
+    final hasActiveProgress = item.hasResumeProgress;
     final unwatched = item.unwatchedCount;
     final inset = (wide ? 10.0 : 7.0) * scale;
 
@@ -106,8 +107,7 @@ class KContinueCardOverlay extends StatelessWidget {
   /// "Siguiente episodio" capsule instead of a progress bar.
   static bool isNextEpisode(MediaItem item) {
     if (!item.isEpisode) return false;
-    final offset = item.viewOffsetMs ?? 0;
-    return offset <= 0;
+    return !item.hasResumeProgress;
   }
 
   /// The secondary line of an unstarted next episode: "T1 E5 · 48 min".
@@ -134,7 +134,7 @@ class KContinueCardOverlay extends StatelessWidget {
     }
     final duration = item.durationMs;
     final offset = item.viewOffsetMs ?? 0;
-    if (duration != null && duration > 0 && offset > 0 && offset < duration) {
+    if (item.hasResumeProgress && duration != null) {
       parts.add(t.discover.minutesLeft(minutes: ((duration - offset) / 60000).ceil().toString()));
     }
     return parts.isEmpty ? null : parts.join(' · ');
@@ -144,7 +144,7 @@ class KContinueCardOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final duration = item.durationMs;
     final offset = item.viewOffsetMs ?? 0;
-    final progress = duration != null && duration > 0 && offset > 0 ? (offset / duration).clamp(0.0, 1.0) : null;
+    final progress = duration != null && item.hasResumeProgress ? (offset / duration).clamp(0.0, 1.0) : null;
     final nextEpisode = isNextEpisode(item);
     final meta = nextEpisode ? nextEpisodeMetaFor(item) : metaFor(item);
     return Stack(

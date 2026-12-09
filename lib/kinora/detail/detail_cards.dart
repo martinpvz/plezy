@@ -24,6 +24,7 @@ import '../../widgets/media_context_menu.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../../widgets/placeholder_container.dart';
 import '../pressable.dart';
+import '../resume_progress.dart';
 import '../tokens.dart';
 
 /// Episode card width in the horizontal season row.
@@ -78,7 +79,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     final blur = widget.hideSpoilers && episode.shouldHideSpoiler;
     final duration = episode.durationMs;
     final offset = episode.viewOffsetMs ?? 0;
-    final progress = duration != null && duration > 0 && offset > 0 && !episode.isWatched
+    final progress = duration != null && hasMeaningfulProgress(offset, duration) && !episode.isWatched
         ? (offset / duration).clamp(0.0, 1.0)
         : null;
     final String? durationText;

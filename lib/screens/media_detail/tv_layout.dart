@@ -41,7 +41,7 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
     final progressItem = playEpisode == null ? metadata : _fresh(playEpisode);
     final offset = progressItem.viewOffsetMs ?? 0;
     final duration = progressItem.durationMs ?? 0;
-    final resume = offset > 0 && !metadata.isSeason;
+    final resume = hasMeaningfulProgress(offset, duration) && !metadata.isSeason;
     final progress = resume && duration > 0 ? (offset / duration).clamp(0.0, 1.0) : null;
     final String playLabel;
     if (metadata.isShow) {
