@@ -4793,8 +4793,7 @@ class PlexClient
         // History rows usually carry only `grandparentKey` ("/library/metadata/123").
         var seriesId = row['grandparentRatingKey']?.toString();
         if (seriesId == null || seriesId.isEmpty) {
-          final key = row['grandparentKey']?.toString();
-          seriesId = key == null ? null : key.split('/').where((s) => s.isNotEmpty).lastOrNull;
+          seriesId = row['grandparentKey']?.toString().split('/').where((s) => s.isNotEmpty).lastOrNull;
         }
         final accountId = row['accountID']?.toString();
         events.add((

@@ -18,35 +18,64 @@ import '../../services/settings_service.dart';
 import '../../utils/provider_extensions.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../widgets/app_icon.dart';
-import '../../widgets/focusable_list_tile.dart';
+import '../settings/settings_style.dart';
 import '../sheet.dart';
+import '../sheet_menu.dart';
+import '../tokens.dart';
 
 /// A collection the user may pick for the Home "Fila destacada", with where it
 /// lives, for the picker's second line.
 typedef KFeaturedCollectionOption = ({FeaturedCollectionChoice choice, String subtitle});
 
-/// Every collection of the visible movie and show libraries, from every
-/// connected server. Plex lists a library's collections per library; Jellyfin
-/// and Emby keep them in one server-wide root, so those servers are asked
-/// once. A server that cannot answer is left out; never throws.
-Future<List<KFeaturedCollectionOption>> loadFeaturedCollectionOptions(BuildContext context) async {
+/// Collections already listed, per server and library, kept in memory for
+/// [ttl]: reopening the picker is instant instead of asking every server again.
+abstract final class KFeaturedOptionsCache {
+  static const Duration ttl = Duration(minutes: 5);
+
+  static final Map<String, ({DateTime at, List<KFeaturedCollectionOption> options})> _legs = {};
+
+  static List<KFeaturedCollectionOption>? read(String key, {DateTime? now}) {
+    final hit = _legs[key];
+    if (hit == null) return null;
+    if ((now ?? DateTime.now()).difference(hit.at) >= ttl) {
+      _legs.remove(key);
+      return null;
+    }
+    return hit.options;
+  }
+
+  static void write(String key, List<KFeaturedCollectionOption> options, {DateTime? now}) =>
+      _legs[key] = (at: now ?? DateTime.now(), options: options);
+
+  @visibleForTesting
+  static void clear() => _legs.clear();
+}
+
+typedef _Leg = ({String key, MediaLibrary library});
+
+/// The (server, library) legs the picker asks: Plex per library, Jellyfin and
+/// Emby once per server.
+List<_Leg> _legsOf(BuildContext context) {
   final libraries = context.read<LibrariesProvider>().libraries.where(
     (library) =>
         !library.hidden &&
         library.serverId != null &&
         (library.kind == MediaKind.movie || library.kind == MediaKind.show),
   );
-  final legs = <Future<List<KFeaturedCollectionOption>>>[];
   final askedServers = <String>{};
+  final legs = <_Leg>[];
   for (final library in libraries) {
     final serverId = library.serverId!;
-    if (library.backend != MediaBackend.plex && !askedServers.add(serverId)) continue;
-    final client = context.tryGetMediaClientForServer(ServerId(serverId));
-    if (client == null) continue;
-    legs.add(_collectionsOf(client, library));
+    final isPlex = library.backend == MediaBackend.plex;
+    if (!isPlex && !askedServers.add(serverId)) continue;
+    legs.add((key: isPlex ? '$serverId|${library.id}' : '$serverId|*', library: library));
   }
+  return legs;
+}
+
+List<KFeaturedCollectionOption> _merge(Iterable<List<KFeaturedCollectionOption>> legs) {
   final byKey = <String, KFeaturedCollectionOption>{};
-  for (final leg in await Future.wait(legs)) {
+  for (final leg in legs) {
     for (final option in leg) {
       byKey.putIfAbsent(option.choice.key, () => option);
     }
@@ -54,7 +83,44 @@ Future<List<KFeaturedCollectionOption>> loadFeaturedCollectionOptions(BuildConte
   return byKey.values.toList()..sort((a, b) => a.choice.title.toLowerCase().compareTo(b.choice.title.toLowerCase()));
 }
 
-Future<List<KFeaturedCollectionOption>> _collectionsOf(MediaServerClient client, MediaLibrary library) async {
+/// The options when every leg is still in the cache (no network), else null.
+List<KFeaturedCollectionOption>? cachedFeaturedCollectionOptions(BuildContext context) {
+  final legs = _legsOf(context);
+  if (legs.isEmpty) return null;
+  final cached = <List<KFeaturedCollectionOption>>[];
+  for (final leg in legs) {
+    final hit = KFeaturedOptionsCache.read(leg.key);
+    if (hit == null) return null;
+    cached.add(hit);
+  }
+  return _merge(cached);
+}
+
+/// Every collection of the visible movie and show libraries, from every
+/// connected server. Plex lists a library's collections per library; Jellyfin
+/// and Emby keep them in one server-wide root, so those servers are asked
+/// once. A server that cannot answer is left out; never throws. Answers are
+/// cached for [KFeaturedOptionsCache.ttl].
+Future<List<KFeaturedCollectionOption>> loadFeaturedCollectionOptions(BuildContext context) async {
+  final legs = <Future<List<KFeaturedCollectionOption>>>[];
+  for (final leg in _legsOf(context)) {
+    final hit = KFeaturedOptionsCache.read(leg.key);
+    if (hit != null) {
+      legs.add(Future.value(hit));
+      continue;
+    }
+    final client = context.tryGetMediaClientForServer(ServerId(leg.library.serverId!));
+    if (client == null) continue;
+    legs.add(_collectionsOf(client, leg.library, cacheKey: leg.key));
+  }
+  return _merge(await Future.wait(legs));
+}
+
+Future<List<KFeaturedCollectionOption>> _collectionsOf(
+  MediaServerClient client,
+  MediaLibrary library, {
+  required String cacheKey,
+}) async {
   const pageSize = 100;
   const maxPages = 5;
   final isPlex = library.backend == MediaBackend.plex;
@@ -79,8 +145,9 @@ Future<List<KFeaturedCollectionOption>> _collectionsOf(MediaServerClient client,
       }
       if (result.items.isEmpty || (page + 1) * pageSize >= result.totalCount) break;
     }
+    KFeaturedOptionsCache.write(cacheKey, options);
   } catch (_) {
-    // This leg's collections are left out.
+    // This leg's collections are left out (and not cached: asked again).
   }
   return options;
 }
@@ -94,9 +161,11 @@ class _Picked {
 /// Fixed row height: lets the list skip all measuring and stay lazy.
 const double kFeaturedPickerRowExtent = 64;
 
-/// The picker's list: "none" first, then [options]. A lazy builder with a fixed
-/// extent, text only (no per-row images), so it scrolls at the display rate
-/// however many collections a library has.
+/// The picker's list: "none" first, then [options], as one rounded group in
+/// the Kinora sheet style (title, subtitle, a check on the chosen row). A lazy
+/// builder with a fixed extent, text only (no per-row images), so it scrolls at
+/// the display rate however many collections a library has. Rows keep keyboard
+/// and remote focus ([KSettingsRow] is focusable).
 class KFeaturedCollectionList extends StatelessWidget {
   const KFeaturedCollectionList({
     super.key,
@@ -111,32 +180,66 @@ class KFeaturedCollectionList extends StatelessWidget {
   final ValueChanged<FeaturedCollectionChoice?> onPick;
   final bool autofocusFirst;
 
+  static const BorderRadius _top = BorderRadius.vertical(top: Radius.circular(KSettings.groupRadius));
+  static const BorderRadius _bottom = BorderRadius.vertical(bottom: Radius.circular(KSettings.groupRadius));
+  static const BorderRadius _all = BorderRadius.all(Radius.circular(KSettings.groupRadius));
+
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final extent = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3).scale(kFeaturedPickerRowExtent);
+    final count = options.length + 1;
     return ListView.builder(
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-      itemExtent: kFeaturedPickerRowExtent,
-      padding: EdgeInsets.only(bottom: bottom + 8),
-      itemCount: options.length + 1,
+      itemExtent: extent,
+      // The "none" row alone (nothing to list) sits in a box of exactly one
+      // row: no room for a bottom inset there.
+      padding: EdgeInsets.fromLTRB(16, 0, 16, options.isEmpty ? 0 : bottom + 8),
+      itemCount: count,
       itemBuilder: (context, index) {
         final option = index == 0 ? null : options[index - 1];
         final choice = option?.choice;
         final selected = choice?.key == current?.key;
         final subtitle = option?.subtitle;
-        return FocusableListTile(
-          key: ValueKey(choice?.key ?? 'none'),
-          leading: AppIcon(
-            selected ? Symbols.radio_button_checked_rounded : Symbols.radio_button_unchecked_rounded,
-            color: selected ? Theme.of(context).colorScheme.primary : null,
-          ),
-          title: Text(choice?.title ?? t.settings.featuredRowNone, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: subtitle == null || subtitle.isEmpty
-              ? null
-              : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+        final radius = count == 1
+            ? _all
+            : index == 0
+            ? _top
+            : index == count - 1
+            ? _bottom
+            : BorderRadius.zero;
+        return Semantics(
           selected: selected,
-          autofocus: index == 0 && autofocusFirst && current == null,
-          onTap: () => onPick(choice),
+          inMutuallyExclusiveGroup: true,
+          child: DecoratedBox(
+            key: ValueKey(choice?.key ?? 'none'),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: index == 0 ? null : const Border(top: BorderSide(color: KSettings.separator)),
+            ),
+            child: Material(
+              color: KSheetMenu.groupFill,
+              borderRadius: radius,
+              clipBehavior: Clip.antiAlias,
+              child: Center(
+                child: KSettingsRow(
+                  title: Text(
+                    choice?.title ?? t.settings.featuredRowNone,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: subtitle == null || subtitle.isEmpty
+                      ? null
+                      : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: selected
+                      ? const AppIcon(Symbols.check_rounded, size: 20, weight: 600, color: KColors.text)
+                      : null,
+                  autofocus: index == 0 && autofocusFirst && current == null,
+                  onTap: () => onPick(choice),
+                ),
+              ),
+            ),
+          ),
         );
       },
     );
@@ -148,7 +251,8 @@ class KFeaturedCollectionList extends StatelessWidget {
 /// a spinner until the collections are loaded.
 Future<void> showFeaturedCollectionPicker(BuildContext context) async {
   final current = SettingsService.instance.read(SettingsService.featuredCollection);
-  final options = loadFeaturedCollectionOptions(context);
+  final cached = cachedFeaturedCollectionOptions(context);
+  final options = cached != null ? Future.value(cached) : loadFeaturedCollectionOptions(context);
   final focusFirstItem = InputModeTracker.isKeyboardMode(context, listen: false);
   final picked = await showKSheet<_Picked>(
     context,
@@ -169,8 +273,9 @@ Future<void> showFeaturedCollectionPicker(BuildContext context) async {
             Expanded(
               child: FutureBuilder<List<KFeaturedCollectionOption>>(
                 future: options,
+                initialData: cached,
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
+                  if (!snapshot.hasData && snapshot.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator(strokeWidth: 2.4));
                   }
                   final loaded = snapshot.data ?? const <KFeaturedCollectionOption>[];
