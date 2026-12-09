@@ -156,7 +156,7 @@ Future<void> _pumpScreen(WidgetTester tester, KeyboardShortcutsService service) 
   await tester.pumpWidget(
     TranslationProvider(
       child: MaterialApp(
-        theme: monoTheme(MonoPalette.dark),
+        theme: monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.linux),
         home: KeyboardShortcutsScreen(keyboardService: service),
       ),
     ),

@@ -546,7 +546,7 @@ void main() {
   });
 
   testWidgets('relay dialog rejects invalid bases without persisting them', (tester) async {
-    final harness = await _pumpSettingsScreen(tester);
+    final harness = await _pumpSettingsScreen(tester, platform: TargetPlatform.linux);
     addTearDown(() => harness.dispose(tester));
 
     await tester.tap(find.text(t.settings.watchTogetherRelay));
@@ -581,7 +581,7 @@ void main() {
   testWidgets('selected download folder becomes the persisted location', (tester) async {
     final selectedDirectory = Directory('${temporaryDirectory.path}/selected-downloads');
     directoryPicker.directoryPath = selectedDirectory.path;
-    final harness = await _pumpSettingsScreen(tester);
+    final harness = await _pumpSettingsScreen(tester, platform: TargetPlatform.linux);
     addTearDown(() => harness.dispose(tester));
 
     await tester.tap(find.text(t.settings.downloadLocationDefault));
@@ -616,6 +616,7 @@ void main() {
   testWidgets('importing Wi-Fi only applies it to downloads that are already queued', (tester) async {
     final requirements = <RequireWiFi>[];
     final harness = await _pumpSettingsScreen(
+      platform: TargetPlatform.linux,
       tester,
       requireWiFiOverride: (requirement) async {
         requirements.add(requirement);
@@ -675,7 +676,7 @@ void main() {
   });
 
   testWidgets('cancelled directory picker remains silent and leaves the dialog retryable', (tester) async {
-    final harness = await _pumpSettingsScreen(tester);
+    final harness = await _pumpSettingsScreen(tester, platform: TargetPlatform.linux);
     addTearDown(() => harness.dispose(tester));
 
     await tester.tap(find.text(t.settings.downloadLocationDefault));
@@ -691,7 +692,7 @@ void main() {
 
   testWidgets('directory picker platform failure uses shared settings feedback', (tester) async {
     directoryPicker.directoryError = PlatformException(code: 'picker_failed');
-    final harness = await _pumpSettingsScreen(tester);
+    final harness = await _pumpSettingsScreen(tester, platform: TargetPlatform.linux);
     addTearDown(() => harness.dispose(tester));
 
     await tester.tap(find.text(t.settings.downloadLocationDefault));
@@ -707,6 +708,7 @@ void main() {
   testWidgets('directory filesystem failure uses shared settings feedback', (tester) async {
     directoryPicker.directoryPath = '${temporaryDirectory.path}/selected-downloads';
     final harness = await _pumpSettingsScreen(
+      platform: TargetPlatform.linux,
       tester,
       writableChecker: (_) async => throw const FileSystemException('writable check failed'),
     );
@@ -724,7 +726,7 @@ void main() {
 
   testWidgets('late directory picker completion does not use a disposed context', (tester) async {
     directoryPicker.directoryGate = Completer<String?>();
-    final harness = await _pumpSettingsScreen(tester);
+    final harness = await _pumpSettingsScreen(tester, platform: TargetPlatform.linux);
 
     await tester.tap(find.text(t.settings.downloadLocationDefault));
     await _pumpUi(tester);
@@ -741,7 +743,7 @@ void main() {
 
   testWidgets('late directory picker failure does not use a disposed context', (tester) async {
     directoryPicker.directoryGate = Completer<String?>();
-    final harness = await _pumpSettingsScreen(tester);
+    final harness = await _pumpSettingsScreen(tester, platform: TargetPlatform.linux);
 
     await tester.tap(find.text(t.settings.downloadLocationDefault));
     await _pumpUi(tester);
@@ -772,7 +774,11 @@ void main() {
 
   testWidgets('late settings import failure does not use a disposed context', (tester) async {
     final importGate = Completer<ImportResult?>();
-    final harness = await _pumpSettingsScreen(tester, settingsImporter: () => importGate.future);
+    final harness = await _pumpSettingsScreen(
+      tester,
+      platform: TargetPlatform.linux,
+      settingsImporter: () => importGate.future,
+    );
 
     await tester.tap(find.text(t.settings.importSettings));
     await _pumpUi(tester);
@@ -802,6 +808,7 @@ void main() {
 
   testWidgets('settings import platform failure uses shared settings feedback', (tester) async {
     final harness = await _pumpSettingsScreen(
+      platform: TargetPlatform.linux,
       tester,
       settingsImporter: () async => throw PlatformException(code: 'pick_failed'),
     );

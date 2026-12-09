@@ -127,6 +127,7 @@ void main() {
       TranslationProvider(
         child: InputModeTracker(
           child: MaterialApp(
+            theme: ThemeData(platform: TargetPlatform.linux),
             home: LogsScreen(httpClient: client, deviceInfoPlugin: deviceInfo),
           ),
         ),

@@ -479,7 +479,7 @@ Future<_ControlledPreferences> _pumpEditor(
       child: TranslationProvider(
         child: MaterialApp(
           navigatorKey: navigatorKey,
-          theme: monoTheme(MonoPalette.dark),
+          theme: monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.linux),
           home: const Scaffold(body: Text('home')),
         ),
       ),
