@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import '../focus/dpad_navigator.dart';
 import '../focus/dpad_select_long_press_controller.dart';
 import '../focus/focusable_tile_mixin.dart';
+import '../kinora/settings/settings_style.dart';
+import '../kinora/tv/tv_layout.dart';
 import '../utils/platform_detector.dart';
 import 'clickable_cursor.dart';
 
@@ -128,6 +130,20 @@ class _FocusableListTileState extends State<FocusableListTile> with FocusableTil
   }
 
   Widget _buildTile(bool automotive) {
+    // Kinora TV: the 76 px white-focus row like every other settings row (a
+    // bare Material tile in a TV group has no focus look of its own).
+    if (kinoraTvLayout(context) && widget.title != null) {
+      return KSettingsRow(
+        focusNode: effectiveFocusNode,
+        autofocus: widget.autofocus,
+        leading: widget.leading,
+        title: widget.title!,
+        subtitle: widget.subtitle,
+        trailing: widget.trailing,
+        enabled: widget.enabled,
+        onTap: widget.onTap,
+      );
+    }
     return MouseRegion(
       cursor: widget.enabled && (widget.onTap != null || widget.onLongPress != null)
           ? SystemMouseCursors.click

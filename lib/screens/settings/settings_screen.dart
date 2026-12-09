@@ -53,6 +53,8 @@ import '../../kinora/settings/choice_sheets.dart';
 import '../../kinora/tokens.dart';
 import '../../kinora/settings/settings_style.dart';
 import '../../kinora/settings/settings_profile_card.dart';
+import '../../kinora/settings/tv_settings.dart';
+import '../../kinora/tv/tv_layout.dart';
 import '../../widgets/system_bottom_inset.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../profiles/profile.dart';
@@ -205,6 +207,14 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   }
 
   Widget _buildContent(BuildContext sheetContext, {required bool hasLibraries}) {
+    if (kinoraTvLayout(sheetContext)) {
+      // TV: two columns, sections on the left and the selected one's rows on
+      // the right (Ajustes.dc.html).
+      return KinoraTvSettings(
+        title: t.settings.title,
+        sections: _tvSections(hasLibraries: hasLibraries),
+      );
+    }
     if (useKinoraSettingsLook(sheetContext)) {
       // Phone: iOS inset-grouped list under a large title, the active
       // profile first (docs/design/Ajustes.dc.html).
@@ -259,7 +269,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     // reads as complete then), so offstage counts as "on its way in" too.
     final route = ModalRoute.of(context);
     final arriving = route != null && (route.offstage || !route.animation!.isCompleted);
-    _stageSections = useKinoraSettingsLook(context) && arriving;
+    _stageSections = useKinoraSettingsLook(context) && !kinoraTvLayout(context) && arriving;
     if (_stageSections) {
       _arrival = route!.animation;
       _arrival!.addStatusListener(_onArrival);
@@ -355,6 +365,55 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
         ),
       ),
       spacer(24),
+    ];
+  }
+
+  /// The sections of the TV settings: the sub-screens are hosted as they are
+  /// (they draw only their rows in the pane), the groups of this page are
+  /// the rest.
+  List<KTvSettingsSection> _tvSections({required bool hasLibraries}) {
+    KTvSettingsSection section(String id, String label, IconData icon, WidgetBuilder builder) =>
+        KTvSettingsSection(id: id, label: label, icon: icon, builder: builder);
+    Widget group(BuildContext context, Widget Function(BuildContext) build) =>
+        KTvSettingsPaneBody.list(children: [build(context)]);
+    return [
+      section('general', t.settings.general, Symbols.settings_rounded, (_) => const GeneralSettingsScreen()),
+      section('appearance', t.settings.appearance, Symbols.palette_rounded, (_) => const AppearanceSettingsScreen()),
+      section('playback', t.settings.videoPlayback, Symbols.play_circle_rounded, (_) => const PlaybackSettingsScreen()),
+      if (hasLibraries)
+        section(
+          'libraries',
+          t.libraries.manageLibraries,
+          Symbols.video_library_rounded,
+          (c) => group(c, (c) => SettingsGroup(children: [_buildManageLibrariesTile(c)])),
+        ),
+      section('services', t.settings.services, Symbols.sync_rounded, (_) => const ServicesSettingsScreen()),
+      section(
+        'connections',
+        t.connections.sectionTitle,
+        Symbols.link_rounded,
+        (c) => group(c, _buildConnectionsSection),
+      ),
+      if (!PlatformDetector.isAppleTV())
+        section(
+          'downloads',
+          t.settings.downloads,
+          Symbols.download_rounded,
+          (c) => group(c, (_) => _buildDownloadsSection()),
+        ),
+      if (_keyboardShortcutsSupported || PlatformDetector.shouldActAsRemoteHost(context))
+        section('controls', t.settings.controls, Symbols.gamepad_rounded, (c) => group(c, _buildControlsSection)),
+      if (!PlatformDetector.isTV() || PlatformDetector.isDesktopOS())
+        section('backup', t.settings.backup, Symbols.backup_rounded, (c) => group(c, (_) => _buildBackupSection())),
+      section('advanced', t.settings.advanced, Symbols.tune_rounded, (c) => group(c, _buildAdvancedSection)),
+      if (UpdateService.isUpdateCheckAvailable)
+        section(
+          'updates',
+          t.settings.updates,
+          Symbols.system_update_rounded,
+          (c) => group(c, (_) => _buildUpdateSection()),
+        ),
+      section('about', t.settings.about, Symbols.info_rounded, (_) => const AboutScreen()),
     ];
   }
 

@@ -13,6 +13,7 @@ import '../tokens.dart';
 import '../tv/tv_layout.dart';
 import '../tv/tv_list.dart';
 import '../tv/tv_tokens.dart';
+import 'tv_settings.dart';
 
 /// iOS inset-grouped settings look (docs/design/Ajustes.dc.html) for the phone
 /// layout. TV and desktop keep the M3E settings widgets untouched; every
@@ -793,6 +794,8 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    // Hosted in the TV settings' right pane: the rows only.
+    if (KTvSettingsPaneScope.isHosted(context)) return KTvSettingsPaneBody(slivers: widget.slivers);
     if (kinoraTvLayout(context)) return _buildTv(context);
     final top = MediaQuery.paddingOf(context).top;
     final barTop = top + 6;

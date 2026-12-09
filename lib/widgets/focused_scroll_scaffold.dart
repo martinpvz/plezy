@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../focus/input_mode_tracker.dart';
 import '../focus/key_event_utils.dart';
+import '../kinora/settings/tv_settings.dart';
 import 'desktop_app_bar.dart';
 import 'system_bottom_inset.dart';
 
@@ -92,6 +93,8 @@ class _FocusedScrollScaffoldState extends State<FocusedScrollScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    // Hosted in the TV settings' right pane: the rows only.
+    if (KTvSettingsPaneScope.isHosted(context)) return KTvSettingsPaneBody(slivers: widget.slivers);
     if (!_focusRequested && InputModeTracker.isKeyboardMode(context)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _requestInitialFocus());
     }

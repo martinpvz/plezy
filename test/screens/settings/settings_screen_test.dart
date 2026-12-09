@@ -15,6 +15,9 @@ import 'package:plezy/kinora/scroll.dart';
 import 'package:plezy/kinora/page_transitions.dart';
 import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/kinora/staged.dart';
+import 'package:plezy/kinora/tv/tv_layout.dart';
+import 'package:plezy/kinora/tv/tv_side_panel.dart';
+import 'package:plezy/kinora/settings/tv_settings.dart';
 import 'package:plezy/media/media_backend.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_library.dart';
@@ -849,6 +852,107 @@ void main() {
       expect(find.text(t.settings.autoHidePerformanceOverlay, skipOffstage: false), findsOneWidget);
       expect(find.textContaining('${t.settings.libraryDensity} 3', skipOffstage: false), findsOneWidget);
       expect(find.text('${t.settings.libraryDensity} 3 · ${t.settings.homeScreen}', skipOffstage: false), findsNothing);
+    });
+  });
+
+  group('Kinora TV Settings: two columns', () {
+    setUp(() {
+      debugKinoraTvLookOverride = true;
+      TvDetectionService.debugSetAppleTVOverride(true);
+    });
+    tearDown(() => debugKinoraTvLookOverride = null);
+
+    Future<void> pumpTv(WidgetTester tester) async {
+      final harness = await _pumpSettingsScreen(tester, size: const Size(1920, 1080));
+      addTearDown(() => harness.dispose(tester));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> key(WidgetTester tester, LogicalKeyboardKey k, {int ms = 400}) async {
+      await tester.sendKeyEvent(k);
+      await tester.pump(Duration(milliseconds: ms));
+    }
+
+    String? navLabel() => FocusManager.instance.primaryFocus?.debugLabel;
+    bool inPane() =>
+        FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<KTvSettingsPaneScope>() != null;
+
+    testWidgets('renders the title, the section list and the first section, with no blur', (tester) async {
+      await pumpTv(tester);
+      expect(find.text(t.settings.title), findsOneWidget);
+      // List entry + pane title.
+      expect(find.text(t.settings.general), findsNWidgets(2));
+      expect(find.text(t.settings.appearance), findsOneWidget);
+      expect(find.text(t.settings.videoPlayback), findsOneWidget);
+      expect(find.text(t.settings.about), findsOneWidget);
+      expect(find.text(t.settings.language), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(navLabel(), 'ktv-settings-nav[0]');
+    });
+
+    testWidgets('Down in the list changes the right pane after a rest, not per key', (tester) async {
+      await pumpTv(tester);
+      await key(tester, LogicalKeyboardKey.arrowDown, ms: 20);
+      expect(navLabel(), 'ktv-settings-nav[1]');
+      // Still resting: the first pane is shown.
+      expect(find.text(t.settings.language), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(t.settings.language), findsNothing);
+      expect(find.text(t.settings.display), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
+
+    testWidgets('a quick run of Down builds only the section it rests on', (tester) async {
+      await pumpTv(tester);
+      await key(tester, LogicalKeyboardKey.arrowDown, ms: 30);
+      await key(tester, LogicalKeyboardKey.arrowDown, ms: 30);
+      expect(find.text(t.settings.display), findsNothing, reason: 'Appearance was passed over');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(navLabel(), 'ktv-settings-nav[2]');
+      expect(find.text(t.settings.display), findsNothing);
+    });
+
+    testWidgets('Right enters the rows, Left returns to the list', (tester) async {
+      await pumpTv(tester);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(inPane(), isTrue);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(navLabel(), 'ktv-settings-nav[0]');
+      expect(inPane(), isFalse);
+    });
+
+    testWidgets('Right straight after Down shows the new section and focuses its rows', (tester) async {
+      await pumpTv(tester);
+      await key(tester, LogicalKeyboardKey.arrowDown, ms: 20);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(find.text(t.settings.display), findsOneWidget);
+      expect(inPane(), isTrue);
+    });
+
+    testWidgets('Back: rows, then list, then out of settings', (tester) async {
+      final harness = await _pumpSettingsScreen(tester, size: const Size(1920, 1080), pushSettingsRoute: true);
+      addTearDown(() => harness.dispose(tester));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(inPane(), isTrue);
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(navLabel(), 'ktv-settings-nav[0]');
+      await key(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsNothing);
+    });
+
+    testWidgets('a choice row opens the right side panel', (tester) async {
+      await pumpTv(tester);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      // First row is Language; the next is the startup section choice.
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      await key(tester, LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(KTvSidePanelLayer), findsWidgets);
+      expect(find.byType(BackdropFilter), findsNothing);
     });
   });
 }
