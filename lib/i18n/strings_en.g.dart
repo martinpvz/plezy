@@ -6574,6 +6574,9 @@ class Translations$welcome$en {
 	/// en: 'Code copied'
 	String get codeCopied => 'Code copied';
 
+	/// en: 'New code'
+	String get newCode => 'New code';
+
 	/// en: 'Sign in with the browser instead'
 	String get signInInBrowser => 'Sign in with the browser instead';
 
@@ -11007,6 +11010,7 @@ extension on Translations {
 			'welcome.openPlexLink' => 'Open plex.tv/link',
 			'welcome.copyCode' => 'Copy code',
 			'welcome.codeCopied' => 'Code copied',
+			'welcome.newCode' => 'New code',
 			'welcome.signInInBrowser' => 'Sign in with the browser instead',
 			'welcome.mediaBrowserInstructions' => 'Enter your server address, username and password.',
 			'welcome.chooseServerTitle' => 'Your servers',

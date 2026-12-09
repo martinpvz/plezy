@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
@@ -143,6 +143,8 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
   final FocusNode _retryNode = FocusNode(debugLabel: 'ktv-home-retry');
 
   Timer? _heroTimer;
+  bool _inForeground = true;
+  late final AppLifecycleListener _lifecycle;
   Duration _heroElapsed = Duration.zero;
   ValueListenable<TickerModeData>? _tickerMode;
   static const Duration _tick = Duration(milliseconds: 250);
@@ -158,6 +160,9 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     _nav.nudge = _nudge;
     _heroNode.addListener(_onHeroFocus);
     widget.top10?.addListener(_onTop10);
+    _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
+    final life = WidgetsBinding.instance.lifecycleState;
+    _inForeground = life == null || life == AppLifecycleState.resumed;
     _startHeroTimer();
   }
 
@@ -168,6 +173,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     if (!identical(tickers, _tickerMode)) {
       _tickerMode?.removeListener(_onTickerMode);
       _tickerMode = tickers..addListener(_onTickerMode);
+      _syncHeroTimer();
     }
   }
 
@@ -188,6 +194,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
   @override
   void dispose() {
     _heroTimer?.cancel();
+    _lifecycle.dispose();
     _tickerMode?.removeListener(_onTickerMode);
     widget.top10?.removeListener(_onTop10);
     _heroNode.removeListener(_onHeroFocus);
@@ -211,7 +218,30 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
   void _onTickerMode() {
     // A tab or a route that is not showing holds the hero where it is.
     if (!(_tickerMode?.value.enabled ?? true)) _heroElapsed = Duration.zero;
+    _syncHeroTimer();
   }
+
+  void _onLifecycle(AppLifecycleState state) {
+    _inForeground = state == AppLifecycleState.resumed;
+    if (!_inForeground) _heroElapsed = Duration.zero;
+    _syncHeroTimer();
+  }
+
+  /// The 250 ms clock runs only while the tab and route show and the app is in
+  /// the foreground.
+  void _syncHeroTimer() {
+    final run = _inForeground && (_tickerMode?.value.enabled ?? true);
+    if (!run) {
+      _heroTimer?.cancel();
+      _heroTimer = null;
+    } else if (_heroTimer == null && mounted) {
+      _heroTimer = Timer.periodic(_tick, (_) => _onHeroTick());
+    }
+  }
+
+  /// Whether the hero clock is ticking (tests).
+  @visibleForTesting
+  bool get heroTimerActive => _heroTimer?.isActive ?? false;
 
   // ----------------------------------------------------------------- focus ---
 
@@ -262,7 +292,8 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     _heroTimer?.cancel();
     _heroElapsed = Duration.zero;
     _heroProgress.value = 0;
-    _heroTimer = Timer.periodic(_tick, (_) => _onHeroTick());
+    _heroTimer = null;
+    _syncHeroTimer();
   }
 
   /// Slides advance by themselves, with a plain crossfade, while the hero is

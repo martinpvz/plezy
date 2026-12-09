@@ -2638,6 +2638,7 @@ class _Translations$welcome$es extends Translations$welcome$en {
 	@override String get openPlexLink => 'Abrir plex.tv/link';
 	@override String get copyCode => 'Copiar código';
 	@override String get codeCopied => 'Código copiado';
+	@override String get newCode => 'Código nuevo';
 	@override String get signInInBrowser => 'Iniciar sesión con el navegador';
 	@override String get mediaBrowserInstructions => 'Escribe la dirección de tu servidor, tu usuario y tu contraseña.';
 	@override String get chooseServerTitle => 'Tus servidores';
@@ -6012,6 +6013,7 @@ extension on TranslationsEs {
 			'welcome.openPlexLink' => 'Abrir plex.tv/link',
 			'welcome.copyCode' => 'Copiar código',
 			'welcome.codeCopied' => 'Código copiado',
+			'welcome.newCode' => 'Código nuevo',
 			'welcome.signInInBrowser' => 'Iniciar sesión con el navegador',
 			'welcome.mediaBrowserInstructions' => 'Escribe la dirección de tu servidor, tu usuario y tu contraseña.',
 			'welcome.chooseServerTitle' => 'Tus servidores',

@@ -80,4 +80,42 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('stops renewing an expired PIN after 3 times and offers "Código nuevo"', (tester) async {
+    final service = _LinkPlexAuthService();
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: KPlexLinkCode(serviceFactory: () async => service, onTokenReceived: (_) async {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(service.strongFlags.length, 1);
+    for (var i = 0; i < 3; i++) {
+      service.claims.last.complete(null);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    expect(service.strongFlags.length, 4, reason: 'the first PIN and three automatic renewals');
+    // The fourth expiry does not create a fifth PIN.
+    service.claims.last.complete(null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(service.strongFlags.length, 4);
+    expect(find.text(t.welcome.newCode), findsOneWidget);
+
+    await tester.tap(find.text(t.welcome.newCode));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(service.strongFlags.length, 5);
+    expect(find.text(t.welcome.newCode), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

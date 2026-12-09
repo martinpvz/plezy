@@ -2702,6 +2702,7 @@
     "openPlexLink": "Open plex.tv/link",
     "copyCode": "Copy code",
     "codeCopied": "Code copied",
+    "newCode": "New code",
     "signInInBrowser": "Sign in with the browser instead",
     "mediaBrowserInstructions": "Enter your server address, username and password.",
     "chooseServerTitle": "Your servers",

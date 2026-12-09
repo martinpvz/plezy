@@ -93,13 +93,21 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
     }
   }
 
-  Future<void> _run() async {
+  /// Expired PINs are renewed on their own this many times; then the screen
+  /// waits for the user ("Código nuevo") instead of polling plex.tv forever.
+  static const int maxAutoRenewals = 3;
+  int _renewals = 0;
+  bool _expired = false;
+
+  Future<void> _run({bool auto = false}) async {
     final svc = _service;
     if (svc == null) return;
     final attempt = ++_attempt;
+    _renewals = auto ? _renewals + 1 : 0;
     setState(() {
       _code = null;
       _error = null;
+      _expired = false;
     });
     try {
       final pin = await svc.createPin(strong: false);
@@ -113,8 +121,16 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
       );
       if (!_current(attempt)) return;
       if (token == null) {
-        // Expired unclaimed: show a fresh code rather than a dead one.
-        unawaited(_run());
+        // Expired unclaimed: show a fresh code rather than a dead one, a few
+        // times; a TV left on this screen must not poll plex.tv all night.
+        if (_renewals >= maxAutoRenewals) {
+          setState(() {
+            _code = null;
+            _expired = true;
+          });
+          return;
+        }
+        unawaited(_run(auto: true));
         return;
       }
       await widget.onTokenReceived(token);
@@ -318,7 +334,7 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
             focusNode: _tvNewNode,
             scrollIntoView: false,
             borderRadius: const BorderRadius.all(Radius.circular(32)),
-            semanticLabel: t.common.retry,
+            semanticLabel: t.welcome.newCode,
             onSelect: () {
               setState(() => _showQr = false);
               unawaited(_run());
@@ -333,7 +349,7 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
                 borderRadius: BorderRadius.all(Radius.circular(32)),
               ),
               child: Text(
-                t.common.retry,
+                t.welcome.newCode,
                 style: const TextStyle(fontFamily: 'Inter', fontSize: 22, fontWeight: FontWeight.w700, color: white),
               ),
             ),
@@ -407,6 +423,8 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
         const SizedBox(height: 20),
         if (error != null)
           KPrimaryButton(label: t.common.retry, onPressed: () => unawaited(_run()))
+        else if (_expired)
+          KPrimaryButton(label: t.welcome.newCode, onPressed: () => unawaited(_run()))
         else
           KPrimaryButton(label: t.welcome.openPlexLink, onPressed: () => unawaited(_openLink())),
         const SizedBox(height: 12),

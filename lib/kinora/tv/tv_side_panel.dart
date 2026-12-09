@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../focus/dpad_navigator.dart';
+import '../../focus/key_event_utils.dart';
 import '../motion.dart';
 import 'tv_focus.dart';
 import 'tv_tokens.dart';
@@ -146,10 +147,8 @@ class KTvSidePanelRoute<T> extends PopupRoute<T> {
     return Focus(
       canRequestFocus: false,
       onKeyEvent: (node, event) {
-        if (dismissible && event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
-          Navigator.of(context).maybePop();
-          return KeyEventResult.handled;
-        }
+        // Escape, remote Back, gamepad B and goBack all close it.
+        if (dismissible) return handleBackKeyNavigation(context, event);
         return KeyEventResult.ignored;
       },
       child: Semantics(scopesRoute: true, explicitChildNodes: true, child: Builder(builder: builder)),

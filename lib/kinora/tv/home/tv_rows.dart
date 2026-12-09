@@ -92,7 +92,9 @@ class KTvCardRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    focus.count = itemCount;
+    focus
+      ..count = itemCount
+      ..slot = (itemExtent ?? KTv.wideCardW) + KTv.cardGap;
     return KTvRowHost(
       focus: focus,
       nav: nav,
@@ -110,6 +112,7 @@ class KTvCardRow extends StatelessWidget {
             SizedBox(
               height: cardHeight + 2 * KTv.focusBleed,
               child: ListView.builder(
+                controller: focus.scroll,
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
                 addAutomaticKeepAlives: false,

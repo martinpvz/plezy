@@ -36,8 +36,52 @@ class KTvRowFocus implements KTvFocusTarget {
   final Map<int, FocusNode> _nodes = {};
   int _hosts = 0;
 
-  /// How many cards the row holds; set by the row as it builds.
-  int count = 0;
+  int _count = 0;
+  bool _pruneScheduled = false;
+  int _stepToken = 0;
+
+  /// The row's horizontal scroll controller (give it to the row's list): lets
+  /// [step] bring a card that is not built yet into the cache.
+  final ScrollController scroll = ScrollController();
+
+  /// Approximate width of one slot (card + gap), for [step]'s scroll nudge.
+  double slot = KTv.wideCardW + KTv.cardGap;
+
+  /// How many cards the row holds; set by the row as it builds. Nodes of cards
+  /// past the end are disposed once nothing uses them any more.
+  int get count => _count;
+  set count(int value) {
+    final shrank = value < _count;
+    _count = value;
+    if (shrank || _nodes.length > value) _schedulePrune();
+  }
+
+  void _schedulePrune() {
+    if (_pruneScheduled) return;
+    _pruneScheduled = true;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        _pruneScheduled = false;
+        prune();
+      })
+      ..scheduleFrame();
+  }
+
+  /// Disposes the nodes of cards no longer in the row (and not on screen).
+  void prune() {
+    final gone = [
+      for (final e in _nodes.entries)
+        if (e.key >= _count && e.value.parent == null) e.key,
+    ];
+    for (final key in gone) {
+      _nodes.remove(key)?.dispose();
+    }
+    if (last >= _count) last = _count == 0 ? 0 : _count - 1;
+  }
+
+  /// Number of focus nodes held (tests).
+  @visibleForTesting
+  int get nodeCount => _nodes.length;
 
   /// The card focus rested on last.
   int last = 0;
@@ -69,8 +113,27 @@ class KTvRowFocus implements KTvFocusTarget {
   /// key (there is no side panel to leave through on a TV).
   bool step(int from, int delta) {
     final to = from + delta;
-    if (to >= 0 && to < count) focusAt(to);
+    if (to < 0 || to >= count) return true;
+    final token = ++_stepToken;
+    if (focusAt(to)) return true;
+    _reach(to, delta, token, 0);
     return true;
+  }
+
+  // The card is not built yet (a fast held key outran the lazy list): scroll
+  // toward it and focus it once it is there.
+  void _reach(int to, int delta, int token, int tries) {
+    if (token != _stepToken || _hosts <= 0) return;
+    if (tries >= 12 || !scroll.hasClients) return;
+    final position = scroll.position;
+    final target = (position.pixels + delta * slot * 2).clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (target != position.pixels) scroll.jumpTo(target);
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        if (token != _stepToken) return;
+        if (!focusAt(to)) _reach(to, delta, token, tries + 1);
+      })
+      ..scheduleFrame();
   }
 
   void attach() => _hosts++;
@@ -82,6 +145,7 @@ class KTvRowFocus implements KTvFocusTarget {
       node.dispose();
     }
     _nodes.clear();
+    scroll.dispose();
   }
 }
 
@@ -329,8 +393,11 @@ class _KTvFocusableState extends State<KTvFocusable> {
   @override
   Widget build(BuildContext context) {
     Widget body = widget.child;
-    if (_focused && (widget.ring || widget.shadow)) {
+    if (widget.ring || widget.shadow) {
+      // The same Stack, in the same shape, focused or not: only the decorations
+      // change, so the child keeps its element (and State) as focus moves.
       body = Stack(
+        fit: StackFit.passthrough,
         clipBehavior: Clip.none,
         // The child keeps the constraints it had unfocused (a loose Stack let
         // an Expanded / full-width child shrink to its content on focus).
@@ -340,7 +407,10 @@ class _KTvFocusableState extends State<KTvFocusable> {
             Positioned.fill(
               child: IgnorePointer(
                 child: DecoratedBox(
-                  decoration: BoxDecoration(borderRadius: widget.borderRadius, boxShadow: KTv.focusShadow),
+                  decoration: BoxDecoration(
+                    borderRadius: widget.borderRadius,
+                    boxShadow: _focused ? KTv.focusShadow : null,
+                  ),
                 ),
               ),
             ),
@@ -355,7 +425,7 @@ class _KTvFocusableState extends State<KTvFocusable> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: widget.borderRadius + const BorderRadius.all(Radius.circular(KTv.focusRing)),
-                    border: Border.all(color: const Color(0xFFFFFFFF), width: KTv.focusRing),
+                    border: _focused ? Border.all(color: const Color(0xFFFFFFFF), width: KTv.focusRing) : null,
                   ),
                 ),
               ),

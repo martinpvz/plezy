@@ -124,7 +124,14 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
   void didUpdateWidget(KinoraTvSettings oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncNodes();
-    if (_selected >= widget.sections.length) _selected = widget.sections.length - 1;
+    final last = widget.sections.isEmpty ? 0 : widget.sections.length - 1;
+    if (_selected > last || _focused > last) {
+      // A pending commit pointed past the new end: drop it.
+      _rest?.cancel();
+      _rest = null;
+      _selected = _selected.clamp(0, last);
+      _focused = _focused.clamp(0, last);
+    }
   }
 
   void _syncNodes() {
@@ -157,7 +164,7 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
   void _commit() {
     _rest?.cancel();
     _rest = null;
-    if (!mounted || _focused == _selected) return;
+    if (!mounted || _focused == _selected || _focused < 0 || _focused >= widget.sections.length) return;
     setState(() => _selected = _focused);
   }
 
@@ -167,21 +174,24 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
   }
 
   void _enterPane([int tries = 0]) {
-    _commit();
+    if (tries == 0) _commit();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final first = _pane.traversalDescendants.where((n) => n.canRequestFocus && n.context != null).firstOrNull;
       if (first != null) {
         first.requestFocus();
-      } else if (tries < 6) {
-        // A page that loads its rows (a future) is not focusable yet.
+      } else if (tries < 60) {
+        // A page that loads its rows (a future) is not focusable yet: keep
+        // looking, a frame at a time, for about a second.
         _enterPane(tries + 1);
       }
     });
     WidgetsBinding.instance.scheduleFrame();
   }
 
-  void _leavePane() => _navNodes[_selected].requestFocus();
+  void _leavePane() {
+    if (_selected >= 0 && _selected < _navNodes.length) _navNodes[_selected].requestFocus();
+  }
 
   KeyEventResult _onPaneKey(FocusNode node, KeyEvent event) {
     // Left, from a row that did not use it: back to the list.
@@ -202,7 +212,27 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
 
   @override
   Widget build(BuildContext context) {
-    final section = widget.sections[_selected];
+    if (widget.sections.isEmpty) {
+      return KTvCanvas(
+        child: Scaffold(
+          backgroundColor: KColors.bg,
+          body: Padding(
+            padding: const EdgeInsets.fromLTRB(KTv.padH, 52, KTv.padH, 0),
+            child: Text(
+              widget.title,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 52,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1.5,
+                color: KColors.text,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final section = widget.sections[_selected.clamp(0, widget.sections.length - 1)];
     return KTvCanvas(
       child: Focus(
         canRequestFocus: false,

@@ -37,6 +37,13 @@ abstract final class KTvGuideMetrics {
   static const double panelTop = 560;
   static const double panelWidth = 1760;
   static const double panelHeight = 480;
+  static const double panelBottom = 40;
+
+  /// The guide panel's height on a canvas [canvasHeight] tall (1080 on the
+  /// design): what is left under [panelTop] less the bottom margin, at least a
+  /// header and one row.
+  static double panelHeightFor(double canvasHeight) =>
+      (canvasHeight - panelTop - panelBottom).clamp(headerHeight + rowHeight, double.infinity);
   static const double headerHeight = 44;
   static const double rowHeight = 80;
   static const double channelColumn = 260;
@@ -152,6 +159,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
       widget.schedule.addListener(_onSchedule);
     }
     _ensureSelection();
+    _schedulePrune();
   }
 
   @override
@@ -166,9 +174,35 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     super.dispose();
   }
 
+  /// Drops the focus nodes of cells that no longer exist (the guide data
+  /// changed) and are not built.
+  void _pruneCells() {
+    final gone = [
+      for (final e in _cells.entries)
+        if (e.key.$1 >= widget.channels.length || e.key.$2 >= _programsOf(e.key.$1).length)
+          if (e.value.parent == null) e.key,
+    ];
+    for (final key in gone) {
+      _cells.remove(key)?.dispose();
+    }
+  }
+
+  void _schedulePrune() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) _pruneCells();
+      })
+      ..scheduleFrame();
+  }
+
+  /// Number of cell focus nodes held (tests).
+  @visibleForTesting
+  int get cellNodeCount => _cells.length;
+
   void _onSchedule() {
     if (!mounted) return;
     setState(_ensureSelection);
+    _schedulePrune();
   }
 
   /// Without a focus yet the preview shows the first channel's current
@@ -379,7 +413,13 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     } else {
       body = _board(context);
     }
-    return SizedBox(width: KTv.designWidth, height: KTv.designHeight, child: body);
+    return SizedBox(width: KTv.designWidth, height: _canvasHeight(context), child: body);
+  }
+
+  /// Height of the [KTvCanvas] this page sits in (1080 on the design).
+  double _canvasHeight(BuildContext context) {
+    final h = MediaQuery.sizeOf(context).height;
+    return h.isFinite && h > 0 ? h : KTv.designHeight;
   }
 
   Widget _centered(String text, {bool retry = false}) {
@@ -487,7 +527,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
           left: KTvGuideMetrics.panelLeft,
           top: KTvGuideMetrics.panelTop,
           width: KTvGuideMetrics.panelWidth,
-          height: KTvGuideMetrics.panelHeight,
+          height: KTvGuideMetrics.panelHeightFor(_canvasHeight(context)),
           child: _guide(context),
         ),
       ],

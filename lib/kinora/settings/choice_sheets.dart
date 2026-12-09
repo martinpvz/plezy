@@ -126,6 +126,7 @@ class KSheetCapsule extends StatefulWidget {
     this.style = KCapsuleStyle.primary,
     this.enabled = true,
     this.autofocus = false,
+    this.focusNode,
   });
 
   final String label;
@@ -135,6 +136,9 @@ class KSheetCapsule extends StatefulWidget {
 
   /// TV: take the D-pad when the panel opens.
   final bool autofocus;
+
+  /// TV: the capsule's focus node, for a form that moves the D-pad onto it.
+  final FocusNode? focusNode;
 
   @override
   State<KSheetCapsule> createState() => _KSheetCapsuleState();
@@ -158,6 +162,7 @@ class _KSheetCapsuleState extends State<KSheetCapsule> {
     final lit = _focused && style != KCapsuleStyle.destructive;
     return KTvFocusable(
       autofocus: widget.autofocus,
+      focusNode: widget.focusNode,
       scrollIntoView: false,
       borderRadius: const BorderRadius.all(Radius.circular(16)),
       semanticLabel: label,
@@ -816,7 +821,12 @@ class _KFormSheetBodyState extends State<KFormSheetBody> {
             const SizedBox(height: 18),
             widget.contentBuilder(context, setState, _saveFocus),
             const SizedBox(height: 20),
-            KSheetCapsule(key: const ValueKey('kform-save'), label: widget.saveLabel ?? t.common.save, onTap: _save),
+            KSheetCapsule(
+              key: const ValueKey('kform-save'),
+              label: widget.saveLabel ?? t.common.save,
+              onTap: _save,
+              focusNode: _saveFocus,
+            ),
             for (final a in actions) ...[const SizedBox(height: 10), a],
           ],
         ),

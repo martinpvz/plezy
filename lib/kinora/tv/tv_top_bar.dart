@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../focus/dpad_navigator.dart';
+import '../../i18n/strings.g.dart';
 import '../../widgets/app_icon.dart';
 import '../tokens.dart';
 import 'tv_focus.dart';
@@ -166,7 +167,7 @@ class KTvTopBarState extends State<KTvTopBar> {
               focusNode: _avatarNode,
               scrollIntoView: false,
               borderRadius: const BorderRadius.all(Radius.circular(KTv.avatarSize / 2)),
-              semanticLabel: 'Perfil',
+              semanticLabel: t.screens.switchProfile,
               onSelect: widget.onAvatarSelect,
               onKeyEvent: (_, event) => _onKey(items.length, event),
               child: ClipOval(
