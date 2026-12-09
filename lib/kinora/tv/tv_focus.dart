@@ -397,7 +397,6 @@ class _KTvFocusableState extends State<KTvFocusable> {
       // The same Stack, in the same shape, focused or not: only the decorations
       // change, so the child keeps its element (and State) as focus moves.
       body = Stack(
-        fit: StackFit.passthrough,
         clipBehavior: Clip.none,
         // The child keeps the constraints it had unfocused (a loose Stack let
         // an Expanded / full-width child shrink to its content on focus).
