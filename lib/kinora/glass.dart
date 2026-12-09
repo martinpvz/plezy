@@ -2,7 +2,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 
+import 'backdrop_freeze.dart';
 import 'motion.dart';
 import 'reveal_alpha.dart';
 import 'tokens.dart';
@@ -187,7 +189,12 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
   int? _slot;
 
   // Whether a [GlassHold] held this surface as of the last dependency change.
-  bool _held = false;
+  bool _scopeHeld = false;
+
+  // Whether a sheet is open over the page ([KBackdropFreeze]).
+  bool _frozen = KBackdropFreeze.frozen.value;
+
+  bool get _held => _scopeHeld || _frozen;
 
   // 0 → 1 while the tint eases back after a hold (null: never held).
   AnimationController? _settle;
@@ -205,13 +212,48 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
   }
 
   @override
+  void initState() {
+    super.initState();
+    KBackdropFreeze.frozen.addListener(_onFreeze);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final held = GlassHold.of(context);
-    if (_held && !held && widget.backdrop && !KMotion.reduced(context) && !FlatGlassScope.of(context)) {
-      // Released (a sliding page has landed): the blur is back at once and
-      // the tint eases from flat to the glass tint, instead of both switching
-      // in one frame, which read as the glass changing colour.
+    final was = _held;
+    _scopeHeld = GlassHold.of(context);
+    _easeBackIfReleased(was, !KMotion.reduced(context) && !FlatGlassScope.of(context));
+  }
+
+  // A sheet opened or finished closing. May fire while the tree is building
+  // (a route's install/dispose), so the rebuild waits for the frame's end then.
+  void _onFreeze() {
+    void apply() {
+      if (!mounted) return;
+      final frozen = KBackdropFreeze.frozen.value;
+      if (frozen == _frozen) return;
+      final was = _held;
+      final canBlur = !KMotion.reduced(context) && !FlatGlassScope.of(context);
+      setState(() {
+        _frozen = frozen;
+        _easeBackIfReleased(was, canBlur);
+      });
+    }
+
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.persistentCallbacks || phase == SchedulerPhase.transientCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => apply());
+    } else {
+      apply();
+    }
+  }
+
+  void _easeBackIfReleased(bool wasHeld, bool canBlur) {
+    if (wasHeld && !_held && widget.backdrop && canBlur) {
+      // Released (a sliding page has landed, a sheet has gone): the blur is
+      // back at once and the tint eases from flat to the glass tint, instead
+      // of both switching in one frame, which read as the glass changing
+      // colour.
       final settle = _settle ??= AnimationController(vsync: this, duration: GlassSurface.settleDuration);
       settle
         ..removeListener(_onSettle)
@@ -219,13 +261,13 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
         ..addListener(_onSettle)
         ..forward();
     }
-    _held = held;
   }
 
   void _onSettle() => setState(() {});
 
   @override
   void dispose() {
+    KBackdropFreeze.frozen.removeListener(_onFreeze);
     _settle?.dispose();
     super.dispose();
   }
@@ -235,7 +277,7 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
     final GlassSurface(:child, :borderRadius, :shape, :tint, :rim, :shadow, :padding, :backdrop) = widget;
     final reduced = KMotion.reduced(context);
     final flat = !reduced && FlatGlassScope.of(context);
-    final held = GlassHold.of(context);
+    final held = GlassHold.of(context) || _frozen;
     final blurs = !reduced && !flat && backdrop;
     // How far the tint is back: 0 while held (the surface wears the flat
     // tint, as glass that cannot blur does), 1 at rest.

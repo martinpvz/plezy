@@ -19,6 +19,10 @@ class KSheet {
   /// extra below itself so the overshoot never shows a gap.
   static const double overdrag = 64;
 
+  /// How many [KSheetRoute]s are on the navigator (open or animating), for
+  /// [KBackdropFreeze].
+  static final ValueNotifier<int> openRoutes = ValueNotifier<int>(0);
+
   /// Scrim behind an open sheet (fades with the sheet's progress).
   static const double scrimOpacity = 0.45;
 
@@ -373,6 +377,22 @@ class KSheetRoute<T> extends PopupRoute<T> {
       debugLabel: 'KSheetRoute',
       vsync: navigator!,
     );
+  }
+
+  bool _counted = false;
+
+  @override
+  void install() {
+    super.install();
+    _counted = true;
+    KSheet.openRoutes.value++;
+  }
+
+  @override
+  void dispose() {
+    if (_counted) KSheet.openRoutes.value--;
+    _counted = false;
+    super.dispose();
   }
 
   @override

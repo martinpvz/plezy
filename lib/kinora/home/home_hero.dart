@@ -33,7 +33,8 @@ double kinoraHeroHeight(Size viewport) => math.min(600.0, viewport.height * 0.74
 ///
 /// What changes on its own is kept in its own layer, so it never repaints the
 /// rest of the hero: the artwork (moved by the parallax on every scroll
-/// frame) and the dots (whose fill advances continuously).
+/// frame) and the dots (whose fill steps on the auto-advance timer; between
+/// steps nothing animates, so an idle Home schedules no frames).
 class KinoraHomeHero extends StatelessWidget {
   const KinoraHomeHero({
     super.key,
@@ -499,9 +500,11 @@ class _Dot extends StatelessWidget {
       child: active
           ? ValueListenableBuilder<double>(
               valueListenable: progress,
-              // The timer ticks every 200ms; glide between ticks, snap on reset.
-              builder: (context, value, _) => AnimatedFractionallySizedBox(
-                duration: value == 0 ? Duration.zero : const Duration(milliseconds: 220),
+              // The timer ticks every 200ms and each tick moves the fill by well
+              // under a pixel, so it steps instead of gliding: a glide (220ms
+              // per 200ms tick) never lets the animation end, and the app
+              // renders a frame on every vsync for as long as Home is on screen.
+              builder: (context, value, _) => FractionallySizedBox(
                 alignment: Alignment.centerLeft,
                 widthFactor: (0.29 + 0.71 * value).clamp(0.0, 1.0),
                 child: DecoratedBox(
