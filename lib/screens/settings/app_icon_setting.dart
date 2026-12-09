@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import '../../kinora/splash/kinora_logo.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
@@ -275,7 +275,15 @@ class _DefaultIconPreview extends StatelessWidget {
         : _androidDayFill;
     return ColoredBox(
       color: fill,
-      child: SvgPicture.asset('assets/plezy_adaptive_foreground.svg', fit: BoxFit.contain),
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Center(
+          child: KinoraLogo(
+            height: 100,
+            color: fill == _androidNightFill ? const Color(0xFFFFFFFF) : const Color(0xFF111111),
+          ),
+        ),
+      ),
     );
   }
 }

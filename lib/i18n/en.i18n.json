@@ -1488,7 +1488,8 @@
     "title": "About",
     "openSourceLicenses": "Open Source Licenses",
     "versionLabel": "Version ${version}",
-    "appDescription": "A beautiful Plex, Jellyfin, and Emby client for Flutter",
+    "appDescription": "A Plex, Jellyfin and Emby client",
+    "basedOn": "Based on Plezy",
     "viewLicensesDescription": "View licenses of third-party libraries",
     "tmdbNotice": "This product uses the TMDB API but is not endorsed or certified by TMDB."
   },

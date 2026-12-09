@@ -22,6 +22,7 @@ import '../kinora/onboarding/connect_view.dart';
 import '../kinora/onboarding/plex_link_code.dart';
 import '../kinora/onboarding/servers_found_screen.dart';
 import '../kinora/motion.dart';
+import '../kinora/splash/kinora_logo.dart';
 import '../kinora/onboarding/welcome_view.dart';
 import '../kinora/tv/onboarding/tv_connect_view.dart';
 import '../kinora/tv/onboarding/tv_jellyfin_panel.dart';
@@ -441,7 +442,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           mainAxisAlignment: .center,
                           crossAxisAlignment: .center,
                           children: [
-                            Image.asset('assets/plezy.png', width: 120, height: 120),
+                            const KinoraLogo(height: 104),
                             const SizedBox(height: 24),
                             Text(
                               t.app.title,
@@ -470,7 +471,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       mainAxisSize: .min,
                       crossAxisAlignment: .stretch,
                       children: [
-                        Image.asset('assets/plezy.png', width: 120, height: 120),
+                        const KinoraLogo(height: 104),
                         const SizedBox(height: 24),
                         Text(
                           t.app.title,

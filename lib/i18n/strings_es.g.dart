@@ -1593,7 +1593,8 @@ class _Translations$about$es extends Translations$about$en {
 	@override String get title => 'Acerca de';
 	@override String get openSourceLicenses => 'Licencias de código abierto';
 	@override String versionLabel({required Object version}) => 'Versión ${version}';
-	@override String get appDescription => 'Un cliente de Plex, Jellyfin y Emby para Flutter';
+	@override String get appDescription => 'Un cliente de Plex, Jellyfin y Emby';
+	@override String get basedOn => 'Basado en Plezy';
 	@override String get viewLicensesDescription => 'Ver las licencias de bibliotecas de terceros';
 	@override String get tmdbNotice => 'Este producto usa la API de TMDB pero no está respaldado ni certificado por TMDB.';
 }
@@ -4943,7 +4944,8 @@ extension on TranslationsEs {
 			'about.title' => 'Acerca de',
 			'about.openSourceLicenses' => 'Licencias de código abierto',
 			'about.versionLabel' => ({required Object version}) => 'Versión ${version}',
-			'about.appDescription' => 'Un cliente de Plex, Jellyfin y Emby para Flutter',
+			'about.appDescription' => 'Un cliente de Plex, Jellyfin y Emby',
+			'about.basedOn' => 'Basado en Plezy',
 			'about.viewLicensesDescription' => 'Ver las licencias de bibliotecas de terceros',
 			'about.tmdbNotice' => 'Este producto usa la API de TMDB pero no está respaldado ni certificado por TMDB.',
 			'serverSelection.noServersFoundForAccount' => ({required Object username, required Object email}) => 'No se encontraron servidores para ${username} (${email})',
@@ -5132,9 +5134,9 @@ extension on TranslationsEs {
 			'explore.detail.watchTrailer' => 'Ver tráiler',
 			'explore.detail.openOn' => ({required Object site}) => 'Abrir en ${site}',
 			'explore.detail.trailerUnavailable' => 'No se pudo abrir el tráiler en este dispositivo',
-			'explore.detail.linkUnavailable' => 'No se pudo abrir el enlace en este dispositivo',
 			_ => null,
 		} ?? switch (path) {
+			'explore.detail.linkUnavailable' => 'No se pudo abrir el enlace en este dispositivo',
 			'explore.detail.crew' => 'Equipo',
 			'explore.detail.ratings' => 'Valoraciones',
 			'explore.detail.schedule' => 'Programación',
@@ -5646,9 +5648,9 @@ extension on TranslationsEs {
 			'companionRemote.remote.tabNavigation' => 'Navegación por pestañas',
 			'companionRemote.remote.tabDiscover' => 'Descubrir',
 			'companionRemote.remote.tabLibraries' => 'Bibliotecas',
-			'companionRemote.remote.tabSearch' => 'Buscar',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.remote.tabSearch' => 'Buscar',
 			'companionRemote.remote.tabDownloads' => 'Descargas',
 			'companionRemote.remote.tabSettings' => 'Configuración',
 			'companionRemote.remote.previous' => 'Anterior',
