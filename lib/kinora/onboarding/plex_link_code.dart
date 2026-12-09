@@ -128,6 +128,9 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
             _code = null;
             _expired = true;
           });
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _expired) _tvNewNode.requestFocus();
+          });
           return;
         }
         unawaited(_run(auto: true));
@@ -232,11 +235,12 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
             style: const TextStyle(fontFamily: 'Inter', fontSize: 28, height: 1.35, color: Color(0xB3FFFFFF)),
           ),
           const SizedBox(height: 32),
-          if (error != null)
+          if (error != null || _expired)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 40),
               child: Text(
-                error,
+                error ?? t.addServer.pinExpired,
+                key: _expired && error == null ? const ValueKey('ktv-plex-expired') : null,
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontFamily: 'Inter', fontSize: 26, color: Color(0xFFFF6961)),
               ),
@@ -288,7 +292,7 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
             style: TextStyle(fontFamily: 'Inter', fontSize: 36, fontWeight: FontWeight.w700, color: white),
           ),
           const SizedBox(height: 22),
-          if (error == null)
+          if (error == null && !_expired)
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -405,7 +409,7 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
                   child: ExcludeSemantics(child: _CodeBoxes(code: code)),
                 ),
               const SizedBox(height: 16),
-              if (error == null)
+              if (error == null && !_expired)
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

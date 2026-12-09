@@ -151,6 +151,7 @@ class _Translations$auth$es extends Translations$auth$en {
 	@override String get quickConnectWaiting => 'Esperando aprobación…';
 	@override String get quickConnectCancel => 'Cancelar';
 	@override String get quickConnectExpired => 'Quick Connect caducó. Inténtalo de nuevo.';
+	@override String get quickConnectUnavailable => 'Quick Connect no está disponible en este servidor. Pide al administrador que lo active o inicia sesión con contraseña.';
 	@override String get localDataRecoveryRequired => 'Kinora no pudo recuperar de forma segura los datos locales de inicio de sesión ni la reproducción pendiente. Vuelve a iniciar sesión.';
 	@override String get pinCheckRejected => 'La comprobación del PIN de Plex fue rechazada';
 }
@@ -3642,6 +3643,7 @@ extension on TranslationsEs {
 			'auth.quickConnectWaiting' => 'Esperando aprobación…',
 			'auth.quickConnectCancel' => 'Cancelar',
 			'auth.quickConnectExpired' => 'Quick Connect caducó. Inténtalo de nuevo.',
+			'auth.quickConnectUnavailable' => 'Quick Connect no está disponible en este servidor. Pide al administrador que lo active o inicia sesión con contraseña.',
 			'auth.localDataRecoveryRequired' => 'Kinora no pudo recuperar de forma segura los datos locales de inicio de sesión ni la reproducción pendiente. Vuelve a iniciar sesión.',
 			'auth.pinCheckRejected' => 'La comprobación del PIN de Plex fue rechazada',
 			'common.cancel' => 'Cancelar',
@@ -4106,9 +4108,9 @@ extension on TranslationsEs {
 			'themeEditor.customEmpty' => 'Aún no creado',
 			'themeEditor.editCustom' => 'Editar tema personalizado',
 			'themeEditor.editCustomDescription' => 'Elige cada color tú mismo',
-			'themeEditor.locked' => 'Desbloquear con el Pack de temas e iconos',
 			_ => null,
 		} ?? switch (path) {
+			'themeEditor.locked' => 'Desbloquear con el Pack de temas e iconos',
 			'themeEditor.savedLocked' => 'Guardado — se desbloquea con el Pack de temas e iconos',
 			'themeEditor.title' => 'Tema personalizado',
 			'themeEditor.startFrom' => 'Partir de',

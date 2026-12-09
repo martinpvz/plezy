@@ -2627,7 +2627,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const KinoraLogo(height: 120),
+                  KinoraLogo(height: 120, color: Theme.of(context).colorScheme.onSurface),
                   _buildStatusText(context),
                   const SizedBox(height: 16),
                   Center(
@@ -2650,7 +2650,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Stack(
         children: [
-          Center(child: const KinoraLogo(height: 200)),
+          Center(child: KinoraLogo(height: 200, color: Theme.of(context).colorScheme.onSurface)),
           Positioned(left: 0, right: 0, bottom: height * 0.5 - 170, child: _buildStatusText(context)),
           Positioned(
             left: 0,

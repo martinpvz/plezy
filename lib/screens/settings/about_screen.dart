@@ -58,7 +58,7 @@ class AboutScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       const SizedBox(height: 24),
-                      const KinoraLogo(height: 88),
+                      KinoraLogo(height: 88, color: Theme.of(context).colorScheme.onSurface),
                       const SizedBox(height: 16),
                       Text(appName, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: .bold)),
                       const SizedBox(height: 8),

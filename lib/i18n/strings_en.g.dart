@@ -203,6 +203,9 @@ class Translations$auth$en {
 	/// en: 'Quick Connect expired. Try again.'
 	String get quickConnectExpired => 'Quick Connect expired. Try again.';
 
+	/// en: 'Quick Connect isn't available on this server. Ask the admin to turn it on, or sign in with a password.'
+	String get quickConnectUnavailable => 'Quick Connect isn\'t available on this server. Ask the admin to turn it on, or sign in with a password.';
+
 	/// en: 'Kinora could not safely recover local sign-in and pending playback data. Please sign in again.'
 	String get localDataRecoveryRequired => 'Kinora could not safely recover local sign-in and pending playback data. Please sign in again.';
 
@@ -8616,6 +8619,7 @@ extension on Translations {
 			'auth.quickConnectWaiting' => 'Waiting for approval…',
 			'auth.quickConnectCancel' => 'Cancel',
 			'auth.quickConnectExpired' => 'Quick Connect expired. Try again.',
+			'auth.quickConnectUnavailable' => 'Quick Connect isn\'t available on this server. Ask the admin to turn it on, or sign in with a password.',
 			'auth.localDataRecoveryRequired' => 'Kinora could not safely recover local sign-in and pending playback data. Please sign in again.',
 			'auth.pinCheckRejected' => 'The Plex PIN check was rejected',
 			'common.cancel' => 'Cancel',
@@ -9080,9 +9084,9 @@ extension on Translations {
 			'themeEditor.customEmpty' => 'Not created yet',
 			'themeEditor.editCustom' => 'Edit custom theme',
 			'themeEditor.editCustomDescription' => 'Choose every color yourself',
-			'themeEditor.locked' => 'Unlock with the Theme & Icon Pack',
 			_ => null,
 		} ?? switch (path) {
+			'themeEditor.locked' => 'Unlock with the Theme & Icon Pack',
 			'themeEditor.savedLocked' => 'Saved — unlocks with the Theme & Icon Pack',
 			'themeEditor.title' => 'Custom Theme',
 			'themeEditor.startFrom' => 'Start from',

@@ -90,13 +90,15 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
   bool _busy = false;
   String? _error;
   String? _quickCode;
-  int _attempt = 0;
-  bool _cancelled = false;
+
+  /// Generation of the sign-in run that owns [_busy] and may apply results.
+  /// Starting a run, cancelling Quick Connect and disposing all bump it, so a
+  /// superseded run's late finish is ignored.
+  int _runId = 0;
 
   @override
   void dispose() {
-    _cancelled = true;
-    _attempt++;
+    _runId++;
     for (final c in [_server, _user, _password]) {
       c.dispose();
     }
@@ -145,26 +147,31 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
     return generic(e.toString());
   }
 
-  Future<void> _run(Future<void> Function() body, {required String Function(String) generic}) async {
+  Future<void> _run(
+    Future<void> Function(bool Function() active) body, {
+    required String Function(String) generic,
+  }) async {
     if (_busy) return;
     final prepare = widget.prepare;
     if (prepare != null && !await prepare()) return;
     if (!mounted) return;
+    final id = ++_runId;
+    bool active() => mounted && id == _runId;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await body();
+      await body(active);
     } catch (e) {
-      if (mounted) setState(() => _error = _mapError(e, generic: generic));
+      if (active()) setState(() => _error = _mapError(e, generic: generic));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (active()) setState(() => _busy = false);
     }
   }
 
   Future<void> _signIn(MediaBrowserDialect dialect) {
-    return _run(() async {
+    return _run((_) async {
       final probed = await _probe(dialect);
       if (probed == null) return;
       final (auth, endpoint) = probed;
@@ -185,21 +192,19 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
 
   Future<void> _quickConnect() {
     const dialect = MediaBrowserDialect.jellyfin;
-    return _run(() async {
+    return _run((active) async {
       final probed = await _probe(dialect);
       if (probed == null) return;
       final (auth, endpoint) = probed;
       final info = endpoint.serverInfo;
       final supported = (info.dialect ?? dialect).supportsQuickConnect;
       if (!supported || !await auth.isQuickConnectEnabled(endpoint.activeBaseUrl)) {
-        if (mounted) setState(() => _error = t.auth.quickConnectExpired);
+        if (active()) setState(() => _error = t.auth.quickConnectUnavailable);
         return;
       }
       final storage = await StorageService.getInstance();
       final deviceId = await storage.getOrCreateClientIdentifier();
-      final attempt = ++_attempt;
-      _cancelled = false;
-      bool aborted() => _cancelled || attempt != _attempt || !mounted;
+      bool aborted() => !active();
       final initiation = await auth.initiateQuickConnect(baseUrl: endpoint.activeBaseUrl, deviceId: deviceId);
       if (aborted()) return;
       setState(() {
@@ -229,16 +234,28 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
     }, generic: (e) => t.addServer.quickConnectFailed(error: e));
   }
 
-  void _cancelQuickConnect() {
-    _attempt++;
+  void _cancelQuickConnect({bool refocus = true}) {
+    _runId++;
     setState(() {
-      _cancelled = true;
       _quickCode = null;
       _busy = false;
     });
+    if (!refocus) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _quickNode.requestFocus();
     });
+  }
+
+  /// Cancel button keys: Left stops the poll and leaves the card like every
+  /// other control's Left (otherwise focus would leave with the poll running);
+  /// the rest stay on the button.
+  KeyEventResult _cancelKey(KeyEvent event) {
+    if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      _cancelQuickConnect(refocus: false);
+      widget.onLeft();
+      return KeyEventResult.handled;
+    }
+    return _buttonKey(event);
   }
 
   Future<void> _finish(JellyfinConnection connection) async {
@@ -462,7 +479,7 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
             primary: false,
             label: t.auth.quickConnectCancel,
             onSelect: _cancelQuickConnect,
-            onKey: (e) => _buttonKey(e),
+            onKey: _cancelKey,
           ),
         ),
       ],

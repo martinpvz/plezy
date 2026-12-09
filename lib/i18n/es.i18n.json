@@ -53,6 +53,7 @@
     "quickConnectWaiting": "Esperando aprobación…",
     "quickConnectCancel": "Cancelar",
     "quickConnectExpired": "Quick Connect caducó. Inténtalo de nuevo.",
+    "quickConnectUnavailable": "Quick Connect no está disponible en este servidor. Pide al administrador que lo active o inicia sesión con contraseña.",
     "localDataRecoveryRequired": "Kinora no pudo recuperar de forma segura los datos locales de inicio de sesión ni la reproducción pendiente. Vuelve a iniciar sesión.",
     "pinCheckRejected": "La comprobación del PIN de Plex fue rechazada"
   },

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../media/library_query.dart';
 import '../../media/media_filter.dart';
 import '../../media/media_item.dart';
+import '../resume_progress.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
@@ -1015,7 +1016,9 @@ class KChannelsRepository {
     }
   }
 
-  static bool _inProgress(MediaItem item) => item.hasActiveProgress || item.isPartiallyWatched;
+  // Same "started" rule as the cards (a few seconds in shows no bar, so such an item
+  // would sit in Continue Watching looking unstarted).
+  static bool _inProgress(MediaItem item) => item.hasResumeProgress || item.isPartiallyWatched;
 
   Future<LibraryPage<MediaItem>> _fetch(
     KChannelLeg leg,

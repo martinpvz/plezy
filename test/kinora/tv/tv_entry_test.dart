@@ -86,6 +86,8 @@ void main() {
     final authRequests = <String>[];
     final authBodies = <Map<String, dynamic>>[];
 
+    var qcApproved = true;
+
     JellyfinConnectionAuthService fakeAuth({bool quickConnect = false}) {
       http.Response json(Object body) =>
           http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
@@ -103,7 +105,7 @@ void main() {
             case '/QuickConnect/Initiate':
               return json({'Code': '654321', 'Secret': 'sec'});
             case '/QuickConnect/Connect':
-              return json({'Authenticated': true});
+              return json({'Authenticated': qcApproved});
             case '/Users/AuthenticateByName':
             case '/Users/AuthenticateWithQuickConnect':
               authBodies.add(jsonDecode(request.body) as Map<String, dynamic>);
@@ -124,6 +126,7 @@ void main() {
     final saved = <JellyfinConnection>[];
     var connected = 0;
     var ups = 0;
+    var lefts = 0;
     final first = FocusNode(debugLabel: 'test.first');
 
     Future<void> pumpPanel(WidgetTester tester, {bool quickConnect = false}) async {
@@ -134,6 +137,8 @@ void main() {
       authBodies.clear();
       connected = 0;
       ups = 0;
+      lefts = 0;
+      qcApproved = true;
       final auth = fakeAuth(quickConnect: quickConnect);
       await tester.pumpWidget(
         MaterialApp(
@@ -143,7 +148,7 @@ void main() {
               child: KTvJellyfinPanel(
                 firstField: first,
                 onUp: () => ups++,
-                onLeft: () {},
+                onLeft: () => lefts++,
                 onConnected: () => connected++,
                 authServiceFactory: (_) => auth,
                 persist: (context, connection) async {
@@ -243,6 +248,44 @@ void main() {
       expect(authRequests, contains('/QuickConnect/Initiate'));
       expect(saved, hasLength(1));
       expect(connected, 1);
+    });
+
+    testWidgets('Quick Connect disabled on the server says so (not "expired")', (tester) async {
+      await pumpPanel(tester, quickConnect: false);
+      await typeInto(tester, 'ktv-jelly-server', 'http://192.168.1.20:8096');
+      await tester.tap(find.text(t.auth.useQuickConnect));
+      await settle(tester);
+      expect(find.text(t.auth.quickConnectUnavailable), findsOneWidget);
+      expect(find.text(t.auth.quickConnectExpired), findsNothing);
+      expect(authRequests, isNot(contains('/QuickConnect/Initiate')));
+    });
+
+    testWidgets('Left on the code view cancels the poll and leaves the card; a new run is not cut short', (
+      tester,
+    ) async {
+      await pumpPanel(tester, quickConnect: true);
+      qcApproved = false;
+      await typeInto(tester, 'ktv-jelly-server', 'http://192.168.1.20:8096');
+      await tester.tap(find.text(t.auth.useQuickConnect));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('ktv-jelly-code')), findsOneWidget);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvJelly.cancelQuickConnect');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(lefts, 1);
+      expect(find.byKey(const ValueKey('ktv-jelly-code')), findsNothing);
+
+      // Connect again: the cancelled run's late finish must not touch the new one.
+      await tester.tap(find.text(t.auth.useQuickConnect));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('ktv-jelly-code')), findsOneWidget);
+      expect(saved, isEmpty);
+
+      // Stop the poll so no timer outlives the test.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await settle(tester);
+      expect(lefts, 2);
     });
   });
 

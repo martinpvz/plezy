@@ -8,6 +8,7 @@ import '../../i18n/strings.g.dart';
 import '../../media/media_hub.dart';
 import '../../media/media_item.dart';
 import '../../media/media_item_types.dart';
+import '../resume_progress.dart';
 import '../../media/catalog_item_ref.dart';
 import '../../media/ids.dart';
 import '../../utils/provider_extensions.dart';
@@ -309,7 +310,7 @@ class _FeaturedPosterState extends State<_FeaturedPoster> {
   bool get _recentlyAdded {
     final item = widget.item;
     final added = item.addedAt;
-    if (added == null || item.isWatched || item.hasActiveProgress) return false;
+    if (added == null || item.isWatched || item.hasResumeProgress) return false;
     final ms = added < 100000000000 ? added * 1000 : added;
     final age = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ms));
     return !age.isNegative && age.inDays < 14;

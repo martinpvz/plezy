@@ -442,7 +442,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           mainAxisAlignment: .center,
                           crossAxisAlignment: .center,
                           children: [
-                            const KinoraLogo(height: 104),
+                            KinoraLogo(height: 104, color: Theme.of(context).colorScheme.onSurface),
                             const SizedBox(height: 24),
                             Text(
                               t.app.title,
@@ -471,7 +471,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       mainAxisSize: .min,
                       crossAxisAlignment: .stretch,
                       children: [
-                        const KinoraLogo(height: 104),
+                        KinoraLogo(height: 104, color: Theme.of(context).colorScheme.onSurface),
                         const SizedBox(height: 24),
                         Text(
                           t.app.title,
