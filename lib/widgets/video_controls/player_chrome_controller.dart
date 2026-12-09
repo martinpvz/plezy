@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart'
@@ -94,6 +95,7 @@ class PlayerChromeController extends ChangeNotifier implements ValueListenable<b
   }
 
   void show({bool restartAutoHide = true, bool focusPlayPause = false}) {
+    _traceChrome('show');
     _controlsPresented = true;
     var shouldNotify = false;
     if (focusPlayPause) {
@@ -116,6 +118,7 @@ class PlayerChromeController extends ChangeNotifier implements ValueListenable<b
   }
 
   bool hide({bool ignoreHolds = false}) {
+    _traceChrome('hide');
     if (!_controlsVisible) return false;
     if (!ignoreHolds && _holds.isNotEmpty) return false;
     cancelAutoHide();
@@ -251,6 +254,25 @@ class PlayerChromeController extends ChangeNotifier implements ValueListenable<b
     }
     if (notify) notifyListeners();
     if (restartAutoHide && _holds.isEmpty) _startAutoHideForCurrentPlaybackState();
+  }
+
+  /// Profile/debug builds only: an instant event in a Perfetto/DevTools trace
+  /// naming who showed or hid the chrome (the first app frames of the call
+  /// stack), so a "the controls vanish right away" report can be read straight
+  /// off a device trace.
+  void _traceChrome(String what) {
+    if (kReleaseMode) return;
+    final frames = StackTrace.current
+        .toString()
+        .split('\n')
+        .where((l) => l.contains('package:') && !l.contains('player_chrome_controller.dart'))
+        .take(3)
+        .map((l) => l.replaceAll(RegExp(r'^#\d+\s+'), '').trim())
+        .join(' <- ');
+    developer.Timeline.instantSync(
+      'KChrome.$what',
+      arguments: {'visible': '$_controlsVisible', 'playing': '$_playing', 'holds': '${_holds.length}', 'from': frames},
+    );
   }
 
   @override
