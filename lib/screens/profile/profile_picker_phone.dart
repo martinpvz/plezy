@@ -126,11 +126,7 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> {
       body: Stack(
         children: [
           if (firstWithAvatar != null)
-            Positioned(
-              left: -80,
-              right: -80,
-              top: -60,
-              height: 520,
+            Positioned.fill(
               child: RepaintBoundary(
                 child: _Backdrop(profile: firstWithAvatar, url: widget.provider.avatarUrlFor(firstWithAvatar.id)),
               ),
@@ -160,7 +156,7 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> {
               // Glass in the scrolling column stays flat (no backdrop reads).
               child: FlatGlassScope(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(24, top + 70, 24, MediaQuery.paddingOf(context).bottom + 40),
+                  padding: EdgeInsets.fromLTRB(24, top + 70, 24, MediaQuery.viewPaddingOf(context).bottom + 40),
                   child: Column(
                     children: [
                       const DecoratedBox(
@@ -269,6 +265,7 @@ class _Backdrop extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Image(
+            key: const ValueKey('profile-picker-backdrop'),
             image: MediaImageHelper.serverArtworkProvider(imageUrl: thumb, memWidth: 12, memHeight: 12),
             fit: BoxFit.cover,
             filterQuality: FilterQuality.medium,
@@ -280,7 +277,8 @@ class _Backdrop extends StatelessWidget {
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: RadialGradient(
-                radius: 0.75,
+                center: Alignment(0, -0.55),
+                radius: 0.9,
                 colors: [Color(0x00000000), Color(0x8C000000), KColors.bg],
                 stops: [0.15, 0.55, 1],
               ),
