@@ -12,6 +12,7 @@ import '../../media/media_kind.dart';
 import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
 import '../../models/featured_collection_choice.dart';
+import '../../profiles/active_profile_provider.dart';
 import '../../providers/libraries_provider.dart';
 import '../../services/settings_mutation_service.dart';
 import '../../services/settings_service.dart';
@@ -33,6 +34,12 @@ abstract final class KFeaturedOptionsCache {
   static const Duration ttl = Duration(minutes: 5);
 
   static final Map<String, ({DateTime at, List<KFeaturedCollectionOption> options})> _legs = {};
+
+  /// The cache key of one leg: the active profile is part of it, so a kids or
+  /// managed profile never reads what another profile's visibility listed.
+  /// [libraryId] is `*` for a server-wide leg.
+  static String keyFor({required String? profileId, required String serverId, required String libraryId}) =>
+      '${profileId ?? ''}|$serverId|$libraryId';
 
   static List<KFeaturedCollectionOption>? read(String key, {DateTime? now}) {
     final hit = _legs[key];
@@ -62,13 +69,17 @@ List<_Leg> _legsOf(BuildContext context) {
         library.serverId != null &&
         (library.kind == MediaKind.movie || library.kind == MediaKind.show),
   );
+  final profileId = context.read<ActiveProfileProvider?>()?.activeId;
   final askedServers = <String>{};
   final legs = <_Leg>[];
   for (final library in libraries) {
     final serverId = library.serverId!;
     final isPlex = library.backend == MediaBackend.plex;
     if (!isPlex && !askedServers.add(serverId)) continue;
-    legs.add((key: isPlex ? '$serverId|${library.id}' : '$serverId|*', library: library));
+    legs.add((
+      key: KFeaturedOptionsCache.keyFor(profileId: profileId, serverId: serverId, libraryId: isPlex ? library.id : '*'),
+      library: library,
+    ));
   }
   return legs;
 }

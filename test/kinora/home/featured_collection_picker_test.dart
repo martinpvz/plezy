@@ -77,4 +77,16 @@ void main() {
     expect(KFeaturedOptionsCache.read('s|l', now: t0.add(const Duration(minutes: 5))), isNull);
     KFeaturedOptionsCache.clear();
   });
+
+  test('cached options are per profile: another profile never reads them', () {
+    KFeaturedOptionsCache.clear();
+    final kids = KFeaturedOptionsCache.keyFor(profileId: 'kids', serverId: 's', libraryId: 'l');
+    final adult = KFeaturedOptionsCache.keyFor(profileId: 'adult', serverId: 's', libraryId: 'l');
+    expect(kids, isNot(adult));
+    KFeaturedOptionsCache.write(adult, const []);
+    expect(KFeaturedOptionsCache.read(adult), isNotNull);
+    expect(KFeaturedOptionsCache.read(kids), isNull);
+    expect(KFeaturedOptionsCache.keyFor(profileId: null, serverId: 's', libraryId: 'l'), isNot(adult));
+    KFeaturedOptionsCache.clear();
+  });
 }

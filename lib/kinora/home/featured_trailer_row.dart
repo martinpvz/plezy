@@ -68,13 +68,14 @@ abstract final class KFeaturedRowCache {
 
   static String? _profileId;
 
-  /// The profile the cache belongs to; another one empties it. Returns whether
-  /// it was emptied.
+  /// The profile the cache belongs to; another one empties it. Whatever the
+  /// cache holds was written under the previous id (none included: it may have
+  /// been written before the first profile was known), so any change of id
+  /// with something cached empties it. Returns whether it was emptied.
   static bool adoptProfile(String? profileId) {
     if (profileId == _profileId) return false;
-    final had = _profileId != null;
     _profileId = profileId;
-    if (!had) return false;
+    if (_items.isEmpty && enriched.isEmpty) return false;
     clear();
     return true;
   }

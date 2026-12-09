@@ -256,10 +256,18 @@ class KFeaturedTrailerController extends ChangeNotifier {
   void _sync() {
     if (_disposed) return;
     if (!_mayRun) {
-      // Nothing to fade out of when the screen is not drawing the row (the
-      // app is in the background, another page or tab is on top): there the
-      // fade would not even run.
-      _park(immediately: !_foreground || !_routeCurrent || !_tabVisible);
+      // The app in the background or another page over Home (the detail
+      // page with its own trailer, the full-screen player): a second
+      // hardware decoder must not stay alive behind it, and the park timer
+      // would free this one mid-playback anyway. Released at once (nothing
+      // to fade out of: the fade would not even run).
+      if (!_foreground || !_routeCurrent) {
+        _stop(immediately: true);
+        return;
+      }
+      // Short in-Home pauses (drag, scroll, row off screen, a sheet, the
+      // tab hidden) only park, and resume with the same player.
+      _park(immediately: !_tabVisible);
       return;
     }
     // The player belongs to another card than the settled one: it goes first.
@@ -454,6 +462,14 @@ class KFeaturedTrailerController extends ChangeNotifier {
     _hiddenTimer?.cancel();
     _hiddenTimer = null;
     final generation = _generation;
+    final playback = player.playback.value;
+    if (playback.failed || playback.ended) {
+      // It broke (or played out) while parked: nothing to show; start over.
+      if (playback.failed && _playerIndex != null) _withoutTrailer.add(_playerIndex!);
+      if (playback.ended) _endedIndex = _playerIndex;
+      _release();
+      return;
+    }
     if (_prepared && _proven) {
       _phase = KFeaturedTrailerPhase.showing;
       _notify();

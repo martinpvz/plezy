@@ -167,6 +167,19 @@ class _UntilGone extends Simulation {
   bool isDone(double time) => _inner.x(time) <= 0 || _inner.isDone(time);
 }
 
+/// Marks everything below a [KSheetSurface]: it is part of a sheet, not of the
+/// page the sheet covers. [KBackdropFreeze] applies to the page under a sheet
+/// only, so a [GlassSurface] in a sheet keeps its real blur.
+class KInsideSheet extends InheritedWidget {
+  const KInsideSheet({super.key, required super.child});
+
+  /// Whether [context] is inside a sheet.
+  static bool of(BuildContext context) => context.getInheritedWidgetOfExactType<KInsideSheet>() != null;
+
+  @override
+  bool updateShouldNotify(KInsideSheet oldWidget) => false;
+}
+
 /// Dark sheet surface (no backdrop blur, see [_solid]): 38 px top corners, grabber, specular top
 /// rim, and [KSheet.overdrag] of extra surface painted below so a bounce or a
 /// rubber-band pull never reveals a gap at the bottom of the screen.
@@ -195,7 +208,7 @@ class KSheetSurface extends StatelessWidget {
     // page-level backdrop captured before the sheet was painted.
     Widget body = Material(
       type: MaterialType.transparency,
-      child: BackdropGroup(child: child),
+      child: KInsideSheet(child: BackdropGroup(child: child)),
     );
     if (grabber) {
       body = Stack(

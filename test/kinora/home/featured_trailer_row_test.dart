@@ -299,16 +299,13 @@ void main() {
     expect(h.player.calls.where((c) => c == 'prepare' || c.startsWith('volume')).length, 2);
   });
 
-  testWidgets('opening and closing sheets, backgrounding and re-scrolling create no new player', (tester) async {
+  testWidgets('opening and closing sheets create no new player', (tester) async {
     await h.pump(tester);
     await h.show(tester);
     for (var i = 0; i < 3; i++) {
       OverlaySheetController.openSheetCount.value = 1;
       await tester.pump(const Duration(milliseconds: 400));
       OverlaySheetController.openSheetCount.value = 0;
-      await tester.pump(const Duration(milliseconds: 400));
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump(const Duration(milliseconds: 400));
     }
     expect(h.players, hasLength(1), reason: 'before: one new player per gate closing (7 here)');
@@ -468,26 +465,26 @@ void main() {
     expect(h.player.state.value.playing, isFalse);
   });
 
-  testWidgets('the app going to the background parks it; coming back resumes the same player', (tester) async {
+  testWidgets('the app going to the background releases the player; coming back makes a new one', (tester) async {
     await h.pump(tester);
     await h.show(tester);
     expect(_video, findsOneWidget);
 
-    // No frames are drawn in the background: the player must go without
-    // waiting for a fade.
+    // No frames are drawn in the background: the decoder goes at once, without
+    // waiting for a fade or for the park timer.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    expect(h.player.state.value.playing, isFalse);
-    expect(h.alive, 1);
+    KTrailerRelease.flush();
+    expect(h.alive, 0);
+    // (No frame is drawn while paused, so the tree only drops the video on
+    // the next frame after resuming; the decoder is what matters here.)
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(_video, findsOneWidget);
-    expect(h.players, hasLength(1));
+    await h.start(tester);
+    expect(h.players, hasLength(2));
     expect(h.alive, 1);
   });
 
-  testWidgets('a page pushed over Home stops it', (tester) async {
+  testWidgets('a page pushed over Home releases the player at once', (tester) async {
     await h.pump(tester);
     await h.show(tester);
     expect(_video, findsOneWidget);
@@ -497,16 +494,44 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(seconds: 1));
-    expect(h.alive, 1, reason: 'parked under the page');
-    expect(h.player.state.value.playing, isFalse);
+    KTrailerRelease.flush();
+    expect(h.alive, 0, reason: 'no second decoder under the page');
     expect(h.players, hasLength(1), reason: 'and nothing starts under the page');
     await tester.pump(const Duration(seconds: 2));
     expect(h.players, hasLength(1));
-    // Leaving Home with a parked player frees it, timer and all.
-    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a player that failed while parked is not shown again: it is released', (tester) async {
+    await h.pump(tester);
+    await h.show(tester);
+    OverlaySheetController.openSheetCount.value = 1;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(h.alive, 1);
+    h.player.state.value = const KTrailerPlayback(size: Size(1920, 1080), failed: true);
+    OverlaySheetController.openSheetCount.value = 0;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     KTrailerRelease.flush();
     expect(h.alive, 0);
+    expect(_video, findsNothing);
+  });
+
+  testWidgets('a player that ended while parked is not shown again: it is released', (tester) async {
+    await h.pump(tester);
+    await h.show(tester);
+    OverlaySheetController.openSheetCount.value = 1;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    h.player.end();
+    OverlaySheetController.openSheetCount.value = 0;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    KTrailerRelease.flush();
+    expect(h.alive, 0);
+    expect(_video, findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(h.players, hasLength(1), reason: 'the card that played out does not restart');
   });
 
   testWidgets('the player opens right after the debounce: the source was resolved ahead of time', (tester) async {
@@ -568,5 +593,20 @@ void main() {
     await h.pump(tester);
     expect(find.text('Movie 0'), findsOneWidget);
     expect(h.loads, 1);
+  });
+
+  test('the row cache is emptied by the first real profile id when it was written under none', () {
+    KFeaturedRowCache.debugReset();
+    expect(KFeaturedRowCache.adoptProfile(null), isFalse);
+    KFeaturedRowCache.write(_choice, [testMediaItem(id: 'x', title: 'X', serverId: 's1')]);
+    expect(KFeaturedRowCache.adoptProfile('kids'), isTrue);
+    expect(KFeaturedRowCache.read(_choice), isNull);
+
+    KFeaturedRowCache.write(_choice, [testMediaItem(id: 'y', title: 'Y', serverId: 's1')]);
+    expect(KFeaturedRowCache.adoptProfile('kids'), isFalse, reason: 'same profile keeps it');
+    expect(KFeaturedRowCache.read(_choice), isNotNull);
+    expect(KFeaturedRowCache.adoptProfile('adult'), isTrue);
+    expect(KFeaturedRowCache.read(_choice), isNull);
+    KFeaturedRowCache.debugReset();
   });
 }

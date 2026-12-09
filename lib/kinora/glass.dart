@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'backdrop_freeze.dart';
 import 'motion.dart';
 import 'reveal_alpha.dart';
+import 'sheet.dart' show KInsideSheet;
 import 'tokens.dart';
 
 /// Liquid Glass surface.
@@ -194,7 +195,11 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
   // Whether a sheet is open over the page ([KBackdropFreeze]).
   bool _frozen = KBackdropFreeze.frozen.value;
 
-  bool get _held => _scopeHeld || _frozen;
+  // Whether this surface is part of a sheet: the freeze is for the page under
+  // it, so a surface in the sheet keeps its blur.
+  bool _inSheet = false;
+
+  bool get _held => _scopeHeld || (_frozen && !_inSheet);
 
   // 0 → 1 while the tint eases back after a hold (null: never held).
   AnimationController? _settle;
@@ -222,6 +227,7 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
     super.didChangeDependencies();
     final was = _held;
     _scopeHeld = GlassHold.of(context);
+    _inSheet = KInsideSheet.of(context);
     _easeBackIfReleased(was, !KMotion.reduced(context) && !FlatGlassScope.of(context));
   }
 
@@ -277,7 +283,7 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
     final GlassSurface(:child, :borderRadius, :shape, :tint, :rim, :shadow, :padding, :backdrop) = widget;
     final reduced = KMotion.reduced(context);
     final flat = !reduced && FlatGlassScope.of(context);
-    final held = GlassHold.of(context) || _frozen;
+    final held = GlassHold.of(context) || (_frozen && !KInsideSheet.of(context));
     final blurs = !reduced && !flat && backdrop;
     // How far the tint is back: 0 while held (the surface wears the flat
     // tint, as glass that cannot blur does), 1 at rest.

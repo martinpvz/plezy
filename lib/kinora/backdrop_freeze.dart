@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../widgets/overlay_sheet.dart';
+import 'backdrop_keep.dart';
 import 'sheet.dart';
 
 /// Whether the page under a sheet must stop reading its backdrop.
@@ -17,7 +19,9 @@ import 'sheet.dart';
 /// ([KSheet.openRoutes]). [GlassSurface] is the one consumer (it wears its
 /// flat tint, as under a [GlassHold], and eases back when this lets go); any
 /// other live blur on a page should listen here too rather than to the
-/// sheets.
+/// sheets. Glass inside a sheet ([KInsideSheet]) is not frozen. With the
+/// page's glass off, nothing keeps a backdrop filter in the frame: see
+/// [KBackdropFreezeKeep].
 class KBackdropFreeze {
   KBackdropFreeze._();
 
@@ -35,4 +39,35 @@ class KBackdropFreeze {
   }
 
   static int get _count => OverlaySheetController.openSheetCount.value + KSheet.openRoutes.value;
+}
+
+/// Keeps one backdrop filter in the frame while [KBackdropFreeze.frozen].
+///
+/// With every glass of the page off, the frames of an open sheet have no
+/// backdrop filter, Impeller frees its screen-sized offscreen target after a
+/// few of them, and allocates it again (tens of milliseconds of raster) on the
+/// frame the sheet closes and the glass returns. One [KBackdropKeep] in the
+/// frame keeps the target. It is in the app's backdrop group, like the glass
+/// it stands in for (see [KBackdropKeep] on groups), so [child] has to sit
+/// below that [BackdropGroup]; the filter is its member, never a read of its
+/// own. A sheet's glass is in the sheet's own group.
+class KBackdropFreezeKeep extends StatelessWidget {
+  const KBackdropFreezeKeep({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        Positioned(
+          left: 0,
+          top: 0,
+          child: KBackdropKeep(on: KBackdropFreeze.frozen, backdropKey: BackdropGroup.of(context)?.backdropKey),
+        ),
+      ],
+    );
+  }
 }
