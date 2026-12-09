@@ -4790,13 +4790,20 @@ class PlexClient
         if (kind == null || itemId == null || itemId.isEmpty) continue;
         final libraryId = row['librarySectionID']?.toString();
         if (libraryId != null && excludedLibraryIds.contains(libraryId)) continue;
-        final seriesId = row['grandparentRatingKey']?.toString();
+        // History rows usually carry only `grandparentKey` ("/library/metadata/123").
+        var seriesId = row['grandparentRatingKey']?.toString();
+        if (seriesId == null || seriesId.isEmpty) {
+          final key = row['grandparentKey']?.toString();
+          seriesId = key == null ? null : key.split('/').where((s) => s.isNotEmpty).lastOrNull;
+        }
+        final accountId = row['accountID']?.toString();
         events.add((
           itemId: itemId,
           seriesId: seriesId == null || seriesId.isEmpty ? null : seriesId,
           kind: kind,
           playedAt: playedAt,
           libraryId: libraryId,
+          accountId: accountId == null || accountId.isEmpty ? null : accountId,
         ));
       }
       if (reachedOlder || rows.length < pageSize) break;

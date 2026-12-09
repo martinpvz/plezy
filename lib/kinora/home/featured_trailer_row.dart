@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:provider/provider.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../media/ids.dart';
@@ -12,6 +13,7 @@ import '../../media/media_item.dart';
 import '../../media/media_item_types.dart';
 import '../../media/media_server_client.dart';
 import '../../models/featured_collection_choice.dart';
+import '../../profiles/active_profile_provider.dart';
 import '../../services/settings_service.dart';
 import '../../services/trailer_preview.dart';
 import '../../utils/content_utils.dart';
@@ -28,6 +30,7 @@ import '../detail/detail_hero_image.dart';
 import '../detail/detail_trailer.dart';
 import '../detail/detail_trailer_player.dart';
 import '../hero_source.dart';
+import '../idle_gate.dart';
 import '../motion.dart';
 import '../pressable.dart';
 import '../tokens.dart';
@@ -52,10 +55,39 @@ abstract final class KFeaturedRowCache {
   /// scores), by item key: asked for once per session.
   static final Map<String, MediaItem> enriched = <String, MediaItem>{};
 
-  @visibleForTesting
+  /// Most entries [enriched] keeps; the oldest go first.
+  static const int maxEnriched = 200;
+
+  static void writeEnriched(String key, MediaItem item) {
+    enriched.remove(key);
+    enriched[key] = item;
+    while (enriched.length > maxEnriched) {
+      enriched.remove(enriched.keys.first);
+    }
+  }
+
+  static String? _profileId;
+
+  /// The profile the cache belongs to; another one empties it. Returns whether
+  /// it was emptied.
+  static bool adoptProfile(String? profileId) {
+    if (profileId == _profileId) return false;
+    final had = _profileId != null;
+    _profileId = profileId;
+    if (!had) return false;
+    clear();
+    return true;
+  }
+
   static void clear() {
     _items.clear();
     enriched.clear();
+  }
+
+  @visibleForTesting
+  static void debugReset() {
+    clear();
+    _profileId = null;
   }
 }
 
@@ -160,6 +192,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   final ScrollController _list = ScrollController();
   final GlobalKey _listKey = GlobalKey(debugLabel: 'KFeaturedTrailerRow.list');
 
+  ActiveProfileProvider? _profiles;
   ValueNotifier<FeaturedCollectionChoice?>? _setting;
   ValueNotifier<TrailerAutoplay>? _autoplay;
   ValueListenable<TickerModeData>? _tickerMode;
@@ -194,6 +227,9 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
       _autoplay = settings.listenable(SettingsService.trailerAutoplay)..addListener(_onAutoplay);
       _choice = _setting!.value;
     }
+    _profiles = Provider.of<ActiveProfileProvider?>(context, listen: false);
+    KFeaturedRowCache.adoptProfile(_profiles?.activeId);
+    _profiles?.addListener(_onProfile);
     _seenRefreshToken = widget.refreshToken?.call();
     widget.refreshListenable?.addListener(_onHomeData);
     widget.scrollController.addListener(_onPageScroll);
@@ -242,6 +278,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _profiles?.removeListener(_onProfile);
     _setting?.removeListener(_onSetting);
     _autoplay?.removeListener(_onAutoplay);
     _tickerMode?.removeListener(_onTickerMode);
@@ -269,6 +306,11 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   }
 
   void _onAutoplay() => _applyAutoplay();
+
+  /// Another profile became active: what was cached belonged to the last one.
+  void _onProfile() {
+    if (KFeaturedRowCache.adoptProfile(_profiles?.activeId)) _adoptChoice();
+  }
 
   void _applyAutoplay() {
     final mode = _autoplay?.value ?? TrailerAutoplay.always;
@@ -388,6 +430,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     final start = _list.hasClients ? _pageOf(_list.position) : 0;
     final order = [for (var i = 0; i < _items.length; i++) (start + i) % _items.length];
     for (final index in order) {
+      await _rest();
       if (!mounted || token != _enrichToken) return;
       final item = _items[index];
       final key = item.globalKey;
@@ -399,11 +442,20 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
         full = null;
       }
       if (!mounted || token != _enrichToken) return;
+      // Not while the page or the row is moving: the card repaints.
+      await _rest();
+      if (!mounted || token != _enrichToken) return;
       final merged = full == null ? item : _withDetails(item, full);
-      KFeaturedRowCache.enriched[key] = merged;
+      KFeaturedRowCache.writeEnriched(key, merged);
       final card = _cards[key];
       if (card != null) card.value = (item: merged, resolved: true);
     }
+  }
+
+  /// Waits for nothing to be scrolling (see [KIdleGate]).
+  Future<void> _rest() async {
+    final gate = KIdleGate.instance;
+    if (gate.busy) await gate.whenIdle();
   }
 
   Future<MediaItem?> _fetchFull(MediaItem item) async {

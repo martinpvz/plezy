@@ -178,10 +178,22 @@ void main() {
   group('KTop10.fetch (last 30 days)', () {
     final now = DateTime.utc(2026, 12, 8);
     int at(int daysAgo) => now.subtract(Duration(days: daysAgo)).millisecondsSinceEpoch ~/ 1000;
-    MediaPlayEvent movie(String id, int daysAgo) =>
-        (itemId: id, seriesId: null, kind: MediaKind.movie, playedAt: at(daysAgo), libraryId: 'movies');
-    MediaPlayEvent episode(String id, String series, int daysAgo) =>
-        (itemId: id, seriesId: series, kind: MediaKind.episode, playedAt: at(daysAgo), libraryId: 'shows');
+    MediaPlayEvent movie(String id, int daysAgo) => (
+      itemId: id,
+      seriesId: null,
+      kind: MediaKind.movie,
+      playedAt: at(daysAgo),
+      libraryId: 'movies',
+      accountId: null,
+    );
+    MediaPlayEvent episode(String id, String series, int daysAgo) => (
+      itemId: id,
+      seriesId: series,
+      kind: MediaKind.episode,
+      playedAt: at(daysAgo),
+      libraryId: 'shows',
+      accountId: null,
+    );
     final libraries = [_library('movies', MediaKind.movie), _library('shows', MediaKind.show)];
 
     _FakeClient clientWith(List<MediaPlayEvent> plays) =>
@@ -221,6 +233,20 @@ void main() {
       expect(client.askedSince, now.subtract(KTop10.window));
       expect(client.askedMaxRows, KTop10.maxHistoryRows);
       expect(client.askedIds, isNot(contains('m3')));
+    });
+
+    test('a same-day binge is one viewing; other accounts and days count again', () async {
+      final client = clientWith([
+        // show1: ten episodes in one day by one account = 1 viewing.
+        for (var i = 0; i < 10; i++) episode('e$i', 'show1', 1),
+        movie('m1', 2),
+        movie('m1', 4),
+        movie('m2', 3),
+        movie('m3', 5),
+        (itemId: 'm3', seriesId: null, kind: MediaKind.movie, playedAt: at(5), libraryId: 'movies', accountId: '7'),
+      ]);
+      final ranking = await run(client);
+      expect([for (final item in ranking.items) item.id], ['m1', 'm3', 'show1', 'm2']);
     });
 
     test('a tie goes to the most recently played title', () async {

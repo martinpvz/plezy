@@ -33,7 +33,14 @@ void main() {
           return _json({
             'MediaContainer': {
               'Metadata': [
-                {'ratingKey': '10', 'type': 'movie', 'viewedAt': at(1), 'librarySectionID': 1},
+                {'ratingKey': '10', 'type': 'movie', 'viewedAt': at(1), 'librarySectionID': 1, 'accountID': 5},
+                {
+                  'ratingKey': '22',
+                  'type': 'episode',
+                  'grandparentKey': '/library/metadata/77',
+                  'viewedAt': at(2),
+                  'librarySectionID': 2,
+                },
                 {
                   'ratingKey': '21',
                   'type': 'episode',
@@ -54,9 +61,11 @@ void main() {
 
       final events = await client.fetchPlaysSince(since, excludedLibraryIds: {'9'});
 
-      expect([for (final e in events) e.itemId], ['10', '21']);
-      expect(events[1].seriesId, '20');
-      expect(events[1].kind, MediaKind.episode);
+      expect([for (final e in events) e.itemId], ['10', '22', '21']);
+      expect(events[0].accountId, '5');
+      expect(events[1].seriesId, '77', reason: 'falls back to the last segment of grandparentKey');
+      expect(events[2].seriesId, '20');
+      expect(events[2].kind, MediaKind.episode);
       expect(events[0].seriesId, isNull);
       final history = requests.firstWhere((uri) => uri.path == '/status/sessions/history/all');
       expect(history.queryParameters['sort'], 'viewedAt:desc');

@@ -8,6 +8,7 @@ import 'package:plezy/kinora/home/featured_trailer_row.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/models/featured_collection_choice.dart';
 import 'package:plezy/services/settings_service.dart';
+import 'package:plezy/widgets/overlay_sheet.dart';
 import 'package:plezy/widgets/optimized_media_image.dart' show ClearLogoImage;
 
 import '../../test_helpers/media_items.dart';
@@ -163,11 +164,15 @@ void main() {
     resetSharedPreferencesForTest();
     final settings = await SettingsService.getInstance();
     await settings.write(SettingsService.featuredCollection, _choice);
-    KFeaturedRowCache.clear();
+    KFeaturedRowCache.debugReset();
+    KDetailTrailerController.sessionMuted = true;
+    OverlaySheetController.openSheetCount.value = 0;
     h = _Harness();
   });
 
   tearDown(() {
+    OverlaySheetController.openSheetCount.value = 0;
+    KDetailTrailerController.sessionMuted = true;
     KTrailerRelease.flush();
     h.dispose();
   });
@@ -219,7 +224,9 @@ void main() {
     expect(tester.widget<ListView>(_list).childrenDelegate.estimatedChildCount, 20);
   });
 
-  testWidgets('the front card plays muted after the delay, with its mute button; it fades back at the end', (tester) async {
+  testWidgets('the front card plays muted after the delay, with its mute button; it fades back at the end', (
+    tester,
+  ) async {
     await h.pump(tester);
     await tester.pump(const Duration(milliseconds: 100));
     expect(h.players, isEmpty, reason: 'inside the 150 ms debounce');
@@ -259,6 +266,48 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Mute trailer'));
     await tester.pump();
     expect(h.player.calls.last, 'volume:0.0');
+  });
+
+  testWidgets('the mute choice is the session one shared with the detail hero', (tester) async {
+    KDetailTrailerController.sessionMuted = false;
+    await h.pump(tester);
+    await h.start(tester);
+    expect(h.player.calls, contains('volume:1.0'));
+    await h.show(tester);
+    await tester.tap(find.bySemanticsLabel('Mute trailer'));
+    await tester.pump();
+    expect(KDetailTrailerController.sessionMuted, isTrue);
+  });
+
+  testWidgets('a sheet over Home stops the trailer; closing it brings it back', (tester) async {
+    await h.pump(tester);
+    await h.show(tester);
+    expect(_video, findsOneWidget);
+    OverlaySheetController.openSheetCount.value = 1;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(_video, findsNothing);
+    expect(h.alive, 0);
+    OverlaySheetController.openSheetCount.value = 0;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(h.players, hasLength(2));
+    expect(h.alive, 1);
+  });
+
+  test('the featured cache is per profile and keeps at most 200 enriched items', () {
+    expect(KFeaturedRowCache.adoptProfile('a'), isFalse);
+    KFeaturedRowCache.write(_choice, [testMediaItem(id: 'x', serverId: 's1')]);
+    expect(KFeaturedRowCache.adoptProfile('a'), isFalse);
+    expect(KFeaturedRowCache.read(_choice), isNotNull);
+    expect(KFeaturedRowCache.adoptProfile('b'), isTrue);
+    expect(KFeaturedRowCache.read(_choice), isNull);
+    for (var i = 0; i < 250; i++) {
+      KFeaturedRowCache.writeEnriched('k$i', testMediaItem(id: 'i$i', serverId: 's1'));
+    }
+    expect(KFeaturedRowCache.enriched, hasLength(KFeaturedRowCache.maxEnriched));
+    expect(KFeaturedRowCache.enriched.containsKey('k0'), isFalse);
+    expect(KFeaturedRowCache.enriched.containsKey('k249'), isTrue);
   });
 
   testWidgets('dragging the row stops the trailer; the next card gets its own, never two at once', (tester) async {

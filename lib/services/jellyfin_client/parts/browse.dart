@@ -996,6 +996,7 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
           kind: item.kind,
           playedAt: playedAt,
           libraryId: item.libraryId,
+          accountId: null,
         ));
       }
       if (reachedOlder || rows.length < pageSize) break;

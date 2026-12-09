@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../../widgets/overlay_sheet.dart';
 import '../detail/detail_trailer.dart';
 
 /// Where card [index]'s trailer plays from; null when it has none (or may not
@@ -55,6 +56,7 @@ class KFeaturedTrailerController extends ChangeNotifier {
     _fade = AnimationController(vsync: vsync, duration: fadeDuration, reverseDuration: leaveDuration)
       ..addStatusListener(_onFadeStatus);
     fade = CurvedAnimation(parent: _fade, curve: Curves.easeInOut);
+    OverlaySheetController.openSheetCount.addListener(_sync);
   }
 
   final KFeaturedTrailerResolver resolve;
@@ -106,8 +108,6 @@ class KFeaturedTrailerController extends ChangeNotifier {
   bool _routeCurrent = true;
   bool _tabVisible = true;
 
-  bool _muted = true;
-
   KFeaturedTrailerPhase get phase => _phase;
 
   /// The card whose video layer exists ([phase] showing or leaving), or null.
@@ -120,9 +120,9 @@ class KFeaturedTrailerController extends ChangeNotifier {
   /// The card the row is settled on.
   int? get activeIndex => _index;
 
-  /// Whether the trailer is muted. It starts muted and the choice holds across
-  /// cards for the life of the row.
-  bool get muted => _muted;
+  /// Whether the trailer is muted: the session's choice, shared with the
+  /// detail hero ([KDetailTrailerController.sessionMuted]); muted on launch.
+  bool get muted => KDetailTrailerController.sessionMuted;
 
   /// Whether a player exists right now (tests: never more than one).
   /// Whether the setting (and motion) allow a trailer at all.
@@ -130,11 +130,11 @@ class KFeaturedTrailerController extends ChangeNotifier {
 
   bool get hasPlayer => _player != null;
 
-  void toggleMute() => setMuted(!_muted);
+  void toggleMute() => setMuted(!muted);
 
   void setMuted(bool value) {
-    if (_muted == value) return;
-    _muted = value;
+    if (muted == value) return;
+    KDetailTrailerController.sessionMuted = value;
     final player = _player;
     if (player != null && _phase != KFeaturedTrailerPhase.leaving) unawaited(_quietly(player.setVolume(value ? 0 : 1)));
     _notify();
@@ -212,6 +212,7 @@ class KFeaturedTrailerController extends ChangeNotifier {
       _foreground &&
       _routeCurrent &&
       _tabVisible &&
+      OverlaySheetController.openSheetCount.value == 0 &&
       _index != null &&
       _visible >= (_player == null ? startFraction : stopFraction);
 
@@ -284,7 +285,7 @@ class KFeaturedTrailerController extends ChangeNotifier {
     try {
       await player.prepare();
       if (_disposed || generation != _generation) return;
-      await player.setVolume(_muted ? 0 : 1);
+      await player.setVolume(muted ? 0 : 1);
       if (_disposed || generation != _generation) return;
       player.playback.addListener(_onPlayback);
       await player.play();
@@ -421,6 +422,7 @@ class KFeaturedTrailerController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    OverlaySheetController.openSheetCount.removeListener(_sync);
     _cancelPending();
     final player = _player;
     _player = null;

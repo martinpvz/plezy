@@ -1169,5 +1169,13 @@ mixin MediaServerCacheMixin implements MediaServerClient {
 }
 
 /// One play of a movie or episode ([itemId]; [seriesId] is the episode's
-/// show, [playedAt] epoch seconds), see [MediaServerClient.fetchPlaysSince].
-typedef MediaPlayEvent = ({String itemId, String? seriesId, MediaKind kind, int playedAt, String? libraryId});
+/// show, [playedAt] epoch seconds, [accountId] who played it when the server
+/// says, null on Jellyfin), see [MediaServerClient.fetchPlaysSince].
+typedef MediaPlayEvent = ({
+  String itemId,
+  String? seriesId,
+  MediaKind kind,
+  int playedAt,
+  String? libraryId,
+  String? accountId,
+});
