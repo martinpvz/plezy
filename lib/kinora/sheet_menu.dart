@@ -130,18 +130,23 @@ class KSheetCloseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Pressable(
-      onTap: onTap,
-      child: const SizedBox(
-        width: 44,
-        height: 44,
-        child: Center(
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: KSheetMenu.closeFill, shape: BoxShape.circle),
-            child: SizedBox(
-              width: 32,
-              height: 32,
-              child: Center(child: AppIcon(Symbols.close_rounded, size: 16, weight: 600, color: KColors.text)),
+    return Semantics(
+      button: true,
+      label: MaterialLocalizations.of(context).closeButtonTooltip,
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        child: const SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: KSheetMenu.closeFill, shape: BoxShape.circle),
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: Center(child: AppIcon(Symbols.close_rounded, size: 16, weight: 600, color: KColors.text)),
+              ),
             ),
           ),
         ),

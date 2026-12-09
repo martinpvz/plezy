@@ -115,4 +115,27 @@ void main() {
     await tester.pump();
     expect(selected, 'b');
   });
+
+  testWidgets('plus while editing discards the typed text and steps from the value', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('value-sheet-value')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const ValueKey('value-sheet-field')), '290');
+    await tester.tap(find.byKey(const ValueKey('value-sheet-plus')));
+    await tester.pump();
+    expect(_valueLabel(tester), '160 %');
+    await tester.tap(find.byKey(const ValueKey('value-sheet-save')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('value-sheet-field')), findsNothing);
+  });
+
+  testWidgets('losing focus commits the typed value', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('value-sheet-value')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const ValueKey('value-sheet-field')), '220');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    expect(_valueLabel(tester), '220 %');
+  });
 }

@@ -108,6 +108,11 @@ void main() {
     });
   });
 
+  testWidgets('the sheet close button is a labelled button', (tester) async {
+    await _pump(tester, KSheetCloseButton(onTap: () {}));
+    expect(find.bySemanticsLabel('Close'), findsOneWidget);
+  });
+
   group('KProfileMenuSheet', () {
     Widget avatar() => const SizedBox(width: 64, height: 64);
 
@@ -145,6 +150,31 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('kprofile-row-logout')));
       await tester.tap(find.byKey(const ValueKey('kprofile-row-logout')));
       expect(picked, ['profile:b', 'profile:a', 'manage_profiles', 'kinora_shell:libraries', 'logout']);
+    });
+
+    testWidgets('a 1.5x system font does not overflow the profile strip', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: Brightness.dark),
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(390, 844), textScaler: TextScaler.linear(1.5)),
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: KProfileMenuSheet(
+                  profiles: [KProfileChoice(id: 'a', name: 'Ana Maria', avatar: avatar(), active: true)],
+                  onSelected: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Ana Maria'), findsOneWidget);
     });
 
     testWidgets('sign out is a separate centred destructive row', (tester) async {

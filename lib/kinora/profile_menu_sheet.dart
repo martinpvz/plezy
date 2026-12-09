@@ -43,6 +43,15 @@ class KProfileMenuSheet extends StatelessWidget {
 
   static const _hPad = EdgeInsets.symmetric(horizontal: 16);
 
+  /// The tile names scale with the system font up to this factor (the strip
+  /// below is sized from the same scaler, so a large font never overflows).
+  static const double _maxNameScale = 1.3;
+  static const double _nameSize = 12.5;
+  static const double _nameLineHeight = 1.2;
+
+  static TextScaler _nameScaler(BuildContext context) =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _maxNameScale);
+
   @override
   Widget build(BuildContext context) {
     return KSheetMenuBody(
@@ -82,7 +91,7 @@ class KProfileMenuSheet extends StatelessWidget {
           ),
         ),
         SizedBox(
-          height: _ring + 8 + 18,
+          height: _ring + 8 + (_nameScaler(context).scale(_nameSize) * _nameLineHeight).ceilToDouble() + 2,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -203,9 +212,11 @@ class _ProfileTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
+                    textScaler: KProfileMenuSheet._nameScaler(context),
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 12.5,
+                      fontSize: KProfileMenuSheet._nameSize,
+                      height: KProfileMenuSheet._nameLineHeight,
                       fontWeight: active ? FontWeight.w600 : FontWeight.w400,
                       color: active ? KColors.text : KColors.textSecondary,
                     ),

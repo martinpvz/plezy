@@ -90,9 +90,26 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
 
   void _set(int v) {
     v = _clamp(v);
-    if (v == _value) return;
+    if (v == _value) {
+      if (_editing) setState(() => _editing = false);
+      return;
+    }
     HapticFeedback.selectionClick();
-    setState(() => _value = v);
+    // A chosen value wins over text typed but not confirmed.
+    setState(() {
+      _value = v;
+      _editing = false;
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _textFocus.addListener(_onFocus);
+  }
+
+  void _onFocus() {
+    if (!_textFocus.hasFocus && _editing && mounted) _commitEdit();
   }
 
   void _startEdit() {
@@ -103,6 +120,7 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
   }
 
   void _commitEdit() {
+    if (!_editing) return;
     final parsed = int.tryParse(_text.text.trim());
     setState(() {
       if (parsed != null) _value = _clamp(parsed);
@@ -119,6 +137,7 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
     } finally {
       _saving = false;
     }
+    if (!mounted) return;
     widget.onClose?.call();
   }
 
