@@ -1,0 +1,347 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../focus/dpad_navigator.dart';
+import '../motion.dart';
+import 'tv_focus.dart';
+import 'tv_tokens.dart';
+
+/// The TV side panel (Acciones, Ajustes and Detalle mockups): 680 px of the
+/// 1920 canvas on the right edge, full height, over a dim scrim.
+abstract final class KTvPanel {
+  static const double width = 680;
+  static const Color surface = Color(0xFF1C1C1E);
+  static const Color scrim = Color(0x8C000000); // .55
+  static const Duration duration = Duration(milliseconds: 250);
+  static const Curve curve = Curves.easeOutCubic;
+}
+
+/// Scrim + the panel sliding in from the right, on the TV canvas.
+///
+/// [progress] is 0 (off screen) to 1 (at rest). Per frame only a transform
+/// (the panel) and a flat colour (the scrim) change; no blur, no opacity
+/// layer. Used by [showKTvSidePanel] and by the hosted sheets
+/// (`OverlaySheetHost`) when they present as the panel on a TV.
+class KTvSidePanelLayer extends StatelessWidget {
+  const KTvSidePanelLayer({
+    super.key,
+    required this.progress,
+    required this.child,
+    this.onDismiss,
+    this.drawScrim = true,
+  });
+
+  final Animation<double> progress;
+  final Widget child;
+
+  /// A tap on the scrim (null: it only blocks).
+  final VoidCallback? onDismiss;
+
+  /// False when the owner paints its own scrim.
+  final bool drawScrim;
+
+  @override
+  Widget build(BuildContext context) {
+    return KTvCanvas(
+      child: Stack(
+        children: [
+          if (drawScrim)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onDismiss,
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: progress,
+                    builder: (context, _) =>
+                        ColoredBox(color: KTvPanel.scrim.withValues(alpha: 0.55 * progress.value.clamp(0.0, 1.0))),
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            top: 0,
+            right: 0,
+            bottom: 0,
+            width: KTvPanel.width,
+            child: AnimatedBuilder(
+              animation: progress,
+              builder: (context, child) => Transform.translate(
+                offset: Offset(KTvPanel.width * (1 - KTvPanel.curve.transform(progress.value.clamp(0.0, 1.0))), 0),
+                child: child,
+              ),
+              child: RepaintBoundary(child: KTvSidePanelSurface(child: child)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The panel's flat dark surface: opaque, with a [Material] for its
+/// descendants and a focus traversal group of its own.
+class KTvSidePanelSurface extends StatelessWidget {
+  const KTvSidePanelSurface({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: KTvPanel.surface,
+      child: Material(
+        type: MaterialType.transparency,
+        child: FocusTraversalGroup(policy: ReadingOrderTraversalPolicy(), child: child),
+      ),
+    );
+  }
+}
+
+/// Opens [builder] as the TV side panel and returns what it pops with.
+///
+/// Slides in from the right (transform only, 250 ms), dims the page, takes
+/// the D-pad (focus stays inside until it closes) and closes on Back, on
+/// Escape and on a tap outside. Give the first thing to focus `autofocus`.
+Future<T?> showKTvSidePanel<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool dismissible = true,
+  bool useRootNavigator = false,
+  String? barrierLabel,
+}) {
+  return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
+    KTvSidePanelRoute<T>(
+      builder: builder,
+      dismissible: dismissible,
+      barrierLabel: barrierLabel ?? MaterialLocalizations.of(context).scrimLabel,
+    ),
+  );
+}
+
+/// Route behind [showKTvSidePanel].
+class KTvSidePanelRoute<T> extends PopupRoute<T> {
+  KTvSidePanelRoute({required this.builder, this.dismissible = true, this.barrierLabel, super.settings});
+
+  final WidgetBuilder builder;
+  final bool dismissible;
+
+  @override
+  final String? barrierLabel;
+
+  @override
+  Color? get barrierColor => null; // the layer paints the scrim
+
+  @override
+  bool get barrierDismissible => dismissible;
+
+  @override
+  Duration get transitionDuration {
+    final nav = navigator;
+    return nav != null && KMotion.reduced(nav.context) ? Duration.zero : KTvPanel.duration;
+  }
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (node, event) {
+        if (dismissible && event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+          Navigator.of(context).maybePop();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Semantics(scopesRoute: true, explicitChildNodes: true, child: Builder(builder: builder)),
+    );
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return KTvSidePanelLayer(
+      progress: animation,
+      onDismiss: dismissible ? () => Navigator.of(context).maybePop() : null,
+      // The layer wraps the panel surface around the page.
+      child: child,
+    );
+  }
+}
+
+/// The usual panel contents: a title (800 / 40), an optional quiet subtitle,
+/// a scrolling [body] and an optional [footer] pinned to the bottom (the
+/// "Cerrar" / "Guardar" button).
+///
+/// Up / Down on a footer that has focus scroll the body, so long text (the
+/// synopsis) can be read with the D-pad.
+class KTvPanelScaffold extends StatefulWidget {
+  const KTvPanelScaffold({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.body,
+    this.footer,
+    this.padding = const EdgeInsets.fromLTRB(56, 64, 56, 64),
+    this.header,
+  });
+
+  final String? title;
+  final String? subtitle;
+
+  /// Replaces the title block (the actions panel's poster header).
+  final Widget? header;
+  final Widget body;
+  final Widget? footer;
+  final EdgeInsets padding;
+
+  @override
+  State<KTvPanelScaffold> createState() => _KTvPanelScaffoldState();
+}
+
+class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Footer focus + Up / Down: scroll the body.
+  KeyEventResult _footerKey(FocusNode node, KeyEvent event) {
+    if (!event.isActionable || !_scroll.hasClients) return KeyEventResult.ignored;
+    final up = event.logicalKey == LogicalKeyboardKey.arrowUp;
+    final down = event.logicalKey == LogicalKeyboardKey.arrowDown;
+    if (!up && !down) return KeyEventResult.ignored;
+    final position = _scroll.position;
+    if (position.maxScrollExtent <= 0) return KeyEventResult.ignored;
+    final target = (position.pixels + (down ? 260 : -260)).clamp(0.0, position.maxScrollExtent);
+    _scroll.animateTo(target, duration: KMotion.d(context, const Duration(milliseconds: 120)), curve: Curves.easeOut);
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: widget.padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.header != null)
+            widget.header!
+          else if (widget.title != null) ...[
+            Semantics(
+              header: true,
+              child: Text(
+                widget.title!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 40,
+                  fontWeight: FontWeight.w800,
+                  height: 1.15,
+                  color: Color(0xFFFFFFFF),
+                ),
+              ),
+            ),
+            if (widget.subtitle != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  widget.subtitle!,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 22,
+                    fontWeight: FontWeight.w500,
+                    height: 1.3,
+                    color: Color(0x8CFFFFFF),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 28),
+          ],
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _scroll,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              clipBehavior: Clip.hardEdge,
+              child: widget.body,
+            ),
+          ),
+          if (widget.footer != null) ...[
+            const SizedBox(height: 24),
+            Focus(canRequestFocus: false, onKeyEvent: _footerKey, child: widget.footer!),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A panel's bottom button ("Cerrar", "Guardar"): [primary] is the white
+/// 76 px capsule-ish button, otherwise the quiet translucent one.
+class KTvPanelButton extends StatefulWidget {
+  const KTvPanelButton({
+    super.key,
+    required this.label,
+    required this.onSelect,
+    this.primary = true,
+    this.autofocus = false,
+    this.focusNode,
+  });
+
+  final String label;
+  final VoidCallback onSelect;
+  final bool primary;
+  final bool autofocus;
+  final FocusNode? focusNode;
+
+  @override
+  State<KTvPanelButton> createState() => _KTvPanelButtonState();
+}
+
+class _KTvPanelButtonState extends State<KTvPanelButton> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final white = widget.primary || _focused;
+    return KTvFocusable(
+      autofocus: widget.autofocus,
+      focusNode: widget.focusNode,
+      scrollIntoView: false,
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      semanticLabel: widget.label,
+      onSelect: widget.onSelect,
+      onFocusChange: (f) {
+        if (_focused != f) setState(() => _focused = f);
+      },
+      child: Container(
+        height: 76,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: white ? const Color(0xFFFFFFFF) : const Color(0x1FFFFFFF),
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+        ),
+        child: Text(
+          widget.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            color: white ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
+          ),
+        ),
+      ),
+    );
+  }
+}

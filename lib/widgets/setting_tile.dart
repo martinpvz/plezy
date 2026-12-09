@@ -64,7 +64,7 @@ class _SettingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (useKinoraSettings(context)) {
+    if (useKinoraSettingsLook(context)) {
       return KSettingsRow(
         focusNode: focusNode,
         icon: icon,
@@ -112,7 +112,7 @@ class SettingSwitchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: SettingsService.instance.listenable(pref),
-      builder: (_, value, _) => useKinoraSettings(context)
+      builder: (_, value, _) => useKinoraSettingsLook(context)
           ? KSettingsRow(
               focusNode: focusNode,
               icon: icon,
@@ -471,7 +471,7 @@ class SettingsActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (useKinoraSettings(context)) {
+    if (useKinoraSettingsLook(context)) {
       return KSettingsRow(
         focusNode: focusNode,
         leading: SettingsIconBadge(icon: icon, color: iconColor),

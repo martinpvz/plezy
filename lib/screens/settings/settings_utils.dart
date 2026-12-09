@@ -11,6 +11,7 @@ import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/settings/choice_sheets.dart';
 import '../../kinora/settings/settings_style.dart' show useKinoraSettings;
+import '../../kinora/tv/tv_layout.dart';
 import '../../kinora/settings/value_sheet.dart';
 import '../../services/settings_service.dart' as settings;
 import '../../utils/dialogs.dart';
@@ -359,7 +360,7 @@ void showNumericInputDialog({
   final useDpadControls = InputModeTracker.isKeyboardMode(context, listen: false);
 
   // Kinora phone: the value sheet (slider, -/+, presets) instead of a dialog.
-  if (!useDpadControls && useKinoraSettings(context)) {
+  if (kinoraTvLayout(context) || (!useDpadControls && useKinoraSettings(context))) {
     showKValueSheet(
       context,
       title: title,

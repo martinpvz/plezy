@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import '../../i18n/strings.g.dart';
 import '../sheet.dart';
 import '../tokens.dart';
+import '../tv/tv_focus.dart';
+import '../tv/tv_layout.dart';
+import 'choice_sheets.dart' show KSheetCapsule, KSheetTitle;
 
 /// Opens the numeric value sheet (mockup Valor.dc.html): centred title and
 /// description, a big value between round -/+ buttons, a slider with
@@ -151,25 +154,31 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
   @override
   Widget build(BuildContext context) {
     final desc = widget.description;
+    final tv = kinoraTvLayout(context);
     final divisions = _hasSlider ? ((widget.max - widget.min) / _step).ceil() : null;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 28, 20, 24 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: tv
+          ? const EdgeInsets.fromLTRB(56, 64, 56, 48)
+          : EdgeInsets.fromLTRB(20, 28, 20, 24 + MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              widget.title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: KColors.text,
+            if (tv)
+              KSheetTitle(widget.title, message: desc)
+            else
+              Text(
+                widget.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: KColors.text,
+                ),
               ),
-            ),
-            if (desc != null && desc.isNotEmpty)
+            if (!tv && desc != null && desc.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
@@ -180,7 +189,7 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
                   style: const TextStyle(fontFamily: 'Inter', fontSize: 14, height: 1.4, color: KColors.textSecondary),
                 ),
               ),
-            const SizedBox(height: 20),
+            SizedBox(height: tv ? 40 : 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -212,7 +221,11 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
                           onTap: _startEdit,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(_label(_value), key: const ValueKey('value-sheet-value'), style: _bigStyle),
+                            child: Text(
+                              _label(_value),
+                              key: const ValueKey('value-sheet-value'),
+                              style: tv ? _bigStyle.copyWith(fontSize: 96, letterSpacing: -3) : _bigStyle,
+                            ),
                           ),
                         ),
                 ),
@@ -259,29 +272,32 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
                 onSelected: _set,
               ),
             ],
-            const SizedBox(height: 20),
-            GestureDetector(
-              key: const ValueKey('value-sheet-save'),
-              behavior: HitTestBehavior.opaque,
-              onTap: _save,
-              child: Container(
-                height: 50,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFFFFFF),
-                  borderRadius: BorderRadius.all(Radius.circular(25)),
-                ),
-                child: Text(
-                  t.common.save,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF000000),
+            SizedBox(height: tv ? 36 : 20),
+            if (tv)
+              KSheetCapsule(key: const ValueKey('value-sheet-save'), label: t.common.save, onTap: _save)
+            else
+              GestureDetector(
+                key: const ValueKey('value-sheet-save'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _save,
+                child: Container(
+                  height: 50,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFFFFFF),
+                    borderRadius: BorderRadius.all(Radius.circular(25)),
+                  ),
+                  child: Text(
+                    t.common.save,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF000000),
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -396,6 +412,7 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = selected ? const Color(0xFF000000) : KColors.text;
+    if (kinoraTvLayout(context)) return _TvChip(label: label, selected: selected, onTap: onTap);
     return Semantics(
       button: true,
       selected: selected,
@@ -459,6 +476,9 @@ class _StepButtonState extends State<_StepButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      return _TvStepButton(icon: widget.icon, label: widget.label, enabled: widget.enabled, onStep: widget.onStep);
+    }
     return Semantics(
       button: true,
       label: widget.label,
@@ -477,6 +497,95 @@ class _StepButtonState extends State<_StepButton> {
             decoration: const BoxDecoration(color: Color(0x1FFFFFFF), shape: BoxShape.circle),
             child: Icon(widget.icon, size: 22, color: KColors.text),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// TV chip: 72 px tall, focusable; focused it is white with black text.
+class _TvChip extends StatefulWidget {
+  const _TvChip({required this.label, required this.selected, this.onTap});
+  final Widget label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  State<_TvChip> createState() => _TvChipState();
+}
+
+class _TvChipState extends State<_TvChip> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final white = widget.selected || _focused;
+    final fg = white ? const Color(0xFF000000) : KColors.text;
+    return KTvFocusable(
+      scrollIntoView: false,
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      onSelect: widget.onTap,
+      onFocusChange: (f) {
+        if (_focused != f) setState(() => _focused = f);
+      },
+      child: Container(
+        height: 72,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: white ? const Color(0xFFFFFFFF) : const Color(0x1FFFFFFF),
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+        ),
+        child: DefaultTextStyle.merge(
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontFamily: 'Inter', fontSize: 25, fontWeight: FontWeight.w700, color: fg),
+          child: IconTheme.merge(
+            data: IconThemeData(size: 26, color: fg),
+            child: widget.label,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// TV -/+ button: 96 px circle, focusable; holding Select repeats.
+class _TvStepButton extends StatefulWidget {
+  const _TvStepButton({required this.icon, required this.label, required this.enabled, required this.onStep});
+  final IconData icon;
+  final String label;
+  final bool enabled;
+  final VoidCallback onStep;
+
+  @override
+  State<_TvStepButton> createState() => _TvStepButtonState();
+}
+
+class _TvStepButtonState extends State<_TvStepButton> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = _focused ? const Color(0xFF000000) : KColors.text;
+    return KTvFocusable(
+      scrollIntoView: false,
+      borderRadius: const BorderRadius.all(Radius.circular(48)),
+      semanticLabel: widget.label,
+      onSelect: widget.enabled ? widget.onStep : null,
+      onFocusChange: (f) {
+        if (_focused != f) setState(() => _focused = f);
+      },
+      child: Opacity(
+        opacity: widget.enabled ? 1 : 0.4,
+        child: Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            color: _focused ? const Color(0xFFFFFFFF) : const Color(0x1FFFFFFF),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(widget.icon, size: 40, color: fg),
         ),
       ),
     );

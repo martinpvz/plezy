@@ -205,7 +205,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   }
 
   Widget _buildContent(BuildContext sheetContext, {required bool hasLibraries}) {
-    if (useKinoraSettings(sheetContext)) {
+    if (useKinoraSettingsLook(sheetContext)) {
       // Phone: iOS inset-grouped list under a large title, the active
       // profile first (docs/design/Ajustes.dc.html).
       return KinoraSettingsScaffold(
@@ -259,7 +259,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     // reads as complete then), so offstage counts as "on its way in" too.
     final route = ModalRoute.of(context);
     final arriving = route != null && (route.offstage || !route.animation!.isCompleted);
-    _stageSections = useKinoraSettings(context) && arriving;
+    _stageSections = useKinoraSettingsLook(context) && arriving;
     if (_stageSections) {
       _arrival = route!.animation;
       _arrival!.addStatusListener(_onArrival);

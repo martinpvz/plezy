@@ -67,7 +67,7 @@ class KTvCardRow extends StatelessWidget {
     super.key,
     required this.focus,
     required this.nav,
-    required this.title,
+    this.title,
     this.subtitle,
     required this.itemCount,
     required this.cardHeight,
@@ -78,7 +78,9 @@ class KTvCardRow extends StatelessWidget {
 
   final KTvRowFocus focus;
   final KTvNav nav;
-  final String title;
+
+  /// Null: a row without a heading (the episodes under their season capsule).
+  final String? title;
   final String? subtitle;
   final int itemCount;
   final double cardHeight;
@@ -100,10 +102,11 @@ class KTvCardRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: KTv.focusBleed),
-              child: KTvSectionTitle(title: title, subtitle: subtitle),
-            ),
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.only(top: KTv.focusBleed),
+                child: KTvSectionTitle(title: title!, subtitle: subtitle),
+              ),
             SizedBox(
               height: cardHeight + 2 * KTv.focusBleed,
               child: ListView.builder(

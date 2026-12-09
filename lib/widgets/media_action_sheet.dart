@@ -71,8 +71,9 @@ class MediaActionSheet extends StatelessWidget {
 
   String _rowLabel(MediaSheetAction a) => a.value == 'play_version' ? t.kinoraMenu.version : a.label;
 
-  Widget _row(MediaSheetAction a) => KSheetRow(
+  Widget _row(MediaSheetAction a, {bool autofocus = false}) => KSheetRow(
     key: ValueKey('kmenu-row-${a.value}'),
+    autofocus: autofocus,
     icon: a.icon,
     label: _rowLabel(a),
     value: a.value == 'play_version' ? versionValue : null,
@@ -101,6 +102,9 @@ class MediaActionSheet extends StatelessWidget {
     // Stable: ranked entries first, the rest in the order the menu built them.
     final ranked = [for (final v in _mainFirst) ...main.where((a) => a.value == v)];
     final rest = main.where((a) => !_mainFirst.contains(a.value));
+    // TV: the D-pad starts on the first tile (else on the first row).
+    final firstQuick = quick.isEmpty ? null : quick.first;
+    final firstRow = quick.isEmpty && main.isNotEmpty ? [...ranked, ...rest].first : null;
 
     return KSheetMenuBody(
       children: [
@@ -112,6 +116,7 @@ class MediaActionSheet extends StatelessWidget {
                 for (final a in actions.where((a) => a.value == v).take(1))
                   KQuickActionTile(
                     key: ValueKey('kmenu-tile-${a.value}'),
+                    autofocus: a.value == firstQuick,
                     icon: a.icon,
                     label: _tileLabel(a),
                     onTap: () => onSelected(a.value),
@@ -122,7 +127,7 @@ class MediaActionSheet extends StatelessWidget {
           KSheetGroup(
             key: const ValueKey('kmenu-main-group'),
             children: [
-              for (final a in [...ranked, ...rest]) _row(a),
+              for (final a in [...ranked, ...rest]) _row(a, autofocus: identical(a, firstRow)),
             ],
           ),
         if (admin.isNotEmpty)

@@ -10,11 +10,21 @@ import '../glass.dart';
 import '../motion.dart';
 import '../pressable.dart';
 import '../tokens.dart';
+import '../tv/tv_layout.dart';
+import '../tv/tv_list.dart';
+import '../tv/tv_tokens.dart';
 
 /// iOS inset-grouped settings look (docs/design/Ajustes.dc.html) for the phone
 /// layout. TV and desktop keep the M3E settings widgets untouched; every
 /// shared settings widget checks [useKinoraSettings] and branches.
 bool useKinoraSettings(BuildContext context) => PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive();
+
+/// Whether the shared settings widgets (rows, groups, headers, switches, the
+/// page scaffold) draw the Kinora look: phones (iOS inset groups) and TVs (the
+/// same rows at 10-foot size: 76 px, focus = white row). Screens that exist
+/// only as phone designs (onboarding, profile picker, add connection) keep
+/// asking [useKinoraSettings].
+bool useKinoraSettingsLook(BuildContext context) => useKinoraSettings(context) || kinoraTvLayout(context);
 
 /// Measurements and colours of the canvas `.grp/.row/.ic/.gh` classes.
 abstract final class KSettings {
@@ -72,6 +82,15 @@ class SettingsChevron extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      final focused = KTvRowFocused.of(context);
+      return AppIcon(
+        icon ?? Symbols.chevron_right_rounded,
+        size: 30,
+        weight: 600,
+        color: focused ? const Color(0x80000000) : const Color(0x80FFFFFF),
+      );
+    }
     if (icon != null && icon != Symbols.chevron_right_rounded) {
       return AppIcon(icon, size: 17, fill: 1, color: KSettings.chevron);
     }
@@ -122,7 +141,11 @@ class KSettingsRow extends StatelessWidget {
     this.enabled = true,
     this.destructive = false,
     this.centered = false,
+    this.tvHeight = KTvList.rowHeight,
   });
+
+  /// TV: the row's minimum height (the settings' 76; menus use 66).
+  final double tvHeight;
 
   final IconData? icon;
   final Widget? leading;
@@ -142,8 +165,80 @@ class KSettingsRow extends StatelessWidget {
   /// Title centred with no accessories (e.g. "Sign out").
   final bool centered;
 
+  /// The TV row: a [KTvListRow] holding the same parts at 10-foot size.
+  Widget _buildTv(BuildContext context) {
+    Widget? lead = leading;
+    if (lead is SettingsIconBadge && lead.color == null) {
+      lead = AppIcon(lead.icon, size: 30, fill: 0, weight: 500);
+    }
+    lead ??= icon != null ? AppIcon(icon!, size: 30, fill: 0, weight: 500) : null;
+    return KTvListRow(
+      focusNode: focusNode,
+      autofocus: autofocus,
+      enabled: enabled,
+      onSelect: onTap,
+      destructive: destructive,
+      height: tvHeight,
+      child: Builder(
+        builder: (context) {
+          final fg = DefaultTextStyle.of(context).style.color ?? const Color(0xFFFFFFFF);
+          final secondary = fg.withValues(alpha: 0.6);
+          return Row(
+            mainAxisAlignment: centered ? MainAxisAlignment.center : MainAxisAlignment.start,
+            children: [
+              if (lead != null) ...[Opacity(opacity: 0.85, child: lead), const SizedBox(width: 22)],
+              Flexible(
+                fit: centered ? FlexFit.loose : FlexFit.tight,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+                  children: [
+                    DefaultTextStyle.merge(
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 27,
+                        fontWeight: FontWeight.w500,
+                        height: 1.2,
+                        color: fg,
+                      ),
+                      child: title,
+                    ),
+                    if (subtitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: DefaultTextStyle.merge(
+                          style: TextStyle(fontFamily: 'Inter', fontSize: 20, height: 1.3, color: secondary),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          child: subtitle!,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (value != null) ...[
+                const SizedBox(width: 16),
+                Flexible(
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 25, color: secondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    child: value!,
+                  ),
+                ),
+              ],
+              if (trailing != null) ...[const SizedBox(width: 18), trailing!],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildTv(context);
     final lead = leading ?? (icon != null ? SettingsIconBadge(icon: icon!) : null);
     final titleStyle = KSettings.title.copyWith(
       color: destructive ? KSettings.destructive : null,
@@ -250,8 +345,46 @@ class _KSettingsSwitchState extends State<KSettingsSwitch> with SingleTickerProv
     super.dispose();
   }
 
+  /// TV: 80 x 48, white track with a black knob; on a focused (white) row it
+  /// inverts, black track with a white knob. Slides with a transform.
+  Widget _buildTv(BuildContext context) {
+    final enabled = widget.onChanged != null;
+    final focused = KTvRowFocused.of(context);
+    final on = widget.value;
+    final track = focused
+        ? (on ? const Color(0xFF000000) : const Color(0x40000000))
+        : (on ? const Color(0xFFFFFFFF) : const Color(0x40FFFFFF));
+    final knob = focused ? const Color(0xFFFFFFFF) : (on ? const Color(0xFF000000) : const Color(0xFFFFFFFF));
+    return Semantics(
+      toggled: on,
+      enabled: enabled,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: Container(
+          width: 80,
+          height: 48,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: track, borderRadius: const BorderRadius.all(Radius.circular(24))),
+          child: AnimatedSlide(
+            duration: KMotion.d(context, const Duration(milliseconds: 200)),
+            curve: Curves.easeOut,
+            offset: Offset(on ? 0.8 : 0, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: knob, shape: BoxShape.circle),
+                child: const SizedBox.square(dimension: 40),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildTv(context);
     final enabled = widget.onChanged != null;
     return Semantics(
       toggled: widget.value,
@@ -416,6 +549,20 @@ class KSettingsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 22, 14, 12),
+        child: Text(
+          title,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 21,
+            fontWeight: FontWeight.w500,
+            color: KSettings.header,
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(KSettings.groupMarginH + 16, 28, KSettings.groupMarginH + 16, 7),
       child: Text(title, style: KSettings.headerText),
@@ -430,6 +577,15 @@ class KSettingsFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+        child: Text(
+          text,
+          style: const TextStyle(fontFamily: 'Inter', fontSize: 19, height: 1.3, color: KSettings.footer),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(KSettings.groupMarginH + 16, 8, KSettings.groupMarginH + 16, 0),
       child: Text(text, style: KSettings.subtitle.copyWith(color: KSettings.footer)),
@@ -447,6 +603,12 @@ class KSettingsGroupBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      return Padding(
+        padding: margin ?? EdgeInsets.zero,
+        child: KTvListGroup(color: KTvList.pageGroup, children: children),
+      );
+    }
     return Padding(
       padding: margin ?? const EdgeInsets.symmetric(horizontal: KSettings.groupMarginH),
       child: Material(
@@ -570,8 +732,68 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
     super.dispose();
   }
 
+  /// TV: the page on the 1920 canvas: the title at the top left and the
+  /// groups in a 1160 px column (Ajustes.dc.html), scrolling under it.
+  Widget _buildTv(BuildContext context) {
+    return KTvCanvas(
+      child: Focus(
+        canRequestFocus: false,
+        onKeyEvent: (_, event) {
+          if (widget.onBackPressed != null) return handleBackKeyAction(event, widget.onBackPressed!);
+          return handleBackKeyNavigation(context, event);
+        },
+        child: Scaffold(
+          backgroundColor: KColors.bg,
+          bottomNavigationBar: widget.bottomBar,
+          body: Stack(
+            children: [
+              Positioned(
+                left: KTv.padH,
+                top: 52,
+                right: KTv.padH,
+                height: 70,
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 52,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1.5,
+                    color: KColors.text,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  child: Semantics(header: true, child: widget.title),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 140,
+                bottom: 0,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    width: 1160,
+                    child: CustomScrollView(
+                      controller: _controller,
+                      slivers: [
+                        ...widget.slivers,
+                        const SliverToBoxAdapter(child: SizedBox(height: 80)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildTv(context);
     final top = MediaQuery.paddingOf(context).top;
     final barTop = top + 6;
     return Focus(

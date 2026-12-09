@@ -111,12 +111,18 @@ import '../utils/error_message_utils.dart';
 import '../kinora/kinora.dart';
 import '../kinora/phone_layout.dart';
 import '../kinora/detail/detail.dart';
+import '../kinora/tv/detail/tv_detail.dart';
+import '../kinora/tv/detail/tv_detail_parts.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_side_panel.dart';
+import '../kinora/tv/tv_tokens.dart';
 import '../services/deep_links/item_links.dart';
 import '../widgets/deep_link_dialog.dart';
 
 part 'media_detail/action_buttons.dart';
 part 'media_detail/phone_layout.dart';
 part 'media_detail/playback_tracks_status.dart';
+part 'media_detail/tv_layout.dart';
 
 /// Ceiling for the detail hero's backdrop box, as a fraction of the window
 /// height. Roughly the natural height of a 16:9 backdrop on a 16:10 desktop
@@ -3651,6 +3657,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       }
       _phoneShowingLoading = false;
     }
+    // Android TV / Fire TV: the Kinora TV page, loading state included.
+    if (kinoraTvLayout(context)) return _buildKinoraTvDetail(context, metadata);
     if (_isLoadingMetadata) {
       // A bare AppBar's auto-implied back button ignores the macOS traffic
       // lights; route the leading through the shared desktop padding logic.

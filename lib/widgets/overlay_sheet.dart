@@ -11,6 +11,8 @@ import '../focus/key_event_utils.dart';
 import '../kinora/motion.dart';
 import '../kinora/scroll.dart';
 import '../kinora/sheet.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_side_panel.dart';
 import '../utils/iphone_duo.dart';
 import '../utils/platform_detector.dart';
 
@@ -162,6 +164,10 @@ class OverlaySheetController {
     final effectiveConstraints = constraints ?? _defaultSheetConstraints(context);
     openSheetCount.value++;
     try {
+      if (kinoraTvLayout(context)) {
+        // Kinora TV: the right side panel.
+        return await showKTvSidePanel<T>(context, builder: builder, dismissible: barrierDismissible);
+      }
       if (PlatformDetector.isMobile(context)) {
         // Phones: the Kinora sheet (spring, glass, grabber, drag to dismiss).
         return await showKSheet<T>(
@@ -345,6 +351,9 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
   late final AnimationController _kProgress;
   bool _kStyle = false;
   double _kCloseVelocity = 0;
+
+  // Kinora TV: every sheet is the 680 px right side panel (see [KTvPanel]).
+  bool _tvPanel = false;
   final _sheetKey = GlobalKey();
 
   // The scrim follows the sheet's spring and its drag.
@@ -414,9 +423,11 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
     final entry = _OverlaySheetEntry(builder: builder, completer: completer, initialFocusNode: initialFocusNode);
     final horizontalAnchor = _resolveSheetHorizontalAnchor(alignment);
     // Phones get the Kinora sheet (spring, glass, grabber, drag to dismiss).
-    final kStyle = alignment.y > 0 && PlatformDetector.isMobile(context);
+    final tvPanel = kinoraTvLayout(context);
+    final kStyle = !tvPanel && alignment.y > 0 && PlatformDetector.isMobile(context);
 
     setState(() {
+      _tvPanel = tvPanel;
       _kStyle = kStyle;
       _pageStack.add(entry);
       _sheetSession++;
@@ -526,7 +537,8 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
   }
 
   void _autoFocus({bool clearSelectSuppression = true}) {
-    final focusDescendant = InputModeTracker.isKeyboardMode(context, listen: false);
+    // The TV panel is D-pad only: focus always moves in.
+    final focusDescendant = _tvPanel || InputModeTracker.isKeyboardMode(context, listen: false);
 
     // First post-frame: the FocusScope is now built and the node is attached.
     // Always grab scope focus so key events (especially back) are trapped, even
@@ -858,6 +870,26 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
     );
   }
 
+  /// The sheet as the TV's right side panel: slides in with a transform on
+  /// the host's 250 ms controller, the host's own scrim behind it, focus
+  /// trapped in the host's scope and Back closing it (see [_handleKeyEvent]).
+  Widget _buildTvPanel(Widget content) {
+    return FocusScope(
+      node: _sheetFocusScopeNode,
+      onKeyEvent: _handleKeyEvent,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _handleKeyEvent,
+        child: KTvSidePanelLayer(
+          progress: _animationController,
+          drawScrim: false,
+          child: SizedBox.expand(child: content),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSheet(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isDesktop = size.width > 600;
@@ -904,6 +936,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
       builder: (context) =>
           MediaQuery.removePadding(context: context, removeTop: !isTop, removeBottom: isTop, child: pages),
     );
+    if (_tvPanel) return _buildTvPanel(content);
     if (spansWidth) content = SafeArea(top: false, bottom: false, child: content);
 
     // A pull down at the top of a list in the sheet drags the sheet, and a

@@ -17,7 +17,7 @@ import 'expressive_button_group.dart';
 /// draws a dense [ListTile] title at 13. Match that so a settings page reads
 /// as one family instead of one size per row type.
 TextStyle? settingsOptionTitleStyle(BuildContext context) =>
-    useKinoraSettings(context) ? KSettings.title : Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 13);
+    useKinoraSettingsLook(context) ? KSettings.title : Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 13);
 
 class SettingsSectionHeader extends StatelessWidget {
   final String title;
@@ -26,7 +26,7 @@ class SettingsSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (useKinoraSettings(context)) return KSettingsHeader(title);
+    if (useKinoraSettingsLook(context)) return KSettingsHeader(title);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
       child: Text(
@@ -68,7 +68,7 @@ class SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (useKinoraSettings(context)) return _buildKinora(context);
+    if (useKinoraSettingsLook(context)) return _buildKinora(context);
     final t = tokens(context);
     return Column(
       crossAxisAlignment: .start,
@@ -249,7 +249,7 @@ class SegmentedSetting<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (useKinoraSettings(context)) {
+    if (useKinoraSettingsLook(context)) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(KSettings.rowPaddingH, 12, KSettings.rowPaddingH, 14),
         child: Column(

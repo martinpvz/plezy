@@ -39,7 +39,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pageSlivers = slivers ?? [_buildListSliver()];
-    if (useKinoraSettings(context)) {
+    if (useKinoraSettingsLook(context)) {
       return KinoraSettingsScaffold(
         title: title,
         actions: actions,

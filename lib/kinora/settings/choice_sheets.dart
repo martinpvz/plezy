@@ -10,13 +10,16 @@ import '../pressable.dart';
 import '../sheet.dart';
 import '../sheet_menu.dart';
 import '../tokens.dart';
+import '../tv/tv_focus.dart';
+import '../tv/tv_layout.dart';
 import 'settings_style.dart';
 
 /// Whether settings pickers, confirmations and text inputs open as Kinora
-/// bottom sheets instead of centred dialogs: phones only, never in the
-/// keyboard / D-pad mode (TV, desktop and keyboard keep their dialogs).
+/// sheets instead of centred dialogs: phones (a bottom sheet) outside the
+/// keyboard / D-pad mode, and the Kinora TV always (the right side panel,
+/// see `showKTvSidePanel`). Desktop and keyboard phones keep their dialogs.
 bool useKinoraChoiceSheets(BuildContext context) =>
-    useKinoraSettings(context) && !InputModeTracker.isKeyboardMode(context, listen: false);
+    kinoraTvLayout(context) || (useKinoraSettings(context) && !InputModeTracker.isKeyboardMode(context, listen: false));
 
 /// Opens [builder] in a Kinora sheet capped at 90 % of the screen height.
 Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) {
@@ -44,8 +47,9 @@ const TextStyle _titleStyle = TextStyle(
 );
 const TextStyle _messageStyle = TextStyle(fontFamily: 'Inter', fontSize: 14, height: 1.4, color: KColors.textSecondary);
 
-EdgeInsets _bodyPadding(BuildContext context) =>
-    EdgeInsets.fromLTRB(20, 28, 20, 24 + MediaQuery.viewInsetsOf(context).bottom);
+EdgeInsets _bodyPadding(BuildContext context) => kinoraTvLayout(context)
+    ? const EdgeInsets.fromLTRB(56, 64, 56, 48)
+    : EdgeInsets.fromLTRB(20, 28, 20, 24 + MediaQuery.viewInsetsOf(context).bottom);
 
 /// Centred sheet title with an optional message below.
 class KSheetTitle extends StatelessWidget {
@@ -56,6 +60,44 @@ class KSheetTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      // The panel's header: left aligned, 40 / 800, the message quiet under it.
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 40,
+                fontWeight: FontWeight.w800,
+                height: 1.15,
+                color: KColors.text,
+              ),
+            ),
+          ),
+          if (message != null && message!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                message!,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 22,
+                  height: 1.35,
+                  fontWeight: FontWeight.w500,
+                  color: KColors.textTertiary,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,13 +117,14 @@ enum KCapsuleStyle { primary, destructive, plain }
 
 /// Full-width 50 px capsule: white (primary), red (destructive) or a quiet
 /// translucent one (plain, e.g. "Cancelar").
-class KSheetCapsule extends StatelessWidget {
+class KSheetCapsule extends StatefulWidget {
   const KSheetCapsule({
     super.key,
     required this.label,
     required this.onTap,
     this.style = KCapsuleStyle.primary,
     this.enabled = true,
+    this.autofocus = false,
   });
 
   final String label;
@@ -89,8 +132,66 @@ class KSheetCapsule extends StatelessWidget {
   final KCapsuleStyle style;
   final bool enabled;
 
+  /// TV: take the D-pad when the panel opens.
+  final bool autofocus;
+
+  @override
+  State<KSheetCapsule> createState() => _KSheetCapsuleState();
+}
+
+class _KSheetCapsuleState extends State<KSheetCapsule> {
+  bool _focused = false;
+
+  String get label => widget.label;
+  VoidCallback? get onTap => widget.onTap;
+  KCapsuleStyle get style => widget.style;
+  bool get enabled => widget.enabled;
+
+  /// TV: a 76 px button, focusable; focused it is white with black text.
+  Widget _buildTv(BuildContext context) {
+    final (fill, fg) = switch (style) {
+      KCapsuleStyle.primary => (const Color(0xFFFFFFFF), const Color(0xFF000000)),
+      KCapsuleStyle.destructive => (KSettings.destructive, const Color(0xFFFFFFFF)),
+      KCapsuleStyle.plain => (const Color(0x1FFFFFFF), KColors.text),
+    };
+    final lit = _focused && style != KCapsuleStyle.destructive;
+    return KTvFocusable(
+      autofocus: widget.autofocus,
+      scrollIntoView: false,
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      semanticLabel: label,
+      onSelect: enabled ? onTap : null,
+      onFocusChange: (f) {
+        if (_focused != f) setState(() => _focused = f);
+      },
+      child: Opacity(
+        opacity: enabled ? 1 : 0.4,
+        child: Container(
+          height: 76,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: lit ? const Color(0xFFFFFFFF) : fill,
+            borderRadius: const BorderRadius.all(Radius.circular(16)),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+              color: lit ? const Color(0xFF000000) : fg,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildTv(context);
     final (fill, fg) = switch (style) {
       KCapsuleStyle.primary => (const Color(0xFFFFFFFF), const Color(0xFF000000)),
       KCapsuleStyle.destructive => (KSettings.destructive, const Color(0xFFFFFFFF)),
@@ -267,11 +368,13 @@ Widget _choiceRow({
   required bool selected,
   required VoidCallback? onTap,
   bool enabled = true,
+  bool autofocus = false,
 }) {
   return Semantics(
     selected: selected,
     child: KSettingsRow(
       key: key,
+      autofocus: autofocus,
       icon: option.icon,
       title: Text(option.title),
       subtitle: option.subtitle == null ? null : Text(option.subtitle!, maxLines: 12),
@@ -310,7 +413,9 @@ class _KChoiceSheetBodyState extends State<KChoiceSheetBody> {
   Widget build(BuildContext context) {
     final toggle = widget.toggle;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 28, 16, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: kinoraTvLayout(context)
+          ? const EdgeInsets.fromLTRB(56, 64, 56, 48)
+          : EdgeInsets.fromLTRB(16, 28, 16, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -339,6 +444,7 @@ class _KChoiceSheetBodyState extends State<KChoiceSheetBody> {
                 key: ValueKey('kchoice-$i'),
                 option: widget.options[i],
                 selected: i == widget.selectedIndex,
+                autofocus: i == (widget.selectedIndex < 0 ? 0 : widget.selectedIndex),
                 onTap: () => widget.onPick(i),
               ),
             ),
@@ -381,7 +487,9 @@ class _KChecklistSheetBodyState extends State<KChecklistSheetBody> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 28, 16, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: kinoraTvLayout(context)
+          ? const EdgeInsets.fromLTRB(56, 64, 56, 48)
+          : EdgeInsets.fromLTRB(16, 28, 16, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -395,6 +503,7 @@ class _KChecklistSheetBodyState extends State<KChecklistSheetBody> {
                 key: ValueKey('kchoice-$i'),
                 option: widget.options[i],
                 selected: _current.contains(i),
+                autofocus: i == 0,
                 enabled: !widget.locked.contains(i),
                 onTap: () => setState(() {
                   if (!_current.remove(i)) _current.add(i);
@@ -556,6 +665,7 @@ class _KConfirmSheetBodyState extends State<KConfirmSheetBody> {
           const SizedBox(height: 22),
           KSheetCapsule(
             key: const ValueKey('kconfirm-confirm'),
+            autofocus: true,
             label: widget.confirmText,
             style: red ? KCapsuleStyle.destructive : KCapsuleStyle.primary,
             onTap: () => widget.onConfirm(_switch),

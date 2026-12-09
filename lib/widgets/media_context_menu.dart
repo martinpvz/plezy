@@ -53,6 +53,7 @@ import '../screens/music/album_detail_screen.dart';
 import '../screens/music/artist_detail_screen.dart';
 import '../utils/smart_deletion_handler.dart';
 import '../kinora/phone_layout.dart';
+import '../kinora/tv/tv_layout.dart';
 import '../utils/formatters.dart';
 import '../utils/resolution_label.dart';
 import 'media_action_sheet.dart';
@@ -498,7 +499,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
     // below any screen-level OverlaySheetHost, while callers often pass a
     // screen context from ABOVE its host (which would skip the host and
     // fall back to a hostless modal sheet).
-    final selected = kinoraPhoneLayout(this.context) && !openedFromKeyboard
+    final selected = (kinoraTvLayout(this.context) || (kinoraPhoneLayout(this.context) && !openedFromKeyboard))
         ? await _showPhoneActionSheet(menu, menuActions)
         : await showAdaptiveAppMenu<String>(
             this.context,
@@ -542,6 +543,8 @@ class MediaContextMenuState extends State<MediaContextMenu> {
     final item = menu.mediaItem;
     final height = MediaQuery.sizeOf(context).height;
     final posterPath = item?.posterThumb();
+    // The TV panel's header poster is 100 x 150 (the phone's 40 x 60).
+    final tv = kinoraTvLayout(context);
     return OverlaySheetController.showAdaptive<String>(
       context,
       showDragHandle: true,
@@ -555,8 +558,8 @@ class MediaContextMenuState extends State<MediaContextMenu> {
             : OptimizedMediaImage.thumb(
                 client: menu.mediaClient,
                 imagePath: posterPath,
-                width: 40,
-                height: 60,
+                width: tv ? 100 : 40,
+                height: tv ? 150 : 60,
                 fit: BoxFit.cover,
                 placeholder: (_, _) => const ColoredBox(color: Color(0x14FFFFFF)),
                 errorWidget: (_, _, _) => const ColoredBox(color: Color(0x14FFFFFF)),

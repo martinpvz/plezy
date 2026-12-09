@@ -5,6 +5,9 @@ import '../widgets/app_icon.dart';
 import 'pressable.dart';
 import 'settings/settings_style.dart';
 import 'tokens.dart';
+import 'tv/tv_focus.dart';
+import 'tv/tv_layout.dart';
+import 'tv/tv_list.dart';
 
 /// Pieces shared by the Kinora phone menus that live in a [KSheet] (title
 /// actions, profile menu). They reuse the settings look ([KSettings],
@@ -40,15 +43,17 @@ class KSheetMenuBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tv = kinoraTvLayout(context);
     return SingleChildScrollView(
       physics: const ClampingScrollPhysics(),
-      padding: padding,
+      // TV: the whole panel is the body (the actions panel, 40 px margins).
+      padding: tv ? const EdgeInsets.fromLTRB(40, 34, 40, 40) : padding,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) const SizedBox(height: KSheetMenu.blockGap),
+            if (i > 0) SizedBox(height: tv ? 24 : KSheetMenu.blockGap),
             children[i],
           ],
         ],
@@ -72,8 +77,65 @@ class KSheetMenuHeader extends StatelessWidget {
   static const double posterWidth = 40;
   static const double posterHeight = 60;
 
+  /// TV: the poster at 100 x 150, the title at 36 / 800 and a 60 px close
+  /// button.
+  Widget _buildTv(BuildContext context) {
+    return SizedBox(
+      height: 150,
+      child: Row(
+        children: [
+          if (poster != null) ...[
+            ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(10)),
+              child: SizedBox(width: 100, height: 150, child: poster),
+            ),
+            const SizedBox(width: 24),
+          ],
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 36,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    height: 1.1,
+                    color: KColors.text,
+                  ),
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      subtitle!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 22,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0x99FFFFFF),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (onClose != null) ...[const SizedBox(width: 24), KSheetCloseButton(onTap: onClose!)],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildTv(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
@@ -130,6 +192,7 @@ class KSheetCloseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _TvCloseButton(onTap: onTap);
     return Semantics(
       button: true,
       label: MaterialLocalizations.of(context).closeButtonTooltip,
@@ -164,6 +227,20 @@ class KSheetSectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 12, top: 4, bottom: 10),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 19,
+            fontWeight: FontWeight.w600,
+            color: Color(0x8CFFFFFF),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(left: KSettings.rowPaddingH, bottom: 7),
       child: Text(label, style: KSettings.headerText),
@@ -184,6 +261,29 @@ class KSheetGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      final tvGroup = KTvListGroup(children: children);
+      if (label == null) return tvGroup;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 14, top: 8, bottom: 12),
+            child: Text(
+              label!,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 21,
+                fontWeight: FontWeight.w500,
+                color: KSettings.header,
+              ),
+            ),
+          ),
+          tvGroup,
+        ],
+      );
+    }
     final group = Material(
       color: KSheetMenu.groupFill,
       borderRadius: const BorderRadius.all(Radius.circular(KSettings.groupRadius)),
@@ -221,6 +321,7 @@ class KSheetRow extends StatelessWidget {
     this.destructive = false,
     this.centered = false,
     this.onTap,
+    this.autofocus = false,
   });
 
   final IconData? icon;
@@ -231,6 +332,9 @@ class KSheetRow extends StatelessWidget {
   final bool centered;
   final VoidCallback? onTap;
 
+  /// TV: take the D-pad when the panel opens.
+  final bool autofocus;
+
   @override
   Widget build(BuildContext context) {
     return KSettingsRow(
@@ -240,6 +344,8 @@ class KSheetRow extends StatelessWidget {
       trailing: chevron ? const SettingsChevron() : null,
       destructive: destructive,
       centered: centered,
+      autofocus: autofocus,
+      tvHeight: 66,
       onTap: onTap,
     );
   }
@@ -247,14 +353,29 @@ class KSheetRow extends StatelessWidget {
 
 /// One tile of a [KQuickActionRow].
 class KQuickActionTile extends StatelessWidget {
-  const KQuickActionTile({super.key, required this.icon, required this.label, required this.onTap});
+  const KQuickActionTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.autofocus = false,
+  });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
 
+  /// TV: take the D-pad when the panel opens.
+  final bool autofocus;
+
+  /// TV: a 120 px tile (icon over label), white with black text when focused.
+  Widget _buildTv(BuildContext context) {
+    return _TvQuickTile(icon: icon, label: label, onTap: onTap, autofocus: autofocus);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildTv(context);
     return Pressable(
       onTap: onTap,
       child: Semantics(
@@ -313,6 +434,104 @@ class KQuickActionRow extends StatelessWidget {
           Expanded(child: tiles[i]),
         ],
       ],
+    );
+  }
+}
+
+/// TV quick-action tile: 120 px tall, icon over label; focused it is white
+/// with black text, scaled with the ring of the TV focus.
+class _TvQuickTile extends StatefulWidget {
+  const _TvQuickTile({required this.icon, required this.label, required this.onTap, required this.autofocus});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool autofocus;
+
+  @override
+  State<_TvQuickTile> createState() => _TvQuickTileState();
+}
+
+class _TvQuickTileState extends State<_TvQuickTile> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = _focused ? const Color(0xFF000000) : KColors.text;
+    return KTvFocusable(
+      autofocus: widget.autofocus,
+      scrollIntoView: false,
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      semanticLabel: widget.label,
+      onSelect: widget.onTap,
+      onFocusChange: (f) {
+        if (_focused != f) setState(() => _focused = f);
+      },
+      child: Container(
+        height: 120,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: _focused ? const Color(0xFFFFFFFF) : const Color(0x12FFFFFF),
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AppIcon(widget.icon, size: 34, fill: 0, weight: 500, color: fg),
+            const SizedBox(height: 10),
+            Text(
+              widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.w600, color: fg),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// TV close button of a panel header: a 60 px circle, white when focused.
+class _TvCloseButton extends StatefulWidget {
+  const _TvCloseButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  State<_TvCloseButton> createState() => _TvCloseButtonState();
+}
+
+class _TvCloseButtonState extends State<_TvCloseButton> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return KTvFocusable(
+      scrollIntoView: false,
+      borderRadius: const BorderRadius.all(Radius.circular(30)),
+      semanticLabel: MaterialLocalizations.of(context).closeButtonTooltip,
+      onSelect: widget.onTap,
+      onFocusChange: (f) {
+        if (_focused != f) setState(() => _focused = f);
+      },
+      child: Container(
+        width: 60,
+        height: 60,
+        decoration: BoxDecoration(
+          color: _focused ? const Color(0xFFFFFFFF) : const Color(0x1FFFFFFF),
+          shape: BoxShape.circle,
+        ),
+        child: Center(
+          child: AppIcon(
+            Symbols.close_rounded,
+            size: 28,
+            weight: 700,
+            color: _focused ? const Color(0xFF000000) : KColors.text,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'motion.dart';
 import 'motion/directional_drag.dart';
 import 'tokens.dart';
+import 'tv/tv_layout.dart';
+import 'tv/tv_side_panel.dart';
 
 /// Shared motion + look of Kinora bottom sheets ("MÁS", audio, subtitles,
 /// info, options). Used by [showKSheet] and by Plezy's hosted sheets
@@ -320,6 +322,15 @@ Future<T?> showKSheet<T>(
   bool useRootNavigator = false,
   RouteSettings? settings,
 }) {
+  // A TV has no bottom sheets: the same content is the right side panel.
+  if (kinoraTvLayout(context)) {
+    return showKTvSidePanel<T>(
+      context,
+      builder: builder,
+      dismissible: isDismissible,
+      useRootNavigator: useRootNavigator,
+    );
+  }
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final localizations = MaterialLocalizations.of(context);
   return navigator.push(
