@@ -23,7 +23,12 @@ class HeroCarouselBackdrop extends StatelessWidget {
     required this.currentIndex,
     required this.itemCount,
     required this.backdropBuilder,
+    this.drift = true,
   });
+
+  /// Whether backdrops drift with the swipe while they fade. Off (TV): a plain
+  /// crossfade, nothing moves.
+  final bool drift;
 
   /// Share of the viewport width a backdrop travels on its way in or out.
   static const double _drift = 0.25;
@@ -68,7 +73,7 @@ class HeroCarouselBackdrop extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final viewport = constraints.biggest;
-        final drift = reduceMotion || viewport.isEmpty ? 0.0 : _driftFor(viewport.aspectRatio);
+        final drift = reduceMotion || !this.drift || viewport.isEmpty ? 0.0 : _driftFor(viewport.aspectRatio);
         final artSize = Size(viewport.width * (1 + 2 * drift), viewport.height);
         return Stack(
           fit: StackFit.expand,

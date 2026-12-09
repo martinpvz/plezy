@@ -34,6 +34,8 @@ import '../idle_gate.dart';
 import '../motion.dart';
 import '../pressable.dart';
 import '../tokens.dart';
+import '../tv/tv_focus.dart';
+import '../tv/tv_tokens.dart';
 import 'featured_trailer_controller.dart';
 import 'image_slot.dart';
 
@@ -133,7 +135,16 @@ class KFeaturedTrailerRow extends StatefulWidget {
     this.itemEnricher,
     this.minRefreshGap = const Duration(seconds: 10),
     this.startDelay = KFeaturedTrailerController.defaultStartDelay,
+    this.tv = false,
   });
+
+  /// TV (D-pad) row: 480 x 640 cards on the 1920 x 1080 canvas of `KTv`, each
+  /// a [KTvFocusable] of the enclosing [KTvRowHost]'s row (Left / Right walk
+  /// the cards, Up / Down leave the row). There is no swipe: the trailer of
+  /// the focused card starts once focus has rested on it for
+  /// [KTv.trailerRest], and stops the moment focus moves on or leaves the
+  /// row; the controller still parks its single player at every gate.
+  final bool tv;
 
   /// Cards are 300 x 400 with a 12 px gap; the page padding is 20.
   static const double cardWidth = 300;
@@ -188,7 +199,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     vsync: this,
     resolve: _resolve,
     playerFactory: widget.playerFactory ?? KFeaturedTrailerRow.debugPlayerFactory ?? VideoPlayerTrailerPlayer.create,
-    startDelay: widget.startDelay,
+    startDelay: widget.tv ? Duration.zero : widget.startDelay,
   );
   final ScrollController _list = ScrollController();
   final GlobalKey _listKey = GlobalKey(debugLabel: 'KFeaturedTrailerRow.list');
@@ -217,6 +228,15 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
 
   /// A resolved transcode URL is not kept longer than this.
   static const Duration _sourceLife = Duration(minutes: 4);
+
+  double get _cardW => widget.tv ? KTv.featuredW : KFeaturedTrailerRow.cardWidth;
+  double get _cardH => widget.tv ? KTv.featuredH : KFeaturedTrailerRow.cardHeight;
+  double get _gap => widget.tv ? KTv.cardGap : KFeaturedTrailerRow.gap;
+  double get _extent => _cardW + _gap;
+  double get _padH => widget.tv ? KTv.padH : KSpace.screenH;
+
+  /// TV: focus has to rest on a card before its trailer is wanted.
+  Timer? _tvRest;
 
   @override
   void initState() {
@@ -286,6 +306,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     widget.refreshListenable?.removeListener(_onHomeData);
     widget.scrollController.removeListener(_onPageScroll);
     _trailingMeasure?.cancel();
+    _tvRest?.cancel();
     _loadToken++;
     _enrichToken++;
     _trailer.removeListener(_onTrailer);
@@ -522,11 +543,14 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   }
 
   int _pageOf(ScrollMetrics metrics) {
-    final page = (metrics.pixels / KFeaturedTrailerRow.cardExtent).round();
+    final page = (metrics.pixels / _extent).round();
     return page.clamp(0, math.max(0, _items.length - 1));
   }
 
   bool _onListScroll(ScrollNotification notification) {
+    // TV: focus decides, the list's own scrolling (keeping the focused card in
+    // view) says nothing about which card is at rest.
+    if (widget.tv) return false;
     if (notification.depth != 0 || notification.metrics.axis != Axis.horizontal) return false;
     if (notification is ScrollStartNotification) {
       _trailer.scrollStarted(drag: notification.dragDetails != null);
@@ -544,9 +568,28 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _settleScheduled = false;
       if (!mounted || _items.isEmpty) return;
+      if (widget.tv) {
+        _measure();
+        return;
+      }
       final page = _list.hasClients ? _pageOf(_list.position) : 0;
       _trailer.settleOn(page);
       _measure();
+    });
+  }
+
+  /// TV: focus moved onto / off card [index]. The trailer goes at once when
+  /// focus leaves a card; it is wanted again only once focus has rested on a
+  /// card for [KTv.trailerRest].
+  void _onTvFocus(int index, bool focused) {
+    _tvRest?.cancel();
+    _tvRest = null;
+    _trailer.scrollStarted(drag: false);
+    if (!focused) return;
+    _prefetch(index);
+    _tvRest = Timer(KTv.trailerRest, () {
+      _tvRest = null;
+      if (mounted) _trailer.settleOn(index);
     });
   }
 
@@ -582,63 +625,78 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   @override
   Widget build(BuildContext context) {
     final choice = _choice;
+    if (widget.tv) KTvRowScope.maybeOf(context)?.focus.count = choice == null ? 0 : _items.length;
     if (choice == null || _items.isEmpty) return const SizedBox.shrink();
     KFeaturedTrailerRow.debugBuilds++;
     final title = choice.title.isEmpty ? t.kinoraHome.featuredCollection : choice.title;
+    final tv = widget.tv;
     return Padding(
-      padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),
+      padding: tv ? EdgeInsets.zero : const EdgeInsets.only(top: KSpace.sectionGap - 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+            padding: EdgeInsets.symmetric(horizontal: _padH),
             child: Semantics(
               header: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(title, style: KText.section, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    title,
+                    style: tv ? KText.section.copyWith(fontSize: 32, letterSpacing: -0.4) : KText.section,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     t.kinoraHome.featuredRowSubtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: KText.callout.copyWith(fontSize: 13, color: KColors.textTertiary),
+                    style: KText.callout.copyWith(fontSize: tv ? 20 : 13, color: KColors.textTertiary),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: tv ? KTv.titleToRow - 8 : 12),
           SizedBox(
             key: _listKey,
-            height: KFeaturedTrailerRow.cardHeight,
+            height: tv ? _cardH + 2 * KTv.focusBleed : _cardH,
             child: NotificationListener<ScrollNotification>(
               onNotification: _onListScroll,
               child: ListView.builder(
                 controller: _list,
                 scrollDirection: Axis.horizontal,
-                physics: const KCardSnapPhysics(extent: KFeaturedTrailerRow.cardExtent),
-                padding: const EdgeInsets.only(left: KSpace.screenH, right: KSpace.screenH - KFeaturedTrailerRow.gap),
-                itemExtent: KFeaturedTrailerRow.cardExtent,
+                clipBehavior: tv ? Clip.none : Clip.hardEdge,
+                physics: tv ? const ClampingScrollPhysics() : KCardSnapPhysics(extent: _extent),
+                padding: EdgeInsets.only(
+                  left: _padH,
+                  right: _padH - _gap,
+                  top: tv ? KTv.focusBleed : 0,
+                  bottom: tv ? KTv.focusBleed : 0,
+                ),
+                itemExtent: _extent,
                 // One card ahead is built (and its picture decoded) before it
                 // scrolls in, not in the frame it appears.
-                scrollCacheExtent: const ScrollCacheExtent.pixels(KFeaturedTrailerRow.cardExtent),
+                scrollCacheExtent: ScrollCacheExtent.pixels(_extent),
                 itemCount: _items.length,
                 addAutomaticKeepAlives: false,
                 addRepaintBoundaries: false,
                 addSemanticIndexes: false,
                 itemBuilder: (context, index) => Padding(
-                  padding: const EdgeInsets.only(right: KFeaturedTrailerRow.gap),
+                  padding: EdgeInsets.only(right: _gap),
                   child: _FeaturedCard(
                     key: ValueKey<String>(_items[index].globalKey),
                     item: _items[index],
                     data: _cards[_items[index].globalKey]!,
                     index: index,
                     controller: _trailer,
+                    tv: tv,
                     onTap: () => widget.onOpenItem(_items[index]),
+                    onTvFocus: (focused) => _onTvFocus(index, focused),
                   ),
                 ),
               ),
@@ -700,6 +758,8 @@ class _FeaturedCard extends StatefulWidget {
     required this.index,
     required this.controller,
     required this.onTap,
+    this.tv = false,
+    this.onTvFocus,
   });
 
   final MediaItem item;
@@ -707,6 +767,8 @@ class _FeaturedCard extends StatefulWidget {
   final int index;
   final KFeaturedTrailerController controller;
   final VoidCallback onTap;
+  final bool tv;
+  final ValueChanged<bool>? onTvFocus;
 
   @override
   State<_FeaturedCard> createState() => _FeaturedCardState();
@@ -716,83 +778,95 @@ class _FeaturedCardState extends State<_FeaturedCard> {
   final KImageSlot _slot = KImageSlot();
 
   static const BorderRadius _radius = BorderRadius.all(Radius.circular(KFeaturedTrailerRow.radius));
+  static const BorderRadius _tvRadius = BorderRadius.all(Radius.circular(KTv.featuredRadius));
 
   @override
   Widget build(BuildContext context) {
     KFeaturedTrailerRow.debugBuilds++;
     final item = widget.item;
+    final tv = widget.tv;
+    final radius = tv ? _tvRadius : _radius;
     final client = context.tryGetMediaClientWithFallback(serverIdOrNull(item.serverId));
     final heroItem = mediaDetailHeroItemFor(item);
-    final artPath = item
-        .heroArtCandidates(containerAspectRatio: KFeaturedTrailerRow.cardWidth / KFeaturedTrailerRow.cardHeight)
-        .firstOrNull;
-    const w = KFeaturedTrailerRow.cardWidth;
-    const h = KFeaturedTrailerRow.cardHeight;
-    return Pressable(
-      onTap: widget.onTap,
-      pressedScale: 0.98,
-      child: Semantics(
-        button: true,
-        label: item.displayTitle,
-        child: KHeroSource(
-          id: item.globalKey,
-          image: _slot,
-          borderRadius: _radius,
-          onPress: () => KDetailHeroImage.warm(context, heroItem, client),
-          onPressCancel: () => KDetailHeroImage.cancel(heroItem.globalKey),
-          child: ClipRRect(
-            borderRadius: _radius,
-            child: SizedBox(
-              width: w,
-              height: h,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // The picture: decoded once at the card's size.
-                  RepaintBoundary(
-                    child: OptimizedMediaImage(
-                      client: client,
-                      imagePath: artPath ?? item.thumbPath,
-                      width: w,
-                      height: h,
-                      // Fetched and decoded at the card's own size, not the 16:9 hero's.
-                      imageType: ImageType.cover,
-                      placeholder: (_, _) => const PlaceholderContainer(),
-                      errorWidget: (_, _, _) => const PlaceholderContainer(),
-                      heroImageSlot: _slot,
-                    ),
-                  ),
-                  // The trailer, over the picture and under the scrim.
-                  _TrailerVideoLayer(controller: widget.controller, index: widget.index),
-                  // Scrim and the title block.
-                  RepaintBoundary(
-                    child: _CardForeground(data: widget.data, client: client),
-                  ),
-                  _TrailerChrome(controller: widget.controller, index: widget.index),
-                  const IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: _radius,
-                        border: Border.fromBorderSide(BorderSide(color: Color(0x1FFFFFFF))),
-                      ),
-                    ),
-                  ),
-                ],
+    final w = tv ? KTv.featuredW : KFeaturedTrailerRow.cardWidth;
+    final h = tv ? KTv.featuredH : KFeaturedTrailerRow.cardHeight;
+    final k = w / KFeaturedTrailerRow.cardWidth;
+    final artPath = item.heroArtCandidates(containerAspectRatio: w / h).firstOrNull;
+    final card = KHeroSource(
+      id: item.globalKey,
+      image: _slot,
+      borderRadius: radius,
+      onPress: () => KDetailHeroImage.warm(context, heroItem, client),
+      onPressCancel: () => KDetailHeroImage.cancel(heroItem.globalKey),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: SizedBox(
+          width: w,
+          height: h,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // The picture: decoded once at the card's size.
+              RepaintBoundary(
+                child: OptimizedMediaImage(
+                  client: client,
+                  imagePath: artPath ?? item.thumbPath,
+                  width: w,
+                  height: h,
+                  // Fetched and decoded at the card's own size, not the 16:9 hero's.
+                  imageType: ImageType.cover,
+                  placeholder: (_, _) => const PlaceholderContainer(),
+                  errorWidget: (_, _, _) => const PlaceholderContainer(),
+                  heroImageSlot: _slot,
+                ),
               ),
-            ),
+              // The trailer, over the picture and under the scrim.
+              _TrailerVideoLayer(controller: widget.controller, index: widget.index),
+              // Scrim and the title block.
+              RepaintBoundary(
+                child: _CardForeground(data: widget.data, client: client, k: k),
+              ),
+              _TrailerChrome(controller: widget.controller, index: widget.index, k: k, tv: tv),
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    border: const Border.fromBorderSide(BorderSide(color: Color(0x1FFFFFFF))),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
+    );
+    if (tv) {
+      return KTvFocusable(
+        index: widget.index,
+        borderRadius: radius,
+        semanticLabel: item.displayTitle,
+        onSelect: widget.onTap,
+        onFocusChange: widget.onTvFocus,
+        child: card,
+      );
+    }
+    return Pressable(
+      onTap: widget.onTap,
+      pressedScale: 0.98,
+      child: Semantics(button: true, label: item.displayTitle, child: card),
     );
   }
 }
 
 /// The scrim and the title, meta line and score at the bottom left.
 class _CardForeground extends StatelessWidget {
-  const _CardForeground({required this.data, required this.client});
+  const _CardForeground({required this.data, required this.client, this.k = 1});
 
   final ValueListenable<KFeaturedCardData> data;
   final MediaServerClient? client;
+
+  /// Size factor against the 300 x 400 phone card (1.6 on the TV's 480 x 640).
+  final double k;
 
   /// rgba(0,0,0): .25 at the top, 0 at 30 %, .2 at 55 %, .9 at the bottom.
   static const BoxDecoration _scrim = BoxDecoration(
@@ -804,22 +878,22 @@ class _CardForeground extends StatelessWidget {
     ),
   );
 
-  static const double _inner = KFeaturedTrailerRow.cardWidth - 32;
+  double get _inner => (KFeaturedTrailerRow.cardWidth - 32) * k;
 
   /// The logo's slot: at most 70 % of the card wide, 90 high. The title that
   /// stands in for a missing logo fills the same box, so nothing moves when a
   /// logo arrives.
-  static const double _logoWidth = KFeaturedTrailerRow.cardWidth * 0.7;
-  static const double _logoHeight = 90;
+  double get _logoWidth => KFeaturedTrailerRow.cardWidth * 0.7 * k;
+  double get _logoHeight => 90 * k;
 
-  static const TextStyle _titleStyle = TextStyle(
+  TextStyle get _titleStyle => TextStyle(
     fontFamily: 'Inter',
-    fontSize: 28,
+    fontSize: 28 * k,
     fontWeight: FontWeight.w800,
-    letterSpacing: -0.5,
+    letterSpacing: -0.5 * k,
     height: 1.05,
     color: KColors.text,
-    shadows: [Shadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4))],
+    shadows: const [Shadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4))],
   );
 
   /// "Película · Drama · 2025"; a show: "Serie · Drama · 3 temporadas".
@@ -878,34 +952,34 @@ class _CardForeground extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         _logoSlot(item, resolved),
-        const SizedBox(height: 8),
+        SizedBox(height: 8 * k),
         Text(
           _metaText(item),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.2, color: Color(0xB3FFFFFF)),
+          style: TextStyle(fontFamily: 'Inter', fontSize: 13 * k, height: 1.2, color: const Color(0xB3FFFFFF)),
         ),
         if (rating.isNotEmpty || ratings.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          SizedBox(height: 8 * k),
           // One line, never wrapping: what does not fit is dropped.
           KOneLineRow(
-            spacing: 6,
+            spacing: 6 * k,
             center: true,
             children: [
               if (rating.isNotEmpty) KOutlineBadge(rating),
               if (ratings.isNotEmpty)
                 SizedBox(
-                  height: kBadgeHeight,
+                  height: kBadgeHeight * k,
                   child: InlineRatingBadges(
                     ratings: ratings,
-                    iconSize: 11,
-                    spacing: 3,
-                    entrySpacing: 7,
+                    iconSize: 11 * k,
+                    spacing: 3 * k,
+                    entrySpacing: 7 * k,
                     foregroundColor: const Color(0xB3FFFFFF),
-                    textStyle: const TextStyle(
+                    textStyle: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 11,
+                      fontSize: 11 * k,
                       height: 1,
                       fontWeight: FontWeight.w600,
                       color: Color(0xB3FFFFFF),
@@ -926,9 +1000,9 @@ class _CardForeground extends StatelessWidget {
       children: [
         const IgnorePointer(child: DecoratedBox(decoration: _scrim)),
         Positioned(
-          left: 16,
-          right: 16,
-          bottom: 20,
+          left: 16 * k,
+          right: 16 * k,
+          bottom: 20 * k,
           child: ValueListenableBuilder<KFeaturedCardData>(
             valueListenable: data,
             builder: (context, d, _) => _info(context, d.item, d.resolved),
@@ -980,10 +1054,15 @@ class _TrailerVideoLayer extends StatelessWidget {
 /// The mute button, top right: a faked-glass circle (translucent fill and a
 /// hairline, no backdrop read) that fades in with the video and out with it.
 class _TrailerChrome extends StatelessWidget {
-  const _TrailerChrome({required this.controller, required this.index});
+  const _TrailerChrome({required this.controller, required this.index, this.k = 1, this.tv = false});
 
   final KFeaturedTrailerController controller;
   final int index;
+  final double k;
+
+  /// TV: the mute button is a plain indicator (no touch) and a "Tráiler"
+  /// label sits top left while the video shows.
+  final bool tv;
 
   static const Color _fill = Color(0x80222226);
   static const Color _border = Color(0x21FFFFFF);
@@ -1000,10 +1079,40 @@ class _TrailerChrome extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               Positioned(
-                right: 12 - 7,
-                top: 12 - 7,
-                child: _MuteButton(controller: controller),
+                right: (12 - 7) * k,
+                top: (12 - 7) * k,
+                child: _MuteButton(controller: controller, k: k),
               ),
+              if (tv)
+                Positioned(
+                  left: 22,
+                  top: 26,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: Color(0xD928282C),
+                      borderRadius: BorderRadius.all(Radius.circular(18)),
+                    ),
+                    child: SizedBox(
+                      height: 36,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
+                            t.kinoraMenu.trailer,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: KColors.text,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         );
@@ -1014,9 +1123,10 @@ class _TrailerChrome extends StatelessWidget {
 
 /// A 30 px circle in a 44 px touch target.
 class _MuteButton extends StatelessWidget {
-  const _MuteButton({required this.controller});
+  const _MuteButton({required this.controller, this.k = 1});
 
   final KFeaturedTrailerController controller;
+  final double k;
 
   @override
   Widget build(BuildContext context) {
@@ -1029,7 +1139,7 @@ class _MuteButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: controller.toggleMute,
         child: SizedBox.square(
-          dimension: 44,
+          dimension: 44 * k,
           child: Center(
             child: DecoratedBox(
               decoration: const BoxDecoration(
@@ -1038,12 +1148,12 @@ class _MuteButton extends StatelessWidget {
                 border: Border.fromBorderSide(BorderSide(color: _TrailerChrome._border)),
               ),
               child: SizedBox.square(
-                dimension: 30,
+                dimension: 30 * k,
                 child: Center(
                   child: AppIcon(
                     muted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
                     fill: 1,
-                    size: 16,
+                    size: 16 * k,
                     color: KColors.text,
                   ),
                 ),

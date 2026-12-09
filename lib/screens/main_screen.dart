@@ -71,6 +71,11 @@ import '../kinora/kinora.dart';
 import '../kinora/phone_layout.dart';
 import '../theme/kinora_look.dart';
 import '../kinora/shell/kinora_shell.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_menu.dart';
+import '../kinora/tv/tv_tokens.dart';
+import '../kinora/tv/tv_top_bar.dart';
+import '../profiles/profile_avatar.dart';
 import '../widgets/vertical_bar_shell.dart';
 import '../widgets/side_navigation_rail.dart';
 import '../focus/covered_route_focus_boundary.dart';
@@ -504,6 +509,9 @@ class _MainScreenState extends State<MainScreen>
   /// capability mixin (Refreshable, FocusableTab, …) instead.
   final Map<NavigationTabId, GlobalKey> _screenKeys = {for (final id in NavigationTabId.values) id: GlobalKey()};
   final GlobalKey<SideNavigationRailState> _sideNavKey = GlobalKey();
+
+  /// Kinora TV: the top bar standing in for the side rail.
+  final GlobalKey<KTvTopBarState> _tvBarKey = GlobalKey();
 
   /// Measures the mobile navigation area (bottom bar or landscape rail) for
   /// the music mini-player.
@@ -1310,7 +1318,17 @@ class _MainScreenState extends State<MainScreen>
   ///
   /// [crossFade] (phone shell) swaps the hard cut for a quick cross-fade;
   /// [KinoraFadeIndexedStack] keeps every tab mounted the same way.
-  Widget _buildTickerAwareStack({bool crossFade = false}) {
+  ///
+  /// [tvTopInset] (Kinora TV): every tab but Home starts below the top bar;
+  /// Home draws its hero full-bleed under it.
+  Widget _buildTickerAwareStack({bool crossFade = false, double tvTopInset = 0}) {
+    final tabs = tvTopInset > 0 ? _getVisibleTabs(_isOffline) : const <NavigationTab>[];
+    Widget slot(int i) => tvTopInset > 0 && i < tabs.length && tabs[i].id != NavigationTabId.discover
+        ? Padding(
+            padding: EdgeInsets.only(top: tvTopInset),
+            child: _screens[i],
+          )
+        : _screens[i];
     return Column(
       children: [
         const AuthErrorBanner(),
@@ -1321,8 +1339,7 @@ class _MainScreenState extends State<MainScreen>
                   index: _currentIndex,
                   clipBehavior: Clip.none,
                   children: [
-                    for (var i = 0; i < _screens.length; i++)
-                      TickerMode(enabled: i == _currentIndex, child: _screens[i]),
+                    for (var i = 0; i < _screens.length; i++) TickerMode(enabled: i == _currentIndex, child: slot(i)),
                   ],
                 ),
         ),
@@ -1587,6 +1604,12 @@ class _MainScreenState extends State<MainScreen>
     final targetKey = _sideNavKey.currentState?.lastFocusedKey;
     setState(() => _isSidebarFocused = true);
     _updateTvosMenuPassthrough();
+    // Kinora TV: the "sidebar" is the top bar; land on the open destination.
+    final bar = _tvBarKey.currentState;
+    if (bar != null) {
+      bar.focusSelected();
+      return;
+    }
     _sidebarFocusScope.requestFocus();
     // Focus the active item after the focus scope has focus
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1669,6 +1692,7 @@ class _MainScreenState extends State<MainScreen>
       // Keep the focus ring in step with the new selection; the sidebar scope
       // already has focus, so no post-frame deferral is needed.
       _sideNavKey.currentState?.focusHomeItem();
+      _tvBarKey.currentState?.focusFirst();
       _lastBackPressAt = null;
       return KeyEventResult.handled;
     }
@@ -2211,6 +2235,7 @@ class _MainScreenState extends State<MainScreen>
   }
 
   Widget _buildContent(BuildContext context, bool useSideNav) {
+    if (useSideNav && kinoraTvLayout(context)) return _buildKinoraTvShell(context);
     if (useSideNav) {
       return SettingValueBuilder<bool>(
         pref: SettingsService.alwaysKeepSidebarOpen,
@@ -2373,6 +2398,118 @@ class _MainScreenState extends State<MainScreen>
         },
       ),
     );
+  }
+
+  /// Kinora TV (Android TV / Fire TV): the Kinora top bar over the content
+  /// instead of the side rail. Same focus model as the rail: the bar is the
+  /// "sidebar" focus scope, the tab stack the content scope, Back takes
+  /// content to the bar and the bar to Home, then exits (see
+  /// [_handleBackKey]).
+  Widget _buildKinoraTvShell(BuildContext context) {
+    final visibleTabs = _getVisibleTabs(_isOffline);
+    final barTabs = kinoraTvBarTabs(visibleTabs: visibleTabs, isOffline: _isOffline);
+    final scale = KTv.scaleOf(context);
+    return OverlaySheetHost(
+      onOpenChanged: _handleOverlaySheetOpenChanged,
+      // Same as the rail shell: the key path owns Back (content -> bar -> home
+      // -> exit); a bare system pop must not short-circuit that chain.
+      canPop: false,
+      child: Focus(
+        onKeyEvent: (node, event) {
+          final searchResult = _handleSearchShortcut(event);
+          if (searchResult == KeyEventResult.handled) return searchResult;
+          final settingsResult = _handleSettingsShortcut(event);
+          if (settingsResult == KeyEventResult.handled) return settingsResult;
+          return _handleBackKey(event);
+        },
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            return MainScreenFocusScope(
+              focusSidebar: _focusSidebar,
+              sideNavigationWidth: 0,
+              reservedSideNavigationWidth: 0,
+              foregroundLeft: 0,
+              foregroundWidth: width,
+              viewportWidth: width,
+              selectLibrary: _selectLibrary,
+              openSettings: _openSettings,
+              child: SideNavigationScope(
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
+                  children: [
+                    const Positioned.fill(child: ColoredBox(color: KColors.bg)),
+                    Positioned.fill(
+                      child: FocusScope(
+                        node: _contentFocusScope,
+                        child: _buildTickerAwareStack(tvTopInset: KTv.barReserve * scale),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: FocusScope(
+                        node: _sidebarFocusScope,
+                        child: KTvCanvas(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: KTvTopBar(
+                              key: _tvBarKey,
+                              items: [
+                                for (final tab in barTabs)
+                                  KTvBarItem(
+                                    id: tab.id.name,
+                                    label: tab.id == NavigationTabId.search ? tab.getLabel() : tab.getPhoneLabel(),
+                                    icon: tab.id == NavigationTabId.search ? kinoraTvSearchIcon : null,
+                                  ),
+                              ],
+                              selectedId: _currentTab.name,
+                              onSelect: (id) {
+                                final tab = NavigationTabId.values.where((value) => value.name == id).firstOrNull;
+                                if (tab == null) return;
+                                final restorePreviousFocus = tab == _currentTab;
+                                _selectTab(tab);
+                                _focusContent(restorePreviousFocus: restorePreviousFocus);
+                              },
+                              avatar: const _KinoraTvAvatar(),
+                              onAvatarSelect: () => unawaited(_showKinoraTvMenu(barTabs)),
+                              onDown: () => _focusContent(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// The profile avatar's menu on the Kinora TV bar: the destinations that are
+  /// not pills (Explore, Downloads, Settings) and the profile switch.
+  Future<void> _showKinoraTvMenu(List<NavigationTab> barTabs) async {
+    final extra = [
+      for (final tab in _getVisibleTabs(_isOffline))
+        if (!barTabs.any((bar) => bar.id == tab.id)) tab,
+    ];
+    final value = await showKTvMenu<String>(
+      context,
+      entries: [
+        for (final tab in extra) KTvMenuEntry(value: tab.id.name, label: tab.getLabel(), icon: tab.icon),
+        KTvMenuEntry(value: 'switchProfile', label: t.profiles.sectionTitle, icon: Symbols.switch_account_rounded),
+      ],
+    );
+    if (!mounted || value == null) return;
+    if (value == 'switchProfile') {
+      unawaited(_pushProfileSelection());
+      return;
+    }
+    final tab = NavigationTabId.values.where((tab) => tab.name == value).firstOrNull;
+    if (tab == null) return;
+    _selectTab(tab);
+    _focusContent(restorePreviousFocus: false);
   }
 
   /// iPhone Duo with the system vertical bar: the tabs live in the bar.
@@ -2554,6 +2691,29 @@ class _MainScreenState extends State<MainScreen>
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The active profile's picture for the Kinora TV top bar.
+class _KinoraTvAvatar extends StatelessWidget {
+  const _KinoraTvAvatar();
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ActiveProfileProvider>();
+    final active = provider.active;
+    if (active == null) {
+      return const ColoredBox(
+        color: Color(0x33FFFFFF),
+        child: Center(child: AppIcon(Symbols.person_rounded, fill: 1, size: 32, color: Colors.white)),
+      );
+    }
+    return ProfileAvatar(
+      profile: active,
+      size: KTv.avatarSize,
+      showLockBadge: false,
+      avatarUrl: provider.avatarUrlFor(active.id),
     );
   }
 }

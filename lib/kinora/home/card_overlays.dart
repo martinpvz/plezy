@@ -18,9 +18,12 @@ import '../tokens.dart';
 /// backdrop sampling inside every card of a scrolling row would cost a
 /// BackdropFilter per card per frame.
 class KCardWatchOverlay extends StatelessWidget {
-  const KCardWatchOverlay({super.key, required this.item, this.wide = false});
+  const KCardWatchOverlay({super.key, required this.item, this.wide = false, this.scale = 1});
 
   final MediaItem item;
+
+  /// Size factor of the badges and the bar (the TV cards draw them larger).
+  final double scale;
 
   /// Landscape (16:9) cards get a slightly wider progress inset.
   final bool wide;
@@ -32,16 +35,17 @@ class KCardWatchOverlay extends StatelessWidget {
     final showWatched = settings.read(SettingsService.showWatchedIndicators);
     final hasActiveProgress = item.hasActiveProgress;
     final unwatched = item.unwatchedCount;
-    final inset = wide ? 10.0 : 7.0;
+    final inset = (wide ? 10.0 : 7.0) * scale;
 
     return Stack(
       children: [
         if (showWatched && item.isWatched && !hasActiveProgress)
-          const Positioned(
-            top: 6,
-            right: 6,
+          Positioned(
+            top: 6 * scale,
+            right: 6 * scale,
             child: _GlassBadge(
-              child: AppIcon(Symbols.check_rounded, fill: 1, weight: 700, color: KColors.text, size: 13),
+              scale: scale,
+              child: AppIcon(Symbols.check_rounded, fill: 1, weight: 700, color: KColors.text, size: 13 * scale),
             ),
           ),
         if (showCount &&
@@ -50,15 +54,16 @@ class KCardWatchOverlay extends StatelessWidget {
             unwatched != null &&
             unwatched > 0)
           Positioned(
-            top: 6,
-            right: 6,
+            top: 6 * scale,
+            right: 6 * scale,
             child: _GlassBadge(
               wide: unwatched > 9,
+              scale: scale,
               child: Text(
                 '$unwatched',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 11,
+                  fontSize: 11 * scale,
                   fontWeight: FontWeight.w700,
                   color: KColors.text,
                   height: 1,
@@ -71,14 +76,14 @@ class KCardWatchOverlay extends StatelessWidget {
             left: inset,
             right: inset,
             bottom: inset,
-            child: MediaProgressBar(viewOffset: item.viewOffsetMs!, duration: item.durationMs!, minHeight: 4),
+            child: MediaProgressBar(viewOffset: item.viewOffsetMs!, duration: item.durationMs!, minHeight: 4 * scale),
           ),
         if (item.isSeason && item.isPartiallyWatched)
           Positioned(
             left: inset,
             right: inset,
             bottom: inset,
-            child: KProgressBar(value: item.leafWatchFraction ?? 0, height: 4),
+            child: KProgressBar(value: item.leafWatchFraction ?? 0, height: 4 * scale),
           ),
       ],
     );
@@ -90,9 +95,12 @@ class KCardWatchOverlay extends StatelessWidget {
 /// it a short progress bar with what is left ("T1E3 · quedan 21 min"), over a
 /// gradient scrim. Nothing sits under the card.
 class KContinueCardOverlay extends StatelessWidget {
-  const KContinueCardOverlay({super.key, required this.item});
+  const KContinueCardOverlay({super.key, required this.item, this.scale = 1});
 
   final MediaItem item;
+
+  /// Size factor of the text, bar and capsule (the TV cards are drawn larger).
+  final double scale;
 
   /// An episode nobody has started: the next one from On Deck. It gets the
   /// "Siguiente episodio" capsule instead of a progress bar.
@@ -153,9 +161,9 @@ class KContinueCardOverlay extends StatelessWidget {
           ),
         ),
         Positioned(
-          left: 12,
-          right: 12,
-          bottom: 10,
+          left: 12 * scale,
+          right: 12 * scale,
+          bottom: 10 * scale,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -164,9 +172,9 @@ class KContinueCardOverlay extends StatelessWidget {
                 item.displayTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 15,
+                  fontSize: 15 * scale,
                   fontWeight: FontWeight.w600,
                   letterSpacing: -0.2,
                   height: 1.2,
@@ -174,13 +182,16 @@ class KContinueCardOverlay extends StatelessWidget {
                 ),
               ),
               if (nextEpisode || progress != null || meta != null) ...[
-                const SizedBox(height: 4),
+                SizedBox(height: 4 * scale),
                 Row(
                   children: [
-                    if (nextEpisode) ...[const _NextEpisodeCapsule(), const SizedBox(width: 7)],
+                    if (nextEpisode) ...[_NextEpisodeCapsule(scale: scale), SizedBox(width: 7 * scale)],
                     if (!nextEpisode && progress != null) ...[
-                      SizedBox(width: 30, child: KProgressBar(value: progress < 0.06 ? 0.06 : progress)),
-                      const SizedBox(width: 7),
+                      SizedBox(
+                        width: 30 * scale,
+                        child: KProgressBar(value: progress < 0.06 ? 0.06 : progress, height: 4 * scale),
+                      ),
+                      SizedBox(width: 7 * scale),
                     ],
                     if (meta != null)
                       Expanded(
@@ -188,12 +199,12 @@ class KContinueCardOverlay extends StatelessWidget {
                           meta,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 13,
+                            fontSize: 13 * scale,
                             fontWeight: FontWeight.w600,
                             height: 1.2,
-                            color: Color(0xD9FFFFFF),
+                            color: const Color(0xD9FFFFFF),
                           ),
                         ),
                       ),
@@ -210,24 +221,26 @@ class KContinueCardOverlay extends StatelessWidget {
 
 /// The white "Siguiente episodio" capsule: white fill, black 11px bold text.
 class _NextEpisodeCapsule extends StatelessWidget {
-  const _NextEpisodeCapsule();
+  const _NextEpisodeCapsule({this.scale = 1});
+
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(color: Color(0xFFFFFFFF), borderRadius: BorderRadius.all(Radius.circular(10))),
+      decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(10 * scale)),
       child: SizedBox(
-        height: 20,
+        height: 20 * scale,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: EdgeInsets.symmetric(horizontal: 8 * scale),
           child: Center(
             widthFactor: 1,
             child: Text(
               t.kinoraHome.nextEpisode,
               maxLines: 1,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11,
+                fontSize: 11 * scale,
                 fontWeight: FontWeight.w700,
                 height: 1,
                 color: Color(0xFF000000),
@@ -241,9 +254,10 @@ class _NextEpisodeCapsule extends StatelessWidget {
 }
 
 class _GlassBadge extends StatelessWidget {
-  const _GlassBadge({required this.child, this.wide = false});
+  const _GlassBadge({required this.child, this.wide = false, this.scale = 1});
   final Widget child;
   final bool wide;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
@@ -254,11 +268,11 @@ class _GlassBadge extends StatelessWidget {
         border: const Border.fromBorderSide(BorderSide(color: Color(0x4DFFFFFF), width: 0.8)),
       ),
       child: SizedBox(
-        height: 20,
+        height: 20 * scale,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: wide ? 6 : 0),
+          padding: EdgeInsets.symmetric(horizontal: wide ? 6 * scale : 0),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 20),
+            constraints: BoxConstraints(minWidth: 20 * scale),
             child: Center(widthFactor: 1, child: child),
           ),
         ),

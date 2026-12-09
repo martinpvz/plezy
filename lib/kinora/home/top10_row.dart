@@ -16,15 +16,16 @@ import 'top10.dart';
 /// the life of the app: scrolling the row only repaints the cached painters,
 /// nothing is laid out again.
 class KTop10Rank {
-  KTop10Rank._(this.rank) {
+  KTop10Rank._(this.rank, this.glyphSize) {
     final text = '$rank';
+    final k = glyphSize / fontSize;
     _fill = _painter(text, TextStyle(foreground: Paint()..color = const Color(0xFF000000)));
     _outline = _painter(
       text,
       TextStyle(
         foreground: Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = outlineWidth
+          ..strokeWidth = outlineWidth * (k > 1 ? 1.5 : 1)
           ..strokeJoin = StrokeJoin.round
           ..color = const Color(0x8CFFFFFF),
       ),
@@ -38,21 +39,23 @@ class KTop10Rank {
   static const double letterSpacing = -8;
   static const double outlineWidth = 2;
 
-  static final Map<int, KTop10Rank> _cache = {};
+  static final Map<(int, double), KTop10Rank> _cache = {};
 
-  /// The cached glyphs of [rank] (1-10).
-  static KTop10Rank of(int rank) => _cache.putIfAbsent(rank, () => KTop10Rank._(rank));
+  /// The cached glyphs of [rank] (1-10), drawn at [fontSize] (the phone's
+  /// 128 by default; the TV row asks for its own size).
+  static KTop10Rank of(int rank, {double size = fontSize}) =>
+      _cache.putIfAbsent((rank, size), () => KTop10Rank._(rank, size));
 
-  static TextPainter _painter(String text, TextStyle paintStyle) {
+  TextPainter _painter(String text, TextStyle paintStyle) {
     return TextPainter(
       text: TextSpan(
         text: text,
         style: paintStyle.copyWith(
           fontFamily: 'Inter',
-          fontSize: fontSize,
+          fontSize: glyphSize,
           fontWeight: FontWeight.w900,
           height: 1,
-          letterSpacing: letterSpacing,
+          letterSpacing: letterSpacing * glyphSize / fontSize,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -61,6 +64,7 @@ class KTop10Rank {
   }
 
   final int rank;
+  final double glyphSize;
   late final TextPainter _fill;
   late final TextPainter _outline;
 
@@ -77,8 +81,9 @@ class KTop10Rank {
   }
 }
 
-class _RankPainter extends CustomPainter {
-  const _RankPainter(this.glyph);
+/// Paints one cached rank glyph (see [KTop10Rank]).
+class KTop10RankPainter extends CustomPainter {
+  const KTop10RankPainter(this.glyph);
 
   final KTop10Rank glyph;
 
@@ -86,7 +91,7 @@ class _RankPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) => glyph.paint(canvas);
 
   @override
-  bool shouldRepaint(_RankPainter oldDelegate) => oldDelegate.glyph != glyph;
+  bool shouldRepaint(KTop10RankPainter oldDelegate) => oldDelegate.glyph != glyph;
 }
 
 /// The "Top 10 en tu servidor" row: a title with its quiet subtitle over a
@@ -200,7 +205,7 @@ class _KTop10Item extends StatelessWidget {
               width: glyph.width,
               height: glyph.height,
               child: ExcludeSemantics(
-                child: CustomPaint(painter: _RankPainter(glyph), isComplex: true, willChange: false),
+                child: CustomPaint(painter: KTop10RankPainter(glyph), isComplex: true, willChange: false),
               ),
             ),
             Positioned(

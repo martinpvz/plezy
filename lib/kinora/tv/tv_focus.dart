@@ -1,0 +1,386 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import '../../focus/dpad_navigator.dart';
+import '../../focus/key_event_utils.dart';
+import '../motion.dart';
+import 'tv_tokens.dart';
+
+/// Something the D-pad can land on in a vertical stack of rows (the hero, a
+/// row of cards).
+abstract interface class KTvFocusTarget {
+  /// Built right now (a lazily built row far off screen is not).
+  bool get mounted;
+
+  /// Built and holding something focusable (a mounted row without cards is
+  /// skipped over).
+  bool get canFocus;
+
+  /// Moves focus in; false when there was nothing to focus.
+  bool requestFocus();
+}
+
+/// The focus nodes of one horizontal row of [KTvFocusable]s, and what the row
+/// remembers: the card focus last rested on, so coming back to the row from
+/// above or below lands where the user left it.
+///
+/// Owned by whoever builds the rows (the Home state), not by the row widget:
+/// a row the sliver unbuilt and built again keeps its nodes and its memory.
+class KTvRowFocus implements KTvFocusTarget {
+  KTvRowFocus({this.debugLabel = 'row'});
+
+  final String debugLabel;
+  final Map<int, FocusNode> _nodes = {};
+  int _hosts = 0;
+
+  /// How many cards the row holds; set by the row as it builds.
+  int count = 0;
+
+  /// The card focus rested on last.
+  int last = 0;
+
+  /// The node of card [index], created on first use.
+  FocusNode nodeAt(int index) => _nodes.putIfAbsent(index, () => FocusNode(debugLabel: '$debugLabel[$index]'));
+
+  /// Whether a card of the row has focus right now.
+  bool get hasFocus => _nodes.values.any((node) => node.hasFocus);
+
+  @override
+  bool get mounted => _hosts > 0;
+
+  @override
+  bool get canFocus => mounted && count > 0;
+
+  /// Focus the card [index] if it is built.
+  bool focusAt(int index) {
+    final node = _nodes[index];
+    if (node == null || node.context == null || !node.canRequestFocus) return false;
+    node.requestFocus();
+    return true;
+  }
+
+  @override
+  bool requestFocus() => focusAt(count == 0 ? 0 : last.clamp(0, count - 1)) || focusAt(0);
+
+  /// D-pad Left / Right from card [from]. Always true: a row's ends trap the
+  /// key (there is no side panel to leave through on a TV).
+  bool step(int from, int delta) {
+    final to = from + delta;
+    if (to >= 0 && to < count) focusAt(to);
+    return true;
+  }
+
+  void attach() => _hosts++;
+
+  void detach() => _hosts--;
+
+  void dispose() {
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
+    _nodes.clear();
+  }
+}
+
+/// Up / Down between the targets of a page, in page order.
+///
+/// A target that is not built yet (the page is a lazily built sliver list) is
+/// scrolled to with [nudge] and tried again on the next frames, so the D-pad
+/// never dead-ends on a row that merely is not there yet.
+class KTvNav {
+  /// The page's targets, top to bottom. Replaced by the page on every build.
+  List<KTvFocusTarget> targets = const [];
+
+  /// Up from the first target (null: nothing above).
+  VoidCallback? onTopBoundary;
+
+  /// Scrolls the page a step toward [dir] (+1 down, -1 up) so a lazily built
+  /// row gets built.
+  void Function(int dir)? nudge;
+
+  /// Moves focus from [from] to the next focusable target in [up]'s direction.
+  void move(KTvFocusTarget from, {required bool up}) => _move(targets.indexOf(from), up ? -1 : 1, 0);
+
+  void _move(int index, int dir, int tries) {
+    if (index < 0) return;
+    for (var j = index + dir; j >= 0 && j < targets.length; j += dir) {
+      final target = targets[j];
+      if (!target.mounted) {
+        if (tries >= 8 || nudge == null) return;
+        nudge!(dir);
+        SchedulerBinding.instance
+          ..addPostFrameCallback((_) => _move(index, dir, tries + 1))
+          ..scheduleFrame();
+        return;
+      }
+      if (target.canFocus && target.requestFocus()) return;
+    }
+    if (dir < 0) onTopBoundary?.call();
+  }
+}
+
+/// What a card of a row reaches through [KTvRowScope].
+class KTvRowScope extends InheritedWidget {
+  const KTvRowScope({super.key, required this.focus, required this.nav, required this.reveal, required super.child});
+
+  final KTvRowFocus focus;
+  final KTvNav nav;
+
+  /// Brings the whole row into view (a vertical scroll of the page).
+  final VoidCallback reveal;
+
+  static KTvRowScope? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<KTvRowScope>();
+
+  @override
+  bool updateShouldNotify(KTvRowScope oldWidget) =>
+      focus != oldWidget.focus || nav != oldWidget.nav || reveal != oldWidget.reveal;
+}
+
+/// A row of a TV page: registers [focus] as mounted while it is built and
+/// scrolls the page so the row sits under the top bar when a card in it gains
+/// focus.
+class KTvRowHost extends StatefulWidget {
+  const KTvRowHost({super.key, required this.focus, required this.nav, required this.child});
+
+  final KTvRowFocus focus;
+  final KTvNav nav;
+  final Widget child;
+
+  @override
+  State<KTvRowHost> createState() => _KTvRowHostState();
+}
+
+class _KTvRowHostState extends State<KTvRowHost> {
+  @override
+  void initState() {
+    super.initState();
+    widget.focus.attach();
+  }
+
+  @override
+  void didUpdateWidget(KTvRowHost old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.focus, widget.focus)) {
+      old.focus.detach();
+      widget.focus.attach();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.focus.detach();
+    super.dispose();
+  }
+
+  void _reveal() {
+    final box = context.findRenderObject();
+    final position = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    if (box == null || position == null || !position.hasViewportDimension) return;
+    unawaited(
+      position.ensureVisible(
+        box,
+        alignment: KTv.rowScrollTop / position.viewportDimension,
+        duration: KMotion.d(context, const Duration(milliseconds: 250)),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      KTvRowScope(focus: widget.focus, nav: widget.nav, reveal: _reveal, child: widget.child);
+}
+
+/// The TV focus: a card, a button or a pill that takes the D-pad.
+///
+/// Focused it is the pitch of the design and nothing more: scaled to
+/// [KTv.focusScale] (a transform animated for [KTv.focusDuration]), a
+/// [KTv.focusRing] px white ring and one fixed shadow, both appearing at once.
+/// No blur, no glow, no animated paint: cheap on a Fire TV Stick.
+///
+/// * Select (D-pad centre, Enter, gamepad A) runs [onSelect]; a tap or click
+///   does too.
+/// * Inside a [KTvRowHost], give it its [index] in the row: Left / Right move
+///   along the row, Up / Down to the neighbouring rows ([KTvNav]), the row
+///   remembers it, and the card is scrolled to the middle of its row when it
+///   gains focus (and the row under the top bar).
+/// * Outside a row (the top bar), pass [focusNode] and handle directions with
+///   [onKeyEvent].
+class KTvFocusable extends StatefulWidget {
+  const KTvFocusable({
+    super.key,
+    required this.child,
+    this.onSelect,
+    this.index,
+    this.focusNode,
+    this.autofocus = false,
+    this.borderRadius = const BorderRadius.all(Radius.circular(KTv.wideRadius)),
+    this.scale = KTv.focusScale,
+    this.ring = true,
+    this.shadow = true,
+    this.scrollIntoView = true,
+    this.onFocusChange,
+    this.onKeyEvent,
+    this.semanticLabel,
+  });
+
+  /// Built once; it does not know about the focus.
+  final Widget child;
+  final VoidCallback? onSelect;
+
+  /// Position in the enclosing [KTvRowHost]'s row.
+  final int? index;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final BorderRadius borderRadius;
+
+  /// Focused scale; 1 for none.
+  final double scale;
+
+  /// Draw the white ring / the shadow when focused.
+  final bool ring;
+  final bool shadow;
+
+  /// Scroll the card into the middle of its row (and the row into view) on
+  /// focus. Off outside rows.
+  final bool scrollIntoView;
+  final ValueChanged<bool>? onFocusChange;
+
+  /// First look at a key; return [KeyEventResult.handled] to keep it from the
+  /// row's own Left / Right / Up / Down.
+  final FocusOnKeyEventCallback? onKeyEvent;
+  final String? semanticLabel;
+
+  @override
+  State<KTvFocusable> createState() => _KTvFocusableState();
+}
+
+class _KTvFocusableState extends State<KTvFocusable> {
+  FocusNode? _ownNode;
+  bool _focused = false;
+
+  KTvRowScope? get _row => widget.index == null ? null : KTvRowScope.maybeOf(context);
+
+  FocusNode get _node =>
+      widget.focusNode ?? _row?.focus.nodeAt(widget.index!) ?? (_ownNode ??= FocusNode(debugLabel: 'KTvFocusable'));
+
+  @override
+  void dispose() {
+    _ownNode?.dispose();
+    super.dispose();
+  }
+
+  void _onFocusChange(bool focused) {
+    if (_focused != focused) setState(() => _focused = focused);
+    widget.onFocusChange?.call(focused);
+    if (!focused) return;
+    final row = _row;
+    if (row != null) row.focus.last = widget.index!;
+    if (!widget.scrollIntoView) return;
+    row?.reveal();
+    final box = context.findRenderObject();
+    final position = Scrollable.maybeOf(context, axis: Axis.horizontal)?.position;
+    if (box != null && position != null && position.hasViewportDimension) {
+      unawaited(
+        position.ensureVisible(
+          box,
+          alignment: 0.5,
+          duration: KMotion.d(context, const Duration(milliseconds: 220)),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final custom = widget.onKeyEvent?.call(node, event);
+    if (custom == KeyEventResult.handled) return KeyEventResult.handled;
+    final onSelect = widget.onSelect;
+    if (onSelect != null) {
+      final result = handleOneShotSelect(event, onSelect);
+      if (result != KeyEventResult.ignored) return result;
+    }
+    if (!event.isActionable) return KeyEventResult.ignored;
+    final row = _row;
+    if (row == null) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      row.focus.step(widget.index!, -1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      row.focus.step(widget.index!, 1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      row.nav.move(row.focus, up: true);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      row.nav.move(row.focus, up: false);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget body = widget.child;
+    if (_focused && (widget.ring || widget.shadow)) {
+      body = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (widget.shadow)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(borderRadius: widget.borderRadius, boxShadow: KTv.focusShadow),
+                ),
+              ),
+            ),
+          widget.child,
+          if (widget.ring)
+            Positioned(
+              left: -KTv.focusRing,
+              top: -KTv.focusRing,
+              right: -KTv.focusRing,
+              bottom: -KTv.focusRing,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: widget.borderRadius + const BorderRadius.all(Radius.circular(KTv.focusRing)),
+                    border: Border.all(color: const Color(0xFFFFFFFF), width: KTv.focusRing),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+    return Focus(
+      focusNode: _node,
+      autofocus: widget.autofocus,
+      onFocusChange: _onFocusChange,
+      onKeyEvent: _onKey,
+      child: Semantics(
+        button: true,
+        focusable: true,
+        focused: _focused,
+        label: widget.semanticLabel,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onSelect,
+          child: AnimatedScale(
+            scale: _focused ? widget.scale : 1,
+            duration: KMotion.d(context, KTv.focusDuration),
+            curve: Curves.easeOut,
+            child: body,
+          ),
+        ),
+      ),
+    );
+  }
+}

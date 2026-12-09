@@ -18,6 +18,7 @@ import '../glass.dart';
 import '../motion.dart';
 import '../pressable.dart';
 import '../tokens.dart';
+import '../tv/tv_tokens.dart';
 
 /// Hero height for a phone viewport: the canvas' ~600pt, never more than
 /// about three quarters of the screen so the first row still peeks.
@@ -49,7 +50,13 @@ class KinoraHomeHero extends StatelessWidget {
     required this.onPageChanged,
     required this.onTouchStart,
     required this.onTouchEnd,
+    this.tv = false,
   });
+
+  /// TV hero: no parallax with the page's scroll and no drift between slides
+  /// (a plain crossfade), bigger page dots. The page itself is drawn by
+  /// [KinoraHeroPage] with its own `tv` flag.
+  final bool tv;
 
   final int itemCount;
   final double height;
@@ -71,6 +78,18 @@ class KinoraHomeHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final art = RepaintBoundary(
+      child: ValueListenableBuilder<int>(
+        valueListenable: pageIndex,
+        builder: (context, index, _) => HeroCarouselBackdrop(
+          controller: controller,
+          currentIndex: index,
+          itemCount: itemCount,
+          drift: !tv,
+          backdropBuilder: artworkBuilder,
+        ),
+      ),
+    );
     return RepaintBoundary(
       child: Listener(
         onPointerDown: (_) => onTouchStart(),
@@ -88,21 +107,7 @@ class KinoraHomeHero extends StatelessWidget {
                   // again, and neither is the rest of the hero outside.
                   child: RepaintBoundary(
                     child: ClipRect(
-                      child: _HeroParallax(
-                        scrollController: scrollController,
-                        height: height,
-                        child: RepaintBoundary(
-                          child: ValueListenableBuilder<int>(
-                            valueListenable: pageIndex,
-                            builder: (context, index, _) => HeroCarouselBackdrop(
-                              controller: controller,
-                              currentIndex: index,
-                              itemCount: itemCount,
-                              backdropBuilder: artworkBuilder,
-                            ),
-                          ),
-                        ),
-                      ),
+                      child: tv ? art : _HeroParallax(scrollController: scrollController, height: height, child: art),
                     ),
                   ),
                 ),
@@ -161,7 +166,7 @@ class KinoraHomeHero extends StatelessWidget {
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: 22,
+                  bottom: tv ? 36 : 22,
                   child: Center(
                     // The active dot's fill animates all the time the hero is
                     // on screen: without its own layer every one of those
@@ -169,6 +174,7 @@ class KinoraHomeHero extends StatelessWidget {
                     child: RepaintBoundary(
                       child: _HeroDots(
                         count: itemCount,
+                        tv: tv,
                         pageIndex: pageIndex,
                         progress: indicatorProgress,
                         onSelect: (i) =>
@@ -265,12 +271,21 @@ class KinoraHeroPage extends StatelessWidget {
     required this.client,
     required this.onPlay,
     required this.onOpen,
+    this.tv = false,
+    this.tvFocused = false,
   });
 
   final MediaItem item;
   final MediaServerClient? client;
   final VoidCallback onPlay;
   final VoidCallback onOpen;
+
+  /// TV sizes (the 1920 x 1080 canvas of `KTv`) and flat controls: the info
+  /// circle is a plain tint, never glass.
+  final bool tv;
+
+  /// TV: the hero has the D-pad, so the play pill shows the focus.
+  final bool tvFocused;
 
   List<String> _metaParts() {
     if (item.isEpisode) {
@@ -291,14 +306,14 @@ class KinoraHeroPage extends StatelessWidget {
     final title = item.grandparentTitle ?? item.displayTitle;
     final rating = item.contentRating == null ? '' : formatContentRating(item.contentRating!);
     final label = item.isEpisode ? '${item.grandparentTitle}, ${item.title}' : item.title;
-    const titleStyle = TextStyle(
+    final titleStyle = TextStyle(
       fontFamily: 'Inter',
-      fontSize: 40,
+      fontSize: tv ? 88 : 40,
       fontWeight: FontWeight.w800,
-      letterSpacing: -0.8,
+      letterSpacing: tv ? -3 : -0.8,
       height: 1.0,
       color: KColors.text,
-      shadows: [Shadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4))],
+      shadows: const [Shadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4))],
     );
 
     return Semantics(
@@ -314,9 +329,9 @@ class KinoraHeroPage extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             Positioned(
-              left: KSpace.screenH,
-              right: KSpace.screenH,
-              bottom: 52,
+              left: tv ? KTv.padH : KSpace.screenH,
+              right: tv ? KTv.padH : KSpace.screenH,
+              bottom: tv ? 72 : 52,
               child: LayoutBuilder(
                 builder: (context, constraints) => Column(
                   mainAxisSize: MainAxisSize.min,
@@ -324,8 +339,8 @@ class KinoraHeroPage extends StatelessWidget {
                     ClearLogoImage(
                       client: client,
                       logoPath: item.clearLogoPath,
-                      width: math.min(290, constraints.maxWidth),
-                      height: 104,
+                      width: math.min(tv ? 640 : 290, constraints.maxWidth),
+                      height: tv ? 190 : 104,
                       fallbackWidth: constraints.maxWidth,
                       alignment: Alignment.bottomCenter,
                       fallbackBuilder: (context) => FittingTitleText(
@@ -335,7 +350,7 @@ class KinoraHeroPage extends StatelessWidget {
                         alignment: Alignment.bottomCenter,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: tv ? 18 : 12),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -344,30 +359,41 @@ class KinoraHeroPage extends StatelessWidget {
                             _metaParts().join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: KText.callout.copyWith(fontSize: 15, color: const Color(0xE6FFFFFF)),
+                            style: KText.callout.copyWith(fontSize: tv ? 24 : 15, color: const Color(0xE6FFFFFF)),
                           ),
                         ),
-                        if (rating.isNotEmpty) ...[const SizedBox(width: 7), _RatingChip(rating)],
+                        if (rating.isNotEmpty) ...[SizedBox(width: tv ? 12 : 7), _RatingChip(rating, tv: tv)],
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: tv ? 18 : 16),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Pressable(
                           onTap: onPlay,
-                          child: _PlayPill(resume: item.hasActiveProgress),
+                          child: _TvFocusFrame(
+                            focused: tv && tvFocused,
+                            child: _PlayPill(resume: item.hasActiveProgress, tv: tv),
+                          ),
                         ),
-                        const SizedBox(width: 12),
+                        SizedBox(width: tv ? 18 : 12),
                         Semantics(
                           button: true,
                           label: t.mediaMenu.viewDetails,
                           child: Pressable(
                             onTap: onOpen,
-                            child: const GlassCircle(
-                              size: 46,
-                              child: AppIcon(Symbols.info_rounded, fill: 0, weight: 600, size: 22, color: KColors.text),
-                            ),
+                            child: tv
+                                ? const _TvInfoCircle()
+                                : const GlassCircle(
+                                    size: 46,
+                                    child: AppIcon(
+                                      Symbols.info_rounded,
+                                      fill: 0,
+                                      weight: 600,
+                                      size: 22,
+                                      color: KColors.text,
+                                    ),
+                                  ),
                           ),
                         ),
                       ],
@@ -383,24 +409,81 @@ class KinoraHeroPage extends StatelessWidget {
   }
 }
 
+/// TV: the focus of the hero, on its play pill: scaled up with a white ring
+/// held off the (white) pill by a gap so it reads on it.
+class _TvFocusFrame extends StatelessWidget {
+  const _TvFocusFrame({required this.focused, required this.child});
+
+  final bool focused;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!focused) return child;
+    return Transform.scale(
+      scale: KTv.focusScale,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          const Positioned(
+            left: -10,
+            top: -10,
+            right: -10,
+            bottom: -10,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.all(Radius.circular(42)),
+                  border: Border.fromBorderSide(BorderSide(color: Color(0xFFFFFFFF), width: KTv.focusRing)),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// TV info circle: a flat tint (the design's rgba(60,60,66,.85)), never glass.
+class _TvInfoCircle extends StatelessWidget {
+  const _TvInfoCircle();
+
+  @override
+  Widget build(BuildContext context) {
+    return const DecoratedBox(
+      decoration: BoxDecoration(color: Color(0xD93C3C42), shape: BoxShape.circle),
+      child: SizedBox.square(
+        dimension: 64,
+        child: Center(child: AppIcon(Symbols.info_rounded, fill: 0, weight: 600, size: 30, color: KColors.text)),
+      ),
+    );
+  }
+}
+
 class _PlayPill extends StatelessWidget {
-  const _PlayPill({required this.resume});
+  const _PlayPill({required this.resume, this.tv = false});
   final bool resume;
+  final bool tv;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 46,
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      decoration: const BoxDecoration(color: Color(0xF5FFFFFF), borderRadius: BorderRadius.all(Radius.circular(23))),
+      height: tv ? 64 : 46,
+      padding: EdgeInsets.symmetric(horizontal: tv ? 48 : 32),
+      decoration: BoxDecoration(
+        color: const Color(0xF5FFFFFF),
+        borderRadius: BorderRadius.all(Radius.circular(tv ? 32 : 23)),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 22, color: Color(0xFF000000)),
-          const SizedBox(width: 6),
+          AppIcon(Symbols.play_arrow_rounded, fill: 1, size: tv ? 32 : 22, color: const Color(0xFF000000)),
+          SizedBox(width: tv ? 12 : 6),
           Text(
             resume ? t.common.resume : t.common.play,
-            style: KText.button.copyWith(fontSize: 17, color: const Color(0xFF000000)),
+            style: KText.button.copyWith(fontSize: tv ? 24 : 17, color: const Color(0xFF000000)),
           ),
         ],
       ),
@@ -409,23 +492,24 @@ class _PlayPill extends StatelessWidget {
 }
 
 class _RatingChip extends StatelessWidget {
-  const _RatingChip(this.label);
+  const _RatingChip(this.label, {this.tv = false});
   final String label;
+  final bool tv;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.all(Radius.circular(4)),
-        border: Border.fromBorderSide(BorderSide(color: Color(0xCCFFFFFF), width: 1.2)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(tv ? 6 : 4)),
+        border: Border.fromBorderSide(BorderSide(color: const Color(0xCCFFFFFF), width: tv ? 2 : 1.2)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+        padding: EdgeInsets.symmetric(horizontal: tv ? 7 : 3, vertical: tv ? 2 : 1),
         child: Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 10,
+            fontSize: tv ? 17 : 10,
             fontWeight: FontWeight.w700,
             color: KColors.text,
             height: 1.2,
@@ -440,7 +524,15 @@ class _RatingChip extends StatelessWidget {
 /// with the auto-advance progress; at most five dots, the outer ones shrink
 /// when more pages lie beyond them.
 class _HeroDots extends StatelessWidget {
-  const _HeroDots({required this.count, required this.pageIndex, required this.progress, required this.onSelect});
+  const _HeroDots({
+    required this.count,
+    required this.pageIndex,
+    required this.progress,
+    required this.onSelect,
+    this.tv = false,
+  });
+
+  final bool tv;
 
   final int count;
   final ValueListenable<int> pageIndex;
@@ -468,6 +560,7 @@ class _HeroDots extends StatelessWidget {
                   child: _Dot(
                     active: i == current,
                     small: (i == start && start > 0) || (i == end && end < count - 1),
+                    tv: tv,
                     progress: progress,
                   ),
                 ),
@@ -480,7 +573,8 @@ class _HeroDots extends StatelessWidget {
 }
 
 class _Dot extends StatelessWidget {
-  const _Dot({required this.active, required this.small, required this.progress});
+  const _Dot({required this.active, required this.small, required this.progress, this.tv = false});
+  final bool tv;
   final bool active;
   final bool small;
   final ValueListenable<double> progress;
@@ -491,7 +585,7 @@ class _Dot extends StatelessWidget {
     return AnimatedContainer(
       duration: KMotion.d(context, KMotion.normal),
       curve: KMotion.springOut,
-      width: active ? 28 : size,
+      width: active ? (tv ? 40 : 28) : size,
       height: size,
       decoration: BoxDecoration(
         color: active ? const Color(0x59FFFFFF) : const Color(0x66FFFFFF),

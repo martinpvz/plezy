@@ -162,6 +162,26 @@ const kinoraPhoneBarTabIds = [
   NavigationTabId.liveTv,
 ];
 
+/// Tabs of the Kinora TV top bar, in order: Inicio, Películas, Series, TV,
+/// Biblioteca and Buscar (the last as an icon).
+const kinoraTvBarTabIds = [
+  NavigationTabId.discover,
+  NavigationTabId.movies,
+  NavigationTabId.shows,
+  NavigationTabId.liveTv,
+  NavigationTabId.libraries,
+  NavigationTabId.search,
+];
+
+/// The Kinora TV top bar's pills: those of [kinoraTvBarTabIds] that are in
+/// [visibleTabs] (Movies / Shows need a library of that type, TV a server with
+/// Live TV). Explore, Downloads and Settings are reached from the avatar's
+/// menu. Offline only Plezy's offline tabs exist and the bar shows them.
+List<NavigationTab> kinoraTvBarTabs({required List<NavigationTab> visibleTabs, required bool isOffline}) {
+  if (isOffline) return visibleTabs;
+  return [for (final id in kinoraTvBarTabIds) ...visibleTabs.where((tab) => tab.id == id)];
+}
+
 /// Destinations that left the Kinora phone bar for Home's profile menu, in
 /// menu order.
 const kinoraPhoneMenuTabIds = [NavigationTabId.libraries, NavigationTabId.explore, NavigationTabId.downloads];

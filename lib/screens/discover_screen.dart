@@ -66,6 +66,9 @@ import '../services/settings_service.dart';
 import '../widgets/settings_builder.dart';
 import '../widgets/fitting_title_text.dart';
 import '../widgets/tv_browse_rail.dart';
+import '../kinora/tv/home/tv_home.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_tokens.dart';
 import '../widgets/tv_spotlight_scaffold.dart';
 import '../mixins/refreshable.dart';
 import '../mixins/tab_visibility_aware.dart';
@@ -110,6 +113,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   /// Whether the last build used the Kinora phone layout.
   bool _phoneLayout = false;
+
+  /// Whether the last build used the Kinora TV Home ([kinoraTvLayout]).
+  bool _kinoraTv = false;
+  final _tvHomeKey = GlobalKey<KinoraTvHomeState>();
 
   /// A finger is on the phone hero: hold the auto-advance until it lifts.
   bool _heroTouching = false;
@@ -371,6 +378,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   void _focusTvBrowseRailWhenReady({bool immediate = false, bool initial = false}) {
     if (!PlatformDetector.isTV()) return;
+    if (_kinoraTv) {
+      _focusKinoraTvHomeWhenReady(initial: initial);
+      return;
+    }
     if (!_isTabVisible || !(_route?.isCurrent ?? false)) {
       _pendingTvBrowseRailFocus = false;
       return;
@@ -400,6 +411,27 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       final rail = _tvBrowseRailKey.currentState;
       if (rail == null) return;
       _claimTvBrowseRail(rail);
+    });
+  }
+
+  /// Kinora TV: hands the D-pad to the Home (hero, else the first row) once it
+  /// is built. An initial claim (the first load landing) leaves focus alone
+  /// when the user has already moved somewhere else, the top bar say.
+  void _focusKinoraTvHomeWhenReady({bool initial = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isTabVisible || !(_route?.isCurrent ?? false)) return;
+      final home = _tvHomeKey.currentState;
+      if (home == null) return;
+      if (initial) {
+        final primary = FocusManager.instance.primaryFocus;
+        final elsewhere =
+            primary != null &&
+            primary is! FocusScopeNode &&
+            primary.context != null &&
+            primary.context!.findAncestorStateOfType<KinoraTvHomeState>() == null;
+        if (elsewhere) return;
+      }
+      home.focusInitial();
     });
   }
 
@@ -876,6 +908,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   @override
   void focusActiveTabIfReady() {
+    if (_kinoraTv) {
+      _focusKinoraTvHomeWhenReady();
+      return;
+    }
     if (PlatformDetector.isTV()) {
       _focusTvBrowseRailWhenReady();
       return;
@@ -1263,6 +1299,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final svc = SettingsService.instance;
     final showHeroSection = svc.read(SettingsService.showHeroSection);
 
+    final kinoraTv = kinoraTvLayout(context);
+    if (kinoraTv != _kinoraTv) _kinoraTv = kinoraTv;
+    if (kinoraTv) return _buildKinoraTvContent(context);
+
     if (PlatformDetector.isTV()) {
       return _buildTvContent(context);
     }
@@ -1637,6 +1677,53 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       ),
     );
     if (value != null && mounted) await _handleUserMenuAction(context, value);
+  }
+
+  /// Kinora TV Home (the Main board at 1920 x 1080): [KinoraTvHome] on the
+  /// design canvas, fed by this screen's data. Selecting a card opens the
+  /// usual detail page.
+  Widget _buildKinoraTvContent(BuildContext context) {
+    final showHero = SettingsService.instance.read(SettingsService.showHeroSection);
+    return Material(
+      color: KColors.bg,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: FlatGlassScope(
+              child: KTvCanvas(
+                child: KinoraTvHome(
+                  key: _tvHomeKey,
+                  onDeck: _onDeck,
+                  hubs: _hubs,
+                  showHero: showHero,
+                  loading: _isLoading || _areHubsLoading,
+                  errorMessage: _errorMessage,
+                  onRetry: () => unawaited(_discover.load()),
+                  emptyMessage: t.discover.noContentAvailable,
+                  continueWatchingTitle: t.discover.continueWatching,
+                  top10: _discover.top10,
+                  clientFor: _getMediaClientForItem,
+                  resolveItem: (context, item) => context.withFreshWatchState(item),
+                  onOpen: (item) => unawaited(navigateToMediaItem(context, item, onRefresh: _discover.updateItem)),
+                  onPlay: (item) =>
+                      unawaited(navigateToVideoPlayer(context, metadata: context.readFreshWatchState(item))),
+                  onFocusTopBar: () => MainScreenFocusScope.focusSidebarOf(context),
+                  featuredBuilder: (context, scroll) => KFeaturedTrailerRow(
+                    tv: true,
+                    scrollController: scroll,
+                    refreshListenable: _discover,
+                    refreshToken: () => _discover.hubs,
+                    onOpenItem: (item) =>
+                        unawaited(navigateToMediaItem(context, item, onRefresh: _discover.updateItem)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (_switchingProfile) const ProfileSwitchingOverlay(),
+        ],
+      ),
+    );
   }
 
   Widget _buildPhoneHero(BuildContext context) {
