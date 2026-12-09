@@ -4622,9 +4622,9 @@ extension on TranslationsEs {
 			'profiles.plexAccountChip' => ({required Object account}) => 'Cuenta Plex: ${account}',
 			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} a través de ${account}',
 			'profiles.connectionDefault' => 'Predeterminada',
-			'profiles.connectionAs' => ({required Object displayName}) => 'como ${displayName}',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.connectionAs' => ({required Object displayName}) => 'como ${displayName}',
 			'profiles.makeDefault' => 'Establecer como predeterminada',
 			'profiles.removeConnection' => 'Eliminar',
 			'profiles.profileRenamed' => 'Se cambió el nombre del perfil.',
@@ -5136,9 +5136,9 @@ extension on TranslationsEs {
 			'explore.detail.links' => 'Enlaces',
 			'explore.detail.watchOn' => 'Ver en',
 			'explore.detail.watchTrailer' => 'Ver tráiler',
-			'explore.detail.openOn' => ({required Object site}) => 'Abrir en ${site}',
 			_ => null,
 		} ?? switch (path) {
+			'explore.detail.openOn' => ({required Object site}) => 'Abrir en ${site}',
 			'explore.detail.trailerUnavailable' => 'No se pudo abrir el tráiler en este dispositivo',
 			'explore.detail.linkUnavailable' => 'No se pudo abrir el enlace en este dispositivo',
 			'explore.detail.crew' => 'Equipo',
@@ -5650,9 +5650,9 @@ extension on TranslationsEs {
 			'companionRemote.remote.tabMore' => 'Más',
 			'companionRemote.remote.menu' => 'Menú',
 			'companionRemote.remote.tabNavigation' => 'Navegación por pestañas',
-			'companionRemote.remote.tabDiscover' => 'Descubrir',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.remote.tabDiscover' => 'Descubrir',
 			'companionRemote.remote.tabLibraries' => 'Bibliotecas',
 			'companionRemote.remote.tabSearch' => 'Buscar',
 			'companionRemote.remote.tabDownloads' => 'Descargas',
