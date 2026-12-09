@@ -154,30 +154,46 @@ class KTvMediaCard extends StatelessWidget {
     super.key,
     required this.item,
     required this.client,
-    required this.index,
+    this.index,
     required this.onSelect,
     this.wide = false,
     this.continueOverlay = false,
+    this.focusNode,
+    this.width,
+    this.height,
+    this.label = false,
   });
 
   final MediaItem item;
   final MediaServerClient? client;
-  final int index;
+
+  /// Position in the enclosing row; null for a card in a grid (give it a
+  /// [focusNode] instead).
+  final int? index;
   final VoidCallback onSelect;
   final bool wide;
+
+  /// Grid cards: the grid's own focus node, a size other than the row's, and
+  /// the title under the artwork (the Library grid).
+  final FocusNode? focusNode;
+  final double? width;
+  final double? height;
+  final bool label;
 
   /// Wide card of Continue Watching: title, progress and "Siguiente episodio".
   final bool continueOverlay;
 
   @override
   Widget build(BuildContext context) {
-    final width = wide ? KTv.wideCardW : KTv.posterW;
-    final height = wide ? KTv.wideCardH : KTv.posterH;
+    final width = this.width ?? (wide ? KTv.wideCardW : KTv.posterW);
+    final height = this.height ?? (wide ? KTv.wideCardH : KTv.posterH);
     final radius = BorderRadius.circular(wide ? KTv.wideRadius : KTv.posterRadius);
     final art = kinoraTvArtwork(item, wide: wide);
     const scale = 1.5;
-    return KTvFocusable(
+    final card = KTvFocusable(
       index: index,
+      focusNode: focusNode,
+      scrollIntoView: focusNode == null,
       borderRadius: radius,
       semanticLabel: item.displayTitle,
       onSelect: onSelect,
@@ -220,6 +236,29 @@ class KTvMediaCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+    if (!label) return card;
+    return SizedBox(
+      width: width,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          card,
+          const SizedBox(height: 14),
+          Text(
+            item.displayTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: KText.callout.copyWith(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              height: 1.2,
+              color: KColors.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
   }

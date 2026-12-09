@@ -1,0 +1,358 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/services.dart';
+
+import '../../../focus/dpad_navigator.dart';
+import '../../motion.dart';
+import '../../tokens.dart';
+import '../tv_focus.dart';
+import '../tv_tokens.dart';
+
+/// Where the page content of a TV browse tab starts (the mockups' 348 px,
+/// under the title and the chips).
+const double kTvBrowseContentTop = 348;
+
+/// One chip of a [KTvChipRow].
+class KTvChipSpec {
+  const KTvChipSpec({required this.label, this.selected = false, this.icon, this.trailing = false, this.onSelect});
+
+  final String label;
+
+  /// The chip of the open view: white on black.
+  final bool selected;
+  final IconData? icon;
+
+  /// From the first trailing chip on, the chips sit at the row's right edge.
+  final bool trailing;
+  final VoidCallback? onSelect;
+}
+
+/// The chips under a TV browse page's title ("Recomendado", "Explorar",
+/// "Colecciones", the guide's categories ...): pills with the TV focus.
+///
+/// Left / Right walk the chips (the ends trap the key), Down is [onDown],
+/// Up is [onUp]; Select runs the chip's [KTvChipSpec.onSelect]. [nodes] are
+/// owned by the page, so it can focus a chip (back from the content).
+class KTvChipRow extends StatelessWidget {
+  const KTvChipRow({
+    super.key,
+    required this.chips,
+    required this.nodes,
+    required this.onUp,
+    required this.onDown,
+    this.height = KTv.pillHeight,
+    this.leading,
+  });
+
+  final List<KTvChipSpec> chips;
+  final List<FocusNode> nodes;
+  final VoidCallback onUp;
+  final VoidCallback onDown;
+  final double height;
+
+  /// Before the first chip (the compact header's title).
+  final Widget? leading;
+
+  KeyEventResult _onKey(int index, KeyEvent event) {
+    if (!event.isActionable) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      if (index > 0) nodes[index - 1].requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      if (index < chips.length - 1) nodes[index + 1].requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      onUp();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      onDown();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final children = <Widget>[?leading];
+    var spaced = false;
+    for (var i = 0; i < chips.length; i++) {
+      final chip = chips[i];
+      if (chip.trailing && !spaced) {
+        spaced = true;
+        children.add(const Spacer());
+      } else if (i > 0) {
+        children.add(const SizedBox(width: 12));
+      }
+      children.add(_Chip(spec: chip, node: nodes[i], height: height, onKey: (event) => _onKey(i, event)));
+    }
+    return SizedBox(
+      height: height,
+      child: Row(children: children),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.spec, required this.node, required this.height, required this.onKey});
+
+  final KTvChipSpec spec;
+  final FocusNode node;
+  final double height;
+  final KeyEventResult Function(KeyEvent event) onKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = spec.selected;
+    final fg = selected ? const Color(0xFF000000) : KColors.text;
+    return KTvFocusable(
+      focusNode: node,
+      scrollIntoView: false,
+      borderRadius: BorderRadius.circular(height / 2),
+      semanticLabel: spec.label,
+      onSelect: spec.onSelect,
+      onKeyEvent: (_, event) => onKey(event),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFFFFFFF) : const Color(0xBF3C3C42),
+          borderRadius: BorderRadius.circular(height / 2),
+        ),
+        child: SizedBox(
+          height: height,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: spec.icon == null ? 30 : 26),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (spec.icon != null) ...[Icon(spec.icon, size: 24, color: fg), const SizedBox(width: 10)],
+                Text(
+                  spec.label,
+                  maxLines: 1,
+                  style: KText.button.copyWith(fontSize: 24, fontWeight: FontWeight.w600, color: fg, height: 1),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The big title of a browse page (Películas, Series) at the mockups' size.
+class KTvPageTitle extends StatelessWidget {
+  const KTvPageTitle(this.text, {super.key, this.fontSize = 76, this.letterSpacing = -2});
+
+  final String text;
+  final double fontSize;
+  final double letterSpacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: KText.largeTitle.copyWith(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+          letterSpacing: letterSpacing,
+          height: 1.1,
+        ),
+      ),
+    );
+  }
+}
+
+/// A lazily built grid of cards for the D-pad: Left / Right / Up / Down move
+/// along the cells, the ends trap the key, Up from the first row calls
+/// [onTopBoundary] (back to the chips), and focus scrolls the cell into view.
+///
+/// The grid owns one [FocusNode] per cell and hands it to [itemBuilder];
+/// [onNearEnd] asks for the next page when the last cells are built.
+class KTvFocusGrid extends StatefulWidget {
+  const KTvFocusGrid({
+    super.key,
+    required this.itemCount,
+    required this.columns,
+    required this.cellHeight,
+    required this.itemBuilder,
+    required this.onTopBoundary,
+    this.crossSpacing = KTv.cardGap,
+    this.mainSpacing = KTv.cardGap,
+    this.onNearEnd,
+    this.padding = const EdgeInsets.fromLTRB(KTv.padH, KTv.focusBleed, KTv.padH, KTv.padV),
+    this.footer,
+  });
+
+  final int itemCount;
+  final int columns;
+
+  /// Height of one cell, spacing excluded.
+  final double cellHeight;
+  final Widget Function(BuildContext context, int index, FocusNode node) itemBuilder;
+  final VoidCallback onTopBoundary;
+  final double crossSpacing;
+  final double mainSpacing;
+  final VoidCallback? onNearEnd;
+  final EdgeInsets padding;
+
+  /// Under the last row (a spinner while the next page loads).
+  final Widget? footer;
+
+  @override
+  State<KTvFocusGrid> createState() => KTvFocusGridState();
+}
+
+class KTvFocusGridState extends State<KTvFocusGrid> {
+  final ScrollController _scroll = ScrollController();
+  final Map<int, FocusNode> _nodes = {};
+  int _last = 0;
+
+  FocusNode _node(int index) => _nodes.putIfAbsent(index, () => FocusNode(debugLabel: 'ktv-grid[$index]'));
+
+  /// Whether a cell of the grid has focus.
+  bool get hasFocus => _nodes.values.any((node) => node.hasFocus);
+
+  /// The cell focus rested on last.
+  int get lastIndex => _last;
+
+  /// Focuses the cell focus rested on last (the first on the first visit).
+  bool focusInitial() {
+    if (widget.itemCount == 0) return false;
+    return _focus(_last.clamp(0, widget.itemCount - 1));
+  }
+
+  @override
+  void dispose() {
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  double _rowOffset(int row) => widget.padding.top + row * (widget.cellHeight + widget.mainSpacing);
+
+  /// Focuses cell [index], scrolling its row in first when the sliver has not
+  /// built it. True when focus moved (now or in the next frames).
+  bool _focus(int index, {int tries = 0}) {
+    if (index < 0 || index >= widget.itemCount) return false;
+    final node = _node(index);
+    if (node.context != null && node.canRequestFocus) {
+      node.requestFocus();
+      return true;
+    }
+    if (tries >= 4 || !_scroll.hasClients) return false;
+    final row = index ~/ widget.columns;
+    final position = _scroll.position;
+    final target = (_rowOffset(row) - position.viewportDimension * 0.3).clamp(0.0, position.maxScrollExtent);
+    _scroll.jumpTo(target);
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) _focus(index, tries: tries + 1);
+      })
+      ..scheduleFrame();
+    return true;
+  }
+
+  KeyEventResult _onKey(int index, KeyEvent event) {
+    if (!event.isActionable) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final columns = widget.columns;
+    final count = widget.itemCount;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      if (index % columns > 0) _focus(index - 1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      if (index % columns < columns - 1 && index + 1 < count) _focus(index + 1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      if (index < columns) {
+        widget.onTopBoundary();
+      } else {
+        _focus(index - columns);
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      if (index + columns < count) {
+        _focus(index + columns);
+      } else if (index ~/ columns < (count - 1) ~/ columns) {
+        // A shorter last row: land on its last cell.
+        _focus(count - 1);
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _onCellFocus(int index, bool focused, BuildContext cellContext) {
+    if (!focused) return;
+    _last = index;
+    final position = Scrollable.maybeOf(cellContext)?.position;
+    if (position == null || !position.hasViewportDimension) return;
+    final box = cellContext.findRenderObject();
+    if (box == null) return;
+    unawaited(
+      position.ensureVisible(
+        box,
+        alignment: 0.3,
+        duration: KMotion.d(context, const Duration(milliseconds: 200)),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.itemCount;
+    return CustomScrollView(
+      controller: _scroll,
+      clipBehavior: Clip.hardEdge,
+      scrollCacheExtent: ScrollCacheExtent.pixels(widget.cellHeight * 2),
+      slivers: [
+        SliverPadding(
+          padding: widget.padding,
+          sliver: SliverGrid(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: widget.columns,
+              crossAxisSpacing: widget.crossSpacing,
+              mainAxisSpacing: widget.mainSpacing,
+              mainAxisExtent: widget.cellHeight,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                if (widget.onNearEnd != null && index >= count - widget.columns * 2) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) widget.onNearEnd!();
+                  });
+                }
+                return Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: (_, event) => _onKey(index, event),
+                  onFocusChange: (focused) => _onCellFocus(index, focused, context),
+                  child: widget.itemBuilder(context, index, _node(index)),
+                );
+              },
+              childCount: count,
+              addAutomaticKeepAlives: false,
+              addSemanticIndexes: false,
+            ),
+          ),
+        ),
+        if (widget.footer != null) SliverToBoxAdapter(child: widget.footer),
+      ],
+    );
+  }
+}

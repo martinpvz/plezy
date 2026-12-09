@@ -10,6 +10,8 @@ import '../../exceptions/media_server_exceptions.dart';
 import '../../focus/focusable_action_bar.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/livetv/live_tv_phone_view.dart';
+import '../../kinora/tv/live/tv_live_view.dart';
+import '../../kinora/tv/tv_layout.dart';
 import '../../kinora/search/kinora_phone.dart';
 import '../../media/live_tv_support.dart';
 import '../../media/media_server_client.dart';
@@ -31,6 +33,7 @@ import '../../utils/snackbar_helper.dart';
 import '../../widgets/focusable_tab_chip.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../libraries/state_messages.dart';
+import '../main_screen.dart' show MainScreenFocusScope;
 import 'guide_search_sheet.dart';
 import 'live_tv_server_iteration.dart';
 import 'reorder_favorites_sheet.dart';
@@ -57,6 +60,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   final _recordingsTabFocusNode = FocusNode(debugLabel: 'tab_chip_recordings');
   final _guideTabKey = GlobalKey<GuideTabState>();
   final _phoneViewKey = GlobalKey<KLiveTvPhoneViewState>();
+  final _tvViewKey = GlobalKey<KLiveTvTvViewState>();
   final _whatsOnTabKey = GlobalKey<WhatsOnTabState>();
   final _recordingsTabKey = GlobalKey<RecordingsTabState>();
 
@@ -658,6 +662,14 @@ class _LiveTvScreenState extends State<LiveTvScreen>
     if (_showFavoritesOnly && !_isFavoriteChannel(channel)) {
       setState(() => _showFavoritesOnly = false);
     }
+    // Kinora TV page: the guide focuses the result.
+    final tvView = _tvViewKey.currentState;
+    if (tvView != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) tvView.jumpToChannel(channel, program: program);
+      });
+      return;
+    }
     // Kinora phone page: no tabs; the guide opens on the result.
     final phoneView = _phoneViewKey.currentState;
     if (phoneView != null) {
@@ -762,7 +774,17 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   }
 
   @override
-  void focusActiveTabIfReady() => _focusCurrentTab();
+  void focusActiveTabIfReady() {
+    if (kinoraTvLayout(context)) {
+      if (_tvViewKey.currentState?.focusInitial() ?? false) return;
+      // The page may still be mounting or loading its channels.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tvViewKey.currentState?.focusInitial();
+      });
+      return;
+    }
+    _focusCurrentTab();
+  }
 
   String _getTabLabel(LiveTvTab tab) {
     return switch (tab) {
@@ -789,6 +811,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildKinoraTv();
     if (kinoraPhoneLayout(context)) return _buildPhone();
     final useSideNav = PlatformDetector.shouldUseSideNavigation(context);
 
@@ -910,6 +933,27 @@ class _LiveTvScreenState extends State<LiveTvScreen>
           ),
         ),
       ],
+    );
+  }
+
+  /// Kinora TV layout: the guide board of the TV design; Plezy's tabs, What's
+  /// On and the DVR manager stay off the TV page.
+  Widget _buildKinoraTv() {
+    return KLiveTvTvView(
+      key: _tvViewKey,
+      allChannels: _channels,
+      channels: _filteredChannels,
+      isLoading: _isLoading,
+      error: _error,
+      onRetry: _loadChannels,
+      showFavoritesOnly: _showFavoritesOnly,
+      onFavoritesOnlyChanged: (value) {
+        if (value != _showFavoritesOnly) _toggleFavoritesFilter();
+      },
+      onSearchGuide: _showGuideSearch,
+      onRefresh: _onRefresh,
+      hasDvr: _visibleTabs.contains(LiveTvTab.recordings),
+      onFocusTopBar: () => MainScreenFocusScope.focusSidebarOf(context),
     );
   }
 

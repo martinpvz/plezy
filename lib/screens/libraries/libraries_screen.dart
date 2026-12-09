@@ -33,7 +33,17 @@ import '../../mixins/refreshable.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/large_title.dart';
 import '../../kinora/phone_layout.dart';
+import '../../kinora/glass.dart' show FlatGlassScope;
 import '../../kinora/tokens.dart';
+import '../../kinora/tv/browse/tv_library_page.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_tokens.dart';
+import '../../media/library_query.dart';
+import '../../media/media_item.dart';
+import '../../media/media_server_client.dart';
+import '../../utils/media_navigation_helper.dart';
+import '../../utils/provider_extensions.dart';
+import '../main_screen.dart' show MainScreenFocusScope;
 import 'library_server_label.dart';
 import 'state_messages.dart';
 import 'tabs/library_browse_tab.dart';
@@ -92,6 +102,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
         TickerProviderStateMixin,
         TabNavigationMixin,
         TabVisibilityAware {
+  final _tvPageKey = GlobalKey<KTvLibraryPageState>();
   final _recommendedTabKey = GlobalKey();
   final _browseTabKey = GlobalKey();
   final _collectionsTabKey = GlobalKey();
@@ -410,6 +421,17 @@ class _LibrariesScreenState extends State<LibrariesScreen>
   /// focused when the load lands instead.
   @override
   void focusActiveTabIfReady() {
+    // Kinora TV: the page's chips take the D-pad (the page may still be mounting).
+    if (_tvPageKey.currentState != null) {
+      _tvPageKey.currentState!.focusInitial();
+      return;
+    }
+    if (kinoraTvLayout(context)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tvPageKey.currentState?.focusInitial();
+      });
+      return;
+    }
     if (_selectedLibraryGlobalKey == null) return;
     _focusCurrentTab(awaitLoad: true);
   }
@@ -787,6 +809,79 @@ class _LibrariesScreenState extends State<LibrariesScreen>
   }
 
   /// Build the app bar title - either dropdown on mobile or simple title on desktop
+  /// Kinora TV (Películas, Series and Biblioteca): the TV library page over
+  /// the same libraries and clients. Plezy's tab machinery stays unused.
+  Widget _buildKinoraTv(
+    BuildContext context,
+    List<MediaLibrary> visibleLibraries,
+    bool isLoading,
+    String? errorMessage,
+  ) {
+    final kind = widget.libraryKind;
+    final byKey = {for (final library in visibleLibraries) library.globalKey: library};
+    MediaServerClient? clientOf(String? serverId) => context.tryGetMediaClientForServer(serverIdOrNull(serverId));
+
+    KTvLibrarySource sourceFor(String key) {
+      final library = byKey[key]!;
+      final client = clientOf(library.serverId);
+      final libraryKind = library.kind == MediaKind.unknown ? null : library.kind;
+      return KTvLibrarySource(
+        clientFor: (item) => clientOf(item.serverId ?? library.serverId),
+        loadHubs: () async => client == null
+            ? const []
+            : client.fetchLibraryHubs(
+                library.id,
+                libraryName: library.title,
+                limit: defaultHubPreviewLimit,
+                libraryKind: library.kind,
+              ),
+        loadPage: (start, size, sort) async => client == null
+            ? const LibraryPage<MediaItem>(items: [], totalCount: 0)
+            : client.fetchLibraryPagedContent(
+                library.id,
+                libraryKind: library.kind,
+                query: LibraryQuery(
+                  kind: libraryKind,
+                  includeKinds: libraryKind == null ? library.defaultBrowseKinds : const [],
+                  offset: start,
+                  limit: size,
+                  sort: sort == KTvSort.added
+                      ? const LibrarySort(field: 'addedAt')
+                      : const LibrarySort(field: 'title', direction: LibrarySortDirection.ascending),
+                ),
+              ),
+        loadCollections: (start, size) async => client == null
+            ? const LibraryPage<MediaItem>(items: [], totalCount: 0)
+            : client.fetchCollectionsPage(library.id, start: start, size: size),
+      );
+    }
+
+    return Material(
+      color: KColors.bg,
+      child: FlatGlassScope(
+        child: KTvCanvas(
+          child: KTvLibraryPage(
+            key: _tvPageKey,
+            title: _screenTitle,
+            compact: kind == null,
+            initialView: kind == null ? KTvLibraryView.explore : KTvLibraryView.recommended,
+            libraries: [
+              for (final library in visibleLibraries) KTvLibraryOption(key: library.globalKey, title: library.title),
+            ],
+            initialLibraryKey: _selectedLibraryGlobalKey,
+            loading: isLoading,
+            errorMessage: errorMessage,
+            onRetry: () => unawaited(context.read<LibrariesProvider>().refresh()),
+            sourceFor: sourceFor,
+            onOpen: (item) => unawaited(navigateToMediaItem(context, item)),
+            onFocusTopBar: () => MainScreenFocusScope.focusSidebarOf(context),
+            onLibraryChanged: widget.onLibrarySelected,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildAppBarTitle(
     List<MediaLibrary> visibleLibraries,
     MediaLibrary? selectedLibrary, {
@@ -968,6 +1063,10 @@ class _LibrariesScreenState extends State<LibrariesScreen>
         visibleLibraries.isNotEmpty &&
         !visibleLibraries.any((lib) => lib.globalKey == _selectedLibraryGlobalKey)) {
       _scheduleKindReselect(visibleLibraries.first.globalKey);
+    }
+
+    if (kinoraTvLayout(context)) {
+      return _buildKinoraTv(context, visibleLibraries, isLoadingLibraries, librariesErrorMessage);
     }
 
     final useSideNavigation = PlatformDetector.shouldUseSideNavigation(context);

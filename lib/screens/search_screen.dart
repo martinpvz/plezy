@@ -15,6 +15,10 @@ import '../kinora/search/genre_browse_screen.dart';
 import '../kinora/search/kinora_phone.dart';
 import '../kinora/search/search_dock_field.dart';
 import '../kinora/search/search_result_sections.dart';
+import '../kinora/tv/search/tv_search.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_tokens.dart';
+import '../utils/media_navigation_helper.dart';
 import '../media/ids.dart';
 import '../media/media_item.dart';
 import '../media/media_kind.dart';
@@ -63,6 +67,7 @@ class _SearchScreenState extends State<SearchScreen>
         DebouncedMediaSearch<SearchScreen, SearchHit> {
   String? _focusResultsForQuery;
   final _tvTextInputController = TvTextInputController();
+  final _tvSearchKey = GlobalKey<KinoraTvSearchState>();
   AbortController? _activeSearchAbort;
   ({String query, SearchAggregationResult result})? _pendingSearchOutcome;
 
@@ -96,7 +101,7 @@ class _SearchScreenState extends State<SearchScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !searchFocusNode.hasFocus) searchFocusNode.requestFocus();
+      if (mounted && !kinoraTvLayout(context) && !searchFocusNode.hasFocus) searchFocusNode.requestFocus();
     });
     unawaited(_bindHiddenLibraries());
   }
@@ -270,14 +275,15 @@ class _SearchScreenState extends State<SearchScreen>
   @override
   void focusSearchInput() {
     if (!mounted) return;
+    if (_tvSearchKey.currentState != null) {
+      _tvSearchKey.currentState!.focusInitial();
+      return;
+    }
     searchFocusNode.requestFocus();
   }
 
   @override
-  void focusActiveTabIfReady() {
-    if (!mounted) return;
-    searchFocusNode.requestFocus();
-  }
+  void focusActiveTabIfReady() => focusSearchInput();
 
   /// Apply a complete query submitted from the Plezy companion remote: set the
   /// text, dismiss any open on-screen keyboard, land focus on the input without
@@ -566,6 +572,7 @@ class _SearchScreenState extends State<SearchScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildKinoraTv(context);
     if (kinoraPhoneLayout(context)) return _buildPhone(context);
     return Scaffold(
       body: SafeArea(
@@ -623,6 +630,68 @@ class _SearchScreenState extends State<SearchScreen>
               _buildResultsList(context),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Kinora TV layout
+  // ---------------------------------------------------------------------------
+
+  /// The Buscar board at 1920 x 1080: the on-screen keyboard types into
+  /// [searchController], so the debounced search, the ranking and the recents
+  /// are the ones every layout uses.
+  Widget _buildKinoraTv(BuildContext context) {
+    final libraries = context.watch<LibrariesProvider>();
+    final hidden = context.watch<HiddenLibrariesProvider>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _ensureExploreGenres(libraries, hidden);
+    });
+    final state = isSearching
+        ? KTvSearchState.searching
+        : !hasSearched
+        ? KTvSearchState.empty
+        : lastSearchFailed
+        ? KTvSearchState.failed
+        : searchResults.isEmpty
+        ? KTvSearchState.none
+        : KTvSearchState.results;
+    final genres = _exploreGenres ?? const <KExploreGenre>[];
+    return Material(
+      color: KColors.bg,
+      child: FlatGlassScope(
+        child: KTvCanvas(
+          child: KinoraTvSearch(
+            key: _tvSearchKey,
+            controller: searchController,
+            state: state,
+            hits: searchResults,
+            recents: List.unmodifiable(_recentSearches),
+            genres: [
+              for (final (index, entry) in genres.indexed)
+                KTvSearchGenre(
+                  title: entry.genre.title,
+                  colors: kGenreTilePalette[index % kGenreTilePalette.length],
+                  onSelect: () => unawaited(openGenreBrowse(context, entry)),
+                ),
+            ],
+            clientForServer: (serverId) => context.tryGetMediaClientForServer(serverIdOrNull(serverId)),
+            onOpenItem: (item) => unawaited(navigateToMediaItem(context, item, onRefresh: updateItem)),
+            onOpenPerson: (person) => unawaited(
+              navigateToPersonMedia(
+                context,
+                personId: person.id,
+                name: person.name,
+                thumbPath: person.thumbPath,
+                serverId: person.serverId,
+                serverName: person.serverName,
+                backend: person.backend,
+              ),
+            ),
+            onRunRecent: _runRecentSearch,
+            onFocusTopBar: _navigateToSidebar,
+          ),
         ),
       ),
     );

@@ -1313,17 +1313,28 @@ class _MainScreenState extends State<MainScreen>
     await selection;
   }
 
+  /// Tabs of the Kinora TV shell that draw their own page on the design canvas.
+  static const Set<NavigationTabId> _kinoraTvOwnLayout = {
+    NavigationTabId.discover,
+    NavigationTabId.movies,
+    NavigationTabId.shows,
+    NavigationTabId.libraries,
+    NavigationTabId.liveTv,
+    NavigationTabId.search,
+  };
+
   /// IndexedStack that disables tickers for offscreen children to prevent
   /// animation controllers on non-visible tabs from scheduling frames.
   ///
   /// [crossFade] (phone shell) swaps the hard cut for a quick cross-fade;
   /// [KinoraFadeIndexedStack] keeps every tab mounted the same way.
   ///
-  /// [tvTopInset] (Kinora TV): every tab but Home starts below the top bar;
-  /// Home draws its hero full-bleed under it.
+  /// [tvTopInset] (Kinora TV): the tabs without a Kinora TV page of their own
+  /// start below the top bar; the ones with ([_kinoraTvOwnLayout]) lay out on
+  /// the design canvas themselves, Home with its hero full-bleed under it.
   Widget _buildTickerAwareStack({bool crossFade = false, double tvTopInset = 0}) {
     final tabs = tvTopInset > 0 ? _getVisibleTabs(_isOffline) : const <NavigationTab>[];
-    Widget slot(int i) => tvTopInset > 0 && i < tabs.length && tabs[i].id != NavigationTabId.discover
+    Widget slot(int i) => tvTopInset > 0 && i < tabs.length && !_kinoraTvOwnLayout.contains(tabs[i].id)
         ? Padding(
             padding: EdgeInsets.only(top: tvTopInset),
             child: _screens[i],
