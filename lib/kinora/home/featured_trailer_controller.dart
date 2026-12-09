@@ -26,16 +26,28 @@ enum KFeaturedTrailerPhase {
   /// The video is on screen (fading in, or fully shown).
   showing,
 
-  /// The video is fading out; the player is freed once it has.
+  /// The video is fading out; the player is freed once it has (or parked,
+  /// when a gate closed rather than the card changing).
   leaving,
+
+  /// A gate is closed (a sheet, a drag, another page, the background, ...):
+  /// the player exists, paused and hidden, and comes back when the gates
+  /// open, without a new decoder. It is freed after
+  /// [KFeaturedTrailerController.hiddenRelease].
+  parked,
 }
 
 /// The one trailer of the Home "featured collection" row.
 ///
-/// The row has many cards and exactly one player: it belongs to the card the
-/// row has settled on, and it is freed the moment anything says it should not
-/// run (a drag, another card, the row mostly off screen, a page over Home,
-/// the app in the background, the setting). Cards only read this; their
+/// The row has many cards and at most one player, which belongs to the card
+/// the row has settled on. `video_player` cannot change a controller's source,
+/// so a new player is made for each card that is settled on (never for one
+/// that merely passes during a swipe: see [startDelay]) and the old one is
+/// freed at that moment. Gates (a drag, a sheet, the row mostly off screen, a
+/// page over Home, the app in the background, a hidden tab) only *park* the
+/// player (pause + hide) and it resumes with them; it is freed only when
+/// another card is settled on, the setting turns off, the cards change, or
+/// the gate stays closed for [hiddenRelease]. Cards only read this; their
 /// layers rebuild on a change of [phase] / [videoIndex] (a handful of times
 /// per trailer), never per frame. The fade has its own [fade] animation.
 ///
@@ -52,6 +64,7 @@ class KFeaturedTrailerController extends ChangeNotifier {
     this.fadeDuration = defaultFadeDuration,
     this.leaveDuration = defaultLeaveDuration,
     this.prepareTimeout = defaultPrepareTimeout,
+    this.hiddenRelease = defaultHiddenRelease,
   }) {
     _fade = AnimationController(vsync: vsync, duration: fadeDuration, reverseDuration: leaveDuration)
       ..addStatusListener(_onFadeStatus);
@@ -66,7 +79,11 @@ class KFeaturedTrailerController extends ChangeNotifier {
   final Duration leaveDuration;
   final Duration prepareTimeout;
 
-  static const Duration defaultStartDelay = Duration(milliseconds: 150);
+  /// How long a parked player is kept before its decoder is freed.
+  final Duration hiddenRelease;
+
+  static const Duration defaultHiddenRelease = Duration(seconds: 30);
+  static const Duration defaultStartDelay = Duration(milliseconds: 300);
   static const Duration defaultFadeDuration = Duration(milliseconds: 450);
   static const Duration defaultLeaveDuration = Duration(milliseconds: 220);
   static const Duration defaultPrepareTimeout = Duration(seconds: 12);
@@ -91,6 +108,11 @@ class KFeaturedTrailerController extends ChangeNotifier {
   int? _playerIndex;
   Timer? _startTimer;
   Timer? _timeout;
+  Timer? _hiddenTimer;
+  bool _prepared = false;
+  bool _proven = false;
+  bool _parkAfterLeave = false;
+  double _volume = 1; // what the player was last told (video_player starts at 1)
   int _generation = 0;
   bool _disposed = false;
 
@@ -136,7 +158,9 @@ class KFeaturedTrailerController extends ChangeNotifier {
     if (muted == value) return;
     KDetailTrailerController.sessionMuted = value;
     final player = _player;
-    if (player != null && _phase != KFeaturedTrailerPhase.leaving) unawaited(_quietly(player.setVolume(value ? 0 : 1)));
+    if (player != null && (_phase == KFeaturedTrailerPhase.showing || _phase == KFeaturedTrailerPhase.preparing)) {
+      unawaited(_applyVolume(player));
+    }
     _notify();
   }
 
@@ -147,6 +171,8 @@ class KFeaturedTrailerController extends ChangeNotifier {
   set enabled(bool value) {
     if (_enabled == value) return;
     _enabled = value;
+    // Turned off: nothing is kept warm for it.
+    if (!value) _stop();
     _sync();
   }
 
@@ -205,6 +231,15 @@ class KFeaturedTrailerController extends ChangeNotifier {
     _stop(immediately: true);
   }
 
+  /// Tells [player] the volume the mute choice wants, if it differs from what
+  /// it was last told.
+  Future<void> _applyVolume(KTrailerPlayer player) async {
+    final wanted = muted ? 0.0 : 1.0;
+    if (_volume == wanted) return;
+    _volume = wanted;
+    await _quietly(player.setVolume(wanted));
+  }
+
   bool get _mayRun =>
       _enabled &&
       _settled &&
@@ -224,12 +259,16 @@ class KFeaturedTrailerController extends ChangeNotifier {
       // Nothing to fade out of when the screen is not drawing the row (the
       // app is in the background, another page or tab is on top): there the
       // fade would not even run.
-      _stop(immediately: !_foreground || !_routeCurrent || !_tabVisible);
+      _park(immediately: !_foreground || !_routeCurrent || !_tabVisible);
       return;
     }
     // The player belongs to another card than the settled one: it goes first.
     if (_player != null && _playerIndex != _index) {
       _stop();
+      return;
+    }
+    if (_phase == KFeaturedTrailerPhase.parked) {
+      _resume();
       return;
     }
     if (_phase != KFeaturedTrailerPhase.idle) return;
@@ -280,19 +319,35 @@ class KFeaturedTrailerController extends ChangeNotifier {
     }
     _player = player;
     _playerIndex = index;
+    _prepared = false;
+    _proven = false;
+    _volume = 1;
     _phase = KFeaturedTrailerPhase.preparing;
     _timeout = Timer(prepareTimeout, () => _giveUp(index));
     try {
+      // One platform call at a time: each of these blocks the UI thread, so
+      // they never share a frame.
       await player.prepare();
       if (_disposed || generation != _generation) return;
-      await player.setVolume(muted ? 0 : 1);
-      if (_disposed || generation != _generation) return;
-      player.playback.addListener(_onPlayback);
-      await player.play();
+      _prepared = true;
+      // Parked while opening: [_resume] carries on from here.
+      if (_phase == KFeaturedTrailerPhase.parked) return;
+      await _begin(player, generation);
     } catch (_) {
       if (!_disposed && generation == _generation) _giveUp(index);
       return;
     }
+  }
+
+  /// Volume (only when it is not what the player has), then play.
+  Future<void> _begin(KTrailerPlayer player, int generation) async {
+    bool stale() =>
+        _disposed || generation != _generation || _player != player || _phase == KFeaturedTrailerPhase.parked;
+    await _applyVolume(player);
+    if (stale()) return;
+    player.playback.removeListener(_onPlayback);
+    player.playback.addListener(_onPlayback);
+    await player.play();
   }
 
   void _onPlayback() {
@@ -311,7 +366,8 @@ class KFeaturedTrailerController extends ChangeNotifier {
       case KFeaturedTrailerPhase.idle ||
           KFeaturedTrailerPhase.armed ||
           KFeaturedTrailerPhase.resolving ||
-          KFeaturedTrailerPhase.leaving:
+          KFeaturedTrailerPhase.leaving ||
+          KFeaturedTrailerPhase.parked:
         break;
     }
   }
@@ -320,6 +376,7 @@ class KFeaturedTrailerController extends ChangeNotifier {
   void _reveal() {
     _timeout?.cancel();
     _timeout = null;
+    _proven = true;
     _phase = KFeaturedTrailerPhase.showing;
     _notify();
     unawaited(_fade.forward(from: 0));
@@ -336,6 +393,77 @@ class KFeaturedTrailerController extends ChangeNotifier {
   void _giveUp(int? index) {
     if (index != null) _withoutTrailer.add(index);
     _stop(immediately: true);
+  }
+
+  /// A gate closed: a timer or a request just stops; a player is paused and
+  /// hidden (fading out first when it is on screen) and kept for
+  /// [hiddenRelease] instead of being freed.
+  void _park({required bool immediately}) {
+    final player = _player;
+    switch (_phase) {
+      case KFeaturedTrailerPhase.idle:
+        _cancelPending();
+      case KFeaturedTrailerPhase.parked:
+        break;
+      case KFeaturedTrailerPhase.armed || KFeaturedTrailerPhase.resolving:
+        _cancelPending();
+        _phase = KFeaturedTrailerPhase.idle;
+      case KFeaturedTrailerPhase.preparing:
+        _timeout?.cancel();
+        _timeout = null;
+        if (_prepared && player != null) unawaited(_quietly(player.pause()));
+        _enterParked();
+      case KFeaturedTrailerPhase.showing:
+        if (immediately) {
+          if (player != null) unawaited(_quietly(player.pause()));
+          _fade.stop();
+          _fade.value = 0;
+          _enterParked();
+        } else {
+          _leave(park: true);
+        }
+      case KFeaturedTrailerPhase.leaving:
+        if (immediately) {
+          if (_parkAfterLeave) {
+            _fade.stop();
+            _fade.value = 0;
+            _enterParked();
+          } else {
+            _release();
+          }
+        }
+    }
+  }
+
+  void _enterParked() {
+    _parkAfterLeave = false;
+    _phase = KFeaturedTrailerPhase.parked;
+    _hiddenTimer?.cancel();
+    _hiddenTimer = Timer(hiddenRelease, () {
+      _hiddenTimer = null;
+      if (!_disposed && _phase == KFeaturedTrailerPhase.parked) _release();
+    });
+    _notify();
+  }
+
+  /// The gates opened on the parked player's own card: it plays on, with no
+  /// new decoder.
+  void _resume() {
+    final player = _player;
+    if (player == null) return;
+    _hiddenTimer?.cancel();
+    _hiddenTimer = null;
+    final generation = _generation;
+    if (_prepared && _proven) {
+      _phase = KFeaturedTrailerPhase.showing;
+      _notify();
+      unawaited(_fade.forward(from: 0));
+    } else {
+      _phase = KFeaturedTrailerPhase.preparing;
+      _timeout = Timer(prepareTimeout, () => _giveUp(_playerIndex));
+    }
+    // Still opening: [_start] plays when it gets there.
+    if (_prepared) unawaited(_quietly(_begin(player, generation)));
   }
 
   /// Ends whatever is running: a timer or a request just stops, a video that
@@ -359,10 +487,14 @@ class KFeaturedTrailerController extends ChangeNotifier {
         }
       case KFeaturedTrailerPhase.leaving:
         if (immediately) _release();
+      case KFeaturedTrailerPhase.parked:
+        _release();
     }
   }
 
   void _cancelPending() {
+    _hiddenTimer?.cancel();
+    _hiddenTimer = null;
     _startTimer?.cancel();
     _startTimer = null;
     _timeout?.cancel();
@@ -370,10 +502,12 @@ class KFeaturedTrailerController extends ChangeNotifier {
     _generation++;
   }
 
-  /// Fades the video out; [_onFadeStatus] frees the player when it is gone.
-  void _leave() {
+  /// Fades the video out (silenced at once by pausing it); [_onFadeStatus]
+  /// frees the player when it is gone, or parks it when [park].
+  void _leave({bool park = false}) {
     final player = _player;
-    if (player != null) unawaited(_quietly(player.setVolume(0)));
+    if (player != null) unawaited(_quietly(player.pause()));
+    _parkAfterLeave = park;
     _phase = KFeaturedTrailerPhase.leaving;
     _notify();
     unawaited(_fade.reverse());
@@ -381,7 +515,15 @@ class KFeaturedTrailerController extends ChangeNotifier {
 
   void _onFadeStatus(AnimationStatus status) {
     if (_disposed) return;
-    if (status == AnimationStatus.dismissed && _phase == KFeaturedTrailerPhase.leaving) _release();
+    if (status == AnimationStatus.dismissed && _phase == KFeaturedTrailerPhase.leaving) {
+      if (_parkAfterLeave) {
+        _enterParked();
+        // The row may have settled on another card (or opened up) meanwhile.
+        if (_mayRun) _sync();
+      } else {
+        _release();
+      }
+    }
   }
 
   /// Drops the video from the tree at once and frees the player.
@@ -392,6 +534,9 @@ class KFeaturedTrailerController extends ChangeNotifier {
     _playerIndex = null;
     final wasVisible = _phase == KFeaturedTrailerPhase.showing || _phase == KFeaturedTrailerPhase.leaving;
     _phase = KFeaturedTrailerPhase.idle;
+    _prepared = false;
+    _proven = false;
+    _parkAfterLeave = false;
     if (player != null) {
       player.playback.removeListener(_onPlayback);
       _free(player);

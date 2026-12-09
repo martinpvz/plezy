@@ -139,7 +139,7 @@ class _Harness {
   /// The row has settled on its card, waited out the delay, and the player is
   /// open (not shown yet).
   Future<void> start(WidgetTester tester) async {
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.pump();
   }
 
@@ -229,7 +229,7 @@ void main() {
   ) async {
     await h.pump(tester);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(h.players, isEmpty, reason: 'inside the 150 ms debounce');
+    expect(h.players, isEmpty, reason: 'inside the 300 ms debounce');
     // The front card's source was looked up ahead of time.
     expect(h.resolves, 1);
 
@@ -272,7 +272,8 @@ void main() {
     KDetailTrailerController.sessionMuted = false;
     await h.pump(tester);
     await h.start(tester);
-    expect(h.player.calls, contains('volume:1.0'));
+    expect(h.player.calls, containsAllInOrder(['prepare', 'play']));
+    expect(h.player.calls.where((c) => c.startsWith('volume')), isEmpty, reason: 'already at 1.0: nothing to send');
     await h.show(tester);
     await tester.tap(find.bySemanticsLabel('Mute trailer'));
     await tester.pump();
@@ -287,12 +288,75 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(_video, findsNothing);
-    expect(h.alive, 0);
+    expect(h.alive, 1, reason: 'parked, not freed');
+    expect(h.player.state.value.playing, isFalse);
     OverlaySheetController.openSheetCount.value = 0;
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(h.players, hasLength(2));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(h.players, hasLength(1), reason: 'the same player plays on');
+    expect(h.player.state.value.playing, isTrue);
+    expect(_video, findsOneWidget);
+    expect(h.player.calls.where((c) => c == 'prepare' || c.startsWith('volume')).length, 2);
+  });
+
+  testWidgets('opening and closing sheets, backgrounding and re-scrolling create no new player', (tester) async {
+    await h.pump(tester);
+    await h.show(tester);
+    for (var i = 0; i < 3; i++) {
+      OverlaySheetController.openSheetCount.value = 1;
+      await tester.pump(const Duration(milliseconds: 400));
+      OverlaySheetController.openSheetCount.value = 0;
+      await tester.pump(const Duration(milliseconds: 400));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    expect(h.players, hasLength(1), reason: 'before: one new player per gate closing (7 here)');
     expect(h.alive, 1);
+    expect(_video, findsOneWidget);
+  });
+
+  testWidgets('a gate closed for more than 30 s frees the player; a shorter one does not', (tester) async {
+    await h.pump(tester);
+    await h.show(tester);
+    OverlaySheetController.openSheetCount.value = 1;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 29));
+    expect(h.alive, 1);
+    OverlaySheetController.openSheetCount.value = 0;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(h.players, hasLength(1));
+    expect(h.alive, 1);
+
+    OverlaySheetController.openSheetCount.value = 1;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(seconds: 31));
+    expect(h.alive, 0, reason: 'released after 30 s hidden');
+    OverlaySheetController.openSheetCount.value = 0;
+    await tester.pump();
+    await h.start(tester);
+    expect(h.players, hasLength(2), reason: 'a new one only once it is wanted again');
+    expect(h.alive, 1);
+  });
+
+  testWidgets('swiping across three cards without a pause creates no player; settling creates one', (tester) async {
+    await h.pump(tester);
+    await h.show(tester);
+    expect(h.players, hasLength(1));
+    for (var page = 0; page < 3; page++) {
+      await tester.drag(_list, const Offset(-250, 0), warnIfMissed: false);
+      // Next swipe begins well inside the settle delay of the last one.
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(h.players, hasLength(1), reason: 'nothing is created while cards pass');
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(h.players.length, lessThanOrEqualTo(2), reason: 'only the settled card gets one (source cannot change)');
+    expect(h.alive, 1);
+    expect(h.aliveWhenCreated, everyElement(0));
   });
 
   test('the featured cache is per profile and keeps at most 200 enriched items', () {
@@ -319,7 +383,7 @@ void main() {
     await gesture.moveBy(const Offset(-40, 0));
     await tester.pump();
     // Silenced at once, fading out.
-    expect(first.calls.last, 'volume:0.0');
+    expect(first.calls.last, 'pause');
     await gesture.moveBy(const Offset(-220, 0));
     await tester.pump(const Duration(milliseconds: 300));
     expect(_video, findsNothing, reason: 'no video while the finger is on the row');
@@ -371,7 +435,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(_video, findsNothing);
-    expect(h.alive, 0);
+    expect(h.alive, 0, reason: 'the setting off frees it');
   });
 
   testWidgets('a card without a trailer just shows its artwork, and is not asked twice', (tester) async {
@@ -400,10 +464,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(seconds: 1));
     expect(_video, findsNothing);
-    expect(h.alive, 0);
+    expect(h.alive, 1, reason: 'parked, not freed');
+    expect(h.player.state.value.playing, isFalse);
   });
 
-  testWidgets('the app going to the background stops it; coming back starts it again', (tester) async {
+  testWidgets('the app going to the background parks it; coming back resumes the same player', (tester) async {
     await h.pump(tester);
     await h.show(tester);
     expect(_video, findsOneWidget);
@@ -411,13 +476,14 @@ void main() {
     // No frames are drawn in the background: the player must go without
     // waiting for a fade.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    expect(h.alive, 0);
+    expect(h.player.state.value.playing, isFalse);
+    expect(h.alive, 1);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
-    expect(_video, findsNothing);
-    await h.start(tester);
-    expect(h.players, hasLength(2));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(_video, findsOneWidget);
+    expect(h.players, hasLength(1));
     expect(h.alive, 1);
   });
 
@@ -432,10 +498,15 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(seconds: 1));
-    expect(h.alive, 0);
+    expect(h.alive, 1, reason: 'parked under the page');
+    expect(h.player.state.value.playing, isFalse);
     expect(h.players, hasLength(1), reason: 'and nothing starts under the page');
     await tester.pump(const Duration(seconds: 2));
     expect(h.players, hasLength(1));
+    // Leaving Home with a parked player frees it, timer and all.
+    await tester.pumpWidget(const SizedBox());
+    KTrailerRelease.flush();
+    expect(h.alive, 0);
   });
 
   testWidgets('the player opens right after the debounce: the source was resolved ahead of time', (tester) async {
@@ -443,7 +514,7 @@ void main() {
     // Resolved when the row became visible, before any player was wanted.
     expect(h.resolves, greaterThanOrEqualTo(1));
     expect(h.players, isEmpty);
-    await tester.pump(const Duration(milliseconds: 160));
+    await tester.pump(const Duration(milliseconds: 310));
     await tester.pump();
     expect(h.players, hasLength(1));
     expect(h.resolves, 2, reason: 'the next card is looked up while this one starts; nothing is asked twice');
