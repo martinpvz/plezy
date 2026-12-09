@@ -4613,9 +4613,9 @@ extension on TranslationsEs {
 			'profiles.removeConnection' => 'Eliminar',
 			'profiles.profileRenamed' => 'Se cambió el nombre del perfil.',
 			'profiles.borrowAddTo' => ({required Object displayName}) => 'Añadir a ${displayName}',
-			'profiles.borrowExplain' => 'Toma prestada la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.borrowExplain' => 'Toma prestada la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
 			'profiles.borrowEmpty' => 'Todavía no hay ninguna conexión que tomar prestada.',
 			'profiles.borrowEmptySubtitle' => 'Conecta primero Plex, Jellyfin o Emby a otro perfil.',
 			'profiles.borrowLoadFailed' => 'No se pudieron cargar las conexiones disponibles. Inténtalo de nuevo.',
@@ -5127,9 +5127,9 @@ extension on TranslationsEs {
 			'explore.detail.crew' => 'Equipo',
 			'explore.detail.ratings' => 'Valoraciones',
 			'explore.detail.schedule' => 'Programación',
-			'explore.detail.recommendedByUsers' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: 'Recomendada por ${n} usuario', other: 'Recomendada por ${n} usuarios', ), 
 			_ => null,
 		} ?? switch (path) {
+			'explore.detail.recommendedByUsers' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: 'Recomendada por ${n} usuario', other: 'Recomendada por ${n} usuarios', ), 
 			'explore.detail.recommendedBy' => ({required Object who}) => 'Recomendada por ${who}',
 			'explore.detail.favoritedBy' => ({required Object who}) => 'Marcada como favorita por ${who}',
 			'explore.detail.unairedEpisodes' => ({required Object n}) => '${n} sin estrenar',
@@ -5641,9 +5641,9 @@ extension on TranslationsEs {
 			'companionRemote.remote.tabDownloads' => 'Descargas',
 			'companionRemote.remote.tabSettings' => 'Configuración',
 			'companionRemote.remote.previous' => 'Anterior',
-			'companionRemote.remote.playPause' => 'Reproducir/Pausar',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.remote.playPause' => 'Reproducir/Pausar',
 			'companionRemote.remote.next' => 'Siguiente',
 			'companionRemote.remote.seekBack' => 'Retroceder',
 			'companionRemote.remote.stop' => 'Detener',

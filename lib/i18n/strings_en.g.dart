@@ -9571,9 +9571,9 @@ extension on Translations {
 			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} via ${account}',
 			'profiles.connectionDefault' => 'Default',
 			'profiles.connectionAs' => ({required Object displayName}) => 'as ${displayName}',
-			'profiles.makeDefault' => 'Make default',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.makeDefault' => 'Make default',
 			'profiles.removeConnection' => 'Remove',
 			'profiles.profileRenamed' => 'Profile renamed.',
 			'profiles.borrowAddTo' => ({required Object displayName}) => 'Add to ${displayName}',
@@ -10085,9 +10085,9 @@ extension on Translations {
 			'explore.detail.tags' => 'Tags',
 			'explore.detail.revealSpoilerTags' => 'Show spoiler tags',
 			'explore.detail.links' => 'Links',
-			'explore.detail.watchOn' => 'Watch on',
 			_ => null,
 		} ?? switch (path) {
+			'explore.detail.watchOn' => 'Watch on',
 			'explore.detail.watchTrailer' => 'Watch trailer',
 			'explore.detail.openOn' => ({required Object site}) => 'Open on ${site}',
 			'explore.detail.trailerUnavailable' => 'Couldn\'t open the trailer on this device',
@@ -10599,9 +10599,9 @@ extension on Translations {
 			'companionRemote.remote.retryNow' => 'Retry Now',
 			'companionRemote.remote.tabRemote' => 'Remote',
 			'companionRemote.remote.tabPlay' => 'Play',
-			'companionRemote.remote.tabMore' => 'More',
 			_ => null,
 		} ?? switch (path) {
+			'companionRemote.remote.tabMore' => 'More',
 			'companionRemote.remote.menu' => 'Menu',
 			'companionRemote.remote.tabNavigation' => 'Tab Navigation',
 			'companionRemote.remote.tabDiscover' => 'Discover',
