@@ -127,6 +127,11 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
     super.didUpdateWidget(oldWidget);
     final reduced = KMotion.reduced(context);
 
+    // Keep the pill on the bar first: clamping after a spring has started
+    // would stop it short of its target.
+    if (widget.items.isNotEmpty && _pill.value > widget.items.length - 1) {
+      _pill.value = (widget.items.length - 1).toDouble();
+    }
     if (oldWidget.selectedIndex != widget.selectedIndex && widget.selectedIndex >= 0) {
       final target = widget.selectedIndex.toDouble();
       // Coming back from Search the capsule is still a circle: place the pill
@@ -136,9 +141,6 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
       } else {
         _spring(_pill, target, KMotion.snappy);
       }
-    }
-    if (widget.items.isNotEmpty && _pill.value > widget.items.length - 1) {
-      _pill.value = (widget.items.length - 1).toDouble();
     }
 
     final collapseGoal = _collapseTarget;

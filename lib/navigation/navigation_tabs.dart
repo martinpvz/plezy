@@ -173,10 +173,9 @@ const kinoraPhoneMenuTabIds = [NavigationTabId.libraries, NavigationTabId.explor
 /// Offline only Plezy's offline tabs exist (Downloads, Settings) and the bar
 /// shows them, as Plezy's mobile bar does.
 ///
-/// A visible tab outside the bar that is currently open (Libraries, Explore
-/// or Downloads opened from the profile menu, Settings) rides at the end
-/// while it is open, like Plezy's mobile Settings tab, so the pill and
-/// re-tap-to-top still have a target.
+/// A tab outside the bar that is open (Libraries, Explore or Downloads from
+/// the profile menu) is never added: the bar keeps its four tabs with no
+/// pill, and Inicio or system back returns Home.
 List<NavigationTab> kinoraPhoneBarTabs({
   required List<NavigationTab> visibleTabs,
   required bool isOffline,
@@ -188,11 +187,7 @@ List<NavigationTab> kinoraPhoneBarTabs({
         if (tab.id != NavigationTabId.search) tab,
     ];
   }
-  final bar = [for (final id in kinoraPhoneBarTabIds) ...visibleTabs.where((tab) => tab.id == id)];
-  if (currentTab != NavigationTabId.search && !bar.any((tab) => tab.id == currentTab)) {
-    bar.addAll(visibleTabs.where((tab) => tab.id == currentTab));
-  }
-  return bar;
+  return [for (final id in kinoraPhoneBarTabIds) ...visibleTabs.where((tab) => tab.id == id)];
 }
 
 /// All navigation tabs in display order

@@ -176,10 +176,10 @@ void main() {
       );
     });
 
-    test('a menu destination that is open rides at the end until left', () {
-      expect(barIds(currentTab: NavigationTabId.downloads).last, NavigationTabId.downloads);
-      expect(barIds(currentTab: NavigationTabId.libraries).last, NavigationTabId.libraries);
-      expect(barIds(currentTab: NavigationTabId.explore).last, NavigationTabId.explore);
+    test('an open menu destination never adds a bar item', () {
+      expect(barIds(currentTab: NavigationTabId.downloads), hasLength(4));
+      expect(barIds(currentTab: NavigationTabId.libraries), hasLength(4));
+      expect(barIds(currentTab: NavigationTabId.explore), hasLength(4));
       // Search is not a bar item even while open.
       expect(barIds(currentTab: NavigationTabId.search), hasLength(4));
       // An unavailable tab is never added.
