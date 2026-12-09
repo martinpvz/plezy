@@ -219,7 +219,10 @@ class KSettingsRow extends StatelessWidget {
               ),
               if (value != null) ...[
                 const SizedBox(width: 16),
-                Flexible(
+                // The title takes the rest of the row; the value stays at the
+                // right edge (two equal Flexibles left it floating mid-row).
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
                   child: DefaultTextStyle.merge(
                     style: TextStyle(fontFamily: 'Inter', fontSize: 25, color: secondary),
                     maxLines: 1,
@@ -369,7 +372,8 @@ class _KSettingsSwitchState extends State<KSettingsSwitch> with SingleTickerProv
           child: AnimatedSlide(
             duration: KMotion.d(context, const Duration(milliseconds: 200)),
             curve: Curves.easeOut,
-            offset: Offset(on ? 0.8 : 0, 0),
+            // The slide is a fraction of the 72 px inner width: 32 px is the knob's travel.
+            offset: Offset(on ? 32 / 72 : 0, 0),
             child: Align(
               alignment: Alignment.centerLeft,
               child: DecoratedBox(

@@ -11,6 +11,7 @@ import '../sheet.dart';
 import '../sheet_menu.dart';
 import '../tokens.dart';
 import '../tv/tv_focus.dart';
+import '../tv/tv_list.dart';
 import '../tv/tv_layout.dart';
 import 'settings_style.dart';
 
@@ -360,7 +361,15 @@ class _RowsGroupState extends State<_RowsGroup> {
   }
 }
 
-Widget _checkMark() => const AppIcon(Symbols.check_rounded, size: 22, weight: 600, color: Color(0xFFFFFFFF));
+/// White, except on a focused TV row (which is white too): there it is black.
+Widget _checkMark() => Builder(
+  builder: (context) => AppIcon(
+    Symbols.check_rounded,
+    size: 22,
+    weight: 600,
+    color: KTvRowFocused.of(context) ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
+  ),
+);
 
 Widget _choiceRow({
   required Key key,

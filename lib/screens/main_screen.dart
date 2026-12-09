@@ -2456,6 +2456,25 @@ class _MainScreenState extends State<MainScreen>
                         child: _buildTickerAwareStack(tvTopInset: KTv.barReserve * scale),
                       ),
                     ),
+                    // Rows scrolled up pass under the (transparent) bar: a flat
+                    // top fade keeps their text from colliding with the pills.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: 170 * scale,
+                      child: const IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xE6000000), Color(0x00000000)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                     Positioned.fill(
                       child: FocusScope(
                         node: _sidebarFocusScope,

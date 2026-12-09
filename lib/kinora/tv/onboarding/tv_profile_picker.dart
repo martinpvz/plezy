@@ -177,54 +177,62 @@ class _KTvProfilePickerState extends State<KTvProfilePicker> {
                 top: 380,
                 left: 0,
                 right: 0,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: KTv.padH, vertical: 40),
-                  child: Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = 0; i < profiles.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 56),
-                          _Tile(
-                            key: ValueKey(profiles[i].id),
-                            node: order[i],
-                            autofocus: initial < 0 ? i == 0 : i == initial,
-                            label: profiles[i].displayName,
-                            avatar: ProfileAvatar(
-                              profile: profiles[i],
-                              size: 200,
-                              avatarUrl: widget.provider.avatarUrlFor(profiles[i].id),
-                              showLockBadge: false,
-                            ),
-                            locked: profiles[i].isPinProtected,
-                            editing: _editing,
-                            selected: widget.switchingId == profiles[i].id,
-                            dimmed: switching && widget.switchingId != profiles[i].id,
-                            onFocus: () => _lastTile = order[i],
-                            onKey: (event) => _onTileKey(order, i, event),
-                            onSelect: switching
-                                ? null
-                                : () => _editing ? _openActions(profiles[i]) : widget.onSelect(profiles[i]),
-                          ),
-                        ],
-                        if (widget.onAdd != null && !_editing) ...[
-                          if (profiles.isNotEmpty) const SizedBox(width: 56),
-                          _Tile(
-                            node: _addNode,
-                            label: t.profiles.addProfile,
-                            avatar: const ColoredBox(
-                              color: Color(0xFF2A2A2E),
-                              child: Center(
-                                child: AppIcon(Symbols.add_rounded, size: 88, weight: 300, color: Colors.white),
+                // A horizontal scroll view gives its child unbounded width, so a
+                // bare Center hugged the left edge: keep the row at least as
+                // wide as the screen so it centers (and scrolls when wider).
+                child: LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: KTv.padH, vertical: 40),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minWidth: box.maxWidth - 2 * KTv.padH),
+                      child: Center(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < profiles.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 56),
+                              _Tile(
+                                key: ValueKey(profiles[i].id),
+                                node: order[i],
+                                autofocus: initial < 0 ? i == 0 : i == initial,
+                                label: profiles[i].displayName,
+                                avatar: ProfileAvatar(
+                                  profile: profiles[i],
+                                  size: 200,
+                                  avatarUrl: widget.provider.avatarUrlFor(profiles[i].id),
+                                  showLockBadge: false,
+                                ),
+                                locked: profiles[i].isPinProtected,
+                                editing: _editing,
+                                selected: widget.switchingId == profiles[i].id,
+                                dimmed: switching && widget.switchingId != profiles[i].id,
+                                onFocus: () => _lastTile = order[i],
+                                onKey: (event) => _onTileKey(order, i, event),
+                                onSelect: switching
+                                    ? null
+                                    : () => _editing ? _openActions(profiles[i]) : widget.onSelect(profiles[i]),
                               ),
-                            ),
-                            onFocus: () => _lastTile = _addNode,
-                            onKey: (event) => _onTileKey(order, order.length - 1, event),
-                            onSelect: switching ? null : widget.onAdd,
-                          ),
-                        ],
-                      ],
+                            ],
+                            if (widget.onAdd != null && !_editing) ...[
+                              if (profiles.isNotEmpty) const SizedBox(width: 56),
+                              _Tile(
+                                node: _addNode,
+                                label: t.profiles.addProfile,
+                                avatar: const ColoredBox(
+                                  color: Color(0xFF2A2A2E),
+                                  child: Center(
+                                    child: AppIcon(Symbols.add_rounded, size: 88, weight: 300, color: Colors.white),
+                                  ),
+                                ),
+                                onFocus: () => _lastTile = _addNode,
+                                onKey: (event) => _onTileKey(order, order.length - 1, event),
+                                onSelect: switching ? null : widget.onAdd,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),

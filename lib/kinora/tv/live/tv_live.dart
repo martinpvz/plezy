@@ -700,6 +700,8 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
         focusNode: _cellNode(row, col),
         scrollIntoView: false,
         scale: 1.03,
+        // The cell fill is translucent: a shadow under it shows as a dark box.
+        shadow: false,
         borderRadius: BorderRadius.circular(12),
         semanticLabel: program.displayTitle,
         onSelect: () => _activateCell(row, col),

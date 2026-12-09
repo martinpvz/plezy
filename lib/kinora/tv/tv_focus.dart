@@ -332,6 +332,9 @@ class _KTvFocusableState extends State<KTvFocusable> {
     if (_focused && (widget.ring || widget.shadow)) {
       body = Stack(
         clipBehavior: Clip.none,
+        // The child keeps the constraints it had unfocused (a loose Stack let
+        // an Expanded / full-width child shrink to its content on focus).
+        fit: StackFit.passthrough,
         children: [
           if (widget.shadow)
             Positioned.fill(
