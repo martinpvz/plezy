@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../fades.dart';
 import '../glass.dart';
 import '../motion.dart';
+import '../splash/kinora_logo.dart';
 
 /// Fixed Home header: white Kinora K top-left, the profile avatar in a thick
 /// glass ring top-right (canvas `.ring`), over a dark scrim strip that fades
@@ -72,9 +72,11 @@ class _KinoraHomeHeaderState extends State<KinoraHomeHeader> {
               ),
             ),
           ),
+          // The K matches the avatar ring beside it: same 52pt height, same
+          // top, same 16pt inset from its edge.
           Positioned(
-            left: 22,
-            top: top + 20,
+            left: 16,
+            top: top + 6,
             child: Semantics(label: widget.logoLabel, image: true, child: const _Logo()),
           ),
           Positioned(right: 16, top: top + 6, child: widget.avatar),
@@ -145,14 +147,16 @@ class _Logo extends StatelessWidget {
   const _Logo();
 
   @override
-  Widget build(BuildContext context) =>
-      SvgPicture.asset('assets/kinora/logo.svg', height: 24, excludeFromSemantics: true);
+  Widget build(BuildContext context) => const KinoraLogo(height: KGlassAvatarRing.defaultSize);
 }
 
 /// Real-glass variant of the settings `KAvatarRing` (one floating control, so
 /// a backdrop read is fine). The canvas `.ring`: a 52pt glass disc whose 7pt rim frames a 38pt avatar.
 class KGlassAvatarRing extends StatelessWidget {
-  const KGlassAvatarRing({super.key, required this.child, this.size = 52, this.avatarSize = 38});
+  const KGlassAvatarRing({super.key, required this.child, this.size = defaultSize, this.avatarSize = 38});
+
+  /// The ring's diameter; the Home K is drawn at the same height.
+  static const double defaultSize = 52;
 
   final Widget child;
   final double size;

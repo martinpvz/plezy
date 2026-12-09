@@ -1,7 +1,6 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../kinora/splash/kinora_logo.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -246,19 +245,18 @@ class _AppIconPreview extends StatelessWidget {
 
 /// The shipping icon as this device's launcher draws it, so picking Default
 /// looks like what comes back on the home screen:
-/// * tvOS and Android TV: dark plates, from the thumbnails
+/// * tvOS and Android TV: bone plates, from the thumbnails
 ///   scripts/codegen/generate_app_icons.py renders from the shipping image
 ///   stack and banner.
-/// * Android phones: the adaptive foreground on `ic_launcher_background`, white
-///   or #1A1A1A with the system night mode the launcher resolves it in
+/// * Android phones: the adaptive foreground (#1A1A1A mark) on
+///   `ic_launcher_background`, bone white in both day and night
 ///   (res/values/colors.xml, res/values-night/colors.xml).
-/// * iOS: ios/plezy.icon's one light fill, which its dark appearance inherits.
+/// * iOS: the same bone plate with the dark mark.
 class _DefaultIconPreview extends StatelessWidget {
   const _DefaultIconPreview();
 
-  static const _iosFill = Color(0xFFF1F1F1);
-  static const _androidDayFill = Color(0xFFFFFFFF);
-  static const _androidNightFill = Color(0xFF1A1A1A);
+  static const _bone = Color(0xFFF0EBE5);
+  static const _ink = Color(0xFF1A1A1A);
 
   @override
   Widget build(BuildContext context) {
@@ -268,21 +266,11 @@ class _DefaultIconPreview extends StatelessWidget {
         ? defaultAppIconAndroidTvPreview
         : null;
     if (tvPreview != null) return Image.asset(tvPreview, fit: BoxFit.cover, filterQuality: FilterQuality.medium);
-    final fill = defaultTargetPlatform != TargetPlatform.android
-        ? _iosFill
-        : MediaQuery.platformBrightnessOf(context) == Brightness.dark
-        ? _androidNightFill
-        : _androidDayFill;
-    return ColoredBox(
-      color: fill,
+    return const ColoredBox(
+      color: _bone,
       child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: Center(
-          child: KinoraLogo(
-            height: 100,
-            color: fill == _androidNightFill ? const Color(0xFFFFFFFF) : const Color(0xFF111111),
-          ),
-        ),
+        padding: EdgeInsets.all(22),
+        child: Center(child: KinoraLogo(height: 100, color: _ink)),
       ),
     );
   }
