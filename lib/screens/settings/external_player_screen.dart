@@ -9,6 +9,7 @@ import '../../widgets/dialog_action_button.dart';
 import '../../focus/focusable_button.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/settings/choice_sheets.dart';
 import '../../models/external_player_models.dart';
 import '../../services/settings_service.dart';
 import '../../utils/dialogs.dart';
@@ -156,10 +157,12 @@ class _PlayerTile extends StatelessWidget {
 typedef _CustomPlayerDialogResult = ({String name, String value, CustomPlayerType type});
 
 Future<void> _showAddCustomPlayerDialog(BuildContext context) async {
-  final result = await showScopedDialog<_CustomPlayerDialogResult>(
-    context: context,
-    builder: (_) => const _AddCustomPlayerDialog(),
-  );
+  final result = useKinoraChoiceSheets(context)
+      ? await _showAddCustomPlayerSheet(context)
+      : await showScopedDialog<_CustomPlayerDialogResult>(
+          context: context,
+          builder: (_) => const _AddCustomPlayerDialog(),
+        );
   if (result == null) return;
 
   final id = 'custom_${DateTime.now().millisecondsSinceEpoch}';
@@ -167,6 +170,80 @@ Future<void> _showAddCustomPlayerDialog(BuildContext context) async {
 
   final svc = SettingsService.instance;
   await svc.replaceCustomExternalPlayers([...svc.read(SettingsService.customExternalPlayers), newPlayer]);
+}
+
+Future<_CustomPlayerDialogResult?> _showAddCustomPlayerSheet(BuildContext context) {
+  final nameController = TextEditingController();
+  final valueController = TextEditingController();
+  final urlSchemeOnly = Platform.isIOS;
+  var type = urlSchemeOnly ? CustomPlayerType.urlScheme : CustomPlayerType.command;
+  ({String name, String value})? fields;
+
+  return showKFormSheet<_CustomPlayerDialogResult>(
+    context,
+    title: t.externalPlayer.addCustomPlayer,
+    contentBuilder: (_, setState, _) {
+      final String label;
+      final String hint;
+      if (type == CustomPlayerType.urlScheme) {
+        label = t.externalPlayer.playerUrlScheme;
+        hint = 'myplayer://play?url=';
+      } else if (Platform.isAndroid) {
+        label = t.externalPlayer.playerPackage;
+        hint = 'com.example.player';
+      } else {
+        label = t.externalPlayer.playerCommand;
+        hint = Platform.isMacOS ? 'mpv' : '/usr/bin/player';
+      }
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FocusableTextField(
+            controller: nameController,
+            decoration: InputDecoration(
+              labelText: t.externalPlayer.playerName,
+              hintText: t.externalPlayer.playerNameHint,
+            ),
+            autofocus: true,
+            textInputAction: TextInputAction.next,
+          ),
+          if (!urlSchemeOnly) ...[
+            const SizedBox(height: 14),
+            ExpressiveButtonGroup<CustomPlayerType>(
+              segments: [
+                ButtonSegment(
+                  value: CustomPlayerType.command,
+                  label: Text(Platform.isAndroid ? t.externalPlayer.playerPackage : t.externalPlayer.playerCommand),
+                ),
+                ButtonSegment(value: CustomPlayerType.urlScheme, label: Text(t.externalPlayer.playerUrlScheme)),
+              ],
+              selected: type,
+              onChanged: (value) => setState(() => type = value),
+            ),
+          ],
+          const SizedBox(height: 14),
+          FocusableTextField(
+            controller: valueController,
+            decoration: InputDecoration(labelText: label, hintText: hint),
+            textInputAction: TextInputAction.done,
+          ),
+        ],
+      );
+    },
+    onSave: (_) async {
+      final name = nameController.text.trim();
+      final value = valueController.text.trim();
+      if (!SettingsService.validCustomPlayerFields(name, value)) return false;
+      fields = (name: name, value: value);
+      return true;
+    },
+    result: () => fields == null ? null : (name: fields!.name, value: fields!.value, type: type),
+    onDispose: () {
+      nameController.dispose();
+      valueController.dispose();
+    },
+  );
 }
 
 class _AddCustomPlayerDialog extends StatefulWidget {

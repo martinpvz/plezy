@@ -279,6 +279,9 @@ Future<BuildContext> _pumpHost(WidgetTester tester) async {
   await tester.pumpWidget(
     TranslationProvider(
       child: MaterialApp(
+        // Desktop platform: these tests cover the dialog presentation (the phone
+        // sheets are covered by test/kinora/settings/choice_sheets_test.dart).
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: Scaffold(
           body: Builder(
             builder: (hostContext) {

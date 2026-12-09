@@ -16,6 +16,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        // Desktop platform: this covers the dialog layout; phones get a sheet.
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: Builder(
           builder: (context) {
             return Scaffold(

@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/screens/settings/settings_utils.dart';
 import 'package:plezy/services/settings_service.dart';
+import 'package:plezy/widgets/app_icon.dart';
 import 'package:plezy/widgets/setting_tile.dart';
 
 import '../test_helpers/prefs.dart';
@@ -40,9 +42,18 @@ void main() {
 
   List<String> stored() => SettingsService.instance.read(SettingsService.refusedVideoCodecs);
 
-  bool isChecked(WidgetTester tester, String label) => tester
-      .widget<CheckboxListTile>(find.ancestor(of: find.text(label), matching: find.byType(CheckboxListTile)))
-      .value!;
+  // Dialog (D-pad): a CheckboxListTile; phone sheet: the row carries a white check mark.
+  bool isChecked(WidgetTester tester, String label) {
+    final tile = find.ancestor(of: find.text(label), matching: find.byType(CheckboxListTile));
+    if (tile.evaluate().isNotEmpty) return tester.widget<CheckboxListTile>(tile).value!;
+    return find
+        .descendant(
+          of: find.ancestor(of: find.text(label), matching: find.byType(KSettingsRow)),
+          matching: find.byWidgetPredicate((w) => w is AppIcon && w.icon == Symbols.check_rounded),
+        )
+        .evaluate()
+        .isNotEmpty;
+  }
 
   // The pref holds the *unchecked* values; an inverted write would refuse
   // exactly the codecs the user kept.
@@ -67,7 +78,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(isChecked(tester, 'HEVC'), isFalse, reason: 'the dialog reopens with the stored state');
     await tester.tap(find.text('AV1'));
-    await tester.tap(find.text(t.common.cancel));
+    await tester.pump();
+    await tester.tapAt(const Offset(1, 1)); // dismiss without saving
     await tester.pumpAndSettle();
     expect(stored(), ['hevc']);
   });

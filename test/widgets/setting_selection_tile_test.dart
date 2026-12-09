@@ -70,6 +70,9 @@ void main() {
 
       await tester.tap(find.text(t.settings.cellularQualityTitle));
       await tester.pumpAndSettle();
+      // The phone sheet scrolls the current row into view; bring the first row back.
+      await tester.ensureVisible(find.text(t.settings.cellularQualitySameAsDefault).last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text(t.settings.cellularQualitySameAsDefault).last);
       await tester.pumpAndSettle();
 

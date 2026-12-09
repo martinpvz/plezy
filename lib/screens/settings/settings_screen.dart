@@ -49,6 +49,8 @@ import '../../widgets/overlay_sheet.dart';
 import '../../widgets/setting_tile.dart';
 import '../../widgets/settings_builder.dart';
 import '../../widgets/settings_section.dart';
+import '../../kinora/settings/choice_sheets.dart';
+import '../../kinora/tokens.dart';
 import '../../kinora/settings/settings_style.dart';
 import '../../kinora/settings/settings_profile_card.dart';
 import '../../widgets/system_bottom_inset.dart';
@@ -824,6 +826,46 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     final storageService = DownloadStorageService.instance;
     final isCustom = storageService.isUsingCustomPath();
 
+    if (useKinoraChoiceSheets(context)) {
+      final pathDisplay = await storageService.getCurrentDownloadPathDisplay();
+      if (!mounted) return;
+      await showKFormSheet<void>(
+        context,
+        title: t.settings.downloads,
+        saveLabel: t.settings.selectFolder,
+        contentBuilder: (_, _, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              t.settings.downloadLocationDescription,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontFamily: 'Inter', fontSize: 14, height: 1.4, color: KColors.textSecondary),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              t.settings.currentPath(path: pathDisplay),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: KColors.textTertiary),
+            ),
+          ],
+        ),
+        actionsBuilder: (sheetContext, _) => [
+          if (isCustom)
+            KSheetCapsule(
+              label: t.settings.resetToDefault,
+              style: KCapsuleStyle.plain,
+              onTap: () async {
+                await _resetDownloadLocation();
+                if (sheetContext.mounted) Navigator.pop(sheetContext);
+              },
+            ),
+        ],
+        onSave: (_) => _selectDownloadLocation(),
+      );
+      return;
+    }
+
     await showScopedDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -929,6 +971,61 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   }
 
   Future<void> _showRelayUrlDialog() async {
+    if (useKinoraChoiceSheets(context)) {
+      final controller = TextEditingController(
+        text: _settingsService.read(settings.SettingsService.watchPartyRelayUrl) ?? '',
+      );
+      var invalid = false;
+      StateSetter? sheetState;
+      await showKFormSheet<void>(
+        context,
+        title: t.settings.watchTogetherRelay,
+        contentBuilder: (_, setState, saveFocusNode) {
+          sheetState = setState;
+          return FocusableTextField(
+            controller: controller,
+            decoration: InputDecoration(
+              labelText: t.common.url,
+              hintText: t.settings.watchTogetherRelayHint,
+              errorText: invalid ? t.settings.watchTogetherRelayInvalid : null,
+            ),
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            keyboardType: TextInputType.url,
+            onChanged: (_) {
+              if (invalid) setState(() => invalid = false);
+            },
+            onEditingComplete: saveFocusNode.requestFocus,
+          );
+        },
+        actionsBuilder: (sheetContext, _) => [
+          KSheetCapsule(
+            label: t.settings.resetToDefault,
+            style: KCapsuleStyle.plain,
+            onTap: () async {
+              await _settingsService.write(settings.SettingsService.watchPartyRelayUrl, null);
+              if (sheetContext.mounted) Navigator.pop(sheetContext);
+            },
+          ),
+        ],
+        onSave: (_) async {
+          final value = controller.text;
+          if (value.trim().isEmpty) {
+            await _settingsService.write(settings.SettingsService.watchPartyRelayUrl, null);
+            return true;
+          }
+          final base = canonicalRelayBaseUrl(value);
+          if (base == null) {
+            sheetState?.call(() => invalid = true);
+            return false;
+          }
+          await _settingsService.write(settings.SettingsService.watchPartyRelayUrl, base);
+          return true;
+        },
+        onDispose: controller.dispose,
+      );
+      return;
+    }
     await showScopedDialog<void>(
       context: context,
       builder: (_) => _RelayUrlDialog(settingsService: _settingsService),

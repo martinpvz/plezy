@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flex_color_picker/flex_color_picker.dart';
@@ -8,6 +9,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/settings/choice_sheets.dart';
 import '../../kinora/settings/settings_style.dart' show useKinoraSettings;
 import '../../kinora/settings/value_sheet.dart';
 import '../../services/settings_service.dart' as settings;
@@ -112,6 +114,33 @@ void _showSettingsInputDialog({
   _SettingsDialogActionsBuilder? leadingActionsBuilder,
   VoidCallback? onDispose,
 }) {
+  if (useKinoraChoiceSheets(context)) {
+    showKFormSheet<void>(
+      context,
+      title: title,
+      contentBuilder: (sheetContext, setState, saveFocusNode) =>
+          contentBuilder(sheetContext, sheetContext, setState, saveFocusNode),
+      actionsBuilder: leadingActionsBuilder == null
+          ? null
+          : (sheetContext, setState) => leadingActionsBuilder(sheetContext, setState),
+      onSave: (sheetContext) async {
+        try {
+          return await onSave(sheetContext);
+        } on PlatformException catch (error, stackTrace) {
+          if (sheetContext.mounted) {
+            showSettingsFailure(sheetContext, operation: 'Settings input save', error: error, stackTrace: stackTrace);
+          }
+        } on FileSystemException catch (error, stackTrace) {
+          if (sheetContext.mounted) {
+            showSettingsFailure(sheetContext, operation: 'Settings input save', error: error, stackTrace: stackTrace);
+          }
+        }
+        return false;
+      },
+      onDispose: onDispose,
+    );
+    return;
+  }
   showScopedDialog<void>(
     context: context,
     builder: (_) => _SettingsInputDialog(
@@ -191,7 +220,16 @@ Future<DialogOption<T>?> showSelectionDialog<T>({
   required String title,
   required List<DialogOption<T>> options,
   required T currentValue,
-}) {
+}) async {
+  if (useKinoraChoiceSheets(context)) {
+    final index = await showKChoiceSheet(
+      context,
+      title: title,
+      options: [for (final o in options) KChoiceOption(title: o.title, subtitle: o.subtitle)],
+      selectedIndex: options.indexWhere((o) => o.value == currentValue),
+    );
+    return index == null ? null : options[index];
+  }
   final focusFirstItem = InputModeTracker.isKeyboardMode(context, listen: false);
   return showScopedDialog<DialogOption<T>>(
     context: context,
@@ -235,6 +273,27 @@ void showChecklistDialog<T>({
   Set<T> locked = const {},
   required Future<void> Function(List<T> checked) onSave,
 }) {
+  if (useKinoraChoiceSheets(context)) {
+    final picked = showKChecklistSheet(
+      context,
+      title: title,
+      options: [for (final o in options) KChoiceOption(title: o.title, subtitle: o.subtitle)],
+      checked: {
+        for (var i = 0; i < options.length; i++)
+          if (checked.contains(options[i].value)) i,
+      },
+      locked: {
+        for (var i = 0; i < options.length; i++)
+          if (locked.contains(options[i].value)) i,
+      },
+    );
+    unawaited(
+      picked.then((indices) async {
+        if (indices != null) await onSave([for (final i in indices) options[i].value]);
+      }),
+    );
+    return;
+  }
   final current = {...checked, ...locked};
   final focusFirstItem = InputModeTracker.isKeyboardMode(context, listen: false);
   final firstEditable = options.where((option) => !locked.contains(option.value)).firstOrNull?.value;
@@ -468,9 +527,62 @@ void showColorInputDialog({
 }) {
   if (InputModeTracker.isKeyboardMode(context, listen: false)) {
     _showColorInputDialogTV(context: context, title: title, currentHex: currentHex, onSave: onSave);
+  } else if (useKinoraChoiceSheets(context)) {
+    _showColorInputSheet(context: context, title: title, currentHex: currentHex, onSave: onSave);
   } else {
     _showColorInputDialogStandard(context: context, title: title, currentHex: currentHex, onSave: onSave);
   }
+}
+
+void _showColorInputSheet({
+  required BuildContext context,
+  required String title,
+  required String currentHex,
+  required Future<void> Function(String hex) onSave,
+}) {
+  final initial = hexToColor(currentHex);
+  var picked = initial;
+  showKFormSheet<void>(
+    context,
+    title: title,
+    contentBuilder: (_, _, _) => ColorPicker(
+      color: initial,
+      onColorChanged: (c) => picked = c,
+      width: 40,
+      height: 40,
+      spacing: 0,
+      runSpacing: 0,
+      borderRadius: 4,
+      wheelDiameter: 165,
+      enableOpacity: false,
+      showColorCode: true,
+      colorCodeHasColor: true,
+      pickersEnabled: const <ColorPickerType, bool>{
+        ColorPickerType.both: false,
+        ColorPickerType.primary: true,
+        ColorPickerType.accent: false,
+        ColorPickerType.wheel: true,
+        ColorPickerType.custom: false,
+      },
+    ),
+    onSave: (sheetContext) async {
+      if (picked == initial) return true;
+      try {
+        await onSave(colorToHex(picked));
+      } on PlatformException catch (error, stackTrace) {
+        if (sheetContext.mounted) {
+          showSettingsFailure(sheetContext, operation: 'Color setting save', error: error, stackTrace: stackTrace);
+        }
+        return false;
+      } on FileSystemException catch (error, stackTrace) {
+        if (sheetContext.mounted) {
+          showSettingsFailure(sheetContext, operation: 'Color setting save', error: error, stackTrace: stackTrace);
+        }
+        return false;
+      }
+      return true;
+    },
+  );
 }
 
 Future<void> _showColorInputDialogStandard({
@@ -573,15 +685,19 @@ void showRegexInputDialog({
         },
       );
     },
-    leadingActionsBuilder: (_, setDialogState) => [
-      DialogActionButton(
-        onPressed: () {
-          controller.text = defaultValue;
-          setDialogState(() => errorText = null);
-        },
-        label: t.settings.resetToDefault,
-      ),
-    ],
+    leadingActionsBuilder: (_, setDialogState) {
+      void reset() {
+        controller.text = defaultValue;
+        setDialogState(() => errorText = null);
+      }
+
+      return [
+        if (useKinoraChoiceSheets(context))
+          KSheetCapsule(label: t.settings.resetToDefault, style: KCapsuleStyle.plain, onTap: reset)
+        else
+          DialogActionButton(onPressed: reset, label: t.settings.resetToDefault),
+      ];
+    },
     onSave: (_) async {
       // Save is the persistence boundary: re-validate here so an
       // already-persisted blank value cannot be saved back untouched.

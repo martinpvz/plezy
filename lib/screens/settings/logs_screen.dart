@@ -15,6 +15,7 @@ import '../../focus/key_event_utils.dart';
 import '../../navigation/page_refresh_shortcut.dart';
 import '../../i18n/strings.g.dart';
 import '../../mixins/mounted_set_state_mixin.dart';
+import '../../kinora/settings/choice_sheets.dart';
 import '../../utils/dialogs.dart';
 import '../../main.dart' show gitCommit;
 import '../../services/background_work_diagnostics_service.dart';
@@ -273,6 +274,35 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
 
       if (!mounted) return;
       Navigator.of(context).pop(); // dismiss loading
+
+      if (useKinoraChoiceSheets(context)) {
+        unawaited(
+          showKFormSheet<void>(
+            context,
+            title: t.messages.logsUploaded,
+            saveLabel: t.common.close,
+            contentBuilder: (_, _, _) => Row(
+              children: [
+                Expanded(
+                  child: SelectableText(
+                    '${t.messages.logId}: $id',
+                    style: const TextStyle(fontWeight: .bold, fontFamily: 'monospace', fontSize: 16),
+                  ),
+                ),
+                IconButton(
+                  icon: const AppIcon(Symbols.content_copy_rounded, size: 20),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: id));
+                    showSuccessSnackBar(context, t.messages.logsCopied);
+                  },
+                ),
+              ],
+            ),
+            onSave: (_) async => true,
+          ),
+        );
+        return;
+      }
 
       unawaited(
         showScopedDialog<void>(

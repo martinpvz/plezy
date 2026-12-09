@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../focus/focusable_text_field.dart';
 import '../focus/input_mode_tracker.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/settings/choice_sheets.dart';
 import '../mixins/controller_disposer_mixin.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/dialog_action_button.dart';
@@ -73,6 +74,17 @@ Future<bool> showConfirmDialog(
   bool isDestructive = false,
   String? warning,
 }) async {
+  if (useKinoraChoiceSheets(context)) {
+    return showKConfirmSheet(
+      context,
+      title: title,
+      message: message,
+      confirmText: confirmText,
+      cancelText: cancelText,
+      destructive: isDestructive,
+      warning: warning,
+    );
+  }
   final confirmed = await showScopedDialog<bool>(
     context: context,
     builder: (dialogContext) {
@@ -346,6 +358,18 @@ Future<bool?> showConfirmWithSwitchDialog(
   bool isDestructive = false,
   Key? switchKey,
 }) {
+  if (useKinoraChoiceSheets(context)) {
+    return showKConfirmSwitchSheet(
+      context,
+      title: title,
+      message: message,
+      confirmText: confirmText,
+      switchTitle: switchTitle,
+      switchSubtitle: switchSubtitle,
+      destructive: isDestructive,
+      switchKey: switchKey,
+    );
+  }
   var switchValue = false;
   return showScopedDialog<bool>(
     context: context,
@@ -418,6 +442,22 @@ Future<String?> showTextInputDialog(
   bool multiline = false,
   bool obscureText = false,
 }) {
+  if (useKinoraChoiceSheets(context)) {
+    return _showTextInputSheet(
+      context,
+      title: title,
+      labelText: labelText,
+      hintText: hintText,
+      initialValue: initialValue,
+      confirmText: confirmText,
+      keyboardType: keyboardType,
+      inputFormatters: inputFormatters,
+      validator: validator,
+      allowEmpty: allowEmpty,
+      multiline: multiline,
+      obscureText: obscureText,
+    );
+  }
   return showScopedDialog<String>(
     context: context,
     builder: (context) => _TextInputDialog(
@@ -433,6 +473,65 @@ Future<String?> showTextInputDialog(
       multiline: multiline,
       obscureText: obscureText,
     ),
+  );
+}
+
+Future<String?> _showTextInputSheet(
+  BuildContext context, {
+  required String title,
+  required String labelText,
+  String? hintText,
+  String? initialValue,
+  String? confirmText,
+  TextInputType? keyboardType,
+  List<TextInputFormatter>? inputFormatters,
+  String? Function(String)? validator,
+  bool allowEmpty = false,
+  bool multiline = false,
+  bool obscureText = false,
+}) {
+  assert(!multiline || !obscureText, 'A text input dialog cannot be both multiline and obscure.');
+  final controller = TextEditingController(text: initialValue);
+  String? errorText;
+  StateSetter? sheetState;
+  String? validate(String text) {
+    if (text.isEmpty && !allowEmpty) return t.addServer.required;
+    return validator?.call(text);
+  }
+
+  return showKFormSheet<String>(
+    context,
+    title: title,
+    saveLabel: confirmText,
+    contentBuilder: (_, setState, saveFocusNode) {
+      sheetState = setState;
+      return FocusableTextField(
+        controller: controller,
+        autofocus: true,
+        decoration: InputDecoration(labelText: labelText, hintText: hintText, errorText: errorText),
+        keyboardType: keyboardType ?? (multiline ? TextInputType.multiline : null),
+        inputFormatters: inputFormatters,
+        textInputAction: multiline ? TextInputAction.newline : TextInputAction.done,
+        obscureText: obscureText,
+        maxLines: multiline ? 8 : 1,
+        minLines: multiline ? 3 : 1,
+        onChanged: (text) {
+          if (errorText == null) return;
+          setState(() => errorText = validate(text));
+        },
+        onSubmitted: multiline ? null : (_) => saveFocusNode.requestFocus(),
+      );
+    },
+    onSave: (_) async {
+      final error = validate(controller.text);
+      if (error != null) {
+        sheetState?.call(() => errorText = error);
+        return false;
+      }
+      return true;
+    },
+    result: () => controller.text,
+    onDispose: controller.dispose,
   );
 }
 
@@ -567,7 +666,20 @@ Future<T?> showOptionPickerDialog<T>(
   required List<({IconData? icon, String label, T value})> options,
   Future<T?> Function(T value)? onBeforeClose,
   OptionPickerToggle? toggle,
-}) {
+}) async {
+  if (useKinoraChoiceSheets(context)) {
+    final index = await showKChoiceSheet(
+      context,
+      title: title,
+      options: [for (final o in options) KChoiceOption(title: o.label, icon: o.icon)],
+      toggle: toggle == null
+          ? null
+          : KChoiceToggle(label: toggle.label, icon: toggle.icon, value: toggle.value, onChanged: toggle.onChanged),
+    );
+    if (index == null) return null;
+    final value = options[index].value;
+    return onBeforeClose != null ? onBeforeClose(value) : value;
+  }
   final focusFirstItem = InputModeTracker.isKeyboardMode(context, listen: false);
   return showScopedDialog<T>(
     context: context,
