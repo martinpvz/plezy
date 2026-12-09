@@ -1054,6 +1054,9 @@ class _Translations$kinoraPlayer$es extends Translations$kinoraPlayer$en {
 	@override String episodeLine({required Object season, required Object episode}) => 'T${season}, E${episode}';
 	@override String get speed => 'Velocidad';
 	@override String get viewCredits => 'Ver créditos';
+	@override String get channelUp => 'Canal siguiente';
+	@override String get channelDown => 'Canal anterior';
+	@override String get channelHint => 'Cambiar de canal';
 }
 
 // Path: messages
@@ -4456,6 +4459,9 @@ extension on TranslationsEs {
 			'kinoraPlayer.episodeLine' => ({required Object season, required Object episode}) => 'T${season}, E${episode}',
 			'kinoraPlayer.speed' => 'Velocidad',
 			'kinoraPlayer.viewCredits' => 'Ver créditos',
+			'kinoraPlayer.channelUp' => 'Canal siguiente',
+			'kinoraPlayer.channelDown' => 'Canal anterior',
+			'kinoraPlayer.channelHint' => 'Cambiar de canal',
 			'messages.markedAsWatched' => 'Marcado como visto',
 			'messages.markedAsUnwatched' => 'Marcado como no visto',
 			'messages.markedAsWatchedOffline' => 'Marcado como visto (se sincronizará al estar en línea)',
@@ -4610,11 +4616,11 @@ extension on TranslationsEs {
 			'profiles.connectionDefault' => 'Predeterminada',
 			'profiles.connectionAs' => ({required Object displayName}) => 'como ${displayName}',
 			'profiles.makeDefault' => 'Establecer como predeterminada',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.removeConnection' => 'Eliminar',
 			'profiles.profileRenamed' => 'Se cambió el nombre del perfil.',
 			'profiles.borrowAddTo' => ({required Object displayName}) => 'Añadir a ${displayName}',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.borrowExplain' => 'Toma prestada la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
 			'profiles.borrowEmpty' => 'Todavía no hay ninguna conexión que tomar prestada.',
 			'profiles.borrowEmptySubtitle' => 'Conecta primero Plex, Jellyfin o Emby a otro perfil.',
@@ -5124,11 +5130,11 @@ extension on TranslationsEs {
 			'explore.detail.openOn' => ({required Object site}) => 'Abrir en ${site}',
 			'explore.detail.trailerUnavailable' => 'No se pudo abrir el tráiler en este dispositivo',
 			'explore.detail.linkUnavailable' => 'No se pudo abrir el enlace en este dispositivo',
+			_ => null,
+		} ?? switch (path) {
 			'explore.detail.crew' => 'Equipo',
 			'explore.detail.ratings' => 'Valoraciones',
 			'explore.detail.schedule' => 'Programación',
-			_ => null,
-		} ?? switch (path) {
 			'explore.detail.recommendedByUsers' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: 'Recomendada por ${n} usuario', other: 'Recomendada por ${n} usuarios', ), 
 			'explore.detail.recommendedBy' => ({required Object who}) => 'Recomendada por ${who}',
 			'explore.detail.favoritedBy' => ({required Object who}) => 'Marcada como favorita por ${who}',
@@ -5638,11 +5644,11 @@ extension on TranslationsEs {
 			'companionRemote.remote.tabDiscover' => 'Descubrir',
 			'companionRemote.remote.tabLibraries' => 'Bibliotecas',
 			'companionRemote.remote.tabSearch' => 'Buscar',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.remote.tabDownloads' => 'Descargas',
 			'companionRemote.remote.tabSettings' => 'Configuración',
 			'companionRemote.remote.previous' => 'Anterior',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.remote.playPause' => 'Reproducir/Pausar',
 			'companionRemote.remote.next' => 'Siguiente',
 			'companionRemote.remote.seekBack' => 'Retroceder',

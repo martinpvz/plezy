@@ -930,7 +930,10 @@
     "nextEpisode": "Next Episode",
     "episodeLine": "S${season}, E${episode}",
     "speed": "Speed",
-    "viewCredits": "View credits"
+    "viewCredits": "View credits",
+    "channelUp": "Channel up",
+    "channelDown": "Channel down",
+    "channelHint": "Zap channels"
   },
   "userStatus": {},
   "messages": {

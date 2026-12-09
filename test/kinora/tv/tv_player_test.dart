@@ -5,7 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/tv/player/tv_live_osd.dart';
 import 'package:plezy/kinora/tv/player/tv_play_next.dart';
+import 'package:plezy/kinora/tv/tv_list.dart';
+import 'package:plezy/kinora/tv/tv_side_panel.dart';
+import 'package:plezy/models/livetv_channel.dart';
+import 'package:plezy/models/livetv_program.dart';
 import 'package:plezy/kinora/tv/player/tv_video_controls.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/media/media_kind.dart';
@@ -210,6 +215,10 @@ void main() {
       expect(contentStrip, [true], reason: 'the chrome is held while the panel is open');
       expect(find.text(t.videoControls.audioLabel), findsOneWidget);
       expect(find.text(t.videoControls.subtitlesLabel), findsOneWidget);
+      expect(find.byType(KTvPanelScaffold), findsOneWidget, reason: 'built on the shared TV panel');
+      expect(find.byType(KTvListGroup), findsNWidgets(2));
+      expect(find.byType(KTvListRow), findsNWidgets(5));
+      expect(find.byType(BackdropFilter), findsNothing);
 
       // The active audio row has the focus; Down walks the rows, Select picks.
       await key(tester, LogicalKeyboardKey.arrowDown);
@@ -253,6 +262,107 @@ void main() {
       expect(focusLabel(), 'KTvOsd.back');
       await key(tester, LogicalKeyboardKey.select);
       expect(backs, 1);
+    });
+  });
+
+  group('Live TV OSD', () {
+    var ups = 0;
+    var downs = 0;
+    late int now;
+
+    Future<void> pumpLive(WidgetTester tester, {bool withChannels = true}) async {
+      tvScreen(tester);
+      ups = 0;
+      downs = 0;
+      now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            backgroundColor: Colors.black,
+            body: KTvVideoControls(
+              player: player,
+              metadata: testMediaItem(id: 'ch1', kind: MediaKind.clip, title: 'La 1'),
+              onPlayPause: () => playPauses++,
+              chapters: const [],
+              seekTimeSmall: 10,
+              onSeekEnd: seeks.add,
+              getReplayIcon: (_) => Icons.replay_10,
+              getForwardIcon: (_) => Icons.forward_10,
+              onBack: () => backs++,
+              onContentStripVisibilityChanged: (visible) {
+                contentStrip.add(visible);
+                chrome.setContentStripVisible(visible);
+              },
+              chromeController: chrome,
+              trackControlsState: const TrackControlsState(canControl: true, isLive: true),
+              live: KTvLiveInfo(
+                channelName: 'La 1',
+                channelNumber: '1',
+                loadProgram: () async => LiveTvProgram(title: 'Telediario', beginsAt: now - 900, endsAt: now + 2700),
+                onChannelUp: withChannels ? () => ups++ : null,
+                onChannelDown: withChannels ? () => downs++ : null,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('shows channel, programme, EN VIVO and its progress; no scrubber', (tester) async {
+      await pumpLive(tester);
+      expect(find.textContaining('La 1'), findsWidgets);
+      expect(find.textContaining('Telediario'), findsOneWidget);
+      expect(find.text(t.liveTv.live), findsOneWidget);
+      expect(find.byKey(const ValueKey('ktv-live-progress')), findsOneWidget);
+      expect(find.text(t.kinoraPlayer.channelHint), findsOneWidget);
+      expect(find.bySemanticsLabel(t.kinoraPlayer.channelUp), findsWidgets);
+      expect(find.bySemanticsLabel(t.kinoraPlayer.channelDown), findsWidgets);
+      expect(find.bySemanticsLabel(t.videoControls.seekForwardButton(seconds: 10)), findsNothing);
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
+
+    testWidgets('D-pad reaches the channel buttons; Select zaps', (tester) async {
+      await pumpLive(tester);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.arrowRight); // tracks
+      await key(tester, LogicalKeyboardKey.arrowRight); // channel down
+      expect(focusLabel(), 'KTvOsd.channelDown');
+      await key(tester, LogicalKeyboardKey.select);
+      expect(downs, 1);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusLabel(), 'KTvOsd.channelUp');
+      await key(tester, LogicalKeyboardKey.select);
+      expect(ups, 1);
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusLabel(), 'KTvOsd.back', reason: 'live has no scrubber to land on');
+    });
+
+    testWidgets('opens the audio and subtitles panel', (tester) async {
+      await pumpLive(tester, withChannels: false);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(KTvPanelScaffold), findsOneWidget);
+      expect(find.text(t.kinoraPlayer.channelHint), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    test('pickAiringProgram takes the programme airing on the channel', () {
+      final at = DateTime.fromMillisecondsSinceEpoch(1000 * 1000, isUtc: true);
+      final channel = LiveTvChannel(key: 'c1');
+      final past = LiveTvProgram(title: 'Old', beginsAt: 100, endsAt: 900, channelIdentifier: 'c1');
+      final other = LiveTvProgram(title: 'Other', beginsAt: 900, endsAt: 1900, channelIdentifier: 'c2');
+      final airing = LiveTvProgram(title: 'Now', beginsAt: 900, endsAt: 1900, channelIdentifier: 'c1');
+      expect(pickAiringProgram([past, other, airing], channel, at)?.title, 'Now');
+      expect(pickAiringProgram([past, other], channel, at), isNull);
+      expect(liveProgramFraction(airing, at), closeTo(100 / 1000, 0.001));
     });
   });
 

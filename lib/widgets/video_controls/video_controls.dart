@@ -88,6 +88,8 @@ import '../../kinora/player/chrome_reveal.dart';
 import 'desktop_video_controls.dart';
 import 'player_chrome_host.dart';
 import '../../kinora/tv/player/tv_video_controls.dart';
+import '../../kinora/tv/player/tv_live_osd.dart';
+import '../optimized_media_image.dart';
 import '../../kinora/tv/tv_layout.dart';
 import '../../kinora/tv/tv_tokens.dart';
 import 'package:provider/provider.dart';
@@ -825,9 +827,9 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
   /// Whichever chrome is mounted (desktop controls or the Kinora TV OSD).
   PlayerChromeHost? get _chromeHost => _desktopControlsKey.currentState ?? _tvControlsKey.currentState;
 
-  /// Kinora TV OSD: a TV with a VOD item (live TV keeps Plezy's time-shift
-  /// controls).
-  bool _useKinoraTvOsd(BuildContext context) => kinoraTvLayout(context) && !widget.isLive;
+  /// Kinora TV OSD: on a TV, for VOD and for live TV (programme progress,
+  /// EN VIVO, channel zap).
+  bool _useKinoraTvOsd(BuildContext context) => kinoraTvLayout(context);
 
   // Double-tap feedback state
   bool _showDoubleTapFeedback = false;

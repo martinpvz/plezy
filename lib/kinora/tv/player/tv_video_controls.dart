@@ -8,6 +8,7 @@ import '../../../focus/dpad_navigator.dart';
 import '../../../focus/key_event_utils.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_item.dart';
+import '../../../models/livetv_program.dart';
 import '../../../media/media_source_info.dart';
 import '../../../media/stepped_seek.dart';
 import '../../../mpv/mpv.dart';
@@ -27,6 +28,7 @@ import '../../player/quality_label.dart';
 import '../../tokens.dart';
 import '../tv_focus.dart';
 import '../tv_tokens.dart';
+import 'tv_live_osd.dart';
 import 'tv_scrubber.dart';
 import 'tv_track_panel.dart';
 
@@ -74,6 +76,7 @@ class KTvVideoControls extends StatefulWidget {
     this.onSeekRequested,
     this.onSeekCompleted,
     this.skipMarkerFocusNode,
+    this.live,
   });
 
   final Player player;
@@ -107,6 +110,9 @@ class KTvVideoControls extends StatefulWidget {
   /// the bar can reach it.
   final FocusNode? skipMarkerFocusNode;
 
+  /// Live TV: the channel, the programme and the zap callbacks; null for VOD.
+  final KTvLiveInfo? live;
+
   @override
   State<KTvVideoControls> createState() => KTvVideoControlsState();
 }
@@ -122,6 +128,8 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   final _forward = FocusNode(debugLabel: 'KTvOsd.forward');
   final _tracks = FocusNode(debugLabel: 'KTvOsd.tracks');
   final _next = FocusNode(debugLabel: 'KTvOsd.next');
+  final _chDown = FocusNode(debugLabel: 'KTvOsd.channelDown');
+  final _chUp = FocusNode(debugLabel: 'KTvOsd.channelUp');
 
   final _barFocused = ValueNotifier<bool>(false);
   final _preview = ValueNotifier<Duration?>(null);
@@ -133,12 +141,16 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   LogicalKeyboardKey? _seekDirection;
   int _seekRepeatCount = 0;
   bool _panelOpen = false;
+  LiveTvProgram? _program;
+  Timer? _programTimer;
+  int _programLoad = 0;
   bool _stripVisible = false;
   FocusNode? _lastRowNode;
 
   bool get _canControl => widget.trackControlsState.canControl;
   bool get _hasStripContent =>
       widget.chapters.isNotEmpty || (widget.showQueueTab && widget.onQueueItemSelected != null);
+  bool get _isLive => widget.live != null;
   bool get _nextEnabled => widget.onNext != null && _canControl;
 
   @override
@@ -157,6 +169,34 @@ class KTvVideoControlsState extends State<KTvVideoControls>
     });
     _bar.addListener(_onBarFocus);
     widget.chromeController?.addListener(_onChromeChanged);
+    if (_isLive) _startProgramUpdates();
+  }
+
+  // Live programme ----------------------------------------------------------
+
+  void _startProgramUpdates() {
+    unawaited(_loadProgram());
+    _programTimer?.cancel();
+    // The programme changes on the hour; re-ask when it has ended (or while
+    // nothing is known yet).
+    _programTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      final ends = _program?.endsAt;
+      if (ends == null || DateTime.now().millisecondsSinceEpoch ~/ 1000 >= ends) unawaited(_loadProgram());
+    });
+  }
+
+  Future<void> _loadProgram() async {
+    final load = widget.live?.loadProgram;
+    if (load == null) return;
+    final token = ++_programLoad;
+    LiveTvProgram? program;
+    try {
+      program = await load();
+    } catch (_) {
+      program = null;
+    }
+    if (!mounted || token != _programLoad) return;
+    setState(() => _program = program);
   }
 
   @override
@@ -166,6 +206,12 @@ class KTvVideoControlsState extends State<KTvVideoControls>
       oldWidget.chromeController?.removeListener(_onChromeChanged);
       widget.chromeController?.addListener(_onChromeChanged);
     }
+    if (_isLive &&
+        (oldWidget.live?.channelName != widget.live?.channelName || oldWidget.metadata.id != widget.metadata.id)) {
+      // A channel zap: forget the old programme until the new one is known.
+      setState(() => _program = null);
+      _startProgramUpdates();
+    }
     if (!identical(oldWidget.player, widget.player)) {
       _timelineSeek.attachPlayheadJumps(widget.player.streams.playheadJump);
     }
@@ -173,13 +219,14 @@ class KTvVideoControlsState extends State<KTvVideoControls>
 
   @override
   void dispose() {
+    _programTimer?.cancel();
     widget.chromeController?.removeListener(_onChromeChanged);
     _bar.removeListener(_onBarFocus);
     _timelineSeek.dispose();
     _panelCtl.dispose();
     _barFocused.dispose();
     _preview.dispose();
-    for (final node in [_back, _bar, _quality, _rewind, _playPause, _forward, _tracks, _next]) {
+    for (final node in [_back, _bar, _quality, _rewind, _playPause, _forward, _tracks, _next, _chDown, _chUp]) {
       node.dispose();
     }
     super.dispose();
@@ -264,12 +311,20 @@ class KTvVideoControlsState extends State<KTvVideoControls>
 
   // Keys ---------------------------------------------------------------------
 
-  List<FocusNode> get _rowOrder => [
-    _quality,
-    if (_canControl) ...[_rewind, _playPause, _forward] else _playPause,
-    _tracks,
-    if (_nextEnabled) _next,
-  ];
+  List<FocusNode> get _rowOrder => _isLive
+      ? [
+          _quality,
+          _playPause,
+          _tracks,
+          if (widget.live!.onChannelDown != null) _chDown,
+          if (widget.live!.onChannelUp != null) _chUp,
+        ]
+      : [
+          _quality,
+          if (_canControl) ...[_rewind, _playPause, _forward] else _playPause,
+          _tracks,
+          if (_nextEnabled) _next,
+        ];
 
   KeyEventResult _onRowKey(FocusNode self, KeyEvent event) {
     if (!event.isActionable) return KeyEventResult.ignored;
@@ -287,7 +342,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp) {
-      _bar.requestFocus();
+      (_isLive ? _back : _bar).requestFocus();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowDown) {
@@ -302,7 +357,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
     widget.onFocusActivity?.call();
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.arrowDown) {
-      _bar.requestFocus();
+      (_isLive ? _playPause : _bar).requestFocus();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp) {
@@ -396,24 +451,27 @@ class KTvVideoControlsState extends State<KTvVideoControls>
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Focus(
-                                focusNode: _bar,
-                                onKeyEvent: (_, event) {
-                                  final result = _onBarKey(event);
-                                  if (result != KeyEventResult.ignored) return result;
-                                  return handleOneShotSelect(event, () {
-                                    widget.onFocusActivity?.call();
-                                    if (_canControl) widget.onPlayPause();
-                                  });
-                                },
-                                child: KTvScrubber(
-                                  player: widget.player,
-                                  focused: _barFocused,
-                                  preview: _preview,
-                                  chapters: widget.chapters,
-                                  thumbnailDataBuilder: widget.thumbnailDataBuilder,
+                              if (_isLive)
+                                KTvLiveProgress(program: _program)
+                              else
+                                Focus(
+                                  focusNode: _bar,
+                                  onKeyEvent: (_, event) {
+                                    final result = _onBarKey(event);
+                                    if (result != KeyEventResult.ignored) return result;
+                                    return handleOneShotSelect(event, () {
+                                      widget.onFocusActivity?.call();
+                                      if (_canControl) widget.onPlayPause();
+                                    });
+                                  },
+                                  child: KTvScrubber(
+                                    player: widget.player,
+                                    focused: _barFocused,
+                                    preview: _preview,
+                                    chapters: widget.chapters,
+                                    thumbnailDataBuilder: widget.thumbnailDataBuilder,
+                                  ),
                                 ),
-                              ),
                               const SizedBox(height: 40),
                               _controlsRow(),
                             ],
@@ -458,6 +516,8 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   }
 
   Widget _topRow() {
+    final live = widget.live;
+    if (live != null) return _liveTopRow(live);
     final item = widget.metadata;
     final episodeLine = item.parentIndex != null && item.index != null
         ? t.kinoraPlayer.episodeLine(season: item.parentIndex!, episode: item.index!)
@@ -478,7 +538,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
             semanticLabel: t.common.back,
             onSelect: widget.onBack,
             onKeyEvent: (_, event) => _onBackKey(event),
-            child: const _Disc(size: 72, child: AppIcon(Symbols.arrow_back_ios_new_rounded, size: 32)),
+            child: const KTvOsdDisc(size: 72, child: AppIcon(Symbols.arrow_back_ios_new_rounded, size: 32)),
           ),
           const SizedBox(width: 28),
           Expanded(
@@ -515,7 +575,68 @@ class KTvVideoControlsState extends State<KTvVideoControls>
               ],
             ),
           ),
-          const _Clock(),
+          const KTvOsdClock(),
+        ],
+      ),
+    );
+  }
+
+  Widget _liveTopRow(KTvLiveInfo live) {
+    final program = _program;
+    final range = program == null ? '' : liveProgramTimeRange(context, program);
+    final subtitle = program == null ? null : [program.title, if (range.isNotEmpty) range].join(' · ');
+    return Positioned(
+      top: 48,
+      left: KTv.padH,
+      right: KTv.padH,
+      child: Row(
+        children: [
+          KTvFocusable(
+            focusNode: _back,
+            scrollIntoView: false,
+            borderRadius: const BorderRadius.all(Radius.circular(36)),
+            semanticLabel: t.common.back,
+            onSelect: widget.onBack,
+            onKeyEvent: (_, event) => _onBackKey(event),
+            child: const KTvOsdDisc(size: 72, child: AppIcon(Symbols.arrow_back_ios_new_rounded, size: 32)),
+          ),
+          const SizedBox(width: 28),
+          if (live.logo != null) ...[SizedBox(width: 120, height: 72, child: live.logo), const SizedBox(width: 24)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  [live.channelName, if (live.channelNumber != null) live.channelNumber!].join('  ·  '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 40,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1,
+                    color: KColors.text,
+                  ),
+                ),
+                if (subtitle != null && subtitle.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 26,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xB3FFFFFF),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const KTvOsdClock(),
         ],
       ),
     );
@@ -529,7 +650,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
           builder: (context, playing) {
             if (playing) return const SizedBox.shrink();
             return const Center(
-              child: _Disc(size: 96, color: Color(0xB3282828), child: AppIcon(Symbols.pause_rounded, size: 44)),
+              child: KTvOsdDisc(size: 96, color: Color(0xB3282828), child: AppIcon(Symbols.pause_rounded, size: 44)),
             );
           },
         ),
@@ -538,6 +659,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   }
 
   Widget _controlsRow() {
+    if (_isLive) return _liveControlsRow();
     final state = widget.trackControlsState;
     final qualityLabel = playerQualityLabel(
       widget.metadata,
@@ -551,7 +673,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
-            child: _RoundButton(
+            child: KTvOsdButton(
               node: _quality,
               label: t.videoControls.settingsButton,
               onSelect: _openSettings,
@@ -572,7 +694,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
           ),
         ),
         if (_canControl)
-          _RoundButton(
+          KTvOsdButton(
             node: _rewind,
             label: t.videoControls.seekBackwardButton(seconds: seek),
             onSelect: widget.onSeekBackward,
@@ -589,7 +711,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
             semanticLabel: playing ? t.videoControls.pauseButton : t.videoControls.playButton,
             onSelect: _canControl ? widget.onPlayPause : null,
             onKeyEvent: (node, event) => _onRowKey(node, event),
-            child: _Disc(
+            child: KTvOsdDisc(
               size: 112,
               color: Colors.white,
               child: AppIcon(
@@ -602,7 +724,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
         ),
         if (_canControl) const SizedBox(width: 32),
         if (_canControl)
-          _RoundButton(
+          KTvOsdButton(
             node: _forward,
             label: t.videoControls.seekForwardButton(seconds: seek),
             onSelect: widget.onSeekForward,
@@ -615,7 +737,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _RoundButton(
+                KTvOsdButton(
                   node: _tracks,
                   label: t.videoControls.tracksButton,
                   onSelect: _openPanel,
@@ -624,12 +746,119 @@ class KTvVideoControlsState extends State<KTvVideoControls>
                 ),
                 if (_nextEnabled) ...[
                   const SizedBox(width: 20),
-                  _RoundButton(
+                  KTvOsdButton(
                     node: _next,
                     label: t.videoControls.nextButton,
                     onSelect: widget.onNext,
                     onKey: _onRowKey,
                     child: const AppIcon(Symbols.skip_next_rounded, size: 40),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _liveControlsRow() {
+    final live = widget.live!;
+    final state = widget.trackControlsState;
+    final qualityLabel = playerQualityLabel(
+      widget.metadata,
+      versionIndex: state.selectedMediaIndex,
+      isTranscoding: state.isTranscoding,
+      preset: state.selectedQualityPreset,
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: KTvOsdButton(
+              node: _quality,
+              label: t.videoControls.settingsButton,
+              onSelect: _openSettings,
+              onKey: _onRowKey,
+              wide: qualityLabel != null,
+              child: qualityLabel == null
+                  ? const AppIcon(Symbols.tune_rounded, size: 40)
+                  : Text(
+                      qualityLabel,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+            ),
+          ),
+        ),
+        PlayPauseStreamBuilder(
+          player: widget.player,
+          builder: (context, playing) => KTvFocusable(
+            focusNode: _playPause,
+            scrollIntoView: false,
+            borderRadius: const BorderRadius.all(Radius.circular(56)),
+            semanticLabel: playing ? t.videoControls.pauseButton : t.videoControls.playButton,
+            onSelect: _canControl ? widget.onPlayPause : null,
+            onKeyEvent: (node, event) => _onRowKey(node, event),
+            child: KTvOsdDisc(
+              size: 112,
+              color: Colors.white,
+              child: AppIcon(
+                playing ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
+                size: 56,
+                color: Colors.black,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KTvOsdButton(
+                  node: _tracks,
+                  label: t.videoControls.tracksButton,
+                  onSelect: _openPanel,
+                  onKey: _onRowKey,
+                  child: const AppIcon(Symbols.subtitles_rounded, size: 40),
+                ),
+                if (live.onChannelDown != null || live.onChannelUp != null) ...[
+                  const SizedBox(width: 28),
+                  Text(
+                    t.kinoraPlayer.channelHint,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0x99FFFFFF),
+                    ),
+                  ),
+                ],
+                if (live.onChannelDown != null) ...[
+                  const SizedBox(width: 16),
+                  KTvOsdButton(
+                    node: _chDown,
+                    label: t.kinoraPlayer.channelDown,
+                    onSelect: live.onChannelDown,
+                    onKey: _onRowKey,
+                    child: const AppIcon(Symbols.keyboard_arrow_down_rounded, size: 46),
+                  ),
+                ],
+                if (live.onChannelUp != null) ...[
+                  const SizedBox(width: 20),
+                  KTvOsdButton(
+                    node: _chUp,
+                    label: t.kinoraPlayer.channelUp,
+                    onSelect: live.onChannelUp,
+                    onKey: _onRowKey,
+                    child: const AppIcon(Symbols.keyboard_arrow_up_rounded, size: 46),
                   ),
                 ],
               ],
@@ -684,8 +913,8 @@ class KTvVideoControlsState extends State<KTvVideoControls>
 }
 
 /// A flat translucent disc (no blur, so it is cheap over the video).
-class _Disc extends StatelessWidget {
-  const _Disc({required this.size, required this.child, this.color = const Color(0xBF3C3C42)});
+class KTvOsdDisc extends StatelessWidget {
+  const KTvOsdDisc({super.key, required this.size, required this.child, this.color = const Color(0xBF3C3C42)});
 
   final double size;
   final Color color;
@@ -706,8 +935,9 @@ class _Disc extends StatelessWidget {
   }
 }
 
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({
+class KTvOsdButton extends StatelessWidget {
+  const KTvOsdButton({
+    super.key,
     required this.node,
     required this.label,
     required this.onSelect,
@@ -743,20 +973,20 @@ class _RoundButton extends StatelessWidget {
               ),
               child: child,
             )
-          : _Disc(size: 88, child: child),
+          : KTvOsdDisc(size: 88, child: child),
     );
   }
 }
 
 /// The wall clock at the top right; ticks on the minute, nothing else rebuilds.
-class _Clock extends StatefulWidget {
-  const _Clock();
+class KTvOsdClock extends StatefulWidget {
+  const KTvOsdClock({super.key});
 
   @override
-  State<_Clock> createState() => _ClockState();
+  State<KTvOsdClock> createState() => _KTvOsdClockState();
 }
 
-class _ClockState extends State<_Clock> {
+class _KTvOsdClockState extends State<KTvOsdClock> {
   late DateTime _now = DateTime.now();
   Timer? _timer;
 

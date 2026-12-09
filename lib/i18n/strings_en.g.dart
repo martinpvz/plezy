@@ -2607,6 +2607,15 @@ class Translations$kinoraPlayer$en {
 
 	/// en: 'View credits'
 	String get viewCredits => 'View credits';
+
+	/// en: 'Channel up'
+	String get channelUp => 'Channel up';
+
+	/// en: 'Channel down'
+	String get channelDown => 'Channel down';
+
+	/// en: 'Zap channels'
+	String get channelHint => 'Zap channels';
 }
 
 // Path: messages
@@ -9417,6 +9426,9 @@ extension on Translations {
 			'kinoraPlayer.episodeLine' => ({required Object season, required Object episode}) => 'S${season}, E${episode}',
 			'kinoraPlayer.speed' => 'Speed',
 			'kinoraPlayer.viewCredits' => 'View credits',
+			'kinoraPlayer.channelUp' => 'Channel up',
+			'kinoraPlayer.channelDown' => 'Channel down',
+			'kinoraPlayer.channelHint' => 'Zap channels',
 			'messages.markedAsWatched' => 'Marked as watched',
 			'messages.markedAsUnwatched' => 'Marked as unwatched',
 			'messages.markedAsWatchedOffline' => 'Marked as watched (will sync when online)',
@@ -9568,11 +9580,11 @@ extension on Translations {
 			'profiles.noConnections' => 'No connections',
 			'profiles.plexHomeAccount' => 'Plex Home account',
 			'profiles.plexAccountChip' => ({required Object account}) => 'Plex account: ${account}',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} via ${account}',
 			'profiles.connectionDefault' => 'Default',
 			'profiles.connectionAs' => ({required Object displayName}) => 'as ${displayName}',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.makeDefault' => 'Make default',
 			'profiles.removeConnection' => 'Remove',
 			'profiles.profileRenamed' => 'Profile renamed.',
@@ -10082,11 +10094,11 @@ extension on Translations {
 			'explore.detail.budget' => 'Budget',
 			'explore.detail.revenue' => 'Box office',
 			'explore.detail.contentAdvisory' => 'Age guidance',
+			_ => null,
+		} ?? switch (path) {
 			'explore.detail.tags' => 'Tags',
 			'explore.detail.revealSpoilerTags' => 'Show spoiler tags',
 			'explore.detail.links' => 'Links',
-			_ => null,
-		} ?? switch (path) {
 			'explore.detail.watchOn' => 'Watch on',
 			'explore.detail.watchTrailer' => 'Watch trailer',
 			'explore.detail.openOn' => ({required Object site}) => 'Open on ${site}',
@@ -10596,11 +10608,11 @@ extension on Translations {
 			'companionRemote.remote.disconnectConfirm' => 'Do you want to disconnect from the remote session?',
 			'companionRemote.remote.reconnecting' => 'Reconnecting...',
 			'companionRemote.remote.attemptOf' => ({required Object current}) => 'Attempt ${current} of 5',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.remote.retryNow' => 'Retry Now',
 			'companionRemote.remote.tabRemote' => 'Remote',
 			'companionRemote.remote.tabPlay' => 'Play',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.remote.tabMore' => 'More',
 			'companionRemote.remote.menu' => 'Menu',
 			'companionRemote.remote.tabNavigation' => 'Tab Navigation',

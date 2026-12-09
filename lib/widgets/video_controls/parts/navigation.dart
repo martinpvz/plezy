@@ -41,6 +41,7 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
           onContentStripVisibilityChanged: widget.chromeController.setContentStripVisible,
           chromeController: widget.chromeController,
           skipMarkerFocusNode: _isSkipMarkerButtonVisible ? _skipMarkerFocusNode : null,
+          live: widget.isLive ? _kinoraTvLiveInfo() : null,
         ),
       );
     }
@@ -94,6 +95,37 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
         },
         chromeController: widget.chromeController,
       ),
+    );
+  }
+
+  /// What the Kinora TV OSD shows for live TV: the channel (name, number,
+  /// logo), the programme on now and the zap callbacks.
+  KTvLiveInfo _kinoraTvLiveInfo() {
+    final metadata = widget.metadata;
+    MultiServerProvider? multiServer;
+    try {
+      multiServer = context.read<MultiServerProvider>();
+    } catch (_) {
+      multiServer = null;
+    }
+    final serverId = metadata.serverId;
+    final client = multiServer != null && serverId != null ? multiServer.getClientForServer(ServerId(serverId)) : null;
+    final thumb = metadata.thumbPath;
+    return KTvLiveInfo(
+      channelName: widget.liveChannelName ?? metadata.title ?? '',
+      logo: client != null && thumb != null
+          ? OptimizedMediaImage(
+              client: client,
+              imagePath: thumb,
+              width: 120,
+              height: 72,
+              fit: BoxFit.contain,
+              errorWidget: (_, _, _) => const SizedBox.shrink(),
+            )
+          : null,
+      loadProgram: multiServer == null ? null : () => loadKinoraTvLiveProgram(multiServer!, metadata),
+      onChannelUp: widget.onNext,
+      onChannelDown: widget.onPrevious,
     );
   }
 

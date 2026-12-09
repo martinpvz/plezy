@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../focus/dpad_navigator.dart';
-import '../../../focus/key_event_utils.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../mpv/mpv.dart';
 import '../../../services/playback_subtitle_resolver.dart';
@@ -14,7 +13,8 @@ import '../../../widgets/overlay_sheet.dart';
 import '../../../widgets/video_controls/helpers/track_filter_helper.dart';
 import '../../../widgets/video_controls/models/track_controls_state.dart';
 import '../../../widgets/video_controls/sheets/subtitle_search_sheet.dart';
-import '../../motion.dart';
+import '../tv_list.dart';
+import '../tv_side_panel.dart';
 import '../../tokens.dart';
 
 /// Panel width on the 1920 canvas (Reproductor mockup).
@@ -53,50 +53,86 @@ class KTvTrackPanel extends StatefulWidget {
 }
 
 class _KTvTrackPanelState extends State<KTvTrackPanel> {
-  final List<FocusNode> _nodes = [];
-  int _count = 0;
-  bool _focusedInitial = false;
-
-  @override
-  void dispose() {
-    for (final node in _nodes) {
-      node.dispose();
-    }
-    super.dispose();
-  }
-
-  FocusNode _nodeAt(int i) {
-    while (_nodes.length <= i) {
-      _nodes.add(FocusNode(debugLabel: 'KTvTrackRow${_nodes.length}'));
-    }
-    return _nodes[i];
-  }
-
-  void _move(int from, int delta) {
-    final to = (from + delta).clamp(0, _count - 1);
-    if (to < _nodes.length) _nodes[to].requestFocus();
-  }
-
-  KeyEventResult _onKey(int index, KeyEvent event) {
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
-    if (!event.isActionable && !(event is KeyUpEvent && key.isSelectKey)) {
-      return event is KeyUpEvent && key.isDpadDirection ? KeyEventResult.handled : KeyEventResult.ignored;
-    }
     if (event.isActionable) widget.onActivity?.call();
-    if (key == LogicalKeyboardKey.arrowUp) {
-      _move(index, -1);
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.arrowDown) {
-      _move(index, 1);
-      return KeyEventResult.handled;
-    }
     if (key == LogicalKeyboardKey.arrowLeft) {
-      widget.onClose();
+      if (event.isActionable) widget.onClose();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowRight) return KeyEventResult.handled;
     return KeyEventResult.ignored;
+  }
+
+  Widget _group(String? title, List<_Opt> options, {required int firstIndex, required int autofocusIndex}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 0, 12),
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0x8CFFFFFF),
+                ),
+              ),
+            ),
+          KTvListGroup(
+            children: [
+              for (var i = 0; i < options.length; i++)
+                KTvListRow(
+                  key: ValueKey('ktv-track-${firstIndex + i}'),
+                  autofocus: firstIndex + i == autofocusIndex,
+                  icon: options[i].icon,
+                  selected: options[i].selected,
+                  semanticLabel: options[i].label.joined,
+                  onSelect: options[i].onSelect,
+                  onKeyEvent: _onKey,
+                  fontSize: 24,
+                  child: _label(options[i]),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _label(_Opt opt) {
+    return Builder(
+      builder: (context) {
+        final fg = DefaultTextStyle.of(context).style.color ?? KColors.text;
+        return Row(
+          children: [
+            if (opt.icon != null) ...[AppIcon(opt.icon, size: 28, color: fg), const SizedBox(width: 16)],
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  text: opt.label.primary,
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 24, fontWeight: FontWeight.w600, color: fg),
+                  children: [
+                    if (opt.label.secondary != null)
+                      TextSpan(
+                        text: '   ${opt.label.secondary}',
+                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.w500, color: fg.withValues(alpha: 0.6)),
+                      ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (opt.selected) AppIcon(Symbols.check_rounded, size: 28, weight: 700, color: fg),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -115,83 +151,27 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
             final selection = selSnapshot.data ?? player.state.track;
             final audio = _audioOptions(tracks, selection);
             final subs = _subtitleOptions(tracks, selection);
-            final total = audio.length + subs.length;
-            _count = total + (state.canSearchSubtitles ? 1 : 0);
-            if (!_focusedInitial && _count > 0) {
-              _focusedInitial = true;
-              final all = [...audio, ...subs];
-              final selected = all.indexWhere((o) => o.selected);
-              final target = _nodeAt(selected < 0 ? 0 : selected);
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && target.context != null) target.requestFocus();
-              });
-            }
-            var i = 0;
-            Widget group(String title, List<_Opt> options) {
-              final rows = <Widget>[];
-              for (final opt in options) {
-                final index = i++;
-                rows.add(
-                  _PanelRow(
-                    key: ValueKey('ktv-track-$index'),
-                    node: _nodeAt(index),
-                    opt: opt,
-                    first: rows.isEmpty,
-                    onKey: (event) => _onKey(index, event),
-                  ),
-                );
-              }
-              return _Group(title: title, rows: rows);
-            }
-
-            final audioGroup = audio.isEmpty ? null : group(t.videoControls.audioLabel, audio);
-            final subGroup = subs.isEmpty ? null : group(t.videoControls.subtitlesLabel, subs);
-            Widget? search;
-            if (state.canSearchSubtitles) {
-              final index = i++;
-              search = _Group(
-                title: null,
-                rows: [
-                  _PanelRow(
-                    key: ValueKey('ktv-track-$index'),
-                    node: _nodeAt(index),
-                    opt: _Opt(
-                      TrackLabel(t.videoControls.searchSubtitles),
-                      false,
-                      _openSearch,
-                      icon: Symbols.search_rounded,
-                    ),
-                    first: true,
-                    onKey: (event) => _onKey(index, event),
-                  ),
-                ],
-              );
-            }
-            return ColoredBox(
-              color: const Color(0xFF1C1C1E),
-              child: SizedBox(
-                width: kTvTrackPanelWidth,
-                height: double.infinity,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(48, 56, 48, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            final all = [...audio, ...subs];
+            final selected = all.indexWhere((o) => o.selected);
+            final auto = selected < 0 ? 0 : selected;
+            final search = state.canSearchSubtitles
+                ? _Opt(TrackLabel(t.videoControls.searchSubtitles), false, _openSearch, icon: Symbols.search_rounded)
+                : null;
+            return SizedBox(
+              width: kTvTrackPanelWidth,
+              height: double.infinity,
+              child: KTvSidePanelSurface(
+                child: KTvPanelScaffold(
+                  title: t.videoControls.tracksButton,
+                  body: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        t.videoControls.tracksButton,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 38,
-                          fontWeight: FontWeight.w800,
-                          color: KColors.text,
-                        ),
-                      ),
-                      Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.only(bottom: 56),
-                          children: [?audioGroup, ?subGroup, ?search],
-                        ),
-                      ),
+                      if (audio.isNotEmpty)
+                        _group(t.videoControls.audioLabel, audio, firstIndex: 0, autofocusIndex: auto),
+                      if (subs.isNotEmpty)
+                        _group(t.videoControls.subtitlesLabel, subs, firstIndex: audio.length, autofocusIndex: auto),
+                      if (search != null)
+                        _group(null, [search], firstIndex: all.length, autofocusIndex: all.isEmpty ? 0 : -1),
                     ],
                   ),
                 ),
@@ -345,136 +325,5 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
           () => state.onSwitchSubtitle!(PlaybackSourceSubtitleChoice.source(unloaded[i].id)),
         ),
     ];
-  }
-}
-
-class _Group extends StatelessWidget {
-  const _Group({required this.title, required this.rows});
-
-  final String? title;
-  final List<Widget> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(12, title == null ? 28 : 30, 0, 12),
-          child: title == null
-              ? const SizedBox.shrink()
-              : Text(
-                  title!,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0x8CFFFFFF),
-                  ),
-                ),
-        ),
-        ClipRRect(
-          borderRadius: const BorderRadius.all(Radius.circular(16)),
-          child: ColoredBox(
-            color: const Color(0x12FFFFFF),
-            child: Column(children: rows),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// One 76 px row: label, optional secondary text, a check when active; white
-/// fill when active, a white inset ring when the D-pad is on it.
-class _PanelRow extends StatefulWidget {
-  const _PanelRow({super.key, required this.node, required this.opt, required this.first, required this.onKey});
-
-  final FocusNode node;
-  final _Opt opt;
-  final bool first;
-  final KeyEventResult Function(KeyEvent event) onKey;
-
-  @override
-  State<_PanelRow> createState() => _PanelRowState();
-}
-
-class _PanelRowState extends State<_PanelRow> {
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final opt = widget.opt;
-    final fg = opt.selected ? Colors.black : KColors.text;
-    return Focus(
-      focusNode: widget.node,
-      onFocusChange: (focused) {
-        setState(() => _focused = focused);
-        if (focused) {
-          Scrollable.ensureVisible(
-            context,
-            alignment: 0.5,
-            duration: KMotion.d(context, const Duration(milliseconds: 150)),
-          );
-        }
-      },
-      onKeyEvent: (node, event) {
-        final result = widget.onKey(event);
-        if (result != KeyEventResult.ignored) return result;
-        return handleOneShotSelect(event, opt.onSelect);
-      },
-      child: Semantics(
-        button: true,
-        selected: opt.selected,
-        label: opt.label.joined,
-        excludeSemantics: true,
-        onTap: opt.onSelect,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: opt.onSelect,
-          child: Container(
-            height: 76,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            foregroundDecoration: _focused
-                ? BoxDecoration(
-                    border: Border.all(color: Colors.white, width: 4),
-                    borderRadius: const BorderRadius.all(Radius.circular(16)),
-                  )
-                : null,
-            decoration: BoxDecoration(
-              color: opt.selected ? Colors.white : Colors.transparent,
-              border: widget.first ? null : const Border(top: BorderSide(color: Color(0x1FFFFFFF))),
-            ),
-            child: Row(
-              children: [
-                if (opt.icon != null) ...[AppIcon(opt.icon, size: 28, color: fg), const SizedBox(width: 16)],
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      text: opt.label.primary,
-                      style: TextStyle(fontFamily: 'Inter', fontSize: 24, fontWeight: FontWeight.w600, color: fg),
-                      children: [
-                        if (opt.label.secondary != null)
-                          TextSpan(
-                            text: '   ${opt.label.secondary}',
-                            style: TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w500,
-                              color: fg.withValues(alpha: 0.6),
-                            ),
-                          ),
-                      ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (opt.selected) AppIcon(Symbols.check_rounded, size: 28, weight: 700, color: fg),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
