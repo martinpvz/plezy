@@ -2712,6 +2712,8 @@
     "shared": "Compartido",
     "privacyNote": "Kinora se conecta directo a tu servidor. Tus datos no pasan por nosotros.",
     "jellyfinCardTitle": "Jellyfin o Emby",
-    "jellyfinInstructions": "Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect."
+    "jellyfinInstructions": "Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect.",
+    "serverAddress": "Dirección del servidor",
+    "keyboardHint": "Pulsa OK en un campo para abrir el teclado en pantalla."
   }
 }

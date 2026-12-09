@@ -16,8 +16,9 @@ import '../tv_tokens.dart';
 /// "Connect your server" on TV (Conectar mockup): the pitch and a Plex /
 /// Jellyfin switch on the left, the sign-in card on the right, over a dimmed
 /// poster wall. The Plex card is supplied by the screen (a `KPlexLinkCode` in
-/// its TV look) so it stays wired to the existing auth flow; Jellyfin / Emby
-/// open the existing sign-in screen.
+/// its TV look) so it stays wired to the existing auth flow; the Jellyfin card
+/// is `KTvJellyfinPanel` (server, user, password, Quick Connect), or two buttons
+/// that open the classic sign-in when no builder is given.
 ///
 /// D-pad: the switch follows the focus (Left / Right), Down reaches the card's
 /// buttons, Up returns to the switch.
@@ -27,6 +28,7 @@ class KTvConnectView extends StatefulWidget {
     required this.plexBuilder,
     required this.onJellyfin,
     required this.onEmby,
+    this.jellyfinBuilder,
     this.error,
     this.background,
   });
@@ -36,6 +38,13 @@ class KTvConnectView extends StatefulWidget {
   final Widget Function(BuildContext context, FocusNode firstButton, VoidCallback onUp) plexBuilder;
   final VoidCallback onJellyfin;
   final VoidCallback onEmby;
+
+  /// Builds the Jellyfin card (a `KTvJellyfinPanel`): gets the node of its
+  /// first field, what Up from it does (focus the switch) and what Left does.
+  /// Without it the card is two buttons that open the classic sign-in
+  /// ([onJellyfin] / [onEmby]).
+  final Widget Function(BuildContext context, FocusNode firstField, VoidCallback onUp, VoidCallback onLeft)?
+  jellyfinBuilder;
   final String? error;
 
   /// The dimmed wall behind; defaults to [KPosterWall].
@@ -205,7 +214,17 @@ class _KTvConnectViewState extends State<KTvConnectView> {
                         key: const ValueKey('plex'),
                         child: widget.plexBuilder(context, _plexFirst, () => _plexSeg.requestFocus()),
                       )
-                    : KeyedSubtree(key: const ValueKey('jellyfin'), child: _jellyCard()),
+                    : KeyedSubtree(
+                        key: const ValueKey('jellyfin'),
+                        child:
+                            widget.jellyfinBuilder?.call(
+                              context,
+                              _jellyFirst,
+                              () => _jellySeg.requestFocus(),
+                              () => _jellySeg.requestFocus(),
+                            ) ??
+                            _jellyCard(),
+                      ),
               ),
             ),
           ],

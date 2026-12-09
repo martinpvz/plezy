@@ -2712,6 +2712,8 @@
     "shared": "Shared",
     "privacyNote": "Kinora connects straight to your server. Your data never passes through us.",
     "jellyfinCardTitle": "Jellyfin or Emby",
-    "jellyfinInstructions": "Sign in with your server address, username and password, or approve with Quick Connect."
+    "jellyfinInstructions": "Sign in with your server address, username and password, or approve with Quick Connect.",
+    "serverAddress": "Server address",
+    "keyboardHint": "Press OK on a field to open the on-screen keyboard."
   }
 }

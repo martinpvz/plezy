@@ -2649,6 +2649,8 @@ class _Translations$welcome$es extends Translations$welcome$en {
 	@override String get privacyNote => 'Kinora se conecta directo a tu servidor. Tus datos no pasan por nosotros.';
 	@override String get jellyfinCardTitle => 'Jellyfin o Emby';
 	@override String get jellyfinInstructions => 'Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect.';
+	@override String get serverAddress => 'Dirección del servidor';
+	@override String get keyboardHint => 'Pulsa OK en un campo para abrir el teclado en pantalla.';
 }
 
 // Path: appIcon.names
@@ -6021,6 +6023,8 @@ extension on TranslationsEs {
 			'welcome.privacyNote' => 'Kinora se conecta directo a tu servidor. Tus datos no pasan por nosotros.',
 			'welcome.jellyfinCardTitle' => 'Jellyfin o Emby',
 			'welcome.jellyfinInstructions' => 'Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect.',
+			'welcome.serverAddress' => 'Dirección del servidor',
+			'welcome.keyboardHint' => 'Pulsa OK en un campo para abrir el teclado en pantalla.',
 			_ => null,
 		};
 	}

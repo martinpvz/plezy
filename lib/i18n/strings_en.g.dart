@@ -6606,6 +6606,12 @@ class Translations$welcome$en {
 
 	/// en: 'Sign in with your server address, username and password, or approve with Quick Connect.'
 	String get jellyfinInstructions => 'Sign in with your server address, username and password, or approve with Quick Connect.';
+
+	/// en: 'Server address'
+	String get serverAddress => 'Server address';
+
+	/// en: 'Press OK on a field to open the on-screen keyboard.'
+	String get keyboardHint => 'Press OK on a field to open the on-screen keyboard.';
 }
 
 // Path: appIcon.names
@@ -11012,6 +11018,8 @@ extension on Translations {
 			'welcome.privacyNote' => 'Kinora connects straight to your server. Your data never passes through us.',
 			'welcome.jellyfinCardTitle' => 'Jellyfin or Emby',
 			'welcome.jellyfinInstructions' => 'Sign in with your server address, username and password, or approve with Quick Connect.',
+			'welcome.serverAddress' => 'Server address',
+			'welcome.keyboardHint' => 'Press OK on a field to open the on-screen keyboard.',
 			_ => null,
 		};
 	}

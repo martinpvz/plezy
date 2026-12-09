@@ -24,6 +24,7 @@ import '../kinora/onboarding/servers_found_screen.dart';
 import '../kinora/motion.dart';
 import '../kinora/onboarding/welcome_view.dart';
 import '../kinora/tv/onboarding/tv_connect_view.dart';
+import '../kinora/tv/onboarding/tv_jellyfin_panel.dart';
 import '../kinora/tv/tv_layout.dart';
 import '../kinora/settings/settings_style.dart';
 import '../kinora/tokens.dart';
@@ -396,6 +397,13 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             onJellyfin: () => unawaited(_connectToMediaBrowser(MediaBrowserDialect.jellyfin)),
             onEmby: () => unawaited(_connectToMediaBrowser(MediaBrowserDialect.emby)),
+            jellyfinBuilder: (context, firstField, onUp, onLeft) => KTvJellyfinPanel(
+              firstField: firstField,
+              onUp: onUp,
+              onLeft: onLeft,
+              prepare: _prepareDatabaseRecoveryForSignIn,
+              onConnected: () => unawaited(Navigator.pushReplacement(context, fadeRoute(const ProfileSessionScreen()))),
+            ),
             error: _errorMessage,
           );
     return Focus(
