@@ -579,7 +579,8 @@
     "enterTitleActorOrKeyword": "Introduce un título, actor o palabra clave",
     "people": "Personas",
     "exploreServer": "Explorar tu servidor",
-    "recentSearches": "Búsquedas recientes"
+    "recentSearches": "Búsquedas recientes",
+    "kindYear": "${kind} · ${year}"
   },
   "hotkeys": {
     "setShortcutFor": "Establecer atajo para ${actionName}",

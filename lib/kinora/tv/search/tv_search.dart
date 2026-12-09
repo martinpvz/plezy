@@ -825,7 +825,10 @@ class _ResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(KTv.posterRadius);
     final art = kinoraTvArtwork(item, wide: shape == _CardShape.wide);
-    final meta = item.year?.toString() ?? item.displaySubtitle;
+    final year = item.year;
+    final meta = year != null && (item.kind == MediaKind.movie || item.kind == MediaKind.show)
+        ? t.search.kindYear(kind: item.kind.label, year: year)
+        : year?.toString() ?? item.displaySubtitle;
     return KTvFocusable(
       index: index,
       borderRadius: radius,

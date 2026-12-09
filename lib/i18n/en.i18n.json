@@ -579,7 +579,8 @@
     "enterTitleActorOrKeyword": "Enter a title, actor, or keyword",
     "people": "People",
     "exploreServer": "Explore your server",
-    "recentSearches": "Recent searches"
+    "recentSearches": "Recent searches",
+    "kindYear": "${kind} · ${year}"
   },
   "hotkeys": {
     "setShortcutFor": "Set Shortcut for ${actionName}",

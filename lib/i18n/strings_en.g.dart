@@ -1652,6 +1652,9 @@ class Translations$search$en {
 
 	/// en: 'Recent searches'
 	String get recentSearches => 'Recent searches';
+
+	/// en: '${kind} · ${year}'
+	String kindYear({required Object kind, required Object year}) => '${kind} · ${year}';
 }
 
 // Path: hotkeys
@@ -9094,6 +9097,7 @@ extension on Translations {
 			'search.people' => 'People',
 			'search.exploreServer' => 'Explore your server',
 			'search.recentSearches' => 'Recent searches',
+			'search.kindYear' => ({required Object kind, required Object year}) => '${kind} · ${year}',
 			'hotkeys.setShortcutFor' => ({required Object actionName}) => 'Set Shortcut for ${actionName}',
 			'hotkeys.clearShortcut' => 'Clear shortcut',
 			'hotkeys.noShortcutSet' => 'No shortcut set',

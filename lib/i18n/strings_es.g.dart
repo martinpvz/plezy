@@ -678,6 +678,7 @@ class _Translations$search$es extends Translations$search$en {
 	@override String get people => 'Personas';
 	@override String get exploreServer => 'Explorar tu servidor';
 	@override String get recentSearches => 'Búsquedas recientes';
+	@override String kindYear({required Object kind, required Object year}) => '${kind} · ${year}';
 }
 
 // Path: hotkeys
@@ -4138,6 +4139,7 @@ extension on TranslationsEs {
 			'search.people' => 'Personas',
 			'search.exploreServer' => 'Explorar tu servidor',
 			'search.recentSearches' => 'Búsquedas recientes',
+			'search.kindYear' => ({required Object kind, required Object year}) => '${kind} · ${year}',
 			'hotkeys.setShortcutFor' => ({required Object actionName}) => 'Establecer atajo para ${actionName}',
 			'hotkeys.clearShortcut' => 'Borrar atajo',
 			'hotkeys.noShortcutSet' => 'Sin atajo asignado',

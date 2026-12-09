@@ -13,8 +13,12 @@ import '../../services/settings_service.dart';
 import '../../utils/app_logger.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/media_grid_delegate.dart';
+import '../../utils/media_navigation_helper.dart';
 import '../kinora.dart';
 import '../page_transitions.dart';
+import '../tv/browse/tv_genre_browse.dart';
+import '../tv/tv_layout.dart';
+import '../tv/tv_tokens.dart';
 import 'explore_genres.dart';
 
 /// Opens the titles of one genre tile from the Search empty state.
@@ -111,8 +115,30 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
     return false;
   }
 
+  /// TV: the same genre selection as a D-pad poster grid.
+  Widget _buildTv() {
+    final entry = widget.entry;
+    final library = entry.library;
+    return Scaffold(
+      backgroundColor: KColors.bg,
+      body: FlatGlassScope(
+        child: KTvCanvas(
+          child: KTvGenreBrowse(
+            title: entry.genre.title,
+            subtitle: library.title,
+            loadPage: (start, _) =>
+                entry.client.fetchLibraryPagedContent(library.id, query: _query(start), libraryKind: library.kind),
+            clientFor: (_) => entry.client,
+            onOpen: (item) => unawaited(navigateToMediaItem(context, item)),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildTv();
     final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       backgroundColor: KColors.bg,

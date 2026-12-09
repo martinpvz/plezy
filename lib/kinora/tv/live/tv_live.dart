@@ -117,6 +117,9 @@ class _Selection {
 class KinoraTvLiveState extends State<KinoraTvLive> {
   final ValueNotifier<_Selection?> _selection = ValueNotifier(null);
   final ScrollController _rows = ScrollController();
+
+  /// The focused guide cell: its row paints it last, so a neighbour never covers its ring and scale.
+  final ValueNotifier<(int, int)?> _focusedCell = ValueNotifier(null);
   final FocusNode _watchNode = FocusNode(debugLabel: 'ktv-live-watch');
   final FocusNode _recordNode = FocusNode(debugLabel: 'ktv-live-record');
   final FocusNode _retryNode = FocusNode(debugLabel: 'ktv-live-retry');
@@ -159,6 +162,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     }
     _rows.dispose();
     _selection.dispose();
+    _focusedCell.dispose();
     super.dispose();
   }
 
@@ -657,7 +661,23 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
               ],
             ),
           ),
-          for (var col = 0; col < programs.length; col++) _cell(context, row, col, programs[col], now, channel),
+          // The focused cell is built last (painted on top); keys keep each cell's state when the order changes.
+          Positioned.fill(
+            child: ValueListenableBuilder<(int, int)?>(
+              valueListenable: _focusedCell,
+              builder: (context, focused, _) {
+                final top = focused != null && focused.$1 == row && focused.$2 < programs.length ? focused.$2 : -1;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (var col = 0; col < programs.length; col++)
+                      if (col != top) _cell(context, row, col, programs[col], now, channel),
+                    if (top >= 0) _cell(context, row, top, programs[top], now, channel),
+                  ],
+                );
+              },
+            ),
+          ),
         ],
       ),
     );
@@ -671,6 +691,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     final live = begins <= now && now < ends;
     final subtitle = program.grandparentTitle != null ? program.title : program.type;
     return Positioned(
+      key: ValueKey(col),
       left: left,
       top: 6,
       width: width,
@@ -683,7 +704,10 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
         semanticLabel: program.displayTitle,
         onSelect: () => _activateCell(row, col),
         onFocusChange: (focused) {
-          if (focused) _selectCell(row, col);
+          if (focused) {
+            _focusedCell.value = (row, col);
+            _selectCell(row, col);
+          }
         },
         onKeyEvent: (_, event) => _onCellKey(row, col, event),
         child: DecoratedBox(
