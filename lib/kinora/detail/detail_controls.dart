@@ -1,5 +1,8 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../focus/focusable_wrapper.dart';
@@ -316,9 +319,14 @@ class KClampedSynopsis extends StatelessWidget {
 
 /// Paints [child] (a clamped paragraph) with its last line fading out toward
 /// the trailing edge: transparent for the last [clearWidth] px, opaque again
-/// [clearWidth] + [rampWidth] px from the end. Two cheap copies of the
-/// paragraph (one clipped above the last line, one band under a horizontal
-/// gradient) instead of a 2D mask.
+/// [clearWidth] + [rampWidth] px from the end.
+///
+/// The paragraph is painted once into one layer and only the band of the last
+/// line is multiplied by a horizontal gradient (dstIn): no second copy of the
+/// text, no clips. It stays a mask rather than a gradient painted over the
+/// line because the synopsis sits over the hero artwork, not a solid colour.
+/// The [RepaintBoundary] keeps the layer from being drawn again while the page
+/// scrolls.
 class KLastLineFade extends StatelessWidget {
   const KLastLineFade({
     super.key,
@@ -335,59 +343,105 @@ class KLastLineFade extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     return RepaintBoundary(
-      child: Stack(
-        children: [
-          ClipRect(
-            clipper: _BandClipper(fromBottom: lineHeight, keepTop: true),
-            child: child,
-          ),
-          Positioned.fill(
-            child: ClipRect(
-              clipper: _BandClipper(fromBottom: lineHeight, keepTop: false),
-              child: ShaderMask(
-                blendMode: BlendMode.dstIn,
-                shaderCallback: (rect) {
-                  final w = rect.width <= 0 ? 1.0 : rect.width;
-                  return LinearGradient(
-                    begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
-                    end: rtl ? Alignment.centerLeft : Alignment.centerRight,
-                    colors: const [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
-                    stops: [
-                      0,
-                      ((w - clearWidth - rampWidth) / w).clamp(0.0, 1.0),
-                      ((w - clearWidth) / w).clamp(0.0, 1.0),
-                    ],
-                  ).createShader(rect);
-                },
-                child: child,
-              ),
-            ),
-          ),
-        ],
+      child: _LastLineFade(
+        lineHeight: lineHeight,
+        clearWidth: clearWidth,
+        rampWidth: rampWidth,
+        rtl: Directionality.of(context) == TextDirection.rtl,
+        child: child,
       ),
     );
   }
 }
 
-/// Clips to everything above the last [fromBottom] px ([keepTop]) or to that
-/// bottom band only.
-class _BandClipper extends CustomClipper<Rect> {
-  const _BandClipper({required this.fromBottom, required this.keepTop});
-  final double fromBottom;
-  final bool keepTop;
+class _LastLineFade extends SingleChildRenderObjectWidget {
+  const _LastLineFade({
+    required this.lineHeight,
+    required this.clearWidth,
+    required this.rampWidth,
+    required this.rtl,
+    required super.child,
+  });
+
+  final double lineHeight;
+  final double clearWidth;
+  final double rampWidth;
+  final bool rtl;
 
   @override
-  Rect getClip(Size size) {
-    final split = (size.height - fromBottom).clamp(0.0, size.height);
-    return keepTop
-        ? Rect.fromLTWH(-20, -20, size.width + 40, split + 20)
-        : Rect.fromLTWH(-20, split, size.width + 40, size.height - split + 20);
+  RenderObject createRenderObject(BuildContext context) => _RenderLastLineFade(lineHeight, clearWidth, rampWidth, rtl);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderLastLineFade renderObject) {
+    renderObject
+      ..lineHeight = lineHeight
+      ..clearWidth = clearWidth
+      ..rampWidth = rampWidth
+      ..rtl = rtl;
+  }
+}
+
+class _RenderLastLineFade extends RenderProxyBox {
+  _RenderLastLineFade(this._lineHeight, this._clearWidth, this._rampWidth, this._rtl);
+
+  double _lineHeight;
+  double _clearWidth;
+  double _rampWidth;
+  bool _rtl;
+
+  set lineHeight(double v) {
+    if (v == _lineHeight) return;
+    _lineHeight = v;
+    markNeedsPaint();
+  }
+
+  set clearWidth(double v) {
+    if (v == _clearWidth) return;
+    _clearWidth = v;
+    markNeedsPaint();
+  }
+
+  set rampWidth(double v) {
+    if (v == _rampWidth) return;
+    _rampWidth = v;
+    markNeedsPaint();
+  }
+
+  set rtl(bool v) {
+    if (v == _rtl) return;
+    _rtl = v;
+    markNeedsPaint();
   }
 
   @override
-  bool shouldReclip(_BandClipper old) => old.fromBottom != fromBottom || old.keepTop != keepTop;
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null) return;
+    final bounds = offset & size;
+    final canvas = context.canvas;
+    canvas.saveLayer(bounds, Paint());
+    context.paintChild(child, offset);
+    final w = size.width <= 0 ? 1.0 : size.width;
+    final band = Rect.fromLTRB(
+      bounds.left,
+      (bounds.bottom - _lineHeight).clamp(bounds.top, bounds.bottom),
+      bounds.right,
+      bounds.bottom,
+    );
+    canvas.drawRect(
+      band,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = ui.Gradient.linear(
+          _rtl ? bounds.centerRight : bounds.centerLeft,
+          _rtl ? bounds.centerLeft : bounds.centerRight,
+          const [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+          [0, ((w - _clearWidth - _rampWidth) / w).clamp(0.0, 1.0), ((w - _clearWidth) / w).clamp(0.0, 1.0)],
+        ),
+    );
+    canvas.restore();
+  }
 }
 
 /// Capsule label over artwork ("Película", "Nuevo"): dark translucent fill,
