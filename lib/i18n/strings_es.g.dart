@@ -1291,6 +1291,8 @@ class _Translations$profiles$es extends Translations$profiles$en {
 	@override String get editProfiles => 'Editar perfiles';
 	@override String get doneEditing => 'Listo';
 	@override late final _Translations$profiles$avatars$es avatars = _Translations$profiles$avatars$es._(_root);
+	@override late final _Translations$profiles$edit$es edit = _Translations$profiles$edit$es._(_root);
+	@override late final _Translations$profiles$avatarPicker$es avatarPicker = _Translations$profiles$avatarPicker$es._(_root);
 }
 
 // Path: connections
@@ -2839,6 +2841,69 @@ class _Translations$profiles$avatars$es extends Translations$profiles$avatars$en
 	// Translations
 	@override late final _Translations$profiles$avatars$rows$es rows = _Translations$profiles$avatars$rows$es._(_root);
 	@override late final _Translations$profiles$avatars$names$es names = _Translations$profiles$avatars$names$es._(_root);
+}
+
+// Path: profiles.edit
+class _Translations$profiles$edit$es extends Translations$profiles$edit$en {
+	_Translations$profiles$edit$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Editar perfil';
+	@override String get done => 'Listo';
+	@override String get changeAvatar => 'Cambiar avatar';
+	@override String get nameSection => 'NOMBRE';
+	@override String get managedByPlex => 'Lo administra Plex';
+	@override String get securitySection => 'SEGURIDAD';
+	@override String get pinLock => 'Bloqueo con PIN';
+	@override String get pinLockOn => 'Pide un PIN de 4 dígitos al entrar';
+	@override String get pinLockOff => 'Cualquiera puede entrar';
+	@override String get pinPlexOn => 'Activado en tu cuenta de Plex';
+	@override String get pinPlexOff => 'Se activa desde Plex';
+	@override String get changePin => 'Cambiar PIN';
+	@override String get serversSection => 'SERVIDORES DE ESTE PERFIL';
+	@override String get useAsDefault => 'Usar por defecto';
+	@override String get remove => 'Quitar';
+	@override String get addServer => 'Agregar servidor';
+	@override String get defaultBadge => 'Predeterminado';
+	@override String get directLink => 'Enlace directo a este perfil';
+	@override String get deleteProfile => 'Eliminar perfil';
+	@override String get signOutPlex => 'Cerrar sesión de Plex';
+	@override String get deleteFootnote => 'Se borra solo de este equipo; tus servidores no cambian.';
+	@override String get plexFootnote => 'El perfil sigue existiendo en tu Plex Home.';
+}
+
+// Path: profiles.avatarPicker
+class _Translations$profiles$avatarPicker$es extends Translations$profiles$avatarPicker$en {
+	_Translations$profiles$avatarPicker$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Elige tu avatar';
+	@override String get mine => 'Mis avatares';
+	@override String get other => 'Otras opciones';
+	@override String get plexPhoto => 'Foto de Plex';
+	@override String get jellyfinPhoto => 'Foto de Jellyfin';
+	@override String get accountPhoto => 'Foto de la cuenta';
+	@override String get initials => 'Iniciales';
+	@override String get customName => 'Tu foto';
+	@override String get save => 'Guardar';
+	@override String get addPhoto => 'Agregar foto';
+	@override String get deleteTitle => '¿Eliminar este avatar?';
+	@override String get deleteMessage => 'La foto se borra de este equipo.';
+	@override String deleteMessageUsed({required Object names}) => 'Lo usa ${names}. Vuelven a su imagen predeterminada.';
+	@override String get delete => 'Eliminar';
+	@override String get confirmTitle => '¿Cambiar tu avatar?';
+	@override String get confirmSubtitle => 'Se verá en el selector, en el Inicio y en la tele.';
+	@override String get useThis => 'Usar este avatar';
+	@override String get notNow => 'Ahora no';
+	@override String get alsoJellyfin => 'También cambiarla en Jellyfin';
+	@override String get jellyfinFailed => 'No se pudo cambiar en Jellyfin';
+	@override String get importFailed => 'No se pudo abrir esa imagen';
+	@override String get cropHint => 'Mueve y acerca para encuadrar';
+	@override String get cropUse => 'Usar';
 }
 
 // Path: accountPreferences.groups
@@ -4753,6 +4818,51 @@ extension on TranslationsEs {
 			'profiles.avatars.names.kAtardecer' => 'Kinora atardecer',
 			'profiles.avatars.names.kAurora' => 'Kinora aurora',
 			'profiles.avatars.names.kCiruela' => 'Kinora ciruela',
+			'profiles.edit.title' => 'Editar perfil',
+			'profiles.edit.done' => 'Listo',
+			'profiles.edit.changeAvatar' => 'Cambiar avatar',
+			'profiles.edit.nameSection' => 'NOMBRE',
+			'profiles.edit.managedByPlex' => 'Lo administra Plex',
+			'profiles.edit.securitySection' => 'SEGURIDAD',
+			'profiles.edit.pinLock' => 'Bloqueo con PIN',
+			'profiles.edit.pinLockOn' => 'Pide un PIN de 4 dígitos al entrar',
+			'profiles.edit.pinLockOff' => 'Cualquiera puede entrar',
+			'profiles.edit.pinPlexOn' => 'Activado en tu cuenta de Plex',
+			'profiles.edit.pinPlexOff' => 'Se activa desde Plex',
+			'profiles.edit.changePin' => 'Cambiar PIN',
+			'profiles.edit.serversSection' => 'SERVIDORES DE ESTE PERFIL',
+			'profiles.edit.useAsDefault' => 'Usar por defecto',
+			'profiles.edit.remove' => 'Quitar',
+			'profiles.edit.addServer' => 'Agregar servidor',
+			'profiles.edit.defaultBadge' => 'Predeterminado',
+			'profiles.edit.directLink' => 'Enlace directo a este perfil',
+			'profiles.edit.deleteProfile' => 'Eliminar perfil',
+			'profiles.edit.signOutPlex' => 'Cerrar sesión de Plex',
+			'profiles.edit.deleteFootnote' => 'Se borra solo de este equipo; tus servidores no cambian.',
+			'profiles.edit.plexFootnote' => 'El perfil sigue existiendo en tu Plex Home.',
+			'profiles.avatarPicker.title' => 'Elige tu avatar',
+			'profiles.avatarPicker.mine' => 'Mis avatares',
+			'profiles.avatarPicker.other' => 'Otras opciones',
+			'profiles.avatarPicker.plexPhoto' => 'Foto de Plex',
+			'profiles.avatarPicker.jellyfinPhoto' => 'Foto de Jellyfin',
+			'profiles.avatarPicker.accountPhoto' => 'Foto de la cuenta',
+			'profiles.avatarPicker.initials' => 'Iniciales',
+			'profiles.avatarPicker.customName' => 'Tu foto',
+			'profiles.avatarPicker.save' => 'Guardar',
+			'profiles.avatarPicker.addPhoto' => 'Agregar foto',
+			'profiles.avatarPicker.deleteTitle' => '¿Eliminar este avatar?',
+			'profiles.avatarPicker.deleteMessage' => 'La foto se borra de este equipo.',
+			'profiles.avatarPicker.deleteMessageUsed' => ({required Object names}) => 'Lo usa ${names}. Vuelven a su imagen predeterminada.',
+			'profiles.avatarPicker.delete' => 'Eliminar',
+			'profiles.avatarPicker.confirmTitle' => '¿Cambiar tu avatar?',
+			'profiles.avatarPicker.confirmSubtitle' => 'Se verá en el selector, en el Inicio y en la tele.',
+			'profiles.avatarPicker.useThis' => 'Usar este avatar',
+			'profiles.avatarPicker.notNow' => 'Ahora no',
+			'profiles.avatarPicker.alsoJellyfin' => 'También cambiarla en Jellyfin',
+			'profiles.avatarPicker.jellyfinFailed' => 'No se pudo cambiar en Jellyfin',
+			'profiles.avatarPicker.importFailed' => 'No se pudo abrir esa imagen',
+			'profiles.avatarPicker.cropHint' => 'Mueve y acerca para encuadrar',
+			'profiles.avatarPicker.cropUse' => 'Usar',
 			'connections.sectionTitle' => 'Conexiones',
 			'connections.addConnection' => 'Añadir conexión',
 			'connections.addConnectionSubtitleNoProfile' => 'Inicia sesión con Plex o conecta un servidor de Jellyfin o Emby',
@@ -5155,6 +5265,8 @@ extension on TranslationsEs {
 			'explore.badge.processing' => 'Procesando',
 			'explore.badge.declined' => 'Rechazado',
 			'explore.badge.requestFailed' => 'La solicitud falló',
+			_ => null,
+		} ?? switch (path) {
 			'explore.badge.requested4k' => 'Solicitado en 4K',
 			'explore.badge.seasonsAvailable' => ({required Object available, required Object total}) => '${available}/${total} temporadas',
 			'explore.badge.nextEpisodeIn' => ({required Object episode, required Object duration}) => 'Ep. ${episode} en ${duration}',
@@ -5200,8 +5312,6 @@ extension on TranslationsEs {
 			'explore.sourceMaterial.musicRelease' => 'Música',
 			'explore.sourceMaterial.otherMedia' => 'Otro',
 			'explore.creditRole.actor' => 'Actor',
-			_ => null,
-		} ?? switch (path) {
 			'explore.creditRole.director' => 'Director',
 			'explore.creditRole.writer' => 'Guionista',
 			'explore.creditRole.producer' => 'Productor',
@@ -5669,6 +5779,8 @@ extension on TranslationsEs {
 			'downloads.backgroundWarning.dialogFixFirst' => 'Solucionarlo primero',
 			'downloads.backgroundWarning.statusTile' => 'Descargas en segundo plano',
 			'downloads.backgroundWarning.statusOk' => 'Permitidas en segundo plano',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.backgroundWarning.statusBlocked' => 'Bloqueadas por la configuración del sistema',
 			'downloads.backgroundWarning.statusDegraded' => 'Limitadas por la configuración del sistema',
 			'downloads.backgroundWarning.statusUnknown' => 'Aún no se ha comprobado',
@@ -5714,8 +5826,6 @@ extension on TranslationsEs {
 			'companionRemote.unknownDevice' => 'Dispositivo desconocido',
 			'companionRemote.session.startingServer' => 'Iniciando servidor remoto...',
 			'companionRemote.session.hostAddress' => 'Dirección del host',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.session.connected' => 'Conectado',
 			'companionRemote.session.serverRunning' => 'Servidor remoto activo',
 			'companionRemote.session.serverStopped' => 'Servidor remoto detenido',

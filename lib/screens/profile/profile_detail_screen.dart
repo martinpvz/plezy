@@ -18,7 +18,12 @@ import '../../profiles/profile_connection.dart';
 import '../../profiles/profile_connection_registry.dart';
 import '../../profiles/profile_merge.dart';
 import '../../profiles/profile_registry.dart';
+import '../../kinora/profile/avatar_picker_screen.dart';
+import '../../kinora/profile/profile_edit_view.dart';
+import '../../kinora/settings/settings_style.dart';
+import '../../kinora/tv/tv_layout.dart';
 import '../../utils/snackbar_helper.dart';
+import '../../widgets/deep_link_dialog.dart';
 import '../../focus/focusable_button.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_menu.dart';
@@ -245,6 +250,57 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> with Controll
     Navigator.of(context).pop(true);
   }
 
+  // ---- Kinora phone page (KProfileEditView). Same flows as the Material page. ----
+
+  /// The snapshot with the live avatar key: setAvatar updates the provider (and
+  /// for Plex Home profiles only the provider), not [_profile].
+  Profile _shown(ActiveProfileProvider provider) {
+    final live = provider.profiles.where((p) => p.id == _profile.id).firstOrNull;
+    return live == null || live.avatarKey == _profile.avatarKey
+        ? _profile
+        : _profile.copyWith(avatarKey: live.avatarKey);
+  }
+
+  Widget _buildKinora(ActiveProfileProvider provider, String? avatarUrl) {
+    final shown = _shown(provider);
+    return KProfileEditView(
+      profile: shown,
+      avatarUrl: avatarUrl,
+      nameController: _nameController,
+      onCancel: () => Navigator.of(context).maybePop(),
+      onDone: _done,
+      onChangeAvatar: () => unawaited(_changeAvatar(shown)),
+      onPinChanged: (on) => unawaited(on ? _setPin() : _clearPin()),
+      onChangePin: () => unawaited(_setPin()),
+      onAddServer: () => unawaited(_addConnection()),
+      onSetDefault: (pc) =>
+          unawaited(context.read<ProfileConnectionRegistry>().setDefault(_profile.id, pc.connectionId)),
+      onRemoveConnection: (pc, conn) => unawaited(_removeConnection(pc, conn)),
+      onShowLink: () => unawaited(showProfileLinkDialog(context, _profile)),
+      onDelete: () => unawaited(_deleteProfile()),
+      onSignOutPlex: () => unawaited(_signOutPlexAccount()),
+    );
+  }
+
+  /// "Listo": keep the typed name (local profiles), then leave.
+  Future<void> _done() async {
+    if (_profile.isLocal) await _saveName();
+    if (!mounted) return;
+    Navigator.of(context).maybePop();
+  }
+
+  Future<void> _changeAvatar(Profile shown) async {
+    await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AvatarPickerScreen(profile: shown)));
+  }
+
+  Future<void> _signOutPlexAccount() async {
+    final parentId = _profile.parentConnectionId;
+    if (parentId == null) return;
+    final signedOut = await confirmAndSignOutPlexAccount(context, accountConnectionId: parentId);
+    if (!signedOut || !mounted) return;
+    Navigator.of(context).pop(true);
+  }
+
   Future<void> _deleteProfile() async {
     final deleted = await confirmAndDeleteProfile(
       context,
@@ -261,7 +317,12 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> with Controll
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isLocal = _profile.isLocal;
-    final avatarUrl = context.watch<ActiveProfileProvider>().avatarUrlFor(_profile.id);
+    final activeProfiles = context.watch<ActiveProfileProvider>();
+    final avatarUrl = activeProfiles.avatarUrlFor(_profile.id);
+    // Phones get the Kinora page; TV and desktop keep the Material one below.
+    if (useKinoraSettings(context) && !kinoraTvLayout(context)) {
+      return _buildKinora(activeProfiles, avatarUrl);
+    }
 
     return FocusedScrollScaffold(
       title: Text(_profile.displayName),

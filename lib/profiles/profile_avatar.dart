@@ -29,18 +29,44 @@ int snapProfileAvatarCacheSize(int cacheSize) {
 /// Equal inputs in the same size bucket return `==` providers.
 ImageProvider? profileAvatarImageProvider(Profile profile, {String? derivedUrl, required int cacheSize}) {
   final width = snapProfileAvatarCacheSize(cacheSize);
-  switch (ProfileAvatarKey.parse(profile.avatarKey)) {
+  final own = avatarKeyImageProvider(profile.avatarKey, cacheSize: width);
+  if (own != null) return own;
+  final thumb = derivedUrl != null && derivedUrl.isNotEmpty ? derivedUrl : profile.avatarThumbUrl;
+  if (thumb == null || thumb.isEmpty) return null;
+  return MediaImageHelper.serverArtworkProvider(imageUrl: thumb, memWidth: width, memHeight: width);
+}
+
+/// Image of a persisted avatar key (`kinora:<key>` / `file:<name>`) in the
+/// shared size bucket, or null for a null/malformed key or an unknown store
+/// directory. The same provider [profileAvatarImageProvider] returns for a
+/// profile carrying that key, so the avatar picker's tiles, its preview and
+/// the profile surfaces all hit one image cache entry.
+ImageProvider? avatarKeyImageProvider(String? avatarKey, {required int cacheSize}) =>
+    _avatarKeyProvider(avatarKey, snapProfileAvatarCacheSize(cacheSize));
+
+ImageProvider? _avatarKeyProvider(String? avatarKey, int width) {
+  switch (ProfileAvatarKey.parse(avatarKey)) {
     case CatalogAvatarKey(:final key):
       return ResizeImage(AssetImage(KAvatarCatalog.assetPathFor(key)!), width: width, height: width);
     case FileAvatarKey(:final fileName):
       final dir = ProfileAvatarStore.cachedDirectoryPath;
       if (dir != null) return ResizeImage(FileImage(File(p.join(dir, fileName))), width: width, height: width);
+      return null;
     case null:
-      break;
+      return null;
   }
+}
+
+/// The picture behind the profile picker's colour glow: [profile]'s avatar
+/// (override or derived) decoded at [side] px (a handful: the picker stretches
+/// it over the screen and lets bilinear sampling blur it). Deliberately not
+/// bucketed, so the glow costs a few hundred bytes instead of a 128 px bitmap.
+ImageProvider? profileAvatarGlowProvider(Profile profile, {String? derivedUrl, int side = 12}) {
+  final own = _avatarKeyProvider(profile.avatarKey, side);
+  if (own != null) return own;
   final thumb = derivedUrl != null && derivedUrl.isNotEmpty ? derivedUrl : profile.avatarThumbUrl;
   if (thumb == null || thumb.isEmpty) return null;
-  return MediaImageHelper.serverArtworkProvider(imageUrl: thumb, memWidth: width, memHeight: width);
+  return MediaImageHelper.serverArtworkProvider(imageUrl: thumb, memWidth: side, memHeight: side);
 }
 
 /// Warm the image cache for [profile]'s avatar at [cacheSize] (snapped).

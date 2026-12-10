@@ -264,6 +264,43 @@ void main() {
       });
     });
 
+    test('import keeps the given normalized crop square instead of the centre', () async {
+      await TestWidgetsFlutterBinding.ensureInitialized().runAsync(() async {
+        // 60x20, left half red | right half blue. Crop: the rightmost 20x20 (all blue).
+        final key = await store.importCustom(await makePng(60, 20), crop: const ui.Rect.fromLTRB(2 / 3, 0, 1, 1));
+        final bytes = await File('${dir.path}/profile_avatars/${key.substring('file:'.length)}').readAsBytes();
+        final image = (await (await ui.instantiateImageCodec(bytes)).getNextFrame()).image;
+        expect((image.width, image.height), (512, 512));
+        final raw = (await image.toByteData())!;
+        int channel(int x, int y, int c) => raw.getUint8((y * 512 + x) * 4 + c);
+        for (final x in [20, 256, 490]) {
+          expect(channel(x, 256, 0), lessThan(50), reason: 'x=$x is blue');
+          expect(channel(x, 256, 2), greaterThan(200), reason: 'x=$x is blue');
+        }
+        image.dispose();
+
+        // An out-of-range rect is pulled back inside the picture, still square.
+        final shifted = await ProfileAvatarStore.encodeSquarePng(
+          await makePng(60, 20),
+          crop: const ui.Rect.fromLTRB(0.9, -0.5, 1.9, 0.5),
+        );
+        final shiftedImage = (await (await ui.instantiateImageCodec(shifted)).getNextFrame()).image;
+        expect((shiftedImage.width, shiftedImage.height), (512, 512));
+        shiftedImage.dispose();
+      });
+    });
+
+    test('huge pictures are decoded at a bounded size', () async {
+      await TestWidgetsFlutterBinding.ensureInitialized().runAsync(() async {
+        // 8192 x 64: far past maxDecodeSide on the long edge.
+        final key = await store.importCustom(await makePng(8192, 64));
+        final bytes = await File('${dir.path}/profile_avatars/${key.substring('file:'.length)}').readAsBytes();
+        final image = (await (await ui.instantiateImageCodec(bytes)).getNextFrame()).image;
+        expect((image.width, image.height), (512, 512));
+        image.dispose();
+      });
+    });
+
     test('listCustom is empty when nothing was imported, delete ignores bad names', () async {
       expect(await store.listCustom(), isEmpty);
       await store.delete('../escape.png');

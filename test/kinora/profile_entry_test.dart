@@ -95,7 +95,7 @@ void main() {
         onBack: () {},
         onSelect: (p) => selected.add(p.id),
         onAdd: null,
-        actionsFor: (_) => const [],
+        onEdit: (_) {},
         emptyState: const SizedBox(),
         entryFlightFor: (_) => true,
       ),

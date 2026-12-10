@@ -48,7 +48,7 @@ void main() {
             onBack: () {},
             onSelect: (_) {},
             onAdd: () {},
-            actionsFor: (_) => const [],
+            onEdit: (_) {},
             emptyState: const SizedBox(),
           ),
         ),

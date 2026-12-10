@@ -48,10 +48,13 @@ class ProfileAvatarStore {
     return Directory(path);
   }
 
-  /// Decode [bytes], centre-crop to a square, resize to 512 and save as PNG.
+  /// Decode [bytes], crop to a square, resize to 512 and save as PNG.
   /// Returns the `file:<name>` avatar key.
-  Future<String> importCustom(Uint8List bytes) async {
-    final png = await encodeSquarePng(bytes);
+  ///
+  /// [crop] is the square to keep, as fractions (0..1) of the picture's width
+  /// and height; null centre-crops.
+  Future<String> importCustom(Uint8List bytes, {ui.Rect? crop}) async {
+    final png = await encodeSquarePng(bytes, crop: crop);
     final dir = await _dir();
     await dir.create(recursive: true);
     final name = '${const Uuid().v4()}.png';
@@ -59,17 +62,39 @@ class ProfileAvatarStore {
     return ProfileAvatarKey.file(name);
   }
 
-  /// Centre-crop [bytes] to a square and resize to [imageSize], as PNG bytes.
-  static Future<Uint8List> encodeSquarePng(Uint8List bytes) async {
-    final codec = await ui.instantiateImageCodec(bytes);
+  /// Longest side a picture is decoded at before cropping. A 48 MP photo would
+  /// otherwise decode to ~190 MB; the output is 512 px, so nothing is lost.
+  static const int maxDecodeSide = 2048;
+
+  /// Crop [bytes] to a square and resize to [imageSize], as PNG bytes.
+  ///
+  /// [crop] is a normalized rect (fractions of width and height); null keeps
+  /// the centred square. It is clamped to the picture.
+  static Future<Uint8List> encodeSquarePng(Uint8List bytes, {ui.Rect? crop}) async {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
     ui.Image? source;
     ui.Image? output;
     try {
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
+      final longest = descriptor.width > descriptor.height ? descriptor.width : descriptor.height;
+      final shrink = longest > maxDecodeSide;
+      final factor = shrink ? maxDecodeSide / longest : 1.0;
+      codec = await descriptor.instantiateCodec(
+        targetWidth: shrink ? (descriptor.width * factor).round().clamp(1, maxDecodeSide) : null,
+        targetHeight: shrink ? (descriptor.height * factor).round().clamp(1, maxDecodeSide) : null,
+      );
       source = (await codec.getNextFrame()).image;
       final w = source.width.toDouble();
       final h = source.height.toDouble();
-      final side = w < h ? w : h;
-      final src = ui.Rect.fromLTWH((w - side) / 2, (h - side) / 2, side, side);
+      final ui.Rect src;
+      if (crop == null) {
+        final side = w < h ? w : h;
+        src = ui.Rect.fromLTWH((w - side) / 2, (h - side) / 2, side, side);
+      } else {
+        src = _squareWithin(ui.Rect.fromLTRB(crop.left * w, crop.top * h, crop.right * w, crop.bottom * h), w, h);
+      }
       final dst = ui.Rect.fromLTWH(0, 0, imageSize.toDouble(), imageSize.toDouble());
       final recorder = ui.PictureRecorder();
       ui.Canvas(recorder).drawImageRect(source, src, dst, ui.Paint()..filterQuality = ui.FilterQuality.high);
@@ -82,8 +107,18 @@ class ProfileAvatarStore {
     } finally {
       source?.dispose();
       output?.dispose();
-      codec.dispose();
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer.dispose();
     }
+  }
+
+  /// [r] as a square that lies inside `0,0,w,h` (shifted, then shrunk if needed).
+  static ui.Rect _squareWithin(ui.Rect r, double w, double h) {
+    final maxSide = w < h ? w : h;
+    var side = r.width < r.height ? r.width : r.height;
+    if (side.isNaN || side <= 0 || side > maxSide) side = maxSide;
+    return ui.Rect.fromLTWH(r.left.clamp(0.0, w - side), r.top.clamp(0.0, h - side), side, side);
   }
 
   /// Remove one imported file by name (the part after `file:`).

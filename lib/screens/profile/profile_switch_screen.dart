@@ -211,35 +211,11 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
               },
               entryFlightFor: (profile) => !(profile.id == activeProvider.activeId && !widget.requireSelection),
               onAdd: _addLocalProfile,
-              actionsFor: (profile) {
-                if (widget.requireSelection) return const [];
-                return [
-                  ProfilePickerAction(
-                    icon: Symbols.manage_accounts_rounded,
-                    label: t.profiles.manage,
-                    onSelected: () => unawaited(_manageProfile(profile)),
-                  ),
-                  ProfilePickerAction(
-                    icon: Symbols.link_rounded,
-                    label: t.deepLinks.showProfileLink,
-                    onSelected: () => unawaited(_showProfileLink(profile)),
-                  ),
-                  if (profile.isLocal)
-                    ProfilePickerAction(
-                      icon: Symbols.delete_rounded,
-                      label: t.profiles.delete,
-                      destructive: true,
-                      onSelected: () => unawaited(_deleteProfile(profile)),
-                    ),
-                  if (profile.isPlexHome && profile.parentConnectionId != null)
-                    ProfilePickerAction(
-                      icon: Symbols.logout_rounded,
-                      label: t.profiles.signOut,
-                      destructive: true,
-                      onSelected: () => unawaited(_signOutPlexAccount(profile)),
-                    ),
-                ];
-              },
+              // Every mode, including the startup "Who's watching?": the edit
+              // screen carries what the old action sheet offered (manage, link,
+              // delete, sign out). A PIN-protected local profile still asks
+              // for its PIN first ([_manageProfile]).
+              onEdit: (profile) => unawaited(_manageProfile(profile)),
               emptyState: EmptyStateWidget(
                 message: t.messages.noProfilesAvailable,
                 subtitle: t.messages.contactAdminForProfiles,

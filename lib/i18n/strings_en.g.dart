@@ -3224,6 +3224,8 @@ class Translations$profiles$en {
 	String get doneEditing => 'Done';
 
 	late final Translations$profiles$avatars$en avatars = Translations$profiles$avatars$en.internal(_root);
+	late final Translations$profiles$edit$en edit = Translations$profiles$edit$en.internal(_root);
+	late final Translations$profiles$avatarPicker$en avatarPicker = Translations$profiles$avatarPicker$en.internal(_root);
 }
 
 // Path: connections
@@ -7011,6 +7013,159 @@ class Translations$profiles$avatars$en {
 	late final Translations$profiles$avatars$names$en names = Translations$profiles$avatars$names$en.internal(_root);
 }
 
+// Path: profiles.edit
+class Translations$profiles$edit$en {
+	Translations$profiles$edit$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Edit profile'
+	String get title => 'Edit profile';
+
+	/// en: 'Done'
+	String get done => 'Done';
+
+	/// en: 'Change avatar'
+	String get changeAvatar => 'Change avatar';
+
+	/// en: 'NAME'
+	String get nameSection => 'NAME';
+
+	/// en: 'Managed by Plex'
+	String get managedByPlex => 'Managed by Plex';
+
+	/// en: 'SECURITY'
+	String get securitySection => 'SECURITY';
+
+	/// en: 'PIN lock'
+	String get pinLock => 'PIN lock';
+
+	/// en: 'Asks for a 4-digit PIN to enter'
+	String get pinLockOn => 'Asks for a 4-digit PIN to enter';
+
+	/// en: 'Anyone can enter'
+	String get pinLockOff => 'Anyone can enter';
+
+	/// en: 'Turned on in your Plex account'
+	String get pinPlexOn => 'Turned on in your Plex account';
+
+	/// en: 'Turned on from Plex'
+	String get pinPlexOff => 'Turned on from Plex';
+
+	/// en: 'Change PIN'
+	String get changePin => 'Change PIN';
+
+	/// en: 'SERVERS FOR THIS PROFILE'
+	String get serversSection => 'SERVERS FOR THIS PROFILE';
+
+	/// en: 'Use as default'
+	String get useAsDefault => 'Use as default';
+
+	/// en: 'Remove'
+	String get remove => 'Remove';
+
+	/// en: 'Add server'
+	String get addServer => 'Add server';
+
+	/// en: 'Default'
+	String get defaultBadge => 'Default';
+
+	/// en: 'Direct link to this profile'
+	String get directLink => 'Direct link to this profile';
+
+	/// en: 'Delete profile'
+	String get deleteProfile => 'Delete profile';
+
+	/// en: 'Sign out of Plex'
+	String get signOutPlex => 'Sign out of Plex';
+
+	/// en: 'Removed from this device only; your servers don't change.'
+	String get deleteFootnote => 'Removed from this device only; your servers don\'t change.';
+
+	/// en: 'The profile still exists in your Plex Home.'
+	String get plexFootnote => 'The profile still exists in your Plex Home.';
+}
+
+// Path: profiles.avatarPicker
+class Translations$profiles$avatarPicker$en {
+	Translations$profiles$avatarPicker$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Choose your avatar'
+	String get title => 'Choose your avatar';
+
+	/// en: 'My avatars'
+	String get mine => 'My avatars';
+
+	/// en: 'Other options'
+	String get other => 'Other options';
+
+	/// en: 'Plex photo'
+	String get plexPhoto => 'Plex photo';
+
+	/// en: 'Jellyfin photo'
+	String get jellyfinPhoto => 'Jellyfin photo';
+
+	/// en: 'Account photo'
+	String get accountPhoto => 'Account photo';
+
+	/// en: 'Initials'
+	String get initials => 'Initials';
+
+	/// en: 'Your photo'
+	String get customName => 'Your photo';
+
+	/// en: 'Save'
+	String get save => 'Save';
+
+	/// en: 'Add photo'
+	String get addPhoto => 'Add photo';
+
+	/// en: 'Delete this avatar?'
+	String get deleteTitle => 'Delete this avatar?';
+
+	/// en: 'The photo is removed from this device.'
+	String get deleteMessage => 'The photo is removed from this device.';
+
+	/// en: 'It's used by ${names}. They go back to their default picture.'
+	String deleteMessageUsed({required Object names}) => 'It\'s used by ${names}. They go back to their default picture.';
+
+	/// en: 'Delete'
+	String get delete => 'Delete';
+
+	/// en: 'Change your avatar?'
+	String get confirmTitle => 'Change your avatar?';
+
+	/// en: 'It will show in the picker, on Home and on the TV.'
+	String get confirmSubtitle => 'It will show in the picker, on Home and on the TV.';
+
+	/// en: 'Use this avatar'
+	String get useThis => 'Use this avatar';
+
+	/// en: 'Not now'
+	String get notNow => 'Not now';
+
+	/// en: 'Also change it on Jellyfin'
+	String get alsoJellyfin => 'Also change it on Jellyfin';
+
+	/// en: 'Couldn't change it on Jellyfin'
+	String get jellyfinFailed => 'Couldn\'t change it on Jellyfin';
+
+	/// en: 'Couldn't open that image'
+	String get importFailed => 'Couldn\'t open that image';
+
+	/// en: 'Move and zoom to frame it'
+	String get cropHint => 'Move and zoom to frame it';
+
+	/// en: 'Use'
+	String get cropUse => 'Use';
+}
+
 // Path: accountPreferences.groups
 class Translations$accountPreferences$groups$en {
 	Translations$accountPreferences$groups$en.internal(this._root);
@@ -9802,6 +9957,51 @@ extension on Translations {
 			'profiles.avatars.names.kAtardecer' => 'Kinora sunset',
 			'profiles.avatars.names.kAurora' => 'Kinora aurora',
 			'profiles.avatars.names.kCiruela' => 'Kinora plum',
+			'profiles.edit.title' => 'Edit profile',
+			'profiles.edit.done' => 'Done',
+			'profiles.edit.changeAvatar' => 'Change avatar',
+			'profiles.edit.nameSection' => 'NAME',
+			'profiles.edit.managedByPlex' => 'Managed by Plex',
+			'profiles.edit.securitySection' => 'SECURITY',
+			'profiles.edit.pinLock' => 'PIN lock',
+			'profiles.edit.pinLockOn' => 'Asks for a 4-digit PIN to enter',
+			'profiles.edit.pinLockOff' => 'Anyone can enter',
+			'profiles.edit.pinPlexOn' => 'Turned on in your Plex account',
+			'profiles.edit.pinPlexOff' => 'Turned on from Plex',
+			'profiles.edit.changePin' => 'Change PIN',
+			'profiles.edit.serversSection' => 'SERVERS FOR THIS PROFILE',
+			'profiles.edit.useAsDefault' => 'Use as default',
+			'profiles.edit.remove' => 'Remove',
+			'profiles.edit.addServer' => 'Add server',
+			'profiles.edit.defaultBadge' => 'Default',
+			'profiles.edit.directLink' => 'Direct link to this profile',
+			'profiles.edit.deleteProfile' => 'Delete profile',
+			'profiles.edit.signOutPlex' => 'Sign out of Plex',
+			'profiles.edit.deleteFootnote' => 'Removed from this device only; your servers don\'t change.',
+			'profiles.edit.plexFootnote' => 'The profile still exists in your Plex Home.',
+			'profiles.avatarPicker.title' => 'Choose your avatar',
+			'profiles.avatarPicker.mine' => 'My avatars',
+			'profiles.avatarPicker.other' => 'Other options',
+			'profiles.avatarPicker.plexPhoto' => 'Plex photo',
+			'profiles.avatarPicker.jellyfinPhoto' => 'Jellyfin photo',
+			'profiles.avatarPicker.accountPhoto' => 'Account photo',
+			'profiles.avatarPicker.initials' => 'Initials',
+			'profiles.avatarPicker.customName' => 'Your photo',
+			'profiles.avatarPicker.save' => 'Save',
+			'profiles.avatarPicker.addPhoto' => 'Add photo',
+			'profiles.avatarPicker.deleteTitle' => 'Delete this avatar?',
+			'profiles.avatarPicker.deleteMessage' => 'The photo is removed from this device.',
+			'profiles.avatarPicker.deleteMessageUsed' => ({required Object names}) => 'It\'s used by ${names}. They go back to their default picture.',
+			'profiles.avatarPicker.delete' => 'Delete',
+			'profiles.avatarPicker.confirmTitle' => 'Change your avatar?',
+			'profiles.avatarPicker.confirmSubtitle' => 'It will show in the picker, on Home and on the TV.',
+			'profiles.avatarPicker.useThis' => 'Use this avatar',
+			'profiles.avatarPicker.notNow' => 'Not now',
+			'profiles.avatarPicker.alsoJellyfin' => 'Also change it on Jellyfin',
+			'profiles.avatarPicker.jellyfinFailed' => 'Couldn\'t change it on Jellyfin',
+			'profiles.avatarPicker.importFailed' => 'Couldn\'t open that image',
+			'profiles.avatarPicker.cropHint' => 'Move and zoom to frame it',
+			'profiles.avatarPicker.cropUse' => 'Use',
 			'connections.sectionTitle' => 'Connections',
 			'connections.addConnection' => 'Add connection',
 			'connections.addConnectionSubtitleNoProfile' => 'Sign in with Plex or connect a Jellyfin or Emby server',
@@ -10200,6 +10400,8 @@ extension on Translations {
 			'explore.badge.rankTrending' => ({required Object n}) => '#${n} trending',
 			'explore.badge.rankSeasonal' => ({required Object n, required Object season}) => '#${n} in ${season}',
 			'explore.badge.watchingNow' => ({required Object n}) => '${n} watching',
+			_ => null,
+		} ?? switch (path) {
 			'explore.badge.available' => 'Available',
 			'explore.badge.partiallyAvailable' => 'Partly available',
 			'explore.badge.availableIn4k' => '4K available',
@@ -10245,8 +10447,6 @@ extension on Translations {
 			'explore.format.other' => 'Other',
 			'explore.sourceMaterial.original' => 'Original',
 			'explore.sourceMaterial.manga' => 'Manga',
-			_ => null,
-		} ?? switch (path) {
 			'explore.sourceMaterial.lightNovel' => 'Light novel',
 			'explore.sourceMaterial.novel' => 'Novel',
 			'explore.sourceMaterial.visualNovel' => 'Visual novel',
@@ -10714,6 +10914,8 @@ extension on Translations {
 			'downloads.backgroundWarning.reasonDownloadChannelBlocked' => 'Download notifications are turned off, so progress and controls may be unavailable.',
 			'downloads.backgroundWarning.reasonNotificationsDisabled' => 'Notifications are turned off. On Android 13 or newer, they are required for long background downloads.',
 			'downloads.backgroundWarning.reasonDataSaver' => 'Data Saver is on, which blocks background downloads on mobile data. Downloads should still run on Wi-Fi.',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.backgroundWarning.reasonOemUnknown' => 'Downloads repeatedly stopped while Kinora was in the background. Check Kinora\'s battery or background usage settings.',
 			'downloads.backgroundWarning.openSettings' => 'Open settings',
 			'downloads.backgroundWarning.stillNotWorking' => 'Device-specific help',
@@ -10759,8 +10961,6 @@ extension on Translations {
 			'shaders.mode' => 'Mode',
 			'shaders.importShader' => 'Import Shader',
 			'shaders.customShaderDescription' => 'Custom GLSL shader',
-			_ => null,
-		} ?? switch (path) {
 			'shaders.shaderImported' => 'Shader imported',
 			'shaders.shaderImportFailed' => 'Failed to import shader',
 			'shaders.deleteShader' => 'Delete Shader',

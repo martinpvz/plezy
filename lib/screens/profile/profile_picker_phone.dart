@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -13,7 +11,6 @@ import '../../kinora/splash/kinora_logo.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../profiles/profile.dart';
 import '../../profiles/profile_avatar.dart';
-import '../../utils/media_image_helper.dart';
 import '../../widgets/app_icon.dart';
 
 /// A profile action offered by the phone picker's edit mode.
@@ -44,7 +41,7 @@ class PhoneProfilePicker extends StatefulWidget {
     required this.onBack,
     required this.onSelect,
     required this.onAdd,
-    required this.actionsFor,
+    required this.onEdit,
     required this.emptyState,
     this.entryFlightFor,
   });
@@ -59,8 +56,8 @@ class PhoneProfilePicker extends StatefulWidget {
   final ValueChanged<Profile> onSelect;
   final VoidCallback? onAdd;
 
-  /// Edit-mode actions for a profile (manage, link, delete, sign out).
-  final List<ProfilePickerAction> Function(Profile profile) actionsFor;
+  /// Edit mode: a tapped (or long-pressed) profile opens its edit screen.
+  final ValueChanged<Profile> onEdit;
   final Widget emptyState;
 
   /// Whether picking [Profile] should run the profile entry flight (the avatar
@@ -111,7 +108,7 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTick
 
   void _choose(Profile profile) {
     if (_editing) {
-      unawaited(_openActions(profile));
+      widget.onEdit(profile);
       return;
     }
     if (_flight == null && widget.entryFlightFor?.call(profile) == true) _beginFlight(profile);
@@ -149,47 +146,14 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTick
     return t.profiles.profilesOnDevice;
   }
 
-  Future<void> _openActions(Profile profile) async {
-    final actions = widget.actionsFor(profile);
-    if (actions.isEmpty) return;
-    final picked = await showModalBottomSheet<ProfilePickerAction>(
-      context: context,
-      backgroundColor: const Color(0x00000000),
-      barrierColor: const Color(0x99000000),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 14),
-                child: Text(profile.displayName, style: KText.title, textAlign: TextAlign.center),
-              ),
-              KSettingsGroupBox(
-                children: [
-                  for (final a in actions)
-                    KSettingsRow(
-                      icon: a.icon,
-                      title: Text(a.label),
-                      destructive: a.destructive,
-                      onTap: () => Navigator.of(sheetContext).pop(a),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    picked?.onSelected();
-  }
-
   @override
   Widget build(BuildContext context) {
     final profiles = widget.provider.profiles;
     final top = MediaQuery.paddingOf(context).top;
-    final firstWithAvatar = profiles.where((p) => widget.provider.avatarUrlFor(p.id) != null).firstOrNull;
+    // Any picture counts: a server photo, a catalog avatar or an imported one.
+    final firstWithAvatar = profiles
+        .where((p) => profileAvatarGlowProvider(p, derivedUrl: widget.provider.avatarUrlFor(p.id)) != null)
+        .firstOrNull;
     return Scaffold(
       backgroundColor: KColors.bg,
       body: Stack(
@@ -283,7 +247,7 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTick
                                   selected: widget.switchingId == p.id,
                                   dimmed: widget.switchingId != null && widget.switchingId != p.id,
                                   onTap: widget.switchingId != null ? null : () => _choose(p),
-                                  onLongPress: widget.switchingId != null ? null : () => _openActions(p),
+                                  onLongPress: widget.switchingId != null ? null : () => widget.onEdit(p),
                                 ),
                               ),
                             ),
@@ -355,16 +319,15 @@ class _Backdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final override = url;
-    final thumb = override != null && override.isNotEmpty ? override : profile.avatarThumbUrl;
-    if (thumb == null || thumb.isEmpty) return const SizedBox.shrink();
+    final image = profileAvatarGlowProvider(profile, derivedUrl: url);
+    if (image == null) return const SizedBox.shrink();
     return IgnorePointer(
       child: Stack(
         fit: StackFit.expand,
         children: [
           Image(
             key: const ValueKey('profile-picker-backdrop'),
-            image: MediaImageHelper.serverArtworkProvider(imageUrl: thumb, memWidth: 12, memHeight: 12),
+            image: image,
             fit: BoxFit.cover,
             filterQuality: FilterQuality.medium,
             opacity: const AlwaysStoppedAnimation(0.55),

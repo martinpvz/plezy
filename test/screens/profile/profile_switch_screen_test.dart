@@ -65,10 +65,19 @@ void main() {
     await tester.tap(find.text(t.profiles.editProfiles));
     await tester.pumpAndSettle();
     expect(find.text(t.profiles.doneEditing), findsOneWidget);
+    // Edit mode: a tapped profile opens its Kinora edit screen (no action sheet).
     await tester.tap(find.text('Owner'));
-    await tester.pumpAndSettle();
-    expect(find.text(t.profiles.manage), findsOneWidget);
-    expect(find.text(t.profiles.delete), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(ProfileDetailScreen), findsOneWidget);
+    expect(find.text(t.profiles.edit.title), findsOneWidget);
+    expect(find.text(t.profiles.manage), findsNothing);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
     semantics.dispose();
   });
 
@@ -482,8 +491,7 @@ void main() {
 
     // Bounded pumps whenever the PIN dialog is open: its autofocused field's
     // cursor blink keeps scheduling frames, so pumpAndSettle never settles.
-    await _openTileMenu(tester, 'Kids', phone: true);
-    await tester.tap(find.text(t.profiles.manage));
+    await _editOnPhone(tester, 'Kids');
     await _pumpBounded(tester);
 
     expect(find.byType(PinEntryDialog), findsOneWidget, reason: 'Manage on a protected profile must ask for its PIN');
@@ -507,8 +515,7 @@ void main() {
     // The right PIN proceeds to the detail screen. Bounded pumps only from
     // here: the mounted detail screen never settles (indeterminate chrome),
     // so pumpAndSettle would run into the test timeout.
-    await _openTileMenu(tester, 'Kids', phone: true);
-    await tester.tap(find.text(t.profiles.manage));
+    await _editOnPhone(tester, 'Kids');
     await _pumpBounded(tester);
     await tester.enterText(find.byType(TextField), '1234');
     await _pumpBounded(tester);
@@ -546,34 +553,41 @@ void main() {
       activeProfileId: 'local-owner',
     );
 
+    // Delete lives on the edit screen now, behind the same PIN gate as editing.
     // Bounded pumps while the PIN dialog is open — see the manage test.
-    await _openTileMenu(tester, 'Kids', phone: true);
-    await tester.tap(find.text(t.profiles.delete));
-    await _pumpBounded(tester);
+    await _editOnPhone(tester, 'Kids');
 
-    expect(find.byType(PinEntryDialog), findsOneWidget, reason: 'Delete on a protected profile must ask for its PIN');
-    expect(find.text(t.profiles.deleteThisProfileTitle), findsNothing);
+    expect(find.byType(PinEntryDialog), findsOneWidget, reason: 'Editing a protected profile must ask for its PIN');
+    expect(find.text(t.profiles.edit.deleteProfile), findsNothing);
 
-    // Cancelling the PIN prompt blocks the delete confirmation entirely.
+    // Cancelling the PIN prompt keeps the edit screen (and its delete) shut.
     await tester.tap(find.text(t.common.cancel));
     await _pumpBounded(tester);
 
     expect(find.byType(PinEntryDialog), findsNothing);
-    expect(find.text(t.profiles.deleteThisProfileTitle), findsNothing);
+    expect(find.text(t.profiles.edit.deleteProfile), findsNothing);
 
-    // The right PIN reaches the confirmation; close it without deleting.
-    await _openTileMenu(tester, 'Kids', phone: true);
-    await tester.tap(find.text(t.profiles.delete));
-    await _pumpBounded(tester);
+    // The right PIN opens the edit screen; delete asks for confirmation, which
+    // we dismiss without deleting.
+    await _editOnPhone(tester, 'Kids');
     await tester.enterText(find.byType(TextField), '1234');
     await _pumpBounded(tester);
 
-    expect(find.text(t.profiles.deleteThisProfileTitle), findsOneWidget);
-
-    await tester.tap(find.text(t.common.cancel));
+    expect(find.text(t.profiles.edit.deleteProfile), findsOneWidget);
+    await tester.ensureVisible(find.text(t.profiles.edit.deleteProfile));
+    await tester.pump();
+    await tester.tap(find.text(t.profiles.edit.deleteProfile));
     await _pumpBounded(tester);
-    expect(find.text('Kids'), findsOneWidget);
+    expect(find.text(t.profiles.deleteProfileTitle), findsOneWidget);
 
+    await tester.tap(find.text(t.common.cancel).last);
+    await _pumpBounded(tester);
+    expect(find.text(t.profiles.deleteProfileTitle), findsNothing);
+    expect(find.text(t.profiles.edit.deleteProfile), findsOneWidget);
+
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
   });
@@ -716,19 +730,21 @@ Finder _tileFor(String displayName) {
   return find.ancestor(of: find.text(displayName), matching: find.byType(FocusableWrapper));
 }
 
-/// Opens the actions menu on the tile named [name] via its trailing button.
-Future<void> _openTileMenu(WidgetTester tester, String name, {bool phone = false}) async {
-  if (phone) {
-    // Phone grid: actions live behind "Edit profiles", then a tap on the avatar.
-    final edit = find.text(t.profiles.editProfiles);
-    if (edit.evaluate().isNotEmpty) {
-      await tester.tap(edit);
-      await tester.pumpAndSettle();
-    }
-    await tester.tap(find.text(name));
+/// Phone grid: "Edit profiles", then a tap on [name]'s avatar opens its edit
+/// screen (after a PIN prompt for a protected profile). Bounded pumps: the PIN
+/// dialog and the edit screen never settle.
+Future<void> _editOnPhone(WidgetTester tester, String name) async {
+  final edit = find.text(t.profiles.editProfiles);
+  if (edit.evaluate().isNotEmpty) {
+    await tester.tap(edit);
     await tester.pumpAndSettle();
-    return;
   }
+  await tester.tap(find.text(name));
+  await _pumpBounded(tester);
+}
+
+/// Opens the actions menu on the tile named [name] via its trailing button.
+Future<void> _openTileMenu(WidgetTester tester, String name) async {
   await tester.tap(find.descendant(of: _tileFor(name), matching: find.byTooltip(t.profiles.manage)));
   await tester.pumpAndSettle();
 }
