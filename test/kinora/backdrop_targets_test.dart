@@ -300,7 +300,9 @@ void main() {
       await tester.pump(_frame120);
     }
     expect(flightFrames, greaterThan(10));
-    expect(arrivedFrames, greaterThan(10), reason: 'the landing rings out over a live Home');
+    // The flight ends in the frame it reaches the card: Home's glass comes
+    // back in the same frame the route goes, with no ring-out in between.
+    expect(arrivedFrames, 0, reason: 'no frames ringing out over a live Home');
     // Not even for one frame: the keep-alive next to Home's backdrop group is
     // a third screen-sized target in that frame (the group's pass drops its
     // second texture after the group has read it).

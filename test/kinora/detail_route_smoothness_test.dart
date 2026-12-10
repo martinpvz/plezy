@@ -195,7 +195,7 @@ void main() {
     expect(landedFrames, greaterThan(10));
   });
 
-  testWidgets('leaving: the page below is live again as soon as the page has arrived in its card', (tester) async {
+  testWidgets('leaving: the flight ends the moment the page has arrived in its card', (tester) async {
     final h = await _pumpHome(tester);
     await _open(tester);
     Finder snapshot() => find.ancestor(
@@ -208,54 +208,22 @@ void main() {
     await tester.pump();
     final c = h.route!.animation!;
     var sawFlight = false;
-    var arrivedFrames = 0;
     for (var i = 0; i < 200 && find.byKey(const ValueKey('detail')).evaluate().isNotEmpty; i++) {
       await tester.pump(_frame120);
       if (find.byKey(const ValueKey('detail')).evaluate().isEmpty) break;
+      // While the route is on screen it is still flying: no frames are spent
+      // ringing around the card with the real card (title, progress) hidden.
+      expect(c.value, greaterThan(0), reason: 'frame $i: still on screen after arriving');
       if (c.value > 0.02) {
         sawFlight = true;
         expect(under(), isTrue, reason: 'in flight the page below is scaled: a texture');
-      } else if (c.value <= 0) {
-        arrivedFrames++;
-        // The spring rings for another third of a second around the card,
-        // by about a pixel. The page below is at its real size by now: no
-        // reason to keep showing its half-resolution picture.
-        expect(under(), isFalse, reason: 'arrived (route value ${c.value}): the page below is the real one');
-        expect(_cardHidden(tester), isTrue, reason: 'the artwork still stands in for the card');
       }
     }
     expect(sawFlight, isTrue);
-    expect(arrivedFrames, greaterThan(10), reason: 'the landing still rings out when nobody touches the screen');
-  });
-
-  testWidgets('leaving: a finger on the page below once the page has arrived ends the exit at once', (tester) async {
-    final h = await _pumpHome(tester);
-    await _open(tester);
-    h.route!.navigator!.pop();
-    await tester.pump();
-    final c = h.route!.animation!;
-    for (var i = 0; i < 200 && c.value > 0; i++) {
-      await tester.pump(_frame120);
-    }
-    expect(find.byKey(const ValueKey('detail')), findsOneWidget, reason: 'the landing is still ringing');
-
-    // The user sees the card back in its row and flicks the page.
-    final gesture = await tester.startGesture(const Offset(300, 600));
-    await tester.pump(_frame120);
-    expect(find.byKey(const ValueKey('detail')), findsNothing, reason: 'the route is gone with the touch');
-    expect(_cardHidden(tester), isFalse);
-    expect(find.byType(SnapshotWidget, skipOffstage: false), findsNothing);
-
-    // The flick scrolls a page that is entirely live: the card moves with it
-    // and nothing is left behind where it was.
-    for (var i = 0; i < 12; i++) {
-      await gesture.moveBy(const Offset(0, -20));
-      await tester.pump(_frame120);
-    }
-    expect(h.scroll.offset, greaterThan(150));
+    expect(find.byKey(const ValueKey('detail')), findsNothing);
+    expect(_cardHidden(tester), isFalse, reason: 'the real card is back in the frame the flight lands');
     expect(_cardNow(tester).top, closeTo(_cardTop - h.scroll.offset, 0.5));
-    expect(find.byType(RawImage), findsNothing, reason: 'no flying artwork left on screen');
-    await gesture.up();
+    expect(find.byType(SnapshotWidget, skipOffstage: false), findsNothing);
     await tester.pumpAndSettle();
     expect(KHeroRegistry.debugHiddenIds, isEmpty);
     expect(tester.takeException(), isNull);

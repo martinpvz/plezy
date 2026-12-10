@@ -373,11 +373,11 @@ class KDetailRoute<T> extends PageRoute<T> {
     final c = controller;
     if (c == null || c.status != AnimationStatus.reverse || c.value > 0) return;
     _arrived = true;
-    if (_underTouched) {
-      _finishClose();
-    } else {
-      _syncSnapshots();
-    }
+    // Done here, not when the spring has rung out: what is left is about a
+    // pixel of travel over a third of a second, all of it with the real card
+    // (its title, progress bar, logo) hidden under the flying artwork, so the
+    // card landed and its details appeared a beat later.
+    _finishClose();
   }
 
   /// Ends a flight that has arrived, in this very call: the card is shown,

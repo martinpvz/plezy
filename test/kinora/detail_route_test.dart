@@ -396,7 +396,9 @@ void main() {
     // The last flying frame is the card: same place, same corners. In the
     // frame it is gone the real card is painted again.
     expect(last, isNotNull);
-    expect(last!.tlRadiusX, closeTo(cardRadius, 0.01));
+    // Within the last frame's step of the slot (the flight ends on the frame
+    // it reaches the card).
+    expect(last!.tlRadiusX, closeTo(cardRadius, 0.1));
     expect(last.outerRect.center.dx, closeTo(_cardRect.center.dx, 0.5));
     expect(last.outerRect.center.dy, closeTo(_cardRect.center.dy, 0.5));
     expect(last.width, closeTo(_cardRect.width, 0.5));
