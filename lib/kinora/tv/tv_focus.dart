@@ -247,10 +247,12 @@ class _FocusScaleState extends State<_FocusScale> with SingleTickerProviderState
     ..addStatusListener((_) {
       if (mounted) setState(() {});
     });
+  // One curve for the controller's life: a CurvedAnimation per focus change
+  // would leave a status listener on [_c] each time.
+  late final CurvedAnimation _curve = CurvedAnimation(parent: _c, curve: Curves.easeOut);
   late Animation<double> _a = _tween(widget.scale, widget.scale);
 
-  Animation<double> _tween(double a, double b) =>
-      Tween<double>(begin: a, end: b).animate(CurvedAnimation(parent: _c, curve: Curves.easeOut));
+  Animation<double> _tween(double a, double b) => Tween<double>(begin: a, end: b).animate(_curve);
 
   @override
   void didUpdateWidget(_FocusScale old) {
@@ -268,6 +270,7 @@ class _FocusScaleState extends State<_FocusScale> with SingleTickerProviderState
 
   @override
   void dispose() {
+    _curve.dispose();
     _c.dispose();
     super.dispose();
   }
