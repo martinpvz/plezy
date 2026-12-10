@@ -911,7 +911,12 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
       final data = response.data;
       if (data is! Map<String, dynamic>) return null;
       try {
-        await cache.put(ServerId(cacheServerId), endpoint, data);
+        final raw = response.bodyBytes;
+        if (raw != null) {
+          await cache.putRawBytes(ServerId(cacheServerId), endpoint, raw);
+        } else {
+          await cache.put(ServerId(cacheServerId), endpoint, data);
+        }
       } catch (e, st) {
         appLogger.w('JellyfinClient.fetchItem cache write failed', error: e, stackTrace: st);
       }

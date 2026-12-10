@@ -27,12 +27,25 @@ class MediaServerResponse {
   final Map<String, String> headers;
   final Uri? requestUri;
 
+  /// Raw response bytes for JSON bodies (null otherwise, and for synthetic
+  /// responses). Lets callers hand the undecoded body to a single background
+  /// isolate (decode + map) or store it in the cache verbatim, instead of
+  /// sending the already-decoded [data] graph through a port, which deep-copies
+  /// it on the calling isolate.
+  final Uint8List? bodyBytes;
+
   /// Final response URI after redirects, or [requestUri] when the transport
   /// does not expose redirect metadata.
   final Uri? effectiveUri;
 
-  MediaServerResponse({required this.statusCode, this.data, required this.headers, this.requestUri, Uri? effectiveUri})
-    : effectiveUri = effectiveUri ?? requestUri;
+  MediaServerResponse({
+    required this.statusCode,
+    this.data,
+    required this.headers,
+    this.requestUri,
+    Uri? effectiveUri,
+    this.bodyBytes,
+  }) : effectiveUri = effectiveUri ?? requestUri;
 }
 
 /// Throw [MediaServerHttpException] for non-2xx responses so callers don't blindly
@@ -352,6 +365,7 @@ class MediaServerHttpClient {
           headers: streamed.headers,
           requestUri: scope.uri,
           effectiveUri: effectiveUri,
+          bodyBytes: data is Map || data is List ? _asUint8List(bytes) : null,
         );
       },
     );
@@ -525,6 +539,8 @@ class MediaServerHttpClient {
 
     return isJson ? jsonDecode(body) : body;
   }
+
+  static Uint8List _asUint8List(List<int> bytes) => bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
 
   Future<String> _decodeTextBody(List<int> bytes) async {
     return bytes.length > 50 * 1024

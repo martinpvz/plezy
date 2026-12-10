@@ -1115,7 +1115,7 @@ mixin MediaServerCacheMixin implements MediaServerClient {
       throwIfHttpError(response);
       final parsed = parseResponse(response);
       if (cacheResponse) {
-        await _putCacheResponse(scope, cacheKey, response.data);
+        await _putCacheResponse(scope, cacheKey, response);
       }
       return parsed;
     } catch (e) {
@@ -1150,15 +1150,21 @@ mixin MediaServerCacheMixin implements MediaServerClient {
     throwIfHttpError(response);
     final parsed = parseResponse(response);
     if (cacheResponse) {
-      await _putCacheResponse(cacheScope, cacheKey, response.data);
+      await _putCacheResponse(cacheScope, cacheKey, response);
     }
     return parsed;
   }
 
-  Future<void> _putCacheResponse(ServerId cacheScope, String cacheKey, dynamic data) async {
+  Future<void> _putCacheResponse(ServerId cacheScope, String cacheKey, MediaServerResponse response) async {
+    final data = response.data;
     try {
       if (data is Map<String, dynamic>) {
-        await cache.put(cacheScope, cacheKey, data);
+        final raw = response.bodyBytes;
+        if (raw != null) {
+          await cache.putRawBytes(cacheScope, cacheKey, raw);
+        } else {
+          await cache.put(cacheScope, cacheKey, data);
+        }
       } else if (data != null) {
         appLogger.w('Unexpected response type for $cacheKey: ${data.runtimeType}');
       }

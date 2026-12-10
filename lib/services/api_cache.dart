@@ -139,8 +139,26 @@ abstract class ApiCache {
   }
 
   Future<void> put(ServerId serverId, String endpoint, Map<String, dynamic> data) async {
-    final key = _buildKey(serverId, endpoint);
+    // Re-encoding a decoded graph in an isolate deep-copies it on the calling
+    // isolate; prefer [putRawBytes] when the original response body is at hand.
     final encoded = await tryIsolateRun(() => jsonEncode(data));
+    await putEncoded(serverId, endpoint, encoded);
+  }
+
+  /// Store the server's original JSON response body verbatim (equivalent JSON
+  /// to [put] of the decoded map) with no re-encode and no graph copy. Large
+  /// bodies are UTF-8 decoded in a background isolate (bytes in, string moved
+  /// back).
+  Future<void> putRawBytes(ServerId serverId, String endpoint, Uint8List bytes) async {
+    final encoded = bytes.length < kInlineJsonProcessLimit
+        ? utf8.decode(bytes, allowMalformed: true)
+        : await tryIsolateRun(() => utf8.decode(bytes, allowMalformed: true));
+    await putEncoded(serverId, endpoint, encoded);
+  }
+
+  /// Store an already-encoded JSON document.
+  Future<void> putEncoded(ServerId serverId, String endpoint, String encoded) async {
+    final key = _buildKey(serverId, endpoint);
     // The explicit stamp matters: on conflict the upsert only updates the
     // companion's columns, so relying on the column default would leave a
     // refreshed row carrying its original write time and [getIfFresh] would

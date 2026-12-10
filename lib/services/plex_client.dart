@@ -235,6 +235,31 @@ List<PlexHubDto> _processHubResponse(
   return hubs;
 }
 
+/// Sendable arguments for [_processHubDecoded]. Only plain values and
+/// top-level function references, so it is safe inside an isolate closure.
+class _HubJob {
+  final ServerId serverId;
+  final String? serverName;
+  final int? librarySectionID;
+  final String? librarySectionTitle;
+  final bool Function(PlexMetadataDto)? filter;
+  const _HubJob(this.serverId, this.serverName, {this.librarySectionID, this.librarySectionTitle, this.filter});
+}
+
+List<PlexHubDto> _processHubDecoded(dynamic decoded, _HubJob job) => _processHubResponse(
+  decoded as Map<String, dynamic>,
+  job.serverId,
+  job.serverName,
+  librarySectionID: job.librarySectionID,
+  librarySectionTitle: job.librarySectionTitle,
+  filter: job.filter,
+);
+
+/// Parse a hub response, shipping the raw body (not the decoded graph) to a
+/// single background isolate when it is large.
+Future<List<PlexHubDto>> _processHubOffThread(MediaServerResponse response, _HubJob job) =>
+    processJsonOffThread(bytes: response.bodyBytes, data: response.data, args: job, process: _processHubDecoded);
+
 /// Library-hub item filter. Music-section hubs carry artist/album/track items —
 /// the default video-only filter would empty them out.
 bool _videoOrMusicHubItem(PlexMetadataDto item) {
@@ -1672,10 +1697,8 @@ class PlexClient
         allowEndpointFailover: false,
       ),
     );
-    final sid = serverId;
-    final sname = serverName;
-    final data = response.data as Map<String, dynamic>;
-    final hubs = await tryIsolateRun(() => _processHubResponse(data, sid, sname));
+    response.data as Map<String, dynamic>; // same type check as before: throws on non-JSON bodies
+    final hubs = await _processHubOffThread(response, _HubJob(serverId, serverName));
     // Deduplicate across home.continue and home.ondeck hubs.
     // Like plex-web, episodes from the same show (same grandparentRatingKey)
     // are deduplicated, preferring the in-progress item (has viewOffset).
@@ -2537,14 +2560,12 @@ class PlexClient
           allowEndpointFailover: false,
         ),
       );
-      final sid = serverId;
-      final sname = serverName;
-      final data = response.data as Map<String, dynamic>;
-      return await tryIsolateRun(
-        () => _processHubResponse(
-          data,
-          sid,
-          sname,
+      response.data as Map<String, dynamic>; // same type check as before: throws on non-JSON bodies
+      return await _processHubOffThread(
+        response,
+        _HubJob(
+          serverId,
+          serverName,
           librarySectionID: librarySectionID,
           librarySectionTitle: librarySectionTitle,
           filter: filter,
