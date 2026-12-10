@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../profiles/profile.dart';
@@ -32,7 +30,9 @@ import 'tokens.dart';
 /// * the Home screen calls [homeSettled] (and registers a probe, see
 ///   [registerHome]) when its first rows are on screen;
 /// * the Home header avatar is wrapped in [KProfileEntryHeaderAvatar] and the
-///   main shell in [KProfileEntryReveal].
+///   cover this layer paints above Home simply fades out (an opaque rect, no
+///   layer over Home: Home is neither scaled nor faded, so its text is not
+///   re-rasterised during the reveal).
 class ProfileEntryFlight extends ChangeNotifier {
   ProfileEntryFlight._(this.profile, this.avatarUrl, this.fromCentre, this.timeout, this.hold);
 
@@ -42,9 +42,6 @@ class ProfileEntryFlight extends ChangeNotifier {
   /// True from tap until the flyer has landed (or returned): the Home header
   /// avatar is not painted meanwhile.
   static final ValueNotifier<bool> headerAvatarHidden = ValueNotifier<bool>(false);
-
-  /// Scale of the shell while Home is revealed (0.96 -> 1).
-  static final ValueNotifier<double> revealScale = ValueNotifier<double>(1);
 
   /// Ring diameter of the picker tile and of the flyer's base size.
   static const double ringSize = 96;
@@ -84,7 +81,6 @@ class ProfileEntryFlight extends ChangeNotifier {
     current?._entry = null;
     current = null;
     headerAvatarHidden.value = false;
-    revealScale.value = 1;
     _homes.clear();
   }
 
@@ -132,7 +128,6 @@ class ProfileEntryFlight extends ChangeNotifier {
     final flight = ProfileEntryFlight._(profile, avatarUrl, fromCentre, timeout, hold);
     current = flight;
     headerAvatarHidden.value = true;
-    revealScale.value = 1;
     _precacheHeaderImage(context, profile, avatarUrl);
     flight._entry = OverlayEntry(builder: (_) => _FlightLayer(flight: flight));
     overlay.insert(flight._entry!);
@@ -189,7 +184,6 @@ class ProfileEntryFlight extends ChangeNotifier {
     if (identical(current, this)) {
       current = null;
       headerAvatarHidden.value = false;
-      revealScale.value = 1;
     }
     tileHidden.value = false;
     pickerFaded.value = false;
@@ -261,7 +255,6 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
     super.initState();
     _fly.addStatusListener(_onFly);
     _land.addStatusListener(_onLand);
-    _reveal.addListener(_onReveal);
     _flight.addListener(_evaluate);
     _timeoutTimer = Timer(_flight.timeout, () {
       _flight._timedOut = true;
@@ -275,7 +268,6 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
     _holdTimer?.cancel();
     _timeoutTimer?.cancel();
     _flight.removeListener(_evaluate);
-    _reveal.removeListener(_onReveal);
     for (final c in [_fly, _land, _arc, _spin, _cover, _reveal, _fade]) {
       c.dispose();
     }
@@ -307,10 +299,6 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
     if (status == AnimationStatus.completed) _end();
   }
 
-  void _onReveal() {
-    ProfileEntryFlight.revealScale.value = lerpDouble(0.96, 1, Curves.easeOut.transform(_reveal.value))!;
-  }
-
   /// The flyer is where it should end: the header shows its own avatar this
   /// frame and this layer paints nothing from now on.
   void _end() {
@@ -318,7 +306,6 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
     _stage = _Stage.done;
     _spin.stop();
     _reveal.value = 1;
-    ProfileEntryFlight.revealScale.value = 1;
     _flight._finish();
     if (mounted) setState(() {});
   }
@@ -332,7 +319,6 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
     if (_flight._coverRequested && !_coverStarted) {
       _coverStarted = true;
       setState(() {});
-      ProfileEntryFlight.revealScale.value = 0.96;
       _cover.forward().whenComplete(() {
         if (!_flight._coverDone.isCompleted) _flight._coverDone.complete();
         _evaluate();
@@ -539,53 +525,4 @@ class KProfileEntryHeaderAvatar extends StatelessWidget {
     child: child,
     builder: (context, hidden, child) => KPaintHidden(hidden: hidden, child: child),
   );
-}
-
-/// Scales the main shell to [ProfileEntryFlight.revealScale] about its centre.
-/// Paints its child as is (no layer) while that is 1.
-class KProfileEntryReveal extends SingleChildRenderObjectWidget {
-  const KProfileEntryReveal({super.key, super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderReveal(ProfileEntryFlight.revealScale);
-}
-
-class _RenderReveal extends RenderProxyBox {
-  _RenderReveal(this._scale);
-
-  final ValueListenable<double> _scale;
-  final LayerHandle<TransformLayer> _layer = LayerHandle<TransformLayer>();
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _scale.addListener(markNeedsPaint);
-  }
-
-  @override
-  void detach() {
-    _scale.removeListener(markNeedsPaint);
-    super.detach();
-  }
-
-  @override
-  void dispose() {
-    _layer.layer = null;
-    super.dispose();
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    final s = _scale.value;
-    if (s == 1.0) {
-      _layer.layer = null;
-      super.paint(context, offset);
-      return;
-    }
-    final c = size.center(Offset.zero);
-    final t = Matrix4.translationValues(c.dx, c.dy, 0)
-      ..multiply(Matrix4.diagonal3Values(s, s, 1))
-      ..multiply(Matrix4.translationValues(-c.dx, -c.dy, 0));
-    _layer.layer = context.pushTransform(needsCompositing, offset, t, super.paint, oldLayer: _layer.layer);
-  }
 }

@@ -72,17 +72,15 @@ void main() {
           data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
           child: child!,
         ),
-        home: KProfileEntryReveal(
-          child: Stack(
-            children: [
-              const Positioned.fill(child: ColoredBox(color: Color(0xFF223344))),
-              Positioned(
-                right: 16,
-                top: _top + 6,
-                child: KProfileEntryHeaderAvatar(child: SizedBox.square(key: headerKey, dimension: 52)),
-              ),
-            ],
-          ),
+        home: Stack(
+          children: [
+            const Positioned.fill(child: ColoredBox(color: Color(0xFF223344))),
+            Positioned(
+              right: 16,
+              top: _top + 6,
+              child: KProfileEntryHeaderAvatar(child: SizedBox.square(key: headerKey, dimension: 52)),
+            ),
+          ],
         ),
       ),
     );
@@ -167,8 +165,6 @@ void main() {
     var frames = 0;
     while (find.byKey(_flyer).evaluate().isNotEmpty && frames < 200) {
       last = flyerRect(tester);
-      // The shell is revealed while it lands.
-      expect(ProfileEntryFlight.revealScale.value, inInclusiveRange(0.96, 1));
       await advance(tester, 16);
       frames++;
     }
@@ -178,7 +174,6 @@ void main() {
     expect(last.center.dy, closeTo(slot().center.dy, 1.5));
     expect(last.width, closeTo(52, 1.5));
     expect(ProfileEntryFlight.headerAvatarHidden.value, isFalse);
-    expect(ProfileEntryFlight.revealScale.value, 1);
     expect(ProfileEntryFlight.current, isNull);
     final hidden = tester.widget<KPaintHidden>(
       find.ancestor(of: find.byKey(headerKey), matching: find.byType(KPaintHidden)),
