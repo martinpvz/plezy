@@ -134,7 +134,7 @@ class _KTvListRowState extends State<KTvListRow> {
     Scrollable.ensureVisible(
       context,
       alignment: 0.5,
-      duration: KMotion.d(context, const Duration(milliseconds: 120)),
+      duration: KMotion.d(context, KTvKeyRepeat.pick(const Duration(milliseconds: 120), KTvKeyRepeat.fastScroll)),
       curve: Curves.easeOut,
     );
   }

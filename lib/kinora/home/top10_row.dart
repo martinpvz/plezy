@@ -183,6 +183,7 @@ class _KTop10ListState extends State<_KTop10List> {
   List<double> _edges = const [];
   List<MediaItem>? _edgesFor;
   bool _warmed = false;
+  ValueNotifier<bool>? _verticalScrolling;
 
   @override
   void initState() {
@@ -203,6 +204,7 @@ class _KTop10ListState extends State<_KTop10List> {
 
   @override
   void dispose() {
+    _verticalScrolling?.removeListener(_onVerticalScrollIdle);
     _controller.removeListener(_onScroll);
     _controller.dispose();
     super.dispose();
@@ -254,19 +256,39 @@ class _KTop10ListState extends State<_KTop10List> {
   void _scheduleWarm() {
     if (_warmed) return;
     _warmed = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      // Not while the Home is scrolling: the frames belong to the scroll.
-      final vertical = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
-      if (vertical != null && vertical.value) return;
-      _computeEdges();
-      _prefetch.warmInitial(
-        context,
-        lastVisible: _indexAt(context.size?.width ?? MediaQuery.sizeOf(context).width),
-        itemCount: widget.items.length,
-        providerFor: _providerFor,
-      );
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _warmInitial());
+  }
+
+  void _warmInitial() {
+    if (!mounted) return;
+    // Not while the Home is scrolling: the frames belong to the scroll. Wait
+    // for it to stop instead of giving up.
+    final vertical = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
+    if (vertical != null && vertical.value) {
+      if (_verticalScrolling == null) {
+        _verticalScrolling = vertical;
+        vertical.addListener(_onVerticalScrollIdle);
+      }
+      return;
+    }
+    _computeEdges();
+    final pixels = _controller.hasClients && _controller.position.hasPixels ? _controller.position.pixels : 0.0;
+    final width = context.size?.width ?? MediaQuery.sizeOf(context).width;
+    _prefetch.warmInitial(
+      context,
+      firstVisible: _indexAt(pixels),
+      lastVisible: _indexAt(pixels + width),
+      itemCount: widget.items.length,
+      providerFor: _providerFor,
+    );
+  }
+
+  void _onVerticalScrollIdle() {
+    final notifier = _verticalScrolling;
+    if (notifier == null || notifier.value) return;
+    notifier.removeListener(_onVerticalScrollIdle);
+    _verticalScrolling = null;
+    _warmInitial();
   }
 
   @override

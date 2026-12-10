@@ -417,7 +417,7 @@ class _RenderLastLineFade extends RenderProxyBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     final child = this.child;
-    if (child == null) return;
+    if (child == null || size.isEmpty) return;
     final bounds = offset & size;
     final canvas = context.canvas;
     canvas.saveLayer(bounds, Paint());

@@ -219,7 +219,12 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
     final position = _scroll.position;
     if (position.maxScrollExtent <= 0) return KeyEventResult.ignored;
     final target = (position.pixels + (down ? 260 : -260)).clamp(0.0, position.maxScrollExtent);
-    _scroll.animateTo(target, duration: KMotion.d(context, const Duration(milliseconds: 120)), curve: Curves.easeOut);
+    if (event is KeyRepeatEvent) KTvKeyRepeat.note();
+    _scroll.animateTo(
+      target,
+      duration: KMotion.d(context, KTvKeyRepeat.pick(const Duration(milliseconds: 120), KTvKeyRepeat.fastScroll)),
+      curve: Curves.easeOut,
+    );
     return KeyEventResult.handled;
   }
 

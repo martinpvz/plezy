@@ -53,16 +53,29 @@ class RowImagePrefetcher {
     if (firstVisible == _lastFirst && lastVisible == _lastLast) return;
     _lastFirst = firstVisible;
     _lastLast = lastVisible;
+    _forgetFar(firstVisible, lastVisible);
     _issue(context, firstVisible, lastVisible, itemCount, _direction, providerFor);
   }
 
-  /// Warm the cards just off the trailing edge of the first screenful.
+  /// Warm the cards just off the trailing edge of the current window
+  /// ([firstVisible] is 0 for a row at rest).
   void warmInitial(
     BuildContext context, {
+    int firstVisible = 0,
     required int lastVisible,
     required int itemCount,
     required ImageProvider? Function(BuildContext context, int index) providerFor,
-  }) => _issue(context, 0, lastVisible, itemCount, 1, providerFor);
+  }) => _issue(context, firstVisible, lastVisible, itemCount, 1, providerFor);
+
+  /// Drop requested indices well outside the window: the ImageCache may have
+  /// evicted them, so scrolling back must be able to request them again. Runs
+  /// only when the visible window changes indices, not per frame.
+  void _forgetFar(int firstVisible, int lastVisible) {
+    if (_requested.isEmpty) return;
+    final low = firstVisible - ahead * 2;
+    final high = lastVisible + ahead * 2;
+    _requested.removeWhere((i) => i < low || i > high);
+  }
 
   void _issue(
     BuildContext context,

@@ -447,7 +447,16 @@ class _KTvFocusableState extends State<KTvFocusable> {
     }
   }
 
+  static bool _isDirectionKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.arrowLeft ||
+      key == LogicalKeyboardKey.arrowRight ||
+      key == LogicalKeyboardKey.arrowUp ||
+      key == LogicalKeyboardKey.arrowDown;
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    // Before onKeyEvent / the row check, so screens that navigate on their own
+    // (grids, search, guide, settings) also get held-key acceleration.
+    if (event is KeyRepeatEvent && _isDirectionKey(event.logicalKey)) KTvKeyRepeat.note();
     final custom = widget.onKeyEvent?.call(node, event);
     if (custom == KeyEventResult.handled) return KeyEventResult.handled;
     final onSelect = widget.onSelect;
@@ -459,7 +468,6 @@ class _KTvFocusableState extends State<KTvFocusable> {
     final row = _row;
     if (row == null) return KeyEventResult.ignored;
     final key = event.logicalKey;
-    if (event is KeyRepeatEvent) KTvKeyRepeat.note();
     if (key == LogicalKeyboardKey.arrowLeft) {
       row.focus.step(widget.index!, -1);
       return KeyEventResult.handled;

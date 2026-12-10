@@ -92,7 +92,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     final index = episode.index;
 
     final cardHeight = kEpisodeRowHeight(context);
-    final soft = _softProvider(context, episode, cardHeight);
+    final soft = _softProvider(context, episode, cardHeight, width: blur ? _spoilerWidth : _softWidth);
 
     final summary = episode.summary;
     final text = Column(
@@ -182,7 +182,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
       ],
     );
 
-    // A hidden spoiler is the still decoded at a few dozen pixels and scaled up
+    // A hidden spoiler is the still decoded at ~20 pixels and scaled up
     // with a smoothing filter: it reads as blurred and costs nothing per frame
     // (it used to be an ImageFiltered, re-blurred every frame the row scrolled).
     // Without artwork there is nothing to hide: the placeholder as usual.
@@ -291,10 +291,17 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     );
   }
 
+  /// Decode width of the soft art behind a watched/unwatched still.
+  static const _softWidth = 72;
+
+  /// Decode width of a hidden spoiler: so few pixels that, smoothly upscaled
+  /// ~15x, nothing recognizable survives (just colour and light).
+  static const _spoilerWidth = 20;
+
   /// The still at a few dozen pixels (same file URL as [_thumbnail], tiny
   /// decode), or null without artwork.
-  ImageProvider? _softProvider(BuildContext context, MediaItem episode, double cardHeight) {
-    const softWidth = 72;
+  ImageProvider? _softProvider(BuildContext context, MediaItem episode, double cardHeight, {required int width}) {
+    final softWidth = width;
     final local = widget.localPosterPath;
     if (widget.isOffline && local != null) {
       return ResizeImage(FileImage(File(local)), width: softWidth, policy: ResizeImagePolicy.fit);

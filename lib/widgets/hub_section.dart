@@ -349,9 +349,12 @@ class HubSectionState extends State<HubSection>
       return;
     }
     final width = context.size?.width ?? MediaQuery.sizeOf(context).width;
+    final scroll = _scrollController;
+    final pixels = scroll.hasClients && scroll.position.hasPixels ? scroll.position.pixels : 0.0;
     _prefetch.warmInitial(
       context,
-      lastVisible: math.max(0, (width / _cardPitch).floor()),
+      firstVisible: math.max(0, (pixels / _cardPitch).floor()),
+      lastVisible: math.max(0, ((pixels + width) / _cardPitch).floor()),
       itemCount: widget.hub.items.length,
       providerFor: providerFor,
     );

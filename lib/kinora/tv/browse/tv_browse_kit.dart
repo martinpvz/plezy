@@ -307,7 +307,7 @@ class KTvFocusGridState extends State<KTvFocusGrid> {
       position.ensureVisible(
         box,
         alignment: 0.3,
-        duration: KMotion.d(context, const Duration(milliseconds: 200)),
+        duration: KMotion.d(context, KTvKeyRepeat.pick(const Duration(milliseconds: 200), KTvKeyRepeat.fastScroll)),
         curve: Curves.easeOutCubic,
       ),
     );
