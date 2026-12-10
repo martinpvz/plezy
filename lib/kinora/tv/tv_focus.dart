@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../focus/dpad_navigator.dart';
 import '../../focus/key_event_utils.dart';
 import '../motion.dart';
+import '../motion/bitmap_scale.dart';
 import 'tv_tokens.dart';
 
 /// Something the D-pad can land on in a vertical stack of rows (the hero, a
@@ -203,6 +204,87 @@ class KTvRowScope extends InheritedWidget {
       focus != oldWidget.focus || nav != oldWidget.nav || reveal != oldWidget.reveal;
 }
 
+/// Whether the D-pad is being held: set by [KTvFocusable] when it sees a
+/// [KeyRepeatEvent] of a direction, so the focus that moves because of it
+/// scrolls and scales fast (the cursor flies along the row instead of chaining
+/// full animations per card). A single press never sets it.
+abstract final class KTvKeyRepeat {
+  static const Duration window = Duration(milliseconds: 160);
+  static const Duration fastScroll = Duration(milliseconds: 90);
+  static const Duration fastFocus = Duration(milliseconds: 80);
+  static int _lastMs = -1000000;
+  static int Function() clock = () => DateTime.now().millisecondsSinceEpoch;
+
+  static void note() => _lastMs = clock();
+  static void reset() => _lastMs = -1000000;
+
+  /// True while a direction key is repeating (or just was).
+  static bool get active => clock() - _lastMs < window.inMilliseconds;
+
+  /// [normal], or the short one while the key is held.
+  static Duration pick(Duration normal, Duration fast) => active ? fast : normal;
+}
+
+/// Scales [child] about its centre to [scale], animated like AnimatedScale,
+/// but the child is a cached layer: the whole body (card, ring, shadow) is
+/// behind a [RepaintBoundary], so a frame of the animation only transforms it
+/// (the 40 px shadow blur and the clip are not recorded again per frame).
+/// While the scale moves it is drawn as a bitmap ([KBitmapScale], the same
+/// trick as the presses); at rest it is a plain transform, so the focused
+/// card's text and ring stay sharp.
+class _FocusScale extends StatefulWidget {
+  const _FocusScale({required this.scale, required this.duration, required this.child});
+  final double scale;
+  final Duration duration;
+  final Widget child;
+
+  @override
+  State<_FocusScale> createState() => _FocusScaleState();
+}
+
+class _FocusScaleState extends State<_FocusScale> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: widget.duration)
+    ..addStatusListener((_) {
+      if (mounted) setState(() {});
+    });
+  late Animation<double> _a = _tween(widget.scale, widget.scale);
+
+  Animation<double> _tween(double a, double b) =>
+      Tween<double>(begin: a, end: b).animate(CurvedAnimation(parent: _c, curve: Curves.easeOut));
+
+  @override
+  void didUpdateWidget(_FocusScale old) {
+    super.didUpdateWidget(old);
+    if (old.scale == widget.scale) return;
+    final from = _c.isAnimating ? _a.value : old.scale;
+    _a = _tween(from, widget.scale);
+    _c.duration = widget.duration;
+    if (widget.duration == Duration.zero) {
+      _c.value = 1;
+    } else {
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _a,
+      child: RepaintBoundary(child: widget.child),
+      builder: (context, child) {
+        final animating = _c.isAnimating;
+        return KBitmapScale(scale: animating ? _a.value : widget.scale, bitmap: animating, child: child);
+      },
+    );
+  }
+}
+
 /// A row of a TV page: registers [focus] as mounted while it is built and
 /// scrolls the page so the row sits under the top bar when a card in it gains
 /// focus.
@@ -247,7 +329,7 @@ class _KTvRowHostState extends State<KTvRowHost> {
       position.ensureVisible(
         box,
         alignment: KTv.rowScrollTop / position.viewportDimension,
-        duration: KMotion.d(context, const Duration(milliseconds: 250)),
+        duration: KMotion.d(context, KTvKeyRepeat.pick(const Duration(milliseconds: 250), KTvKeyRepeat.fastScroll)),
         curve: Curves.easeOutCubic,
       ),
     );
@@ -337,7 +419,10 @@ class _KTvFocusableState extends State<KTvFocusable> {
     super.dispose();
   }
 
+  Duration _focusDuration = KTv.focusDuration;
+
   void _onFocusChange(bool focused) {
+    _focusDuration = KTvKeyRepeat.pick(KTv.focusDuration, KTvKeyRepeat.fastFocus);
     if (_focused != focused) setState(() => _focused = focused);
     widget.onFocusChange?.call(focused);
     if (!focused) return;
@@ -352,7 +437,7 @@ class _KTvFocusableState extends State<KTvFocusable> {
         position.ensureVisible(
           box,
           alignment: 0.5,
-          duration: KMotion.d(context, const Duration(milliseconds: 220)),
+          duration: KMotion.d(context, KTvKeyRepeat.pick(const Duration(milliseconds: 220), KTvKeyRepeat.fastScroll)),
           curve: Curves.easeOutCubic,
         ),
       );
@@ -371,6 +456,7 @@ class _KTvFocusableState extends State<KTvFocusable> {
     final row = _row;
     if (row == null) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    if (event is KeyRepeatEvent) KTvKeyRepeat.note();
     if (key == LogicalKeyboardKey.arrowLeft) {
       row.focus.step(widget.index!, -1);
       return KeyEventResult.handled;
@@ -445,10 +531,9 @@ class _KTvFocusableState extends State<KTvFocusable> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onSelect,
-          child: AnimatedScale(
+          child: _FocusScale(
             scale: _focused ? widget.scale : 1,
-            duration: KMotion.d(context, KTv.focusDuration),
-            curve: Curves.easeOut,
+            duration: KMotion.d(context, _focusDuration),
             child: body,
           ),
         ),

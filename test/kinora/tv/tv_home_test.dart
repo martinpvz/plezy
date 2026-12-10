@@ -8,6 +8,7 @@ import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/detail/detail_trailer.dart';
 import 'package:plezy/kinora/home/featured_trailer_row.dart';
 import 'package:plezy/kinora/home/top10.dart';
+import 'package:plezy/kinora/motion/bitmap_scale.dart';
 import 'package:plezy/kinora/tv/home/tv_home.dart';
 import 'package:plezy/kinora/tv/tv_focus.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
@@ -406,9 +407,18 @@ void main() {
         (w) => w is KTvFocusable && w.index == 0 && w.borderRadius == BorderRadius.circular(KTv.wideRadius),
       );
       expect(card, findsOneWidget);
-      final scale = tester.widget<AnimatedScale>(find.descendant(of: card, matching: find.byType(AnimatedScale)));
+      final scale = tester.widget<KBitmapScale>(find.descendant(of: card, matching: find.byType(KBitmapScale)));
       expect(scale.scale, KTv.focusScale);
-      expect(scale.duration, lessThanOrEqualTo(const Duration(milliseconds: 150)));
+      // Settled: a plain transform (sharp text), over one cached layer for the
+      // whole card, ring and shadow.
+      expect(scale.bitmap, isFalse);
+      expect(
+        find.descendant(
+          of: find.descendant(of: card, matching: find.byType(KBitmapScale)),
+          matching: find.byType(RepaintBoundary),
+        ),
+        findsWidgets,
+      );
 
       // One ring, one shadow, in the focused card only.
       final ring = find.descendant(
