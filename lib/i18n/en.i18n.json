@@ -1133,7 +1133,47 @@
     "profilesOnDevice": "Profiles on this device",
     "addProfile": "Add profile",
     "editProfiles": "Edit profiles",
-    "doneEditing": "Done"
+    "doneEditing": "Done",
+    "avatars": {
+      "rows": {
+        "creatures": "Creatures",
+        "characters": "Characters",
+        "snacks": "Snacks",
+        "kinora": "Kinora"
+      },
+      "names": {
+        "zorro": "Fox",
+        "buho": "Owl",
+        "gato": "Cat",
+        "oso": "Bear",
+        "panda": "Panda",
+        "pinguino": "Penguin",
+        "rana": "Frog",
+        "conejo": "Bunny",
+        "robot": "Robot",
+        "alien": "Alien",
+        "fantasma": "Ghost",
+        "vampiro": "Vampire",
+        "astronauta": "Astronaut",
+        "ninja": "Ninja",
+        "pirata": "Pirate",
+        "mago": "Wizard",
+        "palomitas": "Popcorn",
+        "refresco": "Soda",
+        "dona": "Donut",
+        "helado": "Ice cream",
+        "pizza": "Pizza",
+        "taco": "Taco",
+        "elote": "Elote",
+        "concha": "Concha",
+        "kHueso": "Kinora bone",
+        "kNoche": "Kinora night",
+        "kOceano": "Kinora ocean",
+        "kAtardecer": "Kinora sunset",
+        "kAurora": "Kinora aurora",
+        "kCiruela": "Kinora plum"
+      }
+    }
   },
   "connections": {
     "sectionTitle": "Connections",

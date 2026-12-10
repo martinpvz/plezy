@@ -3222,6 +3222,8 @@ class Translations$profiles$en {
 
 	/// en: 'Done'
 	String get doneEditing => 'Done';
+
+	late final Translations$profiles$avatars$en avatars = Translations$profiles$avatars$en.internal(_root);
 }
 
 // Path: connections
@@ -6998,6 +7000,17 @@ class Translations$videoControls$pipErrors$en {
 	String unknown({required Object error}) => 'An error occurred: ${error}';
 }
 
+// Path: profiles.avatars
+class Translations$profiles$avatars$en {
+	Translations$profiles$avatars$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+	late final Translations$profiles$avatars$rows$en rows = Translations$profiles$avatars$rows$en.internal(_root);
+	late final Translations$profiles$avatars$names$en names = Translations$profiles$avatars$names$en.internal(_root);
+}
+
 // Path: accountPreferences.groups
 class Translations$accountPreferences$groups$en {
 	Translations$accountPreferences$groups$en.internal(this._root);
@@ -8564,6 +8577,126 @@ class Translations$services$libraryFilter$en {
 	String get noLibraries => 'No libraries available';
 }
 
+// Path: profiles.avatars.rows
+class Translations$profiles$avatars$rows$en {
+	Translations$profiles$avatars$rows$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Creatures'
+	String get creatures => 'Creatures';
+
+	/// en: 'Characters'
+	String get characters => 'Characters';
+
+	/// en: 'Snacks'
+	String get snacks => 'Snacks';
+
+	/// en: 'Kinora'
+	String get kinora => 'Kinora';
+}
+
+// Path: profiles.avatars.names
+class Translations$profiles$avatars$names$en {
+	Translations$profiles$avatars$names$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Fox'
+	String get zorro => 'Fox';
+
+	/// en: 'Owl'
+	String get buho => 'Owl';
+
+	/// en: 'Cat'
+	String get gato => 'Cat';
+
+	/// en: 'Bear'
+	String get oso => 'Bear';
+
+	/// en: 'Panda'
+	String get panda => 'Panda';
+
+	/// en: 'Penguin'
+	String get pinguino => 'Penguin';
+
+	/// en: 'Frog'
+	String get rana => 'Frog';
+
+	/// en: 'Bunny'
+	String get conejo => 'Bunny';
+
+	/// en: 'Robot'
+	String get robot => 'Robot';
+
+	/// en: 'Alien'
+	String get alien => 'Alien';
+
+	/// en: 'Ghost'
+	String get fantasma => 'Ghost';
+
+	/// en: 'Vampire'
+	String get vampiro => 'Vampire';
+
+	/// en: 'Astronaut'
+	String get astronauta => 'Astronaut';
+
+	/// en: 'Ninja'
+	String get ninja => 'Ninja';
+
+	/// en: 'Pirate'
+	String get pirata => 'Pirate';
+
+	/// en: 'Wizard'
+	String get mago => 'Wizard';
+
+	/// en: 'Popcorn'
+	String get palomitas => 'Popcorn';
+
+	/// en: 'Soda'
+	String get refresco => 'Soda';
+
+	/// en: 'Donut'
+	String get dona => 'Donut';
+
+	/// en: 'Ice cream'
+	String get helado => 'Ice cream';
+
+	/// en: 'Pizza'
+	String get pizza => 'Pizza';
+
+	/// en: 'Taco'
+	String get taco => 'Taco';
+
+	/// en: 'Elote'
+	String get elote => 'Elote';
+
+	/// en: 'Concha'
+	String get concha => 'Concha';
+
+	/// en: 'Kinora bone'
+	String get kHueso => 'Kinora bone';
+
+	/// en: 'Kinora night'
+	String get kNoche => 'Kinora night';
+
+	/// en: 'Kinora ocean'
+	String get kOceano => 'Kinora ocean';
+
+	/// en: 'Kinora sunset'
+	String get kAtardecer => 'Kinora sunset';
+
+	/// en: 'Kinora aurora'
+	String get kAurora => 'Kinora aurora';
+
+	/// en: 'Kinora plum'
+	String get kCiruela => 'Kinora plum';
+}
+
 /// The flat map containing all translations for locale <en>.
 /// Only for edge cases! For simple maps, use the map function of this library.
 ///
@@ -9635,6 +9768,40 @@ extension on Translations {
 			'profiles.addProfile' => 'Add profile',
 			'profiles.editProfiles' => 'Edit profiles',
 			'profiles.doneEditing' => 'Done',
+			'profiles.avatars.rows.creatures' => 'Creatures',
+			'profiles.avatars.rows.characters' => 'Characters',
+			'profiles.avatars.rows.snacks' => 'Snacks',
+			'profiles.avatars.rows.kinora' => 'Kinora',
+			'profiles.avatars.names.zorro' => 'Fox',
+			'profiles.avatars.names.buho' => 'Owl',
+			'profiles.avatars.names.gato' => 'Cat',
+			'profiles.avatars.names.oso' => 'Bear',
+			'profiles.avatars.names.panda' => 'Panda',
+			'profiles.avatars.names.pinguino' => 'Penguin',
+			'profiles.avatars.names.rana' => 'Frog',
+			'profiles.avatars.names.conejo' => 'Bunny',
+			'profiles.avatars.names.robot' => 'Robot',
+			'profiles.avatars.names.alien' => 'Alien',
+			'profiles.avatars.names.fantasma' => 'Ghost',
+			'profiles.avatars.names.vampiro' => 'Vampire',
+			'profiles.avatars.names.astronauta' => 'Astronaut',
+			'profiles.avatars.names.ninja' => 'Ninja',
+			'profiles.avatars.names.pirata' => 'Pirate',
+			'profiles.avatars.names.mago' => 'Wizard',
+			'profiles.avatars.names.palomitas' => 'Popcorn',
+			'profiles.avatars.names.refresco' => 'Soda',
+			'profiles.avatars.names.dona' => 'Donut',
+			'profiles.avatars.names.helado' => 'Ice cream',
+			'profiles.avatars.names.pizza' => 'Pizza',
+			'profiles.avatars.names.taco' => 'Taco',
+			'profiles.avatars.names.elote' => 'Elote',
+			'profiles.avatars.names.concha' => 'Concha',
+			'profiles.avatars.names.kHueso' => 'Kinora bone',
+			'profiles.avatars.names.kNoche' => 'Kinora night',
+			'profiles.avatars.names.kOceano' => 'Kinora ocean',
+			'profiles.avatars.names.kAtardecer' => 'Kinora sunset',
+			'profiles.avatars.names.kAurora' => 'Kinora aurora',
+			'profiles.avatars.names.kCiruela' => 'Kinora plum',
 			'connections.sectionTitle' => 'Connections',
 			'connections.addConnection' => 'Add connection',
 			'connections.addConnectionSubtitleNoProfile' => 'Sign in with Plex or connect a Jellyfin or Emby server',
@@ -10078,6 +10245,8 @@ extension on Translations {
 			'explore.format.other' => 'Other',
 			'explore.sourceMaterial.original' => 'Original',
 			'explore.sourceMaterial.manga' => 'Manga',
+			_ => null,
+		} ?? switch (path) {
 			'explore.sourceMaterial.lightNovel' => 'Light novel',
 			'explore.sourceMaterial.novel' => 'Novel',
 			'explore.sourceMaterial.visualNovel' => 'Visual novel',
@@ -10112,8 +10281,6 @@ extension on Translations {
 			'explore.detail.ended' => 'Ended',
 			'explore.detail.addedOn' => ({required Object date}) => 'Added ${date}',
 			'explore.detail.yourRating' => 'Your rating',
-			_ => null,
-		} ?? switch (path) {
 			'explore.detail.budget' => 'Budget',
 			'explore.detail.revenue' => 'Box office',
 			'explore.detail.contentAdvisory' => 'Age guidance',
@@ -10592,6 +10759,8 @@ extension on Translations {
 			'shaders.mode' => 'Mode',
 			'shaders.importShader' => 'Import Shader',
 			'shaders.customShaderDescription' => 'Custom GLSL shader',
+			_ => null,
+		} ?? switch (path) {
 			'shaders.shaderImported' => 'Shader imported',
 			'shaders.shaderImportFailed' => 'Failed to import shader',
 			'shaders.deleteShader' => 'Delete Shader',
@@ -10626,8 +10795,6 @@ extension on Translations {
 			'companionRemote.pairing.sessionNotFound' => 'Device not found. Make sure Kinora is running on the host.',
 			'companionRemote.pairing.authFailed' => 'Authentication failed. Both devices need the same Plex account.',
 			'companionRemote.pairing.failedToConnect' => ({required Object error}) => 'Failed to connect: ${error}',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.remote.disconnectConfirm' => 'Do you want to disconnect from the remote session?',
 			'companionRemote.remote.reconnecting' => 'Reconnecting...',
 			'companionRemote.remote.attemptOf' => ({required Object current}) => 'Attempt ${current} of 5',

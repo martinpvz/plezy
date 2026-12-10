@@ -321,6 +321,13 @@ class AppDatabase extends _$AppDatabase {
     'connections': {'isDefault'},
   };
 
+  /// Nullable columns added after recovery images were first written; images
+  /// from older builds omit them, so they decode as null instead of being
+  /// rejected by the exact round-trip check.
+  static const Map<String, Set<String>> _addedNullableRecoveryColumns = {
+    'profiles': {'avatarKey'},
+  };
+
   static List<T> _decodeRecoveryRows<T extends DataClass>(
     Map<String, Object?> group,
     String key,
@@ -329,15 +336,19 @@ class AppDatabase extends _$AppDatabase {
     final value = group[key];
     if (value is! List) throw _invalidRecoveryImage;
     final retired = _retiredRecoveryColumns[key];
+    final added = _addedNullableRecoveryColumns[key];
     return [
       for (final row in value)
         if (row is Map<String, dynamic>)
           _decodeRecoveryRow(
-            retired == null
+            retired == null && added == null
                 ? row
                 : {
                     for (final entry in row.entries)
-                      if (!retired.contains(entry.key)) entry.key: entry.value,
+                      if (retired == null || !retired.contains(entry.key)) entry.key: entry.value,
+                    if (added != null)
+                      for (final column in added)
+                        if (!row.containsKey(column)) column: null,
                   },
             fromJson,
           )
@@ -368,7 +379,7 @@ class AppDatabase extends _$AppDatabase {
   static const FormatException _invalidRecoveryImage = FormatException('Invalid tvOS database recovery image');
 
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration {
@@ -764,6 +775,10 @@ class AppDatabase extends _$AppDatabase {
           appLogger.i('Adding download collection membership tables (v25 migration)');
           await _ignoreAlreadyExists('DownloadCollections table', () => m.createTable(downloadCollections));
           await _ignoreAlreadyExists('DownloadCollectionSyncs table', () => m.createTable(downloadCollectionSyncs));
+        }
+        if (from < 26) {
+          appLogger.i('Adding avatarKey column to Profiles (v26 migration)');
+          await _ignoreAlreadyExists('Profiles.avatarKey column', () => m.addColumn(profiles, profiles.avatarKey));
         }
       },
     );

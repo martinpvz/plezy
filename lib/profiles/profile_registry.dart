@@ -43,6 +43,7 @@ class ProfileRegistry {
         kind: Value(profile.kind.id),
         displayName: Value(profile.displayName),
         avatarThumbUrl: Value(profile.avatarThumbUrl),
+        avatarKey: Value(profile.avatarKey),
         configJson: Value(jsonEncode(profile.toConfigJson())),
         sortOrder: Value(profile.sortOrder),
         createdAt: Value(profile.createdAt.millisecondsSinceEpoch),
@@ -64,6 +65,15 @@ class ProfileRegistry {
             ProfilesCompanion(displayName: Value(name)),
           );
       if (count != 1) throw StateError('The editable profile is unavailable.');
+    });
+  }
+
+  /// Set (or clear with null) the avatar override of a local profile.
+  Future<void> setAvatarKey(String id, String? avatarKey) async {
+    await _db.runIdentityMutation(() async {
+      await (_db.update(_db.profiles)..where((t) => t.id.equals(id) & t.kind.equals(ProfileKind.local.id))).write(
+        ProfilesCompanion(avatarKey: Value(avatarKey)),
+      );
     });
   }
 
@@ -104,6 +114,7 @@ class ProfileRegistry {
         kind: row.kind,
         displayName: row.displayName,
         avatarThumbUrl: row.avatarThumbUrl,
+        avatarKey: row.avatarKey,
         json: json,
         sortOrder: row.sortOrder,
         createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt),

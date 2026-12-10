@@ -31,6 +31,7 @@ class StorageService extends BaseSharedPreferencesService {
   static const String _prefixLibraryTab = 'library_tab_';
   static const String _prefixPlexHomeUsers = 'plex_home_users_';
   static const String _prefixProfileLastUsed = 'profile_last_used_';
+  static const String _prefixProfileAvatarKey = 'profile_avatar_key_';
   // Key groups for bulk clearing
   static const List<String> _credentialKeys = [_keyPlexToken, _keyClientId, _keyCurrentUserUUID];
 
@@ -539,6 +540,19 @@ class StorageService extends BaseSharedPreferencesService {
     final ms = readNullableInt('$_prefixProfileLastUsed$profileId');
     return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
   }
+
+  /// Per-device avatar override for a profile that has no DB row (virtual Plex
+  /// Home profiles). Survives Plex Home re-discovery because it is keyed by id.
+  Future<void> setProfileAvatarKey(String profileId, String? avatarKey) async {
+    final key = '$_prefixProfileAvatarKey$profileId';
+    if (avatarKey == null || avatarKey.isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, avatarKey);
+    }
+  }
+
+  String? getProfileAvatarKey(String profileId) => readNullableString('$_prefixProfileAvatarKey$profileId');
 
   Future<void> clearAllProfileLastUsed() async {
     await _clearKeysWithPrefix(_prefixProfileLastUsed);

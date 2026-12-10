@@ -1,10 +1,54 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../utils/initials_palette.dart';
 import '../utils/media_image_helper.dart';
 import '../widgets/app_icon.dart';
+import 'avatar_catalog.dart';
 import 'profile.dart';
+import 'profile_avatar_store.dart';
+
+/// Decode widths shared by every avatar surface. Snapping to a fixed set means
+/// the picker, the entry-flight overlay and the header (38/78/92/112 px on
+/// phones) resolve to the same [ImageProvider], hence one image cache entry.
+const List<int> kProfileAvatarCacheWidths = [128, 256, 512];
+
+int snapProfileAvatarCacheSize(int cacheSize) {
+  for (final w in kProfileAvatarCacheWidths) {
+    if (cacheSize <= w) return w;
+  }
+  return kProfileAvatarCacheWidths.last;
+}
+
+/// THE image for a profile avatar: avatarKey (catalog asset / imported file) >
+/// [derivedUrl] (falling back to [Profile.avatarThumbUrl]) > null (initials).
+///
+/// Equal inputs in the same size bucket return `==` providers.
+ImageProvider? profileAvatarImageProvider(Profile profile, {String? derivedUrl, required int cacheSize}) {
+  final width = snapProfileAvatarCacheSize(cacheSize);
+  switch (ProfileAvatarKey.parse(profile.avatarKey)) {
+    case CatalogAvatarKey(:final key):
+      return ResizeImage(AssetImage(KAvatarCatalog.assetPathFor(key)!), width: width, height: width);
+    case FileAvatarKey(:final fileName):
+      final dir = ProfileAvatarStore.cachedDirectoryPath;
+      if (dir != null) return ResizeImage(FileImage(File(p.join(dir, fileName))), width: width, height: width);
+    case null:
+      break;
+  }
+  final thumb = derivedUrl != null && derivedUrl.isNotEmpty ? derivedUrl : profile.avatarThumbUrl;
+  if (thumb == null || thumb.isEmpty) return null;
+  return MediaImageHelper.serverArtworkProvider(imageUrl: thumb, memWidth: width, memHeight: width);
+}
+
+/// Warm the image cache for [profile]'s avatar at [cacheSize] (snapped).
+Future<void> precacheProfileAvatar(BuildContext context, Profile profile, {String? derivedUrl, int cacheSize = 256}) {
+  final provider = profileAvatarImageProvider(profile, derivedUrl: derivedUrl, cacheSize: cacheSize);
+  if (provider == null) return Future.value();
+  return precacheImage(provider, context, onError: (_, _) {});
+}
 
 class ProfileAvatar extends StatelessWidget {
   final Profile? profile;
@@ -64,13 +108,10 @@ class ProfileAvatar extends StatelessWidget {
     if (p == null) {
       return Container(color: theme.colorScheme.surfaceContainerHighest);
     }
-    // An empty override means "nothing derived", not "suppress the profile's
-    // own picture" — same absent-or-blank rule the thumb itself uses below.
-    final override = avatarUrl;
-    final thumb = override != null && override.isNotEmpty ? override : p.avatarThumbUrl;
-    if (thumb != null && thumb.isNotEmpty) {
+    final provider = profileAvatarImageProvider(p, derivedUrl: avatarUrl, cacheSize: memCacheSize);
+    if (provider != null) {
       return Image(
-        image: MediaImageHelper.serverArtworkProvider(imageUrl: thumb, memWidth: memCacheSize, memHeight: memCacheSize),
+        image: provider,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => _initialFallback(theme, p),
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {

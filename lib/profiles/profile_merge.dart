@@ -41,15 +41,16 @@ List<Profile> mergeLocalWithPlexHome({
     final connectionId = entry.key;
     if (!connectionsById.containsKey(connectionId)) continue;
     for (final user in entry.value) {
-      out.add(
-        Profile.virtualPlexHome(
-          connectionId: connectionId,
-          homeUser: user,
-          lastUsedAt: storage?.getProfileLastUsed(
-            plexHomeProfileId(accountConnectionId: connectionId, homeUserUuid: user.uuid),
-          ),
-        ),
+      final id = plexHomeProfileId(accountConnectionId: connectionId, homeUserUuid: user.uuid);
+      final virtual = Profile.virtualPlexHome(
+        connectionId: connectionId,
+        homeUser: user,
+        lastUsedAt: storage?.getProfileLastUsed(id),
       );
+      // Re-discovery rebuilds the virtual profile from Plex data every time;
+      // the local avatar override lives in storage and is re-applied here.
+      final avatarKey = storage?.getProfileAvatarKey(id);
+      out.add(avatarKey == null ? virtual : virtual.copyWith(avatarKey: avatarKey));
     }
   }
   return sortProfilesByLastUsed(out);

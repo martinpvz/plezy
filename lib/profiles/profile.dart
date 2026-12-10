@@ -28,6 +28,9 @@ sealed class Profile with _$Profile {
     required String displayName,
     String? avatarThumbUrl,
 
+    /// Local avatar override (`kinora:<key>` / `file:<name>`); see [ProfileAvatarKey].
+    String? avatarKey,
+
     /// Hashed PIN if set. The raw PIN is never persisted; see [computePinHash].
     String? pinHash,
     @Default(0) int sortOrder,
@@ -39,6 +42,9 @@ sealed class Profile with _$Profile {
     required String id,
     required String displayName,
     String? avatarThumbUrl,
+
+    /// Local avatar override (`kinora:<key>` / `file:<name>`); see [ProfileAvatarKey].
+    String? avatarKey,
 
     /// The parent Plex account's connection id.
     String? parentConnectionId,
@@ -84,6 +90,7 @@ sealed class Profile with _$Profile {
     required String kind,
     required String displayName,
     required String? avatarThumbUrl,
+    String? avatarKey,
     required Map<String, Object?> json,
     required int sortOrder,
     required DateTime createdAt,
@@ -95,6 +102,7 @@ sealed class Profile with _$Profile {
         id: id,
         displayName: displayName,
         avatarThumbUrl: avatarThumbUrl,
+        avatarKey: avatarKey,
         pinHash: json['pinHash'] as String?,
         sortOrder: sortOrder,
         createdAt: createdAt,
@@ -104,6 +112,7 @@ sealed class Profile with _$Profile {
         id: id,
         displayName: displayName,
         avatarThumbUrl: avatarThumbUrl,
+        avatarKey: avatarKey,
         parentConnectionId: json['parentConnectionId'] as String?,
         plexRestricted: json['restricted'] as bool? ?? false,
         plexAdmin: json['admin'] as bool? ?? false,

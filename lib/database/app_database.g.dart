@@ -5610,6 +5610,17 @@ class $ProfilesTable extends Profiles
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _avatarKeyMeta = const VerificationMeta(
+    'avatarKey',
+  );
+  @override
+  late final GeneratedColumn<String> avatarKey = GeneratedColumn<String>(
+    'avatar_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _configJsonMeta = const VerificationMeta(
     'configJson',
   );
@@ -5661,6 +5672,7 @@ class $ProfilesTable extends Profiles
     kind,
     displayName,
     avatarThumbUrl,
+    avatarKey,
     configJson,
     sortOrder,
     createdAt,
@@ -5709,6 +5721,12 @@ class $ProfilesTable extends Profiles
           data['avatar_thumb_url']!,
           _avatarThumbUrlMeta,
         ),
+      );
+    }
+    if (data.containsKey('avatar_key')) {
+      context.handle(
+        _avatarKeyMeta,
+        avatarKey.isAcceptableOrUnknown(data['avatar_key']!, _avatarKeyMeta),
       );
     }
     if (data.containsKey('config_json')) {
@@ -5767,6 +5785,10 @@ class $ProfilesTable extends Profiles
         DriftSqlType.string,
         data['${effectivePrefix}avatar_thumb_url'],
       ),
+      avatarKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}avatar_key'],
+      ),
       configJson: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}config_json'],
@@ -5804,6 +5826,10 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
   /// Plex Home users have a thumb URL; locals fall back to initials/colour.
   final String? avatarThumbUrl;
 
+  /// Local, per-device avatar override: `kinora:<key>` (catalog) or
+  /// `file:<fileName>` (custom image). Null keeps the derived picture.
+  final String? avatarKey;
+
   /// Per-kind config:
   /// - `local`: `{ "pinHash": "..." }`
   /// - `plex_home`: `{ "restricted": bool, "admin": bool, "hasPassword": bool, "parentConnectionId": "..." }`
@@ -5816,6 +5842,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     required this.kind,
     required this.displayName,
     this.avatarThumbUrl,
+    this.avatarKey,
     required this.configJson,
     required this.sortOrder,
     required this.createdAt,
@@ -5829,6 +5856,9 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     map['display_name'] = Variable<String>(displayName);
     if (!nullToAbsent || avatarThumbUrl != null) {
       map['avatar_thumb_url'] = Variable<String>(avatarThumbUrl);
+    }
+    if (!nullToAbsent || avatarKey != null) {
+      map['avatar_key'] = Variable<String>(avatarKey);
     }
     map['config_json'] = Variable<String>(configJson);
     map['sort_order'] = Variable<int>(sortOrder);
@@ -5847,6 +5877,9 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       avatarThumbUrl: avatarThumbUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(avatarThumbUrl),
+      avatarKey: avatarKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(avatarKey),
       configJson: Value(configJson),
       sortOrder: Value(sortOrder),
       createdAt: Value(createdAt),
@@ -5866,6 +5899,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       kind: serializer.fromJson<String>(json['kind']),
       displayName: serializer.fromJson<String>(json['displayName']),
       avatarThumbUrl: serializer.fromJson<String?>(json['avatarThumbUrl']),
+      avatarKey: serializer.fromJson<String?>(json['avatarKey']),
       configJson: serializer.fromJson<String>(json['configJson']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
@@ -5880,6 +5914,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       'kind': serializer.toJson<String>(kind),
       'displayName': serializer.toJson<String>(displayName),
       'avatarThumbUrl': serializer.toJson<String?>(avatarThumbUrl),
+      'avatarKey': serializer.toJson<String?>(avatarKey),
       'configJson': serializer.toJson<String>(configJson),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'createdAt': serializer.toJson<int>(createdAt),
@@ -5892,6 +5927,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     String? kind,
     String? displayName,
     Value<String?> avatarThumbUrl = const Value.absent(),
+    Value<String?> avatarKey = const Value.absent(),
     String? configJson,
     int? sortOrder,
     int? createdAt,
@@ -5903,6 +5939,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     avatarThumbUrl: avatarThumbUrl.present
         ? avatarThumbUrl.value
         : this.avatarThumbUrl,
+    avatarKey: avatarKey.present ? avatarKey.value : this.avatarKey,
     configJson: configJson ?? this.configJson,
     sortOrder: sortOrder ?? this.sortOrder,
     createdAt: createdAt ?? this.createdAt,
@@ -5918,6 +5955,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       avatarThumbUrl: data.avatarThumbUrl.present
           ? data.avatarThumbUrl.value
           : this.avatarThumbUrl,
+      avatarKey: data.avatarKey.present ? data.avatarKey.value : this.avatarKey,
       configJson: data.configJson.present
           ? data.configJson.value
           : this.configJson,
@@ -5936,6 +5974,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
           ..write('kind: $kind, ')
           ..write('displayName: $displayName, ')
           ..write('avatarThumbUrl: $avatarThumbUrl, ')
+          ..write('avatarKey: $avatarKey, ')
           ..write('configJson: $configJson, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('createdAt: $createdAt, ')
@@ -5950,6 +5989,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     kind,
     displayName,
     avatarThumbUrl,
+    avatarKey,
     configJson,
     sortOrder,
     createdAt,
@@ -5963,6 +6003,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
           other.kind == this.kind &&
           other.displayName == this.displayName &&
           other.avatarThumbUrl == this.avatarThumbUrl &&
+          other.avatarKey == this.avatarKey &&
           other.configJson == this.configJson &&
           other.sortOrder == this.sortOrder &&
           other.createdAt == this.createdAt &&
@@ -5974,6 +6015,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
   final Value<String> kind;
   final Value<String> displayName;
   final Value<String?> avatarThumbUrl;
+  final Value<String?> avatarKey;
   final Value<String> configJson;
   final Value<int> sortOrder;
   final Value<int> createdAt;
@@ -5984,6 +6026,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     this.kind = const Value.absent(),
     this.displayName = const Value.absent(),
     this.avatarThumbUrl = const Value.absent(),
+    this.avatarKey = const Value.absent(),
     this.configJson = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -5995,6 +6038,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     required String kind,
     required String displayName,
     this.avatarThumbUrl = const Value.absent(),
+    this.avatarKey = const Value.absent(),
     required String configJson,
     this.sortOrder = const Value.absent(),
     required int createdAt,
@@ -6010,6 +6054,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     Expression<String>? kind,
     Expression<String>? displayName,
     Expression<String>? avatarThumbUrl,
+    Expression<String>? avatarKey,
     Expression<String>? configJson,
     Expression<int>? sortOrder,
     Expression<int>? createdAt,
@@ -6021,6 +6066,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
       if (kind != null) 'kind': kind,
       if (displayName != null) 'display_name': displayName,
       if (avatarThumbUrl != null) 'avatar_thumb_url': avatarThumbUrl,
+      if (avatarKey != null) 'avatar_key': avatarKey,
       if (configJson != null) 'config_json': configJson,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (createdAt != null) 'created_at': createdAt,
@@ -6034,6 +6080,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     Value<String>? kind,
     Value<String>? displayName,
     Value<String?>? avatarThumbUrl,
+    Value<String?>? avatarKey,
     Value<String>? configJson,
     Value<int>? sortOrder,
     Value<int>? createdAt,
@@ -6045,6 +6092,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
       kind: kind ?? this.kind,
       displayName: displayName ?? this.displayName,
       avatarThumbUrl: avatarThumbUrl ?? this.avatarThumbUrl,
+      avatarKey: avatarKey ?? this.avatarKey,
       configJson: configJson ?? this.configJson,
       sortOrder: sortOrder ?? this.sortOrder,
       createdAt: createdAt ?? this.createdAt,
@@ -6067,6 +6115,9 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     }
     if (avatarThumbUrl.present) {
       map['avatar_thumb_url'] = Variable<String>(avatarThumbUrl.value);
+    }
+    if (avatarKey.present) {
+      map['avatar_key'] = Variable<String>(avatarKey.value);
     }
     if (configJson.present) {
       map['config_json'] = Variable<String>(configJson.value);
@@ -6093,6 +6144,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
           ..write('kind: $kind, ')
           ..write('displayName: $displayName, ')
           ..write('avatarThumbUrl: $avatarThumbUrl, ')
+          ..write('avatarKey: $avatarKey, ')
           ..write('configJson: $configJson, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('createdAt: $createdAt, ')
@@ -10498,6 +10550,7 @@ typedef $$ProfilesTableCreateCompanionBuilder =
       required String kind,
       required String displayName,
       Value<String?> avatarThumbUrl,
+      Value<String?> avatarKey,
       required String configJson,
       Value<int> sortOrder,
       required int createdAt,
@@ -10510,6 +10563,7 @@ typedef $$ProfilesTableUpdateCompanionBuilder =
       Value<String> kind,
       Value<String> displayName,
       Value<String?> avatarThumbUrl,
+      Value<String?> avatarKey,
       Value<String> configJson,
       Value<int> sortOrder,
       Value<int> createdAt,
@@ -10543,6 +10597,11 @@ class $$ProfilesTableFilterComposer
 
   ColumnFilters<String> get avatarThumbUrl => $composableBuilder(
     column: $table.avatarThumbUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get avatarKey => $composableBuilder(
+    column: $table.avatarKey,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10596,6 +10655,11 @@ class $$ProfilesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get avatarKey => $composableBuilder(
+    column: $table.avatarKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get configJson => $composableBuilder(
     column: $table.configJson,
     builder: (column) => ColumnOrderings(column),
@@ -10641,6 +10705,9 @@ class $$ProfilesTableAnnotationComposer
     column: $table.avatarThumbUrl,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get avatarKey =>
+      $composableBuilder(column: $table.avatarKey, builder: (column) => column);
 
   GeneratedColumn<String> get configJson => $composableBuilder(
     column: $table.configJson,
@@ -10694,6 +10761,7 @@ class $$ProfilesTableTableManager
                 Value<String> kind = const Value.absent(),
                 Value<String> displayName = const Value.absent(),
                 Value<String?> avatarThumbUrl = const Value.absent(),
+                Value<String?> avatarKey = const Value.absent(),
                 Value<String> configJson = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
@@ -10704,6 +10772,7 @@ class $$ProfilesTableTableManager
                 kind: kind,
                 displayName: displayName,
                 avatarThumbUrl: avatarThumbUrl,
+                avatarKey: avatarKey,
                 configJson: configJson,
                 sortOrder: sortOrder,
                 createdAt: createdAt,
@@ -10716,6 +10785,7 @@ class $$ProfilesTableTableManager
                 required String kind,
                 required String displayName,
                 Value<String?> avatarThumbUrl = const Value.absent(),
+                Value<String?> avatarKey = const Value.absent(),
                 required String configJson,
                 Value<int> sortOrder = const Value.absent(),
                 required int createdAt,
@@ -10726,6 +10796,7 @@ class $$ProfilesTableTableManager
                 kind: kind,
                 displayName: displayName,
                 avatarThumbUrl: avatarThumbUrl,
+                avatarKey: avatarKey,
                 configJson: configJson,
                 sortOrder: sortOrder,
                 createdAt: createdAt,

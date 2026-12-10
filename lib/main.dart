@@ -28,6 +28,7 @@ import 'navigation/profile_session_screen.dart';
 import 'profiles/active_profile_binder.dart';
 import 'profiles/active_profile_provider.dart';
 import 'profiles/profile.dart';
+import 'profiles/profile_avatar_store.dart';
 import 'profiles/profile_connection_cleanup.dart';
 import 'profiles/profile_connection_registry.dart';
 import 'profiles/profile_registry.dart';
@@ -2255,6 +2256,8 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
     _setStatus(t.common.checkingNetwork);
 
     final storage = await StorageService.getInstance();
+    // Custom profile avatars resolve their directory synchronously at build time.
+    await ProfileAvatarStore.warmUp();
     final registry = ServerRegistry(storage);
 
     // Idempotent: brings legacy SharedPreferences state (plexToken,

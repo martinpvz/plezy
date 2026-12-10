@@ -165,6 +165,7 @@ flutter:
     - assets/plezy.png
     - assets/kinora/
     - assets/kinora/brands/
+    - assets/kinora/avatars/
     - assets/plezy_adaptive_foreground.svg
     - assets/plex_chevron.svg
     - assets/jellyfin_icon.svg

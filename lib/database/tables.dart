@@ -230,6 +230,10 @@ class Profiles extends Table {
   /// Plex Home users have a thumb URL; locals fall back to initials/colour.
   TextColumn get avatarThumbUrl => text().nullable()();
 
+  /// Local, per-device avatar override: `kinora:<key>` (catalog) or
+  /// `file:<fileName>` (custom image). Null keeps the derived picture.
+  TextColumn get avatarKey => text().nullable()();
+
   /// Per-kind config:
   /// - `local`: `{ "pinHash": "..." }`
   /// - `plex_home`: `{ "restricted": bool, "admin": bool, "hasPassword": bool, "parentConnectionId": "..." }`

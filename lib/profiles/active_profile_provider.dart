@@ -228,6 +228,22 @@ class ActiveProfileProvider extends ChangeNotifier with DisposableChangeNotifier
     safeNotifyListeners();
   }
 
+  /// Persist a per-device avatar override (`kinora:<key>` / `file:<name>`,
+  /// null for the default picture) and notify listeners.
+  Future<void> setAvatar(String profileId, String? avatarKey) async {
+    final storage = _storage ??= await StorageService.getInstance();
+    final target = _profiles.where((p) => p.id == profileId).firstOrNull;
+    if (target != null && target.isPlexHome) {
+      await storage.setProfileAvatarKey(profileId, avatarKey);
+    } else {
+      await _registry.setAvatarKey(profileId, avatarKey);
+      _localProfiles = await _registry.list();
+    }
+    _recomputeProfiles();
+    _resolveActive();
+    safeNotifyListeners();
+  }
+
   Future<void> _reloadSnapshot() async {
     _storage ??= await StorageService.getInstance();
     // Hydrate the Plex Home cache before we read it — `_plexHome.current`

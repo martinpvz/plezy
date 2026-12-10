@@ -125,7 +125,9 @@ void main() {
       devicePixelRatio: devicePixelRatio,
     );
     final resize = avatarResizeImage(tester);
-    final expectedDecodeSize = (size * devicePixelRatio).round();
+    // 44 * 2.5 = 110 physical px snaps up to the 128 shared decode bucket.
+    final expectedDecodeSize = snapProfileAvatarCacheSize((size * devicePixelRatio).round());
+    expect(expectedDecodeSize, 128);
     expect(resize.width, expectedDecodeSize);
     expect(resize.height, expectedDecodeSize);
   });

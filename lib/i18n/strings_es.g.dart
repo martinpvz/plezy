@@ -1290,6 +1290,7 @@ class _Translations$profiles$es extends Translations$profiles$en {
 	@override String get addProfile => 'Agregar perfil';
 	@override String get editProfiles => 'Editar perfiles';
 	@override String get doneEditing => 'Listo';
+	@override late final _Translations$profiles$avatars$es avatars = _Translations$profiles$avatars$es._(_root);
 }
 
 // Path: connections
@@ -2829,6 +2830,17 @@ class _Translations$videoControls$pipErrors$es extends Translations$videoControl
 	@override String unknown({required Object error}) => 'Ocurrió un error: ${error}';
 }
 
+// Path: profiles.avatars
+class _Translations$profiles$avatars$es extends Translations$profiles$avatars$en {
+	_Translations$profiles$avatars$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override late final _Translations$profiles$avatars$rows$es rows = _Translations$profiles$avatars$rows$es._(_root);
+	@override late final _Translations$profiles$avatars$names$es names = _Translations$profiles$avatars$names$es._(_root);
+}
+
 // Path: accountPreferences.groups
 class _Translations$accountPreferences$groups$es extends Translations$accountPreferences$groups$en {
 	_Translations$accountPreferences$groups$es._(TranslationsEs root) : this._root = root, super.internal(root);
@@ -3586,6 +3598,58 @@ class _Translations$services$libraryFilter$es extends Translations$services$libr
 	@override String get modeHintWhitelist => 'Sincronizar solo las bibliotecas seleccionadas abajo.';
 	@override String get libraries => 'Bibliotecas';
 	@override String get noLibraries => 'No hay bibliotecas disponibles';
+}
+
+// Path: profiles.avatars.rows
+class _Translations$profiles$avatars$rows$es extends Translations$profiles$avatars$rows$en {
+	_Translations$profiles$avatars$rows$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get creatures => 'Criaturas';
+	@override String get characters => 'Personajes';
+	@override String get snacks => 'Botana';
+	@override String get kinora => 'Kinora';
+}
+
+// Path: profiles.avatars.names
+class _Translations$profiles$avatars$names$es extends Translations$profiles$avatars$names$en {
+	_Translations$profiles$avatars$names$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get zorro => 'Zorro';
+	@override String get buho => 'Búho';
+	@override String get gato => 'Gato';
+	@override String get oso => 'Oso';
+	@override String get panda => 'Panda';
+	@override String get pinguino => 'Pingüino';
+	@override String get rana => 'Rana';
+	@override String get conejo => 'Conejo';
+	@override String get robot => 'Robot';
+	@override String get alien => 'Alien';
+	@override String get fantasma => 'Fantasma';
+	@override String get vampiro => 'Vampiro';
+	@override String get astronauta => 'Astronauta';
+	@override String get ninja => 'Ninja';
+	@override String get pirata => 'Pirata';
+	@override String get mago => 'Mago';
+	@override String get palomitas => 'Palomitas';
+	@override String get refresco => 'Refresco';
+	@override String get dona => 'Dona';
+	@override String get helado => 'Helado';
+	@override String get pizza => 'Pizza';
+	@override String get taco => 'Taco';
+	@override String get elote => 'Elote';
+	@override String get concha => 'Concha';
+	@override String get kHueso => 'Kinora hueso';
+	@override String get kNoche => 'Kinora noche';
+	@override String get kOceano => 'Kinora océano';
+	@override String get kAtardecer => 'Kinora atardecer';
+	@override String get kAurora => 'Kinora aurora';
+	@override String get kCiruela => 'Kinora ciruela';
 }
 
 /// The flat map containing all translations for locale <es>.
@@ -4655,6 +4719,40 @@ extension on TranslationsEs {
 			'profiles.addProfile' => 'Agregar perfil',
 			'profiles.editProfiles' => 'Editar perfiles',
 			'profiles.doneEditing' => 'Listo',
+			'profiles.avatars.rows.creatures' => 'Criaturas',
+			'profiles.avatars.rows.characters' => 'Personajes',
+			'profiles.avatars.rows.snacks' => 'Botana',
+			'profiles.avatars.rows.kinora' => 'Kinora',
+			'profiles.avatars.names.zorro' => 'Zorro',
+			'profiles.avatars.names.buho' => 'Búho',
+			'profiles.avatars.names.gato' => 'Gato',
+			'profiles.avatars.names.oso' => 'Oso',
+			'profiles.avatars.names.panda' => 'Panda',
+			'profiles.avatars.names.pinguino' => 'Pingüino',
+			'profiles.avatars.names.rana' => 'Rana',
+			'profiles.avatars.names.conejo' => 'Conejo',
+			'profiles.avatars.names.robot' => 'Robot',
+			'profiles.avatars.names.alien' => 'Alien',
+			'profiles.avatars.names.fantasma' => 'Fantasma',
+			'profiles.avatars.names.vampiro' => 'Vampiro',
+			'profiles.avatars.names.astronauta' => 'Astronauta',
+			'profiles.avatars.names.ninja' => 'Ninja',
+			'profiles.avatars.names.pirata' => 'Pirata',
+			'profiles.avatars.names.mago' => 'Mago',
+			'profiles.avatars.names.palomitas' => 'Palomitas',
+			'profiles.avatars.names.refresco' => 'Refresco',
+			'profiles.avatars.names.dona' => 'Dona',
+			'profiles.avatars.names.helado' => 'Helado',
+			'profiles.avatars.names.pizza' => 'Pizza',
+			'profiles.avatars.names.taco' => 'Taco',
+			'profiles.avatars.names.elote' => 'Elote',
+			'profiles.avatars.names.concha' => 'Concha',
+			'profiles.avatars.names.kHueso' => 'Kinora hueso',
+			'profiles.avatars.names.kNoche' => 'Kinora noche',
+			'profiles.avatars.names.kOceano' => 'Kinora océano',
+			'profiles.avatars.names.kAtardecer' => 'Kinora atardecer',
+			'profiles.avatars.names.kAurora' => 'Kinora aurora',
+			'profiles.avatars.names.kCiruela' => 'Kinora ciruela',
 			'connections.sectionTitle' => 'Conexiones',
 			'connections.addConnection' => 'Añadir conexión',
 			'connections.addConnectionSubtitleNoProfile' => 'Inicia sesión con Plex o conecta un servidor de Jellyfin o Emby',
@@ -5102,6 +5200,8 @@ extension on TranslationsEs {
 			'explore.sourceMaterial.musicRelease' => 'Música',
 			'explore.sourceMaterial.otherMedia' => 'Otro',
 			'explore.creditRole.actor' => 'Actor',
+			_ => null,
+		} ?? switch (path) {
 			'explore.creditRole.director' => 'Director',
 			'explore.creditRole.writer' => 'Guionista',
 			'explore.creditRole.producer' => 'Productor',
@@ -5136,8 +5236,6 @@ extension on TranslationsEs {
 			'explore.detail.links' => 'Enlaces',
 			'explore.detail.watchOn' => 'Ver en',
 			'explore.detail.watchTrailer' => 'Ver tráiler',
-			_ => null,
-		} ?? switch (path) {
 			'explore.detail.openOn' => ({required Object site}) => 'Abrir en ${site}',
 			'explore.detail.trailerUnavailable' => 'No se pudo abrir el tráiler en este dispositivo',
 			'explore.detail.linkUnavailable' => 'No se pudo abrir el enlace en este dispositivo',
@@ -5616,6 +5714,8 @@ extension on TranslationsEs {
 			'companionRemote.unknownDevice' => 'Dispositivo desconocido',
 			'companionRemote.session.startingServer' => 'Iniciando servidor remoto...',
 			'companionRemote.session.hostAddress' => 'Dirección del host',
+			_ => null,
+		} ?? switch (path) {
 			'companionRemote.session.connected' => 'Conectado',
 			'companionRemote.session.serverRunning' => 'Servidor remoto activo',
 			'companionRemote.session.serverStopped' => 'Servidor remoto detenido',
@@ -5650,8 +5750,6 @@ extension on TranslationsEs {
 			'companionRemote.remote.tabMore' => 'Más',
 			'companionRemote.remote.menu' => 'Menú',
 			'companionRemote.remote.tabNavigation' => 'Navegación por pestañas',
-			_ => null,
-		} ?? switch (path) {
 			'companionRemote.remote.tabDiscover' => 'Descubrir',
 			'companionRemote.remote.tabLibraries' => 'Bibliotecas',
 			'companionRemote.remote.tabSearch' => 'Buscar',
