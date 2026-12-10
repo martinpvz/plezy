@@ -35,6 +35,7 @@ import '../widgets/card_inflation_budget.dart';
 import '../widgets/hub_section.dart';
 import '../widgets/row_proximity.dart';
 import '../kinora/glass.dart';
+import '../kinora/profile_entry.dart';
 import '../kinora/channels/channel_widgets.dart';
 import '../kinora/home/featured_collection.dart';
 import '../kinora/home/featured_trailer_row.dart';
@@ -537,6 +538,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     // reveal opens on content instead of a spinner (and the frame that builds
     // the rows is not one of the animation's).
     _releaseLaunchHold = KinoraLaunchReveal.holdForContent();
+    ProfileEntryFlight.registerHome(this, _discover.profileId, _homeSettled);
     unawaited(_discover.load());
     _syncLaunchHold();
     _startAutoScroll();
@@ -555,6 +557,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   VoidCallback? _releaseLaunchHold;
+
+  /// Home has what it will show: first pass done (or failed).
+  bool _homeSettled() => !_discover.isLoading && !_discover.areHubsLoading || _discover.errorMessage != null;
+
+  /// Tells a profile entry flight (see profile_entry.dart) that Home is ready,
+  /// once the frame that builds the rows has been drawn. A static null check
+  /// when no flight is on.
+  void _reportHomeSettled() {
+    if (ProfileEntryFlight.current == null || !_homeSettled()) return;
+    final id = _discover.profileId;
+    WidgetsBinding.instance.addPostFrameCallback((_) => ProfileEntryFlight.homeSettled(id));
+  }
 
   void _syncLaunchHold() {
     final release = _releaseLaunchHold;
@@ -591,6 +605,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   void _onDiscoverChanged() {
     if (!mounted) return;
     _syncLaunchHold();
+    _reportHomeSettled();
     // A page covers Home, or is still on its way out: keep what is on screen.
     // [_onCoverChanged] comes back here once it is gone.
     if (_held != null) return;
@@ -697,6 +712,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   @override
   void dispose() {
+    ProfileEntryFlight.unregisterHome(this);
     _releaseLaunchHold?.call();
     _releaseLaunchHold = null;
     _discover.removeListener(_onDiscoverChanged);
@@ -1626,18 +1642,20 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         behavior: HitTestBehavior.opaque,
         onTap: _switchingProfile ? null : () => unawaited(_showPhoneProfileSheet()),
         child: KPressScale(
-          child: KGlassAvatarRing(
-            child: active != null
-                ? ProfileAvatar(
-                    profile: active,
-                    size: 38,
-                    showLockBadge: false,
-                    avatarUrl: activeProvider.avatarUrlFor(active.id),
-                  )
-                : const ColoredBox(
-                    color: Color(0x33FFFFFF),
-                    child: Center(child: AppIcon(Symbols.person_rounded, fill: 1, size: 24, color: Colors.white)),
-                  ),
+          child: KProfileEntryHeaderAvatar(
+            child: KGlassAvatarRing(
+              child: active != null
+                  ? ProfileAvatar(
+                      profile: active,
+                      size: 38,
+                      showLockBadge: false,
+                      avatarUrl: activeProvider.avatarUrlFor(active.id),
+                    )
+                  : const ColoredBox(
+                      color: Color(0x33FFFFFF),
+                      child: Center(child: AppIcon(Symbols.person_rounded, fill: 1, size: 24, color: Colors.white)),
+                    ),
+            ),
           ),
         ),
       ),

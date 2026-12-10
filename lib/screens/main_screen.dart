@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../kinora/profile_entry.dart';
 import '../kinora/route_status_probe.dart';
 import '../media/ids.dart';
 import '../media/media_kind.dart';
@@ -2239,9 +2240,11 @@ class _MainScreenState extends State<MainScreen>
     // covers this route without unmounting it. Every focus self-heal below
     // (offline sidebar refocus, library reload, tab claims) is dropped while
     // covered, and focus returns to where it was when the cover pops (#2915).
-    return RouteStatusProbe(
-      onChanged: _onRouteStatus,
-      child: CoveredRouteFocusBoundary(child: _buildContent(context, useSideNav)),
+    return KProfileEntryReveal(
+      child: RouteStatusProbe(
+        onChanged: _onRouteStatus,
+        child: CoveredRouteFocusBoundary(child: _buildContent(context, useSideNav)),
+      ),
     );
   }
 

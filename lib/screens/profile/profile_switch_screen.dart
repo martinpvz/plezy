@@ -28,6 +28,7 @@ import '../libraries/state_messages.dart';
 import '../../kinora/settings/settings_style.dart';
 import 'add_local_profile_screen.dart';
 import '../../kinora/tv/onboarding/tv_profile_picker.dart';
+import '../../kinora/profile_entry.dart';
 import '../../kinora/tv/tv_layout.dart';
 import 'profile_picker_phone.dart';
 import 'pin_entry_dialog.dart';
@@ -208,6 +209,7 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
                 }
                 unawaited(_switchTo(profile));
               },
+              entryFlightFor: (profile) => !(profile.id == activeProvider.activeId && !widget.requireSelection),
               onAdd: _addLocalProfile,
               actionsFor: (profile) {
                 if (widget.requireSelection) return const [];
@@ -532,6 +534,8 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
       _switching = true;
       _switchingProfileId = profile.id;
     });
+    final flight = ProfileEntryFlight.current?.profile.id == profile.id ? ProfileEntryFlight.current : null;
+    var flightHandled = false;
     try {
       final route = ModalRoute.of(context);
       final navigator = Navigator.of(context, rootNavigator: true);
@@ -545,9 +549,18 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
       // whatever is topmost — it can dismiss a confirmation dialog WITH
       // `true` (auto-confirming a delete) or close the wrong screen.
       if (route != null && route.isCurrent) {
-        navigator.pop(true);
+        if (flight != null && !flight.finished) {
+          // The avatar stays on screen over a black cover while the picker
+          // leaves without a transition and Home loads underneath.
+          flightHandled = true;
+          await flight.coverUp();
+          if (route.isActive) navigator.removeRoute(route, true);
+        } else {
+          navigator.pop(true);
+        }
       }
     } finally {
+      if (flight != null && !flightHandled) flight.cancel(returnToPicker: mounted);
       setStateIfMounted(() {
         _switching = false;
         _switchingProfileId = null;

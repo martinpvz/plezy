@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../connection/connection.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/kinora.dart';
+import '../../kinora/profile_entry.dart';
 import '../../kinora/settings/avatar_ring.dart';
 import '../../kinora/settings/settings_style.dart';
 import '../../kinora/splash/kinora_logo.dart';
@@ -43,6 +46,7 @@ class PhoneProfilePicker extends StatefulWidget {
     required this.onAdd,
     required this.actionsFor,
     required this.emptyState,
+    this.entryFlightFor,
   });
 
   final ActiveProfileProvider provider;
@@ -59,12 +63,77 @@ class PhoneProfilePicker extends StatefulWidget {
   final List<ProfilePickerAction> Function(Profile profile) actionsFor;
   final Widget emptyState;
 
+  /// Whether picking [Profile] should run the profile entry flight (the avatar
+  /// flies to the middle of the screen and on into Home's header). Null: never.
+  /// The caller owns what happens next: see [ProfileEntryFlight].
+  final bool Function(Profile profile)? entryFlightFor;
+
   @override
   State<PhoneProfilePicker> createState() => _PhoneProfilePickerState();
 }
 
-class _PhoneProfilePickerState extends State<PhoneProfilePicker> {
+class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTickerProviderStateMixin {
   bool _editing = false;
+  final Map<String, GlobalKey> _ringKeys = {};
+  ProfileEntryFlight? _flight;
+
+  /// 0 = picker as is, 1 = everything but the chosen avatar faded out.
+  late final AnimationController _exit = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+  late final Animation<double> _exitCurve = CurvedAnimation(parent: _exit, curve: Curves.easeOut);
+  late final Animation<double> _exitOpacity = ReverseAnimation(_exitCurve);
+
+  @override
+  void dispose() {
+    _detachFlight();
+    _exit.dispose();
+    super.dispose();
+  }
+
+  void _detachFlight() {
+    _flight?.pickerFaded.removeListener(_syncFlight);
+    _flight?.tileHidden.removeListener(_syncFlight);
+    _flight = null;
+  }
+
+  void _syncFlight() {
+    final f = _flight;
+    if (f == null) return;
+    if (f.pickerFaded.value) {
+      _exit.forward();
+    } else {
+      _exit.reverse();
+    }
+    if (f.finished && !f.tileHidden.value) {
+      _detachFlight();
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _choose(Profile profile) {
+    if (_editing) {
+      unawaited(_openActions(profile));
+      return;
+    }
+    if (_flight == null && widget.entryFlightFor?.call(profile) == true) _beginFlight(profile);
+    widget.onSelect(profile);
+  }
+
+  void _beginFlight(Profile profile) {
+    final box = _ringKeys[profile.id]?.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached) return;
+    final flight = ProfileEntryFlight.begin(
+      context,
+      profile: profile,
+      avatarUrl: widget.provider.avatarUrlFor(profile.id),
+      fromCentre: box.localToGlobal(box.size.center(Offset.zero)),
+    );
+    if (flight == null) return;
+    _flight = flight;
+    flight.pickerFaded.addListener(_syncFlight);
+    flight.tileHidden.addListener(_syncFlight);
+    _exit.forward();
+    setState(() {});
+  }
 
   String _serverLine() {
     final conns = widget.provider.connectionsById.values;
@@ -159,26 +228,38 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> {
                   padding: EdgeInsets.fromLTRB(24, top + 70, 24, MediaQuery.viewPaddingOf(context).bottom + 40),
                   child: Column(
                     children: [
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 10, offset: Offset(0, 2))],
+                      _Exit(
+                        fade: _exitOpacity,
+                        drift: _exitCurve,
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                            boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 10, offset: Offset(0, 2))],
+                          ),
+                          child: KinoraLogo(height: 38, semanticLabel: 'Kinora'),
                         ),
-                        child: KinoraLogo(height: 38, semanticLabel: 'Kinora'),
                       ),
                       const SizedBox(height: 40),
-                      Text(
-                        t.profiles.whoIsWatching,
-                        textAlign: TextAlign.center,
-                        style: KText.largeTitle.copyWith(fontSize: 30, letterSpacing: -0.5),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _serverLine(),
-                        textAlign: TextAlign.center,
-                        style: KText.callout.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w400,
-                          color: const Color(0x99FFFFFF),
+                      _Exit(
+                        fade: _exitOpacity,
+                        drift: _exitCurve,
+                        child: Column(
+                          children: [
+                            Text(
+                              t.profiles.whoIsWatching,
+                              textAlign: TextAlign.center,
+                              style: KText.largeTitle.copyWith(fontSize: 30, letterSpacing: -0.5),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _serverLine(),
+                              textAlign: TextAlign.center,
+                              style: KText.callout.copyWith(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w400,
+                                color: const Color(0x99FFFFFF),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 44),
@@ -188,45 +269,58 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> {
                         runSpacing: 26,
                         children: [
                           for (final p in profiles)
-                            _AvatarTile(
+                            _Exit(
                               key: ValueKey(p.id),
-                              profile: p,
-                              avatarUrl: widget.provider.avatarUrlFor(p.id),
-                              editing: _editing,
-                              selected: widget.switchingId == p.id,
-                              dimmed: widget.switchingId != null && widget.switchingId != p.id,
-                              onTap: widget.switchingId != null
-                                  ? null
-                                  : () => _editing ? _openActions(p) : widget.onSelect(p),
-                              onLongPress: widget.switchingId != null ? null : () => _openActions(p),
+                              fade: _exitOpacity,
+                              drift: _exitCurve,
+                              child: KPaintHidden(
+                                hidden: _flight != null && _flight!.profile.id == p.id && _flight!.tileHidden.value,
+                                child: _AvatarTile(
+                                  ringKey: _ringKeys.putIfAbsent(p.id, GlobalKey.new),
+                                  profile: p,
+                                  avatarUrl: widget.provider.avatarUrlFor(p.id),
+                                  editing: _editing,
+                                  selected: widget.switchingId == p.id,
+                                  dimmed: widget.switchingId != null && widget.switchingId != p.id,
+                                  onTap: widget.switchingId != null ? null : () => _choose(p),
+                                  onLongPress: widget.switchingId != null ? null : () => _openActions(p),
+                                ),
+                              ),
                             ),
                           if (widget.onAdd != null && !_editing)
-                            _AddTile(onTap: widget.switchingId != null ? null : widget.onAdd!),
+                            _Exit(
+                              fade: _exitOpacity,
+                              drift: _exitCurve,
+                              child: _AddTile(onTap: widget.switchingId != null ? null : widget.onAdd!),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 48),
-                      if (widget.switchingId == null)
-                        Pressable(
-                          onTap: () => setState(() => _editing = !_editing),
-                          child: GlassCapsule(
-                            height: 38,
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
-                            child: Text(
-                              _editing ? t.profiles.doneEditing : t.profiles.editProfiles,
-                              style: KText.button.copyWith(fontSize: 14),
-                            ),
-                          ),
-                        )
-                      else
-                        const SizedBox(
-                          height: 38,
-                          child: Center(
-                            child: SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: KColors.textSecondary),
-                            ),
-                          ),
-                        ),
+                      _Exit(
+                        fade: _exitOpacity,
+                        drift: _exitCurve,
+                        child: widget.switchingId == null
+                            ? Pressable(
+                                onTap: () => setState(() => _editing = !_editing),
+                                child: GlassCapsule(
+                                  height: 38,
+                                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                                  child: Text(
+                                    _editing ? t.profiles.doneEditing : t.profiles.editProfiles,
+                                    style: KText.button.copyWith(fontSize: 14),
+                                  ),
+                                ),
+                              )
+                            : const SizedBox(
+                                height: 38,
+                                child: Center(
+                                  child: SizedBox.square(
+                                    dimension: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: KColors.textSecondary),
+                                  ),
+                                ),
+                              ),
+                      ),
                     ],
                   ),
                 ),
@@ -236,7 +330,11 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> {
             Positioned(
               left: 18,
               top: top + 10,
-              child: KGlassBackButton(onPressed: widget.onBack),
+              child: _Exit(
+                fade: _exitOpacity,
+                drift: _exitCurve,
+                child: KGlassBackButton(onPressed: widget.onBack),
+              ),
             ),
         ],
       ),
@@ -294,7 +392,7 @@ class _Backdrop extends StatelessWidget {
 /// PIN-protected profile; edit mode shows a pencil over it.
 class _AvatarTile extends StatefulWidget {
   const _AvatarTile({
-    super.key,
+    required this.ringKey,
     required this.profile,
     required this.avatarUrl,
     required this.editing,
@@ -304,6 +402,7 @@ class _AvatarTile extends StatefulWidget {
     required this.onLongPress,
   });
 
+  final GlobalKey ringKey;
   final Profile profile;
   final String? avatarUrl;
   final bool editing;
@@ -364,6 +463,7 @@ class _AvatarTileState extends State<_AvatarTile> with SingleTickerProviderState
                   animation: _scale,
                   builder: (context, child) => Transform.scale(scale: _scale.value, child: child),
                   child: SizedBox.square(
+                    key: widget.ringKey,
                     dimension: 96,
                     child: Stack(
                       clipBehavior: Clip.none,
@@ -467,6 +567,28 @@ class _AddTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A picker element that fades out and drifts down ~10 px when the profile
+/// entry flight starts (transform and opacity only).
+class _Exit extends StatelessWidget {
+  const _Exit({super.key, required this.fade, required this.drift, required this.child});
+
+  final Animation<double> fade;
+  final Animation<double> drift;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: fade,
+      child: AnimatedBuilder(
+        animation: drift,
+        child: child,
+        builder: (context, child) => Transform.translate(offset: Offset(0, 10 * drift.value), child: child),
       ),
     );
   }
