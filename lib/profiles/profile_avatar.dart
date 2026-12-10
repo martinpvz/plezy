@@ -145,18 +145,7 @@ class ProfileAvatar extends StatelessWidget {
         // first frame lands, instead of popping in.
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
           if (wasSynchronouslyLoaded) return child;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              _initialFallback(theme, p),
-              AnimatedOpacity(
-                opacity: frame == null ? 0 : 1,
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOut,
-                child: child,
-              ),
-            ],
-          );
+          return _FadeOverFallback(loaded: frame != null, fallback: _initialFallback(theme, p), child: child);
         },
       );
     }
@@ -171,6 +160,68 @@ class ProfileAvatar extends StatelessWidget {
         initialOf(p.displayName),
         style: TextStyle(color: Colors.white, fontSize: size * 0.42, fontWeight: .w600, height: 1.0),
       ),
+    );
+  }
+}
+
+/// Holds [fallback] until [loaded], fades [child] in over it, then drops the
+/// fallback so it never shows through a transparent picture. Instant when the
+/// platform asks for no animations.
+class _FadeOverFallback extends StatefulWidget {
+  const _FadeOverFallback({required this.loaded, required this.fallback, required this.child});
+
+  final bool loaded;
+  final Widget fallback;
+  final Widget child;
+
+  @override
+  State<_FadeOverFallback> createState() => _FadeOverFallbackState();
+}
+
+class _FadeOverFallbackState extends State<_FadeOverFallback> with SingleTickerProviderStateMixin {
+  static const _duration = Duration(milliseconds: 260);
+
+  late final AnimationController _controller = AnimationController(vsync: this, duration: _duration)
+    ..addStatusListener(_onStatus);
+  late final Animation<double> _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = MediaQuery.maybeDisableAnimationsOf(context) == true ? Duration.zero : _duration;
+    if (widget.loaded) _controller.forward();
+  }
+
+  @override
+  void didUpdateWidget(_FadeOverFallback oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.loaded && !oldWidget.loaded) {
+      _controller.forward();
+    } else if (!widget.loaded && oldWidget.loaded) {
+      // A new picture is loading in the same slot: hold the fallback again.
+      _controller.value = 0;
+    }
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_controller.isCompleted) return widget.child;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.fallback,
+        FadeTransition(opacity: _opacity, child: widget.child),
+      ],
     );
   }
 }

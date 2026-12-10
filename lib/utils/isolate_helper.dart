@@ -33,6 +33,8 @@ dynamic decodeJsonBytes(Uint8List bytes) => jsonDecode(utf8.decode(bytes, allowM
 /// * Large raw body: [bytes] (a cheap memcpy) goes into ONE isolate that
 ///   decodes and runs [process]; only the result comes back, by move.
 /// * Small body, or no raw bytes available: [process] runs inline on [data].
+/// * [data] null with [bytes] set (a body the HTTP client left undecoded):
+///   always the isolate, whatever its size.
 ///
 /// [process] MUST be a top-level or static function (or a closure capturing
 /// only sendable values) so the isolate closure never captures `this` or the
@@ -43,7 +45,7 @@ Future<R> processJsonOffThread<R, A>({
   required A args,
   required R Function(dynamic decoded, A args) process,
 }) async {
-  if (bytes == null || bytes.length < kInlineJsonProcessLimit) {
+  if (bytes == null || (data != null && bytes.length < kInlineJsonProcessLimit)) {
     return process(data, args);
   }
   return _decodeAndProcessIsolate(bytes, args, process);

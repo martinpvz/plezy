@@ -388,6 +388,8 @@ mixin _PlexClientInternals on MediaServerCacheMixin {
     Duration? timeout,
     AbortController? abort,
     bool allowEndpointFailover = true,
+    // ignore: unused_element_parameter
+    bool deferJsonDecode = false,
   });
 
   Future<MediaServerResponse> _postWithFailover(String path, {Map<String, dynamic>? queryParameters});
@@ -670,6 +672,7 @@ class PlexClient
     Duration? timeout,
     AbortController? abort,
     bool allowEndpointFailover = true,
+    bool deferJsonDecode = false,
   }) async {
     final response = await _http.get(
       path,
@@ -678,6 +681,7 @@ class PlexClient
       timeout: timeout,
       abort: abort,
       allowEndpointFailover: allowEndpointFailover,
+      deferJsonDecode: deferJsonDecode,
     );
     throwIfHttpError(response);
     return response;
@@ -1695,9 +1699,12 @@ class PlexClient
         timeout: timeout,
         abort: abort,
         allowEndpointFailover: false,
+        deferJsonDecode: true,
       ),
     );
-    response.data as Map<String, dynamic>; // same type check as before: throws on non-JSON bodies
+    // Same type check as before (throws on non-JSON bodies); a deferred body
+    // is checked by the isolate that decodes it.
+    if (!response.isJsonDeferred) response.data as Map<String, dynamic>;
     final hubs = await _processHubOffThread(response, _HubJob(serverId, serverName));
     // Deduplicate across home.continue and home.ondeck hubs.
     // Like plex-web, episodes from the same show (same grandparentRatingKey)
@@ -2558,9 +2565,12 @@ class PlexClient
           timeout: timeout,
           abort: abort,
           allowEndpointFailover: false,
+          deferJsonDecode: true,
         ),
       );
-      response.data as Map<String, dynamic>; // same type check as before: throws on non-JSON bodies
+      // Same type check as before (throws on non-JSON bodies); a deferred
+      // body is checked by the isolate that decodes it.
+      if (!response.isJsonDeferred) response.data as Map<String, dynamic>;
       return await _processHubOffThread(
         response,
         _HubJob(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'idle_gate.dart';
@@ -20,7 +21,9 @@ import 'tokens.dart';
 /// Once per app session: [requestAfterHomeSettled] arms it, the first call
 /// wins. It waits for a profile entry flight to land (or, on a normal launch,
 /// [settleDelay] after Home settled), then for [KIdleGate], mounts
-/// [KGlyphWarmupLayer] for one frame and removes it.
+/// [KGlyphWarmupLayer] for one frame and removes it. If that frame did not
+/// paint the block (Home was covered or on another tab) it tries again
+/// [retryDelay] later.
 class KGlyphWarmup {
   KGlyphWarmup._();
 
@@ -39,7 +42,7 @@ class KGlyphWarmup {
   /// How long Home must have been settled, on a launch without a flight.
   static const Duration settleDelay = Duration(seconds: 1);
 
-  /// True while the warm-up block is mounted (a single frame).
+  /// True while the warm-up block is mounted (a single frame per attempt).
   static final ValueNotifier<bool> active = ValueNotifier<bool>(false);
 
   static bool _armed = false;
@@ -59,28 +62,44 @@ class KGlyphWarmup {
     if (flight != null && !flight.finished) {
       final landed = Completer<void>();
       void check() {
-        if (flight.finished && !landed.isCompleted) landed.complete();
+        if (flight.finished && !landed.isCompleted) {
+          flight.removeListener(check);
+          landed.complete();
+        }
       }
 
       flight.addListener(check);
       await landed.future;
-      flight.removeListener(check);
     }
-    await Future<void>.delayed(settleDelay);
-    if (KIdleGate.instance.busy) await KIdleGate.instance.whenIdle();
-    final binding = WidgetsBinding.instance;
-    active.value = true;
-    binding.ensureVisualUpdate();
-    // Drawn by the frame that builds it; gone by the next.
-    binding.addPostFrameCallback((_) {
-      binding.addPostFrameCallback((_) => active.value = false);
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      await Future<void>.delayed(attempt == 0 ? settleDelay : retryDelay);
+      if (KIdleGate.instance.busy) await KIdleGate.instance.whenIdle();
+      final binding = WidgetsBinding.instance;
+      _painted = false;
+      active.value = true;
       binding.ensureVisualUpdate();
-    });
+      // The frame that builds the block lays it out and paints it; it goes
+      // away in the next one.
+      await binding.endOfFrame;
+      active.value = false;
+      // Home was not on screen (a pushed route, another tab): nothing was
+      // drawn, so try again later instead of spending the one shot.
+      if (_painted) return;
+    }
   }
+
+  /// Delay between attempts while Home is not being painted.
+  static const Duration retryDelay = Duration(seconds: 3);
+
+  /// Attempts before giving up for the session (Home never painted).
+  static const int maxAttempts = 20;
+
+  static bool _painted = false;
 
   @visibleForTesting
   static void debugReset() {
     _armed = false;
+    _painted = false;
     active.value = false;
   }
 
@@ -138,41 +157,44 @@ class KGlyphWarmupLayer extends StatelessWidget {
         child: IgnorePointer(
           child: ExcludeSemantics(
             child: RepaintBoundary(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRect(
-                    child: OverflowBox(
-                      alignment: Alignment.topLeft,
-                      minHeight: 0,
-                      maxHeight: double.infinity,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final style in KGlyphWarmup.styles)
-                            RichText(
-                              text: TextSpan(
-                                text: KGlyphWarmup.glyphs,
-                                style: style.copyWith(color: KColors.text),
-                              ),
-                              textDirection: TextDirection.ltr,
-                              textScaler: MediaQuery.textScalerOf(context),
-                            ),
-                          RichText(
-                            text: TextSpan(
-                              text: '0123456789',
-                              style: KGlyphWarmup.rankStyle.copyWith(color: KColors.text),
-                            ),
-                            textDirection: TextDirection.ltr,
-                            textScaler: TextScaler.noScaling,
+              child: _PaintProbe(
+                // Every block starts at the top-left corner, so all of them
+                // fall inside the viewport: the display list culls draws
+                // outside the clip, and a culled glyph never reaches the
+                // atlas. They overlap; the opaque rect hides them anyway.
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (final style in KGlyphWarmup.styles)
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        right: 0,
+                        child: RichText(
+                          text: TextSpan(
+                            text: KGlyphWarmup.glyphs,
+                            style: style.copyWith(color: KColors.text),
                           ),
-                        ],
+                          textDirection: TextDirection.ltr,
+                          textScaler: MediaQuery.textScalerOf(context),
+                        ),
+                      ),
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      right: 0,
+                      child: RichText(
+                        text: TextSpan(
+                          text: '0123456789',
+                          style: KGlyphWarmup.rankStyle.copyWith(color: KColors.text),
+                        ),
+                        textDirection: TextDirection.ltr,
+                        textScaler: TextScaler.noScaling,
                       ),
                     ),
-                  ),
-                  const ColoredBox(color: KColors.bg),
-                ],
+                    const ColoredBox(color: KColors.bg),
+                  ],
+                ),
               ),
             ),
           ),
@@ -180,4 +202,20 @@ class KGlyphWarmupLayer extends StatelessWidget {
       );
     },
   );
+}
+
+/// Records that the warm-up block was actually painted this frame.
+class _PaintProbe extends SingleChildRenderObjectWidget {
+  const _PaintProbe({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderPaintProbe();
+}
+
+class _RenderPaintProbe extends RenderProxyBox {
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    KGlyphWarmup._painted = true;
+    super.paint(context, offset);
+  }
 }

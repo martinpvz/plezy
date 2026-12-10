@@ -113,12 +113,20 @@ class FailoverHttpClient extends MediaServerHttpClient {
     AbortController? abort,
     bool allowEndpointFailover = true,
     bool retryTimeoutInPlace = false,
+    bool deferJsonDecode = false,
   }) => _sendWithFailover(
     verb: 'GET',
     allowEndpointFailover: allowEndpointFailover,
     retryTimeoutInPlace: retryTimeoutInPlace,
     abort: abort,
-    send: () => super.get(path, queryParameters: queryParameters, headers: headers, timeout: timeout, abort: abort),
+    send: () => super.get(
+      path,
+      queryParameters: queryParameters,
+      headers: headers,
+      timeout: timeout,
+      abort: abort,
+      deferJsonDecode: deferJsonDecode,
+    ),
   );
 
   /// POSTs fail fast by default (see the class doc); only replay-safe POSTs

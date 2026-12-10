@@ -32,7 +32,13 @@ class MediaServerResponse {
   /// isolate (decode + map) or store it in the cache verbatim, instead of
   /// sending the already-decoded [data] graph through a port, which deep-copies
   /// it on the calling isolate.
+  ///
+  /// With `deferJsonDecode`, a large JSON body comes back undecoded: [data] is
+  /// null and only [bodyBytes] is set (see [isJsonDeferred]).
   final Uint8List? bodyBytes;
+
+  /// A JSON body left undecoded for the caller (`deferJsonDecode`).
+  bool get isJsonDeferred => data == null && bodyBytes != null;
 
   /// Final response URI after redirects, or [requestUri] when the transport
   /// does not expose redirect metadata.
@@ -135,7 +141,16 @@ class MediaServerHttpClient {
     Map<String, String>? headers,
     Duration? timeout,
     AbortController? abort,
-  }) => _send('GET', path, queryParameters: queryParameters, headers: headers, timeout: timeout, abort: abort);
+    bool deferJsonDecode = false,
+  }) => _send(
+    'GET',
+    path,
+    queryParameters: queryParameters,
+    headers: headers,
+    timeout: timeout,
+    abort: abort,
+    deferJsonDecode: deferJsonDecode,
+  );
 
   Future<MediaServerResponse> post(
     String path, {
@@ -328,6 +343,7 @@ class MediaServerHttpClient {
     Object? body,
     Duration? timeout,
     AbortController? abort,
+    bool deferJsonDecode = false,
   }) {
     return _perform<MediaServerResponse>(
       method,
@@ -345,6 +361,22 @@ class MediaServerHttpClient {
 
         final bytes = await scope.receive(streamed.stream.toBytes());
         scope.logResponse(streamed.statusCode);
+
+        // The caller decodes and maps a large JSON body in one background
+        // isolate itself (see [processJsonOffThread]); decoding it here too
+        // would parse the same payload twice.
+        if (deferJsonDecode &&
+            streamed.statusCode < 400 &&
+            bytes.length >= kInlineJsonProcessLimit &&
+            (_headerValue(streamed.headers, 'content-type') ?? '').toLowerCase().contains('json')) {
+          return MediaServerResponse(
+            statusCode: streamed.statusCode,
+            headers: streamed.headers,
+            requestUri: scope.uri,
+            effectiveUri: effectiveUri,
+            bodyBytes: _asUint8List(bytes),
+          );
+        }
 
         dynamic data;
         try {

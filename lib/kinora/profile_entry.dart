@@ -196,6 +196,9 @@ class ProfileEntryFlight extends ChangeNotifier {
         if (entry.mounted) entry.remove();
         // One more frame so the layer's builders have unsubscribed.
         WidgetsBinding.instance.addPostFrameCallback((_) => dispose());
+        // remove() schedules that frame; an entry that was never mounted
+        // would not, and dispose would wait for an unrelated frame.
+        WidgetsBinding.instance.ensureVisualUpdate();
       });
       WidgetsBinding.instance.ensureVisualUpdate();
     }
