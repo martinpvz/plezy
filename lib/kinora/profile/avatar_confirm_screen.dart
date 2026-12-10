@@ -31,6 +31,7 @@ Future<Uint8List?> avatarPngBytes(String avatarKey) async {
       final data = await rootBundle.load(KAvatarCatalog.assetPathFor(key)!);
       return ProfileAvatarStore.encodeSquarePng(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
     case FileAvatarKey(:final fileName):
+      if (ProfileAvatarStore.cachedDirectoryPath == null) await ProfileAvatarStore.warmUp();
       final dir = ProfileAvatarStore.cachedDirectoryPath;
       if (dir == null) return null;
       return File(p.join(dir, fileName)).readAsBytes();
@@ -129,8 +130,8 @@ class _AvatarConfirmScreenState extends State<AvatarConfirmScreen> {
       appLogger.w('AvatarConfirm: could not prepare the Jellyfin avatar (${e.runtimeType})');
       failed = true;
     }
-    if (failed) {
-      messenger?.showSnackBar(
+    if (failed && messenger != null && messenger.mounted) {
+      messenger.showSnackBar(
         SnackBar(content: Text(t.profiles.avatarPicker.jellyfinFailed), backgroundColor: Colors.red),
       );
     }

@@ -2902,6 +2902,7 @@ class _Translations$profiles$avatarPicker$es extends Translations$profiles$avata
 	@override String get alsoJellyfin => 'También cambiarla en Jellyfin';
 	@override String get jellyfinFailed => 'No se pudo cambiar en Jellyfin';
 	@override String get importFailed => 'No se pudo abrir esa imagen';
+	@override String get deleteFailed => 'No se pudo borrar esa foto';
 	@override String get cropHint => 'Mueve y acerca para encuadrar';
 	@override String get cropUse => 'Usar';
 }
@@ -4861,6 +4862,7 @@ extension on TranslationsEs {
 			'profiles.avatarPicker.alsoJellyfin' => 'También cambiarla en Jellyfin',
 			'profiles.avatarPicker.jellyfinFailed' => 'No se pudo cambiar en Jellyfin',
 			'profiles.avatarPicker.importFailed' => 'No se pudo abrir esa imagen',
+			'profiles.avatarPicker.deleteFailed' => 'No se pudo borrar esa foto',
 			'profiles.avatarPicker.cropHint' => 'Mueve y acerca para encuadrar',
 			'profiles.avatarPicker.cropUse' => 'Usar',
 			'connections.sectionTitle' => 'Conexiones',
@@ -5264,9 +5266,9 @@ extension on TranslationsEs {
 			'explore.badge.pendingApproval' => 'Pendiente de aprobación',
 			'explore.badge.processing' => 'Procesando',
 			'explore.badge.declined' => 'Rechazado',
-			'explore.badge.requestFailed' => 'La solicitud falló',
 			_ => null,
 		} ?? switch (path) {
+			'explore.badge.requestFailed' => 'La solicitud falló',
 			'explore.badge.requested4k' => 'Solicitado en 4K',
 			'explore.badge.seasonsAvailable' => ({required Object available, required Object total}) => '${available}/${total} temporadas',
 			'explore.badge.nextEpisodeIn' => ({required Object episode, required Object duration}) => 'Ep. ${episode} en ${duration}',
@@ -5778,9 +5780,9 @@ extension on TranslationsEs {
 			'downloads.backgroundWarning.dialogDownloadAnyway' => 'Descargar de todos modos',
 			'downloads.backgroundWarning.dialogFixFirst' => 'Solucionarlo primero',
 			'downloads.backgroundWarning.statusTile' => 'Descargas en segundo plano',
-			'downloads.backgroundWarning.statusOk' => 'Permitidas en segundo plano',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.backgroundWarning.statusOk' => 'Permitidas en segundo plano',
 			'downloads.backgroundWarning.statusBlocked' => 'Bloqueadas por la configuración del sistema',
 			'downloads.backgroundWarning.statusDegraded' => 'Limitadas por la configuración del sistema',
 			'downloads.backgroundWarning.statusUnknown' => 'Aún no se ha comprobado',

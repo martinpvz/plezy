@@ -7159,6 +7159,9 @@ class Translations$profiles$avatarPicker$en {
 	/// en: 'Couldn't open that image'
 	String get importFailed => 'Couldn\'t open that image';
 
+	/// en: 'Couldn't delete that photo'
+	String get deleteFailed => 'Couldn\'t delete that photo';
+
 	/// en: 'Move and zoom to frame it'
 	String get cropHint => 'Move and zoom to frame it';
 
@@ -10000,6 +10003,7 @@ extension on Translations {
 			'profiles.avatarPicker.alsoJellyfin' => 'Also change it on Jellyfin',
 			'profiles.avatarPicker.jellyfinFailed' => 'Couldn\'t change it on Jellyfin',
 			'profiles.avatarPicker.importFailed' => 'Couldn\'t open that image',
+			'profiles.avatarPicker.deleteFailed' => 'Couldn\'t delete that photo',
 			'profiles.avatarPicker.cropHint' => 'Move and zoom to frame it',
 			'profiles.avatarPicker.cropUse' => 'Use',
 			'connections.sectionTitle' => 'Connections',
@@ -10399,9 +10403,9 @@ extension on Translations {
 			'explore.badge.rankRated' => ({required Object n}) => '#${n} rated',
 			'explore.badge.rankTrending' => ({required Object n}) => '#${n} trending',
 			'explore.badge.rankSeasonal' => ({required Object n, required Object season}) => '#${n} in ${season}',
-			'explore.badge.watchingNow' => ({required Object n}) => '${n} watching',
 			_ => null,
 		} ?? switch (path) {
+			'explore.badge.watchingNow' => ({required Object n}) => '${n} watching',
 			'explore.badge.available' => 'Available',
 			'explore.badge.partiallyAvailable' => 'Partly available',
 			'explore.badge.availableIn4k' => '4K available',
@@ -10913,9 +10917,9 @@ extension on Translations {
 			'downloads.backgroundWarning.reasonStandbyRestricted' => 'Android has put Kinora in a restricted standby state. Set its battery usage to "Unrestricted".',
 			'downloads.backgroundWarning.reasonDownloadChannelBlocked' => 'Download notifications are turned off, so progress and controls may be unavailable.',
 			'downloads.backgroundWarning.reasonNotificationsDisabled' => 'Notifications are turned off. On Android 13 or newer, they are required for long background downloads.',
-			'downloads.backgroundWarning.reasonDataSaver' => 'Data Saver is on, which blocks background downloads on mobile data. Downloads should still run on Wi-Fi.',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.backgroundWarning.reasonDataSaver' => 'Data Saver is on, which blocks background downloads on mobile data. Downloads should still run on Wi-Fi.',
 			'downloads.backgroundWarning.reasonOemUnknown' => 'Downloads repeatedly stopped while Kinora was in the background. Check Kinora\'s battery or background usage settings.',
 			'downloads.backgroundWarning.openSettings' => 'Open settings',
 			'downloads.backgroundWarning.stillNotWorking' => 'Device-specific help',

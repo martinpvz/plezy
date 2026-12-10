@@ -7,7 +7,6 @@ import 'package:flutter/widgets.dart';
 
 import '../profiles/profile.dart';
 import '../profiles/profile_avatar.dart';
-import '../utils/media_image_helper.dart';
 import 'hero_source.dart';
 import 'home/home_header.dart';
 import 'motion.dart';
@@ -142,16 +141,10 @@ class ProfileEntryFlight extends ChangeNotifier {
   }
 
   static void _precacheHeaderImage(BuildContext context, Profile profile, String? avatarUrl) {
-    final thumb = avatarUrl != null && avatarUrl.isNotEmpty ? avatarUrl : profile.avatarThumbUrl;
-    if (thumb == null || thumb.isEmpty) return;
+    // The same provider (avatarKey first, snapped cache bucket) the header's
+    // ProfileAvatar resolves, so the decode is the one it paints.
     final size = (KGlassAvatarRing.defaultAvatarSize * MediaQuery.devicePixelRatioOf(context)).round();
-    unawaited(
-      precacheImage(
-        MediaImageHelper.serverArtworkProvider(imageUrl: thumb, memWidth: size, memHeight: size),
-        context,
-        onError: (_, _) {},
-      ),
-    );
+    unawaited(precacheProfileAvatar(context, profile, derivedUrl: avatarUrl, cacheSize: size));
   }
 
   void _probeHomes() {
@@ -207,6 +200,8 @@ class ProfileEntryFlight extends ChangeNotifier {
       // Out of the frame that is building; the layer already paints nothing.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (entry.mounted) entry.remove();
+        // One more frame so the layer's builders have unsubscribed.
+        WidgetsBinding.instance.addPostFrameCallback((_) => dispose());
       });
       WidgetsBinding.instance.ensureVisualUpdate();
     }

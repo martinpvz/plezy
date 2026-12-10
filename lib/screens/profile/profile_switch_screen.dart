@@ -209,7 +209,10 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
                 }
                 unawaited(_switchTo(profile));
               },
-              entryFlightFor: (profile) => !(profile.id == activeProvider.activeId && !widget.requireSelection),
+              // No flight for a PIN profile: its PIN dialog would open over the flyer
+              // (and the 8 s Home timeout would run while the PIN is typed).
+              entryFlightFor: (profile) =>
+                  !profile.isPinProtected && !(profile.id == activeProvider.activeId && !widget.requireSelection),
               onAdd: _addLocalProfile,
               // Every mode, including the startup "Who's watching?": the edit
               // screen carries what the old action sheet offered (manage, link,

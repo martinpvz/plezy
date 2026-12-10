@@ -1220,6 +1220,7 @@
       "alsoJellyfin": "Also change it on Jellyfin",
       "jellyfinFailed": "Couldn't change it on Jellyfin",
       "importFailed": "Couldn't open that image",
+      "deleteFailed": "Couldn't delete that photo",
       "cropHint": "Move and zoom to frame it",
       "cropUse": "Use"
     }

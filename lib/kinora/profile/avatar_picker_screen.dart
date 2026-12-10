@@ -147,7 +147,20 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
     setState(() => _draft = key);
   }
 
+  /// An import is running (picker, crop or re-encode): a second tap waits.
+  bool _importing = false;
+
   Future<void> _addPhoto() async {
+    if (_importing) return;
+    _importing = true;
+    try {
+      await _importPhoto();
+    } finally {
+      _importing = false;
+    }
+  }
+
+  Future<void> _importPhoto() async {
     final Uint8List? bytes;
     try {
       bytes = await widget.pickImage();
@@ -218,7 +231,10 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
       final parsed = ProfileAvatarKey.parse(key);
       if (parsed is FileAvatarKey) await _store.delete(parsed.fileName);
     } catch (e, st) {
+      // Still on disk or still in use: leave the row as it is.
       appLogger.w('AvatarPicker: could not delete the avatar', error: e, stackTrace: st);
+      if (mounted) showErrorSnackBar(context, t.profiles.avatarPicker.deleteFailed);
+      return;
     }
     for (final size in kProfileAvatarCacheWidths) {
       unawaited(avatarKeyImageProvider(key, cacheSize: size)?.evict());

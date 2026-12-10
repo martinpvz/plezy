@@ -283,10 +283,18 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> with Controll
   }
 
   /// "Listo": keep the typed name (local profiles), then leave.
+  bool _closing = false;
+
   Future<void> _done() async {
-    if (_profile.isLocal) await _saveName();
-    if (!mounted) return;
-    Navigator.of(context).maybePop();
+    if (_closing) return;
+    _closing = true;
+    try {
+      if (_profile.isLocal) await _saveName();
+      if (!mounted) return;
+      await Navigator.of(context).maybePop();
+    } finally {
+      _closing = false;
+    }
   }
 
   Future<void> _changeAvatar(Profile shown) async {

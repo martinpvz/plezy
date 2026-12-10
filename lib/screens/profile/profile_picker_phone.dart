@@ -76,12 +76,13 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTick
 
   /// 0 = picker as is, 1 = everything but the chosen avatar faded out.
   late final AnimationController _exit = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
-  late final Animation<double> _exitCurve = CurvedAnimation(parent: _exit, curve: Curves.easeOut);
+  late final CurvedAnimation _exitCurve = CurvedAnimation(parent: _exit, curve: Curves.easeOut);
   late final Animation<double> _exitOpacity = ReverseAnimation(_exitCurve);
 
   @override
   void dispose() {
     _detachFlight();
+    _exitCurve.dispose();
     _exit.dispose();
     super.dispose();
   }
