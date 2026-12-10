@@ -129,7 +129,7 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
             _expired = true;
           });
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _expired) _tvNewNode.requestFocus();
+            if (mounted && _expired && widget.tv) _tvNewNode.requestFocus();
           });
           return;
         }

@@ -88,6 +88,7 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
   final _cancelNode = FocusNode(debugLabel: 'KTvJelly.cancelQuickConnect');
 
   bool _busy = false;
+  bool _preparing = false;
   String? _error;
   String? _quickCode;
 
@@ -151,9 +152,18 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
     Future<void> Function(bool Function() active) body, {
     required String Function(String) generic,
   }) async {
-    if (_busy) return;
+    if (_busy || _preparing) return;
     final prepare = widget.prepare;
-    if (prepare != null && !await prepare()) return;
+    if (prepare != null) {
+      // prepare() is async (database recovery): a second press while it runs
+      // must not start a second sign-in.
+      _preparing = true;
+      try {
+        if (!await prepare()) return;
+      } finally {
+        _preparing = false;
+      }
+    }
     if (!mounted) return;
     final id = ++_runId;
     bool active() => mounted && id == _runId;
