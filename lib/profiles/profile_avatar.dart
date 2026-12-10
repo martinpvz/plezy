@@ -140,9 +140,23 @@ class ProfileAvatar extends StatelessWidget {
         image: provider,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => _initialFallback(theme, p),
+        // Already decoded (cache hit): paint it straight away. Otherwise the
+        // initials hold the spot and the photo fades in over them when its
+        // first frame lands, instead of popping in.
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-          if (wasSynchronouslyLoaded || frame != null) return child;
-          return _initialFallback(theme, p);
+          if (wasSynchronouslyLoaded) return child;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              _initialFallback(theme, p),
+              AnimatedOpacity(
+                opacity: frame == null ? 0 : 1,
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOut,
+                child: child,
+              ),
+            ],
+          );
         },
       );
     }
