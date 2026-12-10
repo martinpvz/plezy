@@ -200,6 +200,69 @@ class OptimizedMediaImage extends StatefulWidget {
          artworkDim: artworkDim,
        );
 
+  /// The URL and provider a server-hosted image of this slot paints with; the
+  /// provider is null when no URL can be built. The single place that turns
+  /// item path + size + density into an [ImageProvider], so a prefetch (see
+  /// [serverImageProvider]) lands on the exact image-cache key the widget
+  /// requests.
+  static (String, ImageProvider?) resolveServerImage({
+    required MediaServerClient? client,
+    required String? imagePath,
+    required double renderWidth,
+    required double renderHeight,
+    required double pixelRatio,
+    required ImageType imageType,
+    Color? logoToneTarget,
+    bool logoToneRemapMixed = true,
+  }) {
+    final imageUrl = MediaImageHelper.getOptimizedImageUrl(
+      client: client,
+      thumbPath: imagePath,
+      maxWidth: renderWidth,
+      maxHeight: renderHeight,
+      pixelRatio: pixelRatio,
+      imageType: imageType,
+    );
+    if (imageUrl.isEmpty) return (imageUrl, null);
+
+    final scaledWidth = renderWidth * pixelRatio;
+    final scaledHeight = renderHeight * pixelRatio;
+    final (memWidth, memHeight) = MediaImageHelper.getMemCacheDimensions(
+      displayWidth: scaledWidth.isFinite && scaledWidth > 0 ? scaledWidth.round() : 0,
+      displayHeight: scaledHeight.isFinite && scaledHeight > 0 ? scaledHeight.round() : 0,
+      imageType: imageType,
+    );
+    return (
+      imageUrl,
+      MediaImageHelper.serverArtworkProvider(
+        imageUrl: imageUrl,
+        memWidth: memWidth,
+        memHeight: memHeight,
+        logoToneTarget: logoToneTarget,
+        logoToneRemapMixed: logoToneRemapMixed,
+      ),
+    );
+  }
+
+  /// The provider a freshly built [OptimizedMediaImage] with an explicit
+  /// [width] x [height] requests for [imagePath] (null: nothing to load).
+  /// Cards that have not been built yet can be [precacheImage]d with it.
+  static ImageProvider? serverImageProvider(
+    BuildContext context, {
+    required MediaServerClient? client,
+    required String? imagePath,
+    required double width,
+    required double height,
+    ImageType imageType = ImageType.poster,
+  }) => resolveServerImage(
+    client: client,
+    imagePath: imagePath,
+    renderWidth: width,
+    renderHeight: height,
+    pixelRatio: MediaImageHelper.artworkPixelRatio(context, imageType: imageType),
+    imageType: imageType,
+  ).$2;
+
   @override
   State<OptimizedMediaImage> createState() => _OptimizedMediaImageState();
 }
@@ -473,16 +536,18 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
       }
     }
 
-    final imageUrl = MediaImageHelper.getOptimizedImageUrl(
+    final (imageUrl, resizedProvider) = OptimizedMediaImage.resolveServerImage(
       client: widget.client,
-      thumbPath: widget.imagePath,
-      maxWidth: renderWidth,
-      maxHeight: renderHeight,
+      imagePath: widget.imagePath,
+      renderWidth: renderWidth,
+      renderHeight: renderHeight,
       pixelRatio: pixelRatio,
       imageType: widget.imageType,
+      logoToneTarget: widget.logoToneTarget,
+      logoToneRemapMixed: widget.logoToneRemapMixed,
     );
 
-    if (imageUrl.isEmpty) {
+    if (resizedProvider == null) {
       // An unresolvable URL (no client, offline, suppressed transcode) is a
       // load failure from the caller's point of view, so honour its own
       // failure UI rather than the generic broken-image tile.
@@ -492,21 +557,6 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
       return _buildFallback(context);
     }
 
-    final scaledWidth = renderWidth * pixelRatio;
-    final scaledHeight = renderHeight * pixelRatio;
-    final (memWidth, memHeight) = MediaImageHelper.getMemCacheDimensions(
-      displayWidth: scaledWidth.isFinite && scaledWidth > 0 ? scaledWidth.round() : 0,
-      displayHeight: scaledHeight.isFinite && scaledHeight > 0 ? scaledHeight.round() : 0,
-      imageType: widget.imageType,
-    );
-
-    final resizedProvider = MediaImageHelper.serverArtworkProvider(
-      imageUrl: imageUrl,
-      memWidth: memWidth,
-      memHeight: memHeight,
-      logoToneTarget: widget.logoToneTarget,
-      logoToneRemapMixed: widget.logoToneRemapMixed,
-    );
     widget.heroImageSlot?.current = resizedProvider;
 
     // Reduced tier: swap in directly, no fade machinery at all.

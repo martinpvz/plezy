@@ -1333,6 +1333,37 @@ Widget _buildPosterImage(
   );
 }
 
+/// The artwork provider a standard grid [MediaCard] of [item] requests when
+/// built at [posterWidth] x [posterHeight] (the card's width less its 6px
+/// padding, and its height), for decode-only prefetch of cards that are not in
+/// the tree yet. Mirrors [_buildPosterImage]'s choice of path, image type and
+/// fallback so the image-cache key is the card's own; null for what a card
+/// would not load from the server (catalog, offline, playlists, no URL).
+ImageProvider? mediaCardPosterProvider(
+  BuildContext context,
+  MediaItem item, {
+  required double posterWidth,
+  required double posterHeight,
+  bool mixedHubContext = false,
+  EpisodePosterMode? episodePosterModeOverride,
+}) {
+  if (item.catalogItem != null) return null;
+  final EpisodePosterMode mode =
+      episodePosterModeOverride ?? SettingsService.instance.read(SettingsService.episodePosterMode);
+  final imageType = MediaImageHelper.cardImageType(item, mode, mixedHubContext: mixedHubContext);
+  final primary = item.posterThumb(mode: mode, mixedHubContext: mixedHubContext);
+  final fallback = item.posterThumbFallback(mode: mode, mixedHubContext: mixedHubContext);
+  final path = fallback != null && _hasFailedPosterUrl(primary) ? fallback : primary;
+  return OptimizedMediaImage.serverImageProvider(
+    context,
+    client: context.tryGetMediaClientWithFallback(serverIdOrNull(item.serverId)),
+    imagePath: path,
+    width: posterWidth,
+    height: posterHeight,
+    imageType: imageType,
+  );
+}
+
 class _MediaCardHelpers {
   /// The caption's metrics without its color, so grid geometry can measure it
   /// without depending on the theme's color tokens.

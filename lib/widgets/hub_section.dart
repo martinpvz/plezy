@@ -27,6 +27,7 @@ import 'card_inflation_budget.dart';
 import 'focus_builders.dart';
 import 'media_card.dart';
 import 'media_grid_delegate.dart';
+import 'row_image_prefetch.dart';
 import 'row_proximity.dart';
 import 'skeleton_media_card.dart';
 import 'sliver_child_memo.dart';
@@ -174,6 +175,14 @@ class HubSectionState extends State<HubSection>
 
   double _itemExtent = 0;
 
+  /// Decode-only look-ahead for the cards off the row's trailing edge (touch
+  /// rows build no off-screen card; see the row's `scrollCacheExtent`).
+  final RowImagePrefetcher _prefetch = RowImagePrefetcher();
+  ImageProvider? Function(BuildContext context, int index)? _prefetchProviderFor;
+  Object? _prefetchSig;
+  bool _prefetchWarmed = false;
+  ValueNotifier<bool>? _verticalScrolling;
+
   /// Distance between the leading edges of two neighbouring cards, as laid out.
   double _cardPitch = 0;
   double _leadingPaddingFor(bool isTv, {bool phone = false}) => widget.inset
@@ -203,6 +212,7 @@ class HubSectionState extends State<HubSection>
     super.initState();
     _hubFocusNode = LockedFocusRowNode(debugLabel: 'hub_${widget.hub.id}', focusedItemRect: _focusedItemRect);
     _hubFocusNode.addListener(_onFocusChange);
+    _scrollController.addListener(_onRowScroll);
   }
 
   /// Total item count including the optional "View All" card
@@ -294,8 +304,65 @@ class HubSectionState extends State<HubSection>
     _reorder.dispose();
     _hubFocusNode.removeListener(_onFocusChange);
     _hubFocusNode.dispose();
+    _verticalScrolling?.removeListener(_onVerticalScrollIdle);
+    _scrollController.removeListener(_onRowScroll);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Warms the posters just past the visible cards in the scroll direction.
+  /// Per scroll tick this is one division and a compare; it only does work
+  /// when the visible window moved to other indices.
+  void _onRowScroll() {
+    final providerFor = _prefetchProviderFor;
+    if (providerFor == null || _cardPitch <= 0 || !_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (!position.hasPixels || !position.hasViewportDimension) return;
+    final pixels = position.pixels;
+    _prefetch.onScroll(
+      context,
+      pixels: pixels,
+      firstVisible: math.max(0, (pixels / _cardPitch).floor()),
+      lastVisible: math.max(0, ((pixels + position.viewportDimension) / _cardPitch).floor()),
+      itemCount: widget.hub.items.length,
+      providerFor: providerFor,
+    );
+  }
+
+  /// First look-ahead for a row that just got its cards: the ones past its
+  /// first screenful, once the Home's vertical scroll is at rest.
+  void _scheduleInitialPrefetch() {
+    if (_prefetchWarmed || _prefetchProviderFor == null) return;
+    _prefetchWarmed = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _warmInitialPrefetch());
+  }
+
+  void _warmInitialPrefetch() {
+    final providerFor = _prefetchProviderFor;
+    if (!mounted || providerFor == null || _cardPitch <= 0) return;
+    final vertical = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
+    if (vertical != null && vertical.value) {
+      if (_verticalScrolling == null) {
+        _verticalScrolling = vertical;
+        vertical.addListener(_onVerticalScrollIdle);
+      }
+      return;
+    }
+    final width = context.size?.width ?? MediaQuery.sizeOf(context).width;
+    _prefetch.warmInitial(
+      context,
+      lastVisible: math.max(0, (width / _cardPitch).floor()),
+      itemCount: widget.hub.items.length,
+      providerFor: providerFor,
+    );
+  }
+
+  void _onVerticalScrollIdle() {
+    final notifier = _verticalScrolling;
+    if (notifier == null || notifier.value) return;
+    notifier.removeListener(_onVerticalScrollIdle);
+    _verticalScrolling = null;
+    _warmInitialPrefetch();
   }
 
   void _onFocusChange() {
@@ -872,6 +939,35 @@ class HubSectionState extends State<HubSection>
 
                     final proximity = _proximity = RowProximityScope.maybeOf(context);
                     if (proximity == null || proximity.near || hasFocus) _cardsBuilt = true;
+
+                    if (isTv) {
+                      _prefetchProviderFor = null;
+                    } else {
+                      final prefetchSig = (
+                        widget.hub.items,
+                        posterWidth,
+                        posterHeight,
+                        isMixedHub,
+                        kinoraWideRow,
+                        episodePosterMode,
+                      );
+                      if (prefetchSig != _prefetchSig) {
+                        _prefetchSig = prefetchSig;
+                        _prefetch.reset();
+                        _prefetchWarmed = false;
+                      }
+                      _prefetchProviderFor = (ctx, index) => mediaCardPosterProvider(
+                        ctx,
+                        widget.hub.items[index],
+                        posterWidth: posterWidth,
+                        posterHeight: posterHeight,
+                        mixedHubContext: isMixedHub || kinoraWideRow,
+                        episodePosterModeOverride: kinoraWideRow
+                            ? EpisodePosterMode.episodeThumbnail
+                            : episodePosterMode,
+                      );
+                      if (_cardsBuilt) _scheduleInitialPrefetch();
+                    }
                     final rowHeight = containerHeight + focusExtra + (isTv ? 12 : 4); // extra for scale + border
 
                     return SizedBox(
@@ -879,7 +975,10 @@ class HubSectionState extends State<HubSection>
                       child: BudgetedRow(
                         show: _cardsBuilt,
                         generation: _cardsGeneration,
-                        onAdmitted: () => _cardsBuilt = true,
+                        onAdmitted: () {
+                          _cardsBuilt = true;
+                          _scheduleInitialPrefetch();
+                        },
                         builder: (context) => HorizontalScrollWithArrows(
                           controller: _scrollController,
                           builder: (scrollController) => ListView.builder(
@@ -897,6 +996,10 @@ class HubSectionState extends State<HubSection>
                             // each). TV keeps the default: d-pad animateTo benefits from
                             // the prefetch and TV rows inflate via the focus path anyway.
                             scrollCacheExtent: isTv ? null : const ScrollCacheExtent.pixels(0),
+                            // Every phone card is exactly one pitch wide (card + its
+                            // padding; the "see all" tile of a different width exists
+                            // only in keyboard mode), so the sliver skips measuring.
+                            itemExtent: phone && !isKeyboardMode ? _cardPitch : null,
                             padding: widget.inset
                                 ? EdgeInsets.symmetric(vertical: isTv ? 6 : 2)
                                 : EdgeInsets.symmetric(

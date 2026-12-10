@@ -7,6 +7,7 @@ import '../../media/media_item.dart';
 import '../../providers/discover_provider.dart';
 import '../../services/settings_service.dart' show ViewMode;
 import '../../widgets/media_card.dart';
+import '../../widgets/row_image_prefetch.dart';
 import '../../widgets/row_proximity.dart';
 import '../tokens.dart';
 import 'top10.dart';
@@ -153,26 +154,141 @@ class KTop10Row extends StatelessWidget {
         SizedBox(
           height: listHeight,
           child: _KWhenNear(
-            builder: (context) => ListView.builder(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              addAutomaticKeepAlives: false,
-              addSemanticIndexes: false,
-              // Cards inflate as they scroll in, not all at once on entry.
-              scrollCacheExtent: const ScrollCacheExtent.pixels(0),
-              padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH, vertical: 2),
-              itemCount: items.length,
-              itemBuilder: (context, index) => _KTop10Item(
-                key: ValueKey(items[index].globalKey),
-                item: items[index],
-                rank: index + 1,
-                last: index == items.length - 1,
-                onRefresh: onRefresh,
-              ),
-            ),
+            builder: (context) => _KTop10List(items: items, onRefresh: onRefresh),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The row's list. Cards inflate as they scroll in, not all at once on entry
+/// (no scroll cache), so the posters just past the right edge are warmed
+/// decode-only (see [RowImagePrefetcher]) to be there when their card is.
+class _KTop10List extends StatefulWidget {
+  const _KTop10List({required this.items, this.onRefresh});
+
+  final List<MediaItem> items;
+  final void Function(MediaItem source)? onRefresh;
+
+  @override
+  State<_KTop10List> createState() => _KTop10ListState();
+}
+
+class _KTop10ListState extends State<_KTop10List> {
+  final ScrollController _controller = ScrollController();
+  final RowImagePrefetcher _prefetch = RowImagePrefetcher();
+
+  /// Leading edge of each item along the scroll axis, plus the end of the last.
+  List<double> _edges = const [];
+  List<MediaItem>? _edgesFor;
+  bool _warmed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onScroll);
+    _scheduleWarm();
+  }
+
+  @override
+  void didUpdateWidget(_KTop10List oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.items, widget.items)) {
+      _prefetch.reset();
+      _warmed = false;
+      _scheduleWarm();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onScroll);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _computeEdges() {
+    if (identical(_edgesFor, widget.items)) return;
+    _edgesFor = widget.items;
+    var x = KSpace.screenH;
+    final edges = <double>[x];
+    for (var i = 0; i < widget.items.length; i++) {
+      x += KTop10Rank.of(i + 1).width - KTop10Row.overlap + KTop10Row.posterWidth + KTop10Row.gap;
+      edges.add(x);
+    }
+    _edges = edges;
+  }
+
+  /// Index of the item under [x] (clamped to the list).
+  int _indexAt(double x) {
+    var i = 0;
+    while (i < widget.items.length - 1 && _edges[i + 1] <= x) {
+      i++;
+    }
+    return i;
+  }
+
+  ImageProvider? _providerFor(BuildContext context, int index) => mediaCardPosterProvider(
+    context,
+    widget.items[index],
+    posterWidth: KTop10Row.posterWidth,
+    posterHeight: KTop10Row.posterHeight,
+  );
+
+  void _onScroll() {
+    if (!_controller.hasClients) return;
+    final position = _controller.position;
+    if (!position.hasPixels || !position.hasViewportDimension) return;
+    _computeEdges();
+    _prefetch.onScroll(
+      context,
+      pixels: position.pixels,
+      firstVisible: _indexAt(position.pixels),
+      lastVisible: _indexAt(position.pixels + position.viewportDimension),
+      itemCount: widget.items.length,
+      providerFor: _providerFor,
+    );
+  }
+
+  void _scheduleWarm() {
+    if (_warmed) return;
+    _warmed = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Not while the Home is scrolling: the frames belong to the scroll.
+      final vertical = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
+      if (vertical != null && vertical.value) return;
+      _computeEdges();
+      _prefetch.warmInitial(
+        context,
+        lastVisible: _indexAt(context.size?.width ?? MediaQuery.sizeOf(context).width),
+        itemCount: widget.items.length,
+        providerFor: _providerFor,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    return ListView.builder(
+      controller: _controller,
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      addAutomaticKeepAlives: false,
+      addSemanticIndexes: false,
+      // Cards inflate as they scroll in, not all at once on entry.
+      scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH, vertical: 2),
+      itemCount: items.length,
+      itemBuilder: (context, index) => _KTop10Item(
+        key: ValueKey(items[index].globalKey),
+        item: items[index],
+        rank: index + 1,
+        last: index == items.length - 1,
+        onRefresh: widget.onRefresh,
+      ),
     );
   }
 }
