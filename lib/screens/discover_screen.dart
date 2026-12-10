@@ -35,6 +35,7 @@ import '../widgets/card_inflation_budget.dart';
 import '../widgets/hub_section.dart';
 import '../widgets/row_proximity.dart';
 import '../kinora/glass.dart';
+import '../kinora/glyph_warmup.dart';
 import '../kinora/profile_entry.dart';
 import '../kinora/channels/channel_widgets.dart';
 import '../kinora/home/featured_collection.dart';
@@ -565,6 +566,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   /// once the frame that builds the rows has been drawn. A static null check
   /// when no flight is on.
   void _reportHomeSettled() {
+    if (_homeSettled() && _phoneLayout) KGlyphWarmup.requestAfterHomeSettled();
     if (ProfileEntryFlight.current == null || !_homeSettled()) return;
     final id = _discover.profileId;
     WidgetsBinding.instance.addPostFrameCallback((_) => ProfileEntryFlight.homeSettled(id));
@@ -1503,6 +1505,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       color: KColors.bg,
       child: Stack(
         children: [
+          // Bottom-most and covered by its own opaque rect: draws Home's
+          // glyphs once so the first scroll does not grow the glyph atlas.
+          const KGlyphWarmupLayer(),
           // Glass inside the scroll (the hero's info circle) stays flat: no
           // backdrop reads while scrolling. The header above keeps real glass.
           FlatGlassScope(
