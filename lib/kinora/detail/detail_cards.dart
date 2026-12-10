@@ -1,7 +1,6 @@
 import 'dart:collection';
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -183,8 +182,20 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
       ],
     );
 
-    final stillContent = blur
-        ? ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12), child: _thumbnail(episode, cardHeight))
+    // A hidden spoiler is the still decoded at a few dozen pixels and scaled up
+    // with a smoothing filter: it reads as blurred and costs nothing per frame
+    // (it used to be an ImageFiltered, re-blurred every frame the row scrolled).
+    // Without artwork there is nothing to hide: the placeholder as usual.
+    final stillContent = blur && soft != null
+        ? Image(
+            image: soft,
+            fit: BoxFit.cover,
+            alignment: const Alignment(0, -0.35),
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => const ColoredBox(color: KColors.surface),
+          )
         : _thumbnail(episode, cardHeight);
     final content = RepaintBoundary(
       child: ClipRRect(
@@ -197,7 +208,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
             children: [
               const Positioned.fill(child: ColoredBox(color: KColors.surface)),
               Positioned.fill(
-                child: soft != null ? _EpisodeSoftArt(image: soft, ramp: !blur, child: stillContent) : stillContent,
+                child: soft != null && !blur ? _EpisodeSoftArt(image: soft, child: stillContent) : stillContent,
               ),
               const Positioned.fill(
                 child: DecoratedBox(
@@ -339,13 +350,11 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
 /// single texture over the bottom ~60% of the card — zero mirror flip, zero
 /// stepped bands, zero live blur filters during scroll.
 class _EpisodeSoftArt extends StatefulWidget {
-  const _EpisodeSoftArt({required this.image, required this.ramp, required this.child});
+  const _EpisodeSoftArt({required this.image, required this.child});
 
   /// The still at a few dozen pixels.
   final ImageProvider image;
 
-  /// False when the still itself is blurred (a hidden spoiler).
-  final bool ramp;
   final Widget child;
 
   @override
@@ -470,10 +479,7 @@ class _EpisodeSoftArtState extends State<_EpisodeSoftArt> {
   @override
   Widget build(BuildContext context) {
     final baked = _baked;
-    return CustomPaint(
-      foregroundPainter: baked == null || !widget.ramp ? null : _EpisodeSoftPainter(baked),
-      child: widget.child,
-    );
+    return CustomPaint(foregroundPainter: baked == null ? null : _EpisodeSoftPainter(baked), child: widget.child);
   }
 }
 
