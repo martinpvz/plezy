@@ -547,7 +547,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
       key: _gridKey,
       itemCount: paged.items.length,
       columns: columns,
-      cellHeight: widget.compact ? posterH + 14 + 28 : posterH,
+      cellHeight: widget.compact ? posterH + KTv.captionHeight : posterH,
       crossSpacing: gap,
       mainSpacing: widget.compact ? 36 : KTv.cardGap,
       onTopBoundary: _focusChips,

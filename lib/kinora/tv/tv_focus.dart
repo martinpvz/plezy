@@ -328,10 +328,15 @@ class _KTvRowHostState extends State<KTvRowHost> {
     final box = context.findRenderObject();
     final position = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
     if (box == null || position == null || !position.hasViewportDimension) return;
+    // `alignment` is a share of the free room (viewport minus the row), not of
+    // the viewport: ask for the exact gap under the bar, so a tall row (the
+    // featured trailers) does not ride up under the logo.
+    final free = position.viewportDimension - (box is RenderBox ? box.size.height : 0);
+    final alignment = free > 0 ? (KTv.rowScrollTop / free).clamp(0.0, 1.0) : 0.0;
     unawaited(
       position.ensureVisible(
         box,
-        alignment: KTv.rowScrollTop / position.viewportDimension,
+        alignment: alignment,
         duration: KMotion.d(context, KTvKeyRepeat.pick(const Duration(milliseconds: 250), KTvKeyRepeat.fastScroll)),
         curve: Curves.easeOutCubic,
       ),

@@ -257,7 +257,7 @@ class KTvMediaCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           card,
-          const SizedBox(height: 14),
+          const SizedBox(height: KTv.captionGap),
           _CardCaption(item: item, node: focusNode, row: index),
         ],
       ),

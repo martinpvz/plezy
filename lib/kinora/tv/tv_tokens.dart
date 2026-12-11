@@ -56,8 +56,10 @@ abstract final class KTv {
   static const double rowWideW = 480;
   static const double rowWideH = 270;
 
-  /// Room under a poster for its title (a row's card with a caption).
-  static const double captionHeight = 44;
+  /// Room under a poster for its title (a row's card with a caption): the gap
+  /// clears the focused card's scale and ring, then one line of 20 px text.
+  static const double captionGap = 20;
+  static const double captionHeight = captionGap + 28;
 
   /// Columns of the Explore grids (Películas / Series: 6; Biblioteca: 6 with
   /// titles) and the Top 10 digits at the larger poster.
