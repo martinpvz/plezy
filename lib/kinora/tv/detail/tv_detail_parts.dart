@@ -84,22 +84,27 @@ class KTvOutlineBadge extends StatelessWidget {
           borderRadius: const BorderRadius.all(Radius.circular(7)),
           border: Border.all(color: const Color(0xB3FFFFFF), width: 2),
         ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 8)],
-            Text(
-              label,
-              maxLines: 1,
-              style: _inter.copyWith(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                height: 1,
-                color: const Color(0xD9FFFFFF),
+        // Center with widthFactor 1, not Container.alignment: inside a Wrap
+        // (loose constraints, the row's full width) an aligned Container grows
+        // to that width and the badge becomes a long empty box.
+        child: Center(
+          widthFactor: 1,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 8)],
+              Text(
+                label,
+                maxLines: 1,
+                style: _inter.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  height: 1,
+                  color: const Color(0xD9FFFFFF),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -118,11 +123,13 @@ class KTvSolidBadge extends StatelessWidget {
       height: 30,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: const BoxDecoration(color: Color(0xE6FFFFFF), borderRadius: BorderRadius.all(Radius.circular(7))),
-      alignment: Alignment.center,
-      child: Text(
-        label,
-        maxLines: 1,
-        style: _inter.copyWith(fontSize: 18, fontWeight: FontWeight.w800, height: 1, color: const Color(0xFF000000)),
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          label,
+          maxLines: 1,
+          style: _inter.copyWith(fontSize: 18, fontWeight: FontWeight.w800, height: 1, color: const Color(0xFF000000)),
+        ),
       ),
     );
   }
