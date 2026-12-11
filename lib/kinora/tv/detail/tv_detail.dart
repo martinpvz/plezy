@@ -175,8 +175,13 @@ class _DetailNav extends KTvNav {
     if (up) onTopBoundary?.call();
   }
 
+  /// Stops any step still waiting for a lazy row (the page is going away).
+  void cancel() => _token++;
+
   void _reach(KTvFocusTarget target, int dir, int token, int tries) {
-    if (token != _token) return;
+    // A newer step replaced this one, or the page was disposed between frames:
+    // its scroll controller and row focus nodes are gone.
+    if (token != _token || !_state.mounted) return;
     if (target.mounted && target.canFocus) {
       if (target.requestFocus()) return;
       // Built, but the card it remembers is scrolled out of its own list: back to the start.
@@ -203,7 +208,7 @@ class _DetailNav extends KTvNav {
 
 class KinoraTvDetailState extends State<KinoraTvDetail> {
   final ScrollController _scroll = ScrollController();
-  late final KTvNav _nav = _DetailNav(this);
+  late final _DetailNav _nav = _DetailNav(this);
   final Map<String, KTvRowFocus> _rows = {};
   bool _hasMore = false;
 
@@ -217,6 +222,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
 
   @override
   void dispose() {
+    _nav.cancel();
     for (final row in _rows.values) {
       row.dispose();
     }

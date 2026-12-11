@@ -528,7 +528,12 @@ const double kTvExtraH = kTvExtraW * 0.62;
 /// Related poster and its caption (title, year) underneath.
 const double kTvRelatedW = 200;
 const double kTvRelatedPosterH = 300;
-const double kTvRelatedH = kTvRelatedPosterH + 12 + 28 + 24;
+// Captions: title (~28) + year (~24), plus slack so a larger system font does
+// not overflow the fixed-height card.
+/// Captions under fixed-height cards scale with the system font up to this.
+const double _kTvCaptionMaxScale = 1.2;
+
+const double kTvRelatedH = kTvRelatedPosterH + 12 + 28 + 24 + 10;
 
 const double _kCardRadius = 16;
 const BorderRadius _kCardBorder = BorderRadius.all(Radius.circular(_kCardRadius));
@@ -565,18 +570,18 @@ Widget _stillArt(
 }) {
   final fallback = PlaceholderContainer(child: AppIcon(fallbackIcon, fill: 1, size: 44));
   if (path == null || path.isEmpty) return fallback;
-  return RepaintBoundary(
-    child: OptimizedMediaImage(
-      client: client,
-      imagePath: path,
-      width: width,
-      height: height,
-      imageType: type,
-      alignment: _stillAlignment,
-      fadeInDuration: const Duration(milliseconds: 120),
-      placeholder: (_, _) => const PlaceholderContainer(),
-      errorWidget: (_, _, _) => fallback,
-    ),
+  // Every caller sits inside a KTvFocusable, which already isolates the card
+  // behind a RepaintBoundary.
+  return OptimizedMediaImage(
+    client: client,
+    imagePath: path,
+    width: width,
+    height: height,
+    imageType: type,
+    alignment: _stillAlignment,
+    fadeInDuration: const Duration(milliseconds: 120),
+    placeholder: (_, _) => const PlaceholderContainer(),
+    errorWidget: (_, _, _) => fallback,
   );
 }
 
@@ -932,7 +937,9 @@ class KTvCastCard extends StatelessWidget {
   final VoidCallback onSelect;
 
   static const double photo = 196;
-  static const double height = photo + 14 + 26 + 24;
+  // Name 22 × 1.2 (26.4) + role 19 × 1.25 (23.75) is already past 50, plus
+  // slack so a larger system font does not overflow the fixed-height card.
+  static const double height = photo + 14 + 26 + 24 + 10;
 
   @override
   Widget build(BuildContext context) {
@@ -967,26 +974,34 @@ class KTvCastCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Text(
-            entry.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: _inter.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.2),
-          ),
-          if (entry.role != null)
-            Text(
-              entry.role!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: _inter.copyWith(
-                fontSize: 19,
-                fontWeight: FontWeight.w500,
-                height: 1.25,
-                color: const Color(0x8CFFFFFF),
-              ),
+          // The card height leaves room for captions up to 1.2× system text.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: _kTvCaptionMaxScale,
+            child: Column(
+              children: [
+                Text(
+                  entry.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: _inter.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.2),
+                ),
+                if (entry.role != null)
+                  Text(
+                    entry.role!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: _inter.copyWith(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w500,
+                      height: 1.25,
+                      color: const Color(0x8CFFFFFF),
+                    ),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -1034,17 +1049,15 @@ class KTvRelatedCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    RepaintBoundary(
-                      child: OptimizedMediaImage(
-                        client: client,
-                        imagePath: art.path,
-                        width: kTvRelatedW,
-                        height: kTvRelatedPosterH,
-                        imageType: art.type,
-                        fadeInDuration: const Duration(milliseconds: 120),
-                        placeholder: (_, _) => const PlaceholderContainer(),
-                        errorWidget: (_, _, _) => const PlaceholderContainer(),
-                      ),
+                    OptimizedMediaImage(
+                      client: client,
+                      imagePath: art.path,
+                      width: kTvRelatedW,
+                      height: kTvRelatedPosterH,
+                      imageType: art.type,
+                      fadeInDuration: const Duration(milliseconds: 120),
+                      placeholder: (_, _) => const PlaceholderContainer(),
+                      errorWidget: (_, _, _) => const PlaceholderContainer(),
                     ),
                     Positioned.fill(child: KCardWatchOverlay(item: item, scale: 1.5)),
                     const IgnorePointer(
@@ -1061,29 +1074,38 @@ class KTvRelatedCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Text(
-              item.displayTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: _inter.copyWith(fontSize: 21, fontWeight: FontWeight.w600, height: 1.3),
+          // The card height leaves room for captions up to 1.2× system text.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: _kTvCaptionMaxScale,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    item.displayTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _inter.copyWith(fontSize: 21, fontWeight: FontWeight.w600, height: 1.3),
+                  ),
+                ),
+                if (caption != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Text(
+                      caption,
+                      maxLines: 1,
+                      style: _inter.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                        height: 1.25,
+                        color: KColors.textTertiary,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (caption != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Text(
-                caption,
-                maxLines: 1,
-                style: _inter.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w500,
-                  height: 1.25,
-                  color: KColors.textTertiary,
-                ),
-              ),
-            ),
         ],
       ),
     );

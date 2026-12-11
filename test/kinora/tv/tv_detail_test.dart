@@ -399,4 +399,56 @@ void main() {
       expect(find.byType(BackdropFilter), findsNothing);
     });
   });
+
+  group('audit follow-ups', () {
+    testWidgets('leaving the page mid-step does not touch its disposed controllers', (tester) async {
+      await _pump(tester, _fullMovie(hubs: 6));
+      for (var i = 0; i < 9; i++) {
+        await _key(tester, LogicalKeyboardKey.arrowDown);
+      }
+      // An Up that has to bring the hero back (several frames), then the page goes away.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpWidget(const SizedBox());
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final scale in [1.0, 1.2, 1.5]) {
+      testWidgets('cast and related captions fit their card at ${scale}x system text', (tester) async {
+        tester.view.physicalSize = const Size(1920, 1080);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(size: const Size(1920, 1080), textScaler: TextScaler.linear(scale)),
+              child: Scaffold(
+                body: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    KTvCastCard(
+                      entry: const KTvCastEntry(name: 'Nombre Muy Largo De Actor', role: 'Comandante Aranda'),
+                      client: null,
+                      index: 0,
+                      onSelect: () {},
+                    ),
+                    KTvRelatedCard(
+                      item: testMediaItem(id: 'r1', title: 'Película', year: 2024),
+                      client: null,
+                      index: 0,
+                      onSelect: () {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }
