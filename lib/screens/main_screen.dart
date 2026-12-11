@@ -2501,7 +2501,11 @@ class _MainScreenState extends State<MainScreen>
                               },
                               avatar: const _KinoraTvAvatar(),
                               onAvatarSelect: () => unawaited(_showKinoraTvMenu(barTabs)),
-                              onDown: () => _focusContent(),
+                              // Down from the bar lands on the page's own first
+                              // target (Home: the hero's Play; Películas /
+                              // Series: the chips), never on whichever row
+                              // card focus happened to leave from.
+                              onDown: () => _focusContent(restorePreviousFocus: false),
                             ),
                           ),
                         ),
