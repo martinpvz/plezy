@@ -471,7 +471,7 @@
     "deinterlaceFilm": "Film",
     "deinterlaceFilmDescription": "Restore the original frames of film and animation telecined to 29.97 fps, common on NTSC DVDs. Video shot for TV stutters. Live TV uses Video",
     "requireProfileSelectionOnOpen": "Ask for profile on app open",
-    "requireProfileSelectionOnOpenDescription": "Show profile selection when the app opens, or when you come back after 4 hours away",
+    "requireProfileSelectionOnOpenDescription": "Show profile selection every time the app is opened",
     "forceTvMode": "Force TV mode",
     "forceTvModeDescription": "Force TV layout. For devices that don't auto-detect. Requires restart.",
     "startInFullscreen": "Start in fullscreen",

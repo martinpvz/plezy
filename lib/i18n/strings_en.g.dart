@@ -1367,8 +1367,8 @@ class Translations$settings$en {
 	/// en: 'Ask for profile on app open'
 	String get requireProfileSelectionOnOpen => 'Ask for profile on app open';
 
-	/// en: 'Show profile selection when the app opens, or when you come back after 4 hours away'
-	String get requireProfileSelectionOnOpenDescription => 'Show profile selection when the app opens, or when you come back after 4 hours away';
+	/// en: 'Show profile selection every time the app is opened'
+	String get requireProfileSelectionOnOpenDescription => 'Show profile selection every time the app is opened';
 
 	/// en: 'Force TV mode'
 	String get forceTvMode => 'Force TV mode';
@@ -9312,7 +9312,7 @@ extension on Translations {
 			'settings.deinterlaceFilm' => 'Film',
 			'settings.deinterlaceFilmDescription' => 'Restore the original frames of film and animation telecined to 29.97 fps, common on NTSC DVDs. Video shot for TV stutters. Live TV uses Video',
 			'settings.requireProfileSelectionOnOpen' => 'Ask for profile on app open',
-			'settings.requireProfileSelectionOnOpenDescription' => 'Show profile selection when the app opens, or when you come back after 4 hours away',
+			'settings.requireProfileSelectionOnOpenDescription' => 'Show profile selection every time the app is opened',
 			'settings.forceTvMode' => 'Force TV mode',
 			'settings.forceTvModeDescription' => 'Force TV layout. For devices that don\'t auto-detect. Requires restart.',
 			'settings.startInFullscreen' => 'Start in fullscreen',

@@ -471,7 +471,7 @@
     "deinterlaceFilm": "Cine",
     "deinterlaceFilmDescription": "Restaura los fotogramas originales de películas y animación convertidas por telecine a 29,97 fps, algo habitual en los DVD NTSC. El video grabado para TV se entrecorta. La TV en vivo usa el modo Video",
     "requireProfileSelectionOnOpen": "Pedir perfil al abrir la aplicación",
-    "requireProfileSelectionOnOpenDescription": "Mostrar la selección de perfil al abrir la aplicación, o al volver después de 4 horas fuera",
+    "requireProfileSelectionOnOpenDescription": "Mostrar selección de perfil cada vez que se abre la aplicación",
     "forceTvMode": "Forzar modo TV",
     "forceTvModeDescription": "Forzar diseño TV. Para dispositivos que no lo detectan. Requiere reinicio.",
     "startInFullscreen": "Iniciar en pantalla completa",
