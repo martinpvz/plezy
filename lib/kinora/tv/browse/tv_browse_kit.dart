@@ -337,12 +337,17 @@ class KTvFocusGridState extends State<KTvFocusGrid> {
                     if (mounted) widget.onNearEnd!();
                   });
                 }
-                return Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onKeyEvent: (_, event) => _onKey(index, event),
-                  onFocusChange: (focused) => _onCellFocus(index, focused, context),
-                  child: widget.itemBuilder(context, index, _node(index)),
+                // The cell's own context: the builder's `context` is the whole
+                // sliver's, and revealing that scrolled the grid by a row (and
+                // took the focused first row off the top) on every focus.
+                return Builder(
+                  builder: (cellContext) => Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: (_, event) => _onKey(index, event),
+                    onFocusChange: (focused) => _onCellFocus(index, focused, cellContext),
+                    child: widget.itemBuilder(context, index, _node(index)),
+                  ),
                 );
               },
               childCount: count,
