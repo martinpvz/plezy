@@ -198,6 +198,63 @@ class _GatedHubsClient implements MediaServerClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Rich-hub (Plex-like) client whose library list and global hubs are each
+/// held open by a completer, so a test sees which requests are in flight.
+class _RichHubsClient implements MediaServerClient {
+  _RichHubsClient(this.libraries);
+
+  final List<MediaLibrary> libraries;
+  final librariesGate = Completer<List<MediaLibrary>>();
+  final globalGate = Completer<List<MediaHub>>();
+  int libraryCalls = 0;
+  int globalCalls = 0;
+  final musicLibraryHubCalls = <String>[];
+
+  @override
+  ServerId get serverId => ServerId('server-1');
+
+  @override
+  String get serverName => 'Server';
+
+  @override
+  ServerCapabilities get capabilities => ServerCapabilities.plex;
+
+  @override
+  Future<List<MediaLibrary>> fetchLibraries() {
+    libraryCalls++;
+    return librariesGate.future;
+  }
+
+  @override
+  Future<List<MediaHub>> fetchGlobalHubs({
+    int limit = defaultHubPreviewLimit,
+    bool includePlaybackHubs = true,
+    HubFetchDiagnostics? diagnostics,
+  }) {
+    globalCalls++;
+    return globalGate.future;
+  }
+
+  @override
+  Future<List<MediaHub>> fetchLibraryHubs(
+    String libraryId, {
+    String? libraryName,
+    int limit = defaultHubPreviewLimit,
+    bool includePlaybackHubs = true,
+    MediaKind? libraryKind,
+    HubFetchDiagnostics? diagnostics,
+  }) async {
+    musicLibraryHubCalls.add(libraryId);
+    return [MediaHub(id: '$libraryId.recent', title: libraryId, type: 'artist', items: const [], size: 0)];
+  }
+
+  @override
+  void close() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// Covers the remaining cross-server [DataAggregationService] fan-out surface;
 /// single-server calls now go through the per-server client context.
 void main() {
@@ -540,6 +597,55 @@ void main() {
 
       final result = await pending;
       expect(result.hubs.map((hub) => hub.libraryId), ['lib-1', 'lib-2', 'lib-3', 'lib-4']);
+    });
+
+    test('global hubs start alongside the library list, and results keep their order', () async {
+      final client = _RichHubsClient([
+        MediaLibrary(
+          id: 'music',
+          backend: MediaBackend.plex,
+          title: 'Music',
+          kind: MediaKind.artist,
+          serverId: ServerId('server-1'),
+        ),
+      ]);
+      manager.debugRegisterClientForTesting(client);
+
+      final pending = service.getHubsFromAllServers(useGlobalHubs: true, includePlaybackHubs: false);
+      await pumpEventQueue();
+
+      expect(client.libraryCalls, 1);
+      expect(client.globalCalls, 1, reason: 'the global hubs request does not wait for the library list');
+      expect(client.musicLibraryHubCalls, isEmpty, reason: 'music rows need the library list');
+
+      // Global hubs answer first; the library list is still outstanding.
+      client.globalGate.complete([MediaHub(id: 'global', title: 'Global', type: 'movie', items: const [], size: 0)]);
+      await pumpEventQueue();
+      expect(client.musicLibraryHubCalls, isEmpty);
+
+      client.librariesGate.complete(client.libraries);
+      final result = await pending;
+
+      expect(result.hubs.map((h) => h.id), ['global', 'music.recent']);
+      expect(client.musicLibraryHubCalls, ['music']);
+      expect(result.succeededServerIds, {'server-1'});
+      expect(result.failedServerIds, isEmpty);
+    });
+
+    test('a global hubs failure that lands before the library list is still reported as a failure', () async {
+      final client = _RichHubsClient(const []);
+      manager.debugRegisterClientForTesting(client);
+
+      final pending = service.getHubsFromAllServers(useGlobalHubs: true, includePlaybackHubs: false);
+      await pumpEventQueue();
+      client.globalGate.completeError(StateError('boom'));
+      await pumpEventQueue();
+      client.librariesGate.complete(const []);
+
+      final result = await pending;
+      expect(result.hubs, isEmpty);
+      expect(result.failedServerIds, {'server-1'});
+      expect(result.succeededServerIds, isEmpty);
     });
 
     test('searchAcrossServers and getOnDeckFromAllServers return empty when no clients', () async {

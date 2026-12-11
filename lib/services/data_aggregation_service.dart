@@ -600,11 +600,23 @@ class DataAggregationService {
     // (Plex) need it to detect visible music libraries, whose hubs the
     // global-hub endpoint excludes. One `fetchLibraries` per server, served
     // from the per-backend API cache when warm.
-    final libraryFetch = useGlobalHubs ? await getMediaLibrariesFromAllServers(serverIds: serverIds) : null;
-    final libraries = libraryFetch == null ? null : _groupLibrariesByServer(libraryFetch.libraries);
+    //
+    // The list is started here but only awaited where it is needed
+    // ([libraryReady]): a rich-hub server fires its global hubs request
+    // first, so that request runs alongside the library fetch rather than
+    // behind it. [getMediaLibrariesFromAllServers] reports failures in its
+    // result and never throws.
+    Map<String, List<MediaLibrary>>? libraries;
     final legSucceededServerIds = <String>{};
-    final legFailedServerIds = <String>{if (libraryFetch != null) ...libraryFetch.failedServerIds};
-    final legCancelledServerIds = <String>{if (libraryFetch != null) ...libraryFetch.cancelledServerIds};
+    final legFailedServerIds = <String>{};
+    final legCancelledServerIds = <String>{};
+    final Future<void>? libraryReady = useGlobalHubs
+        ? getMediaLibrariesFromAllServers(serverIds: serverIds).then((libraryFetch) {
+            libraries = _groupLibrariesByServer(libraryFetch.libraries);
+            legFailedServerIds.addAll(libraryFetch.failedServerIds);
+            legCancelledServerIds.addAll(libraryFetch.cancelledServerIds);
+          })
+        : null;
     final globalDiagnosticsByServer = <String, HubFetchDiagnostics>{};
     final observedRows = <ObservedRow>[];
 
@@ -612,9 +624,7 @@ class DataAggregationService {
       clients,
       failureMessage: (serverId) => 'Failed to fetch hubs from server $serverId',
       fetch: (serverId, client) async {
-        final serverLibraries = libraries?[serverId];
         final shouldUseGlobalHubs = useGlobalHubs && client.capabilities.richHubs;
-        final prefetchDegraded = legFailedServerIds.contains(serverId) || legCancelledServerIds.contains(serverId);
         final hubItemLimit = limit ?? defaultHubPreviewLimit;
         List<MediaHub> hubs;
         if (shouldUseGlobalHubs) {
@@ -629,6 +639,12 @@ class DataAggregationService {
             includePlaybackHubs: includePlaybackHubs,
             diagnostics: globalDiagnostics,
           );
+          // Awaited below, after the library list: keep a failure arriving
+          // meanwhile from being reported as unhandled.
+          unawaited(globalFuture.then<void>((_) {}, onError: (Object _) {}));
+          await libraryReady;
+          final serverLibraries = libraries?[serverId];
+          final prefetchDegraded = legFailedServerIds.contains(serverId) || legCancelledServerIds.contains(serverId);
           // Plex's promoted/global hub endpoint never includes music
           // libraries — append their per-library hubs so music rows
           // reach home. A failed prefetch cannot establish that there
@@ -671,6 +687,9 @@ class DataAggregationService {
           if (globalError != null) Error.throwWithStackTrace(globalError, globalStackTrace!);
           hubs = [...globalHubs, if (music != null) ...music.hubs];
         } else {
+          await libraryReady;
+          final serverLibraries = libraries?[serverId];
+          final prefetchDegraded = legFailedServerIds.contains(serverId) || legCancelledServerIds.contains(serverId);
           // A fallback backend cannot run a hub leg without the libraries its
           // prefetch failed to discover.
           if (useGlobalHubs && prefetchDegraded) return const <MediaHub>[];
