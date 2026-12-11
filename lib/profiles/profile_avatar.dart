@@ -183,7 +183,7 @@ class _FadeOverFallbackState extends State<_FadeOverFallback> with SingleTickerP
 
   late final AnimationController _controller = AnimationController(vsync: this, duration: _duration)
     ..addStatusListener(_onStatus);
-  late final Animation<double> _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+  late final CurvedAnimation _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
 
   @override
   void didChangeDependencies() {
@@ -209,6 +209,7 @@ class _FadeOverFallbackState extends State<_FadeOverFallback> with SingleTickerP
 
   @override
   void dispose() {
+    _opacity.dispose();
     _controller.dispose();
     super.dispose();
   }
