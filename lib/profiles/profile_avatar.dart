@@ -86,7 +86,25 @@ class ProfileAvatar extends StatelessWidget {
   /// Falls back to [Profile.avatarThumbUrl] when null.
   final String? avatarUrl;
 
-  const ProfileAvatar({super.key, required this.profile, this.size = 40, this.showLockBadge = true, this.avatarUrl});
+  /// Told after each frame whether the picture is fully on screen (true: the
+  /// photo, or the initials when there is no photo or it failed) or still
+  /// loading behind the initials (false).
+  final ValueChanged<bool>? onPictureReady;
+
+  const ProfileAvatar({
+    super.key,
+    required this.profile,
+    this.size = 40,
+    this.showLockBadge = true,
+    this.avatarUrl,
+    this.onPictureReady,
+  });
+
+  void _report(bool ready) {
+    final callback = onPictureReady;
+    if (callback == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => callback(ready));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -132,6 +150,7 @@ class ProfileAvatar extends StatelessWidget {
 
   Widget _buildContent(ThemeData theme, Profile? p, int memCacheSize) {
     if (p == null) {
+      _report(true);
       return Container(color: theme.colorScheme.surfaceContainerHighest);
     }
     final provider = profileAvatarImageProvider(p, derivedUrl: avatarUrl, cacheSize: memCacheSize);
@@ -139,16 +158,30 @@ class ProfileAvatar extends StatelessWidget {
       return Image(
         image: provider,
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _initialFallback(theme, p),
+        errorBuilder: (context, error, stackTrace) {
+          _report(true);
+          return _initialFallback(theme, p);
+        },
         // Already decoded (cache hit): paint it straight away. Otherwise the
         // initials hold the spot and the photo fades in over them when its
         // first frame lands, instead of popping in.
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-          if (wasSynchronouslyLoaded) return child;
-          return _FadeOverFallback(loaded: frame != null, fallback: _initialFallback(theme, p), child: child);
+          if (frame == null) {
+            _report(false);
+          } else if (wasSynchronouslyLoaded) {
+            _report(true);
+            return child;
+          }
+          return _FadeOverFallback(
+            loaded: frame != null,
+            fallback: _initialFallback(theme, p),
+            onShown: onPictureReady == null ? null : () => _report(true),
+            child: child,
+          );
         },
       );
     }
+    _report(true);
     return _initialFallback(theme, p);
   }
 
@@ -168,11 +201,14 @@ class ProfileAvatar extends StatelessWidget {
 /// fallback so it never shows through a transparent picture. Instant when the
 /// platform asks for no animations.
 class _FadeOverFallback extends StatefulWidget {
-  const _FadeOverFallback({required this.loaded, required this.fallback, required this.child});
+  const _FadeOverFallback({required this.loaded, required this.fallback, required this.child, this.onShown});
 
   final bool loaded;
   final Widget fallback;
   final Widget child;
+
+  /// Called once the picture has fully faded in.
+  final VoidCallback? onShown;
 
   @override
   State<_FadeOverFallback> createState() => _FadeOverFallbackState();
@@ -204,7 +240,9 @@ class _FadeOverFallbackState extends State<_FadeOverFallback> with SingleTickerP
   }
 
   void _onStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) setState(() {});
+    if (status != AnimationStatus.completed) return;
+    widget.onShown?.call();
+    setState(() {});
   }
 
   @override
@@ -216,7 +254,10 @@ class _FadeOverFallbackState extends State<_FadeOverFallback> with SingleTickerP
 
   @override
   Widget build(BuildContext context) {
-    if (_controller.isCompleted) return widget.child;
+    if (_controller.isCompleted) {
+      if (widget.loaded) widget.onShown?.call();
+      return widget.child;
+    }
     return Stack(
       fit: StackFit.expand,
       children: [

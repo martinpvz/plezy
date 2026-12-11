@@ -1655,6 +1655,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                       size: 38,
                       showLockBadge: false,
                       avatarUrl: activeProvider.avatarUrlFor(active.id),
+                      // A landing profile-entry flyer waits for the photo.
+                      onPictureReady: (ready) => ProfileEntryFlight.headerPictureReady(active.id, ready),
                     )
                   : const ColoredBox(
                       color: Color(0x33FFFFFF),

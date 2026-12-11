@@ -132,6 +132,38 @@ void main() {
     expect(resize.height, expectedDecodeSize);
   });
 
+  group('onPictureReady', () {
+    Future<List<bool>> pumpReporting(WidgetTester tester, Profile profile, {String? avatarUrl}) async {
+      final reports = <bool>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: ProfileAvatar(profile: profile, avatarUrl: avatarUrl, onPictureReady: reports.add),
+          ),
+        ),
+      );
+      await tester.pump();
+      return reports;
+    }
+
+    testWidgets('initials with no picture are ready at once', (tester) async {
+      final reports = await pumpReporting(tester, localProfile());
+      expect(reports, isNotEmpty);
+      expect(reports.last, isTrue);
+    });
+
+    testWidgets('a photo still loading reports not ready (initials on screen)', (tester) async {
+      final reports = await pumpReporting(
+        tester,
+        localProfile(),
+        avatarUrl: 'https://jellyfin.example/Users/user-1/Images/Primary?tag=loading',
+      );
+      expect(reports, isNotEmpty);
+      expect(reports.last, isFalse);
+      expect(find.text('O'), findsOneWidget);
+    });
+  });
+
   testWidgets('a derived avatar keeps the PIN lock badge visible', (tester) async {
     await pumpAvatar(
       tester,

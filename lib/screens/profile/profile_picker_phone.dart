@@ -119,11 +119,14 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTick
   void _beginFlight(Profile profile) {
     final box = _ringKeys[profile.id]?.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.attached) return;
+    final glow = _glowProfile();
     final flight = ProfileEntryFlight.begin(
       context,
       profile: profile,
       avatarUrl: widget.provider.avatarUrlFor(profile.id),
       fromCentre: box.localToGlobal(box.size.center(Offset.zero)),
+      // The cover keeps this page's glow on screen while Home loads.
+      cover: ProfilePickerBackground(profile: glow, url: glow == null ? null : widget.provider.avatarUrlFor(glow.id)),
     );
     if (flight == null) return;
     _flight = flight;
@@ -147,36 +150,25 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTick
     return t.profiles.profilesOnDevice;
   }
 
+  /// The profile whose picture tints the page: the first with any picture (a
+  /// server photo, a catalog avatar or an imported one).
+  Profile? _glowProfile() => widget.provider.profiles
+      .where((p) => profileAvatarGlowProvider(p, derivedUrl: widget.provider.avatarUrlFor(p.id)) != null)
+      .firstOrNull;
+
   @override
   Widget build(BuildContext context) {
     final profiles = widget.provider.profiles;
     final top = MediaQuery.paddingOf(context).top;
-    // Any picture counts: a server photo, a catalog avatar or an imported one.
-    final firstWithAvatar = profiles
-        .where((p) => profileAvatarGlowProvider(p, derivedUrl: widget.provider.avatarUrlFor(p.id)) != null)
-        .firstOrNull;
+    final glow = _glowProfile();
     return Scaffold(
       backgroundColor: KColors.bg,
       body: Stack(
         children: [
-          if (firstWithAvatar != null)
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: _Backdrop(profile: firstWithAvatar, url: widget.provider.avatarUrlFor(firstWithAvatar.id)),
-              ),
-            ),
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x1A000000), Color(0x99000000), Color(0xFF000000)],
-                    stops: [0, 0.45, 0.7],
-                  ),
-                ),
-              ),
+          Positioned.fill(
+            child: ProfilePickerBackground(
+              profile: glow,
+              url: glow == null ? null : widget.provider.avatarUrlFor(glow.id),
             ),
           ),
           if (profiles.isEmpty)
@@ -301,6 +293,42 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTick
                 child: KGlassBackButton(onPressed: widget.onBack),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The picker's page: black, [profile]'s colour glow behind the title and the
+/// scrim down to the avatars. The profile-entry cover paints the same, so the
+/// picker can leave under it without anything changing on screen.
+class ProfilePickerBackground extends StatelessWidget {
+  const ProfilePickerBackground({super.key, required this.profile, required this.url});
+  final Profile? profile;
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = profile;
+    return IgnorePointer(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: KColors.bg),
+          if (p != null)
+            RepaintBoundary(
+              child: _Backdrop(profile: p, url: url),
+            ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x1A000000), Color(0x99000000), Color(0xFF000000)],
+                stops: [0, 0.45, 0.7],
+              ),
+            ),
+          ),
         ],
       ),
     );

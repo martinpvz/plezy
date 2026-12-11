@@ -34,7 +34,7 @@ import 'tokens.dart';
 ///   layer over Home: Home is neither scaled nor faded, so its text is not
 ///   re-rasterised during the reveal).
 class ProfileEntryFlight extends ChangeNotifier {
-  ProfileEntryFlight._(this.profile, this.avatarUrl, this.fromCentre, this.timeout, this.hold);
+  ProfileEntryFlight._(this.profile, this.avatarUrl, this.fromCentre, this.timeout, this.hold, this.cover);
 
   /// The flight in progress, if any.
   static ProfileEntryFlight? current;
@@ -53,6 +53,10 @@ class ProfileEntryFlight extends ChangeNotifier {
   /// right 16.
   static const double slotTop = 6;
   static const double slotRight = 16;
+
+  /// Longest the flyer waits in the header slot for a header photo that is
+  /// still loading (see [headerPictureReady]).
+  static const Duration headerWait = Duration(milliseconds: 1500);
 
   static const Cubic flyCurve = Cubic(.2, .9, .25, 1.06);
   static const Cubic landCurve = Cubic(.3, .85, .3, 1);
@@ -75,6 +79,18 @@ class ProfileEntryFlight extends ChangeNotifier {
     flight.markHomeReady();
   }
 
+  /// The Home header reports whether [profileId]'s photo is fully on screen
+  /// (true) or still loading behind its initials (false). A flyer that has
+  /// landed stays in the slot, looking exactly like the header, until the
+  /// photo is there, so the header never flashes its initials. No report at
+  /// all (no header built) means nothing to wait for.
+  static void headerPictureReady(String profileId, bool ready) {
+    final flight = current;
+    if (flight == null || flight.profile.id != profileId || flight._headerReady == ready) return;
+    flight._headerReady = ready;
+    flight.notifyListeners();
+  }
+
   @visibleForTesting
   static void debugReset() {
     current?._entry?.remove();
@@ -86,6 +102,10 @@ class ProfileEntryFlight extends ChangeNotifier {
 
   final Profile profile;
   final String? avatarUrl;
+
+  /// Painted by the cover instead of plain black: the picker's own background,
+  /// so the picker leaves under it without a visible change.
+  final Widget? cover;
 
   /// Centre of the tapped ring, in root overlay coordinates.
   final Offset fromCentre;
@@ -105,6 +125,9 @@ class ProfileEntryFlight extends ChangeNotifier {
   bool _cancelled = false;
   bool _returnToPicker = true;
   bool _finished = false;
+  bool? _headerReady;
+  ImageStream? _headerImage;
+  ImageStreamListener? _headerImageListener;
   final Completer<void> _coverDone = Completer<void>();
 
   bool get homeReady => _homeReady;
@@ -118,6 +141,7 @@ class ProfileEntryFlight extends ChangeNotifier {
     required Profile profile,
     required String? avatarUrl,
     required Offset fromCentre,
+    Widget? cover,
     Duration timeout = const Duration(seconds: 8),
     Duration hold = const Duration(milliseconds: 250),
   }) {
@@ -125,21 +149,34 @@ class ProfileEntryFlight extends ChangeNotifier {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return null;
     current?._finish();
-    final flight = ProfileEntryFlight._(profile, avatarUrl, fromCentre, timeout, hold);
+    final flight = ProfileEntryFlight._(profile, avatarUrl, fromCentre, timeout, hold, cover);
     current = flight;
     headerAvatarHidden.value = true;
-    _precacheHeaderImage(context, profile, avatarUrl);
+    flight._holdHeaderImage(context);
     flight._entry = OverlayEntry(builder: (_) => _FlightLayer(flight: flight));
     overlay.insert(flight._entry!);
     flight._probeHomes();
     return flight;
   }
 
-  static void _precacheHeaderImage(BuildContext context, Profile profile, String? avatarUrl) {
+  /// Decodes the header's photo now and keeps it alive (a listener makes it a
+  /// live image, which a cache trim cannot drop) until the flight is over.
+  void _holdHeaderImage(BuildContext context) {
     // The same provider (avatarKey first, snapped cache bucket) the header's
     // ProfileAvatar resolves, so the decode is the one it paints.
     final size = (KGlassAvatarRing.defaultAvatarSize * MediaQuery.devicePixelRatioOf(context)).round();
-    unawaited(precacheProfileAvatar(context, profile, derivedUrl: avatarUrl, cacheSize: size));
+    final provider = profileAvatarImageProvider(profile, derivedUrl: avatarUrl, cacheSize: size);
+    if (provider == null) return;
+    final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
+    _headerImage = provider.resolve(createLocalImageConfiguration(context))..addListener(listener);
+    _headerImageListener = listener;
+  }
+
+  void _releaseHeaderImage() {
+    final listener = _headerImageListener;
+    if (listener != null) _headerImage?.removeListener(listener);
+    _headerImage = null;
+    _headerImageListener = null;
   }
 
   void _probeHomes() {
@@ -194,13 +231,19 @@ class ProfileEntryFlight extends ChangeNotifier {
       // Out of the frame that is building; the layer already paints nothing.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (entry.mounted) entry.remove();
-        // One more frame so the layer's builders have unsubscribed.
-        WidgetsBinding.instance.addPostFrameCallback((_) => dispose());
+        // One more frame so the layer's builders have unsubscribed (and the
+        // header, painted since, holds its photo itself).
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _releaseHeaderImage();
+          dispose();
+        });
         // remove() schedules that frame; an entry that was never mounted
         // would not, and dispose would wait for an unrelated frame.
         WidgetsBinding.instance.ensureVisualUpdate();
       });
       WidgetsBinding.instance.ensureVisualUpdate();
+    } else {
+      _releaseHeaderImage();
     }
     notifyListeners();
   }
@@ -250,8 +293,10 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
   bool _holdDone = false;
   bool _arcWanted = false;
   bool _coverStarted = false;
+  bool _landed = false;
   Timer? _holdTimer;
   Timer? _timeoutTimer;
+  Timer? _headerTimer;
 
   @override
   void initState() {
@@ -270,6 +315,7 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
   void dispose() {
     _holdTimer?.cancel();
     _timeoutTimer?.cancel();
+    _headerTimer?.cancel();
     _flight.removeListener(_evaluate);
     for (final c in [_fly, _land, _arc, _spin, _cover, _reveal, _fade]) {
       c.dispose();
@@ -299,7 +345,14 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
   }
 
   void _onLand(AnimationStatus status) {
-    if (status == AnimationStatus.completed) _end();
+    if (status != AnimationStatus.completed) return;
+    _landed = true;
+    if (_flight._headerReady == false) {
+      // The header's photo is still loading: hold the flyer in the slot.
+      _headerTimer = Timer(ProfileEntryFlight.headerWait, _end);
+    } else {
+      _end();
+    }
   }
 
   /// The flyer is where it should end: the header shows its own avatar this
@@ -307,6 +360,7 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
   void _end() {
     if (_stage == _Stage.done) return;
     _stage = _Stage.done;
+    _headerTimer?.cancel();
     _spin.stop();
     _reveal.value = 1;
     _flight._finish();
@@ -314,7 +368,12 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
   }
 
   void _evaluate() {
-    if (!mounted || _stage == _Stage.done || _stage == _Stage.landing || _stage == _Stage.returning) return;
+    if (!mounted) return;
+    if (_landed && _stage == _Stage.landing) {
+      if (_flight._headerReady != false) _end();
+      return;
+    }
+    if (_stage == _Stage.done || _stage == _Stage.landing || _stage == _Stage.returning) return;
     if (_flight._cancelled) {
       _beginReturn();
       return;
@@ -407,6 +466,7 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
       ),
     );
 
+    final coverArt = _flight.cover;
     return FadeTransition(
       opacity: _fade,
       child: Stack(
@@ -414,12 +474,19 @@ class _FlightLayerState extends State<_FlightLayer> with TickerProviderStateMixi
         children: [
           Positioned.fill(
             child: IgnorePointer(
-              ignoring: !_coverStarted,
+              // Home takes taps as soon as it is revealed, even while the
+              // flyer still waits in the header slot.
+              ignoring: !_coverStarted || _stage == _Stage.landing,
               child: AnimatedBuilder(
                 animation: Listenable.merge([_cover, _reveal]),
-                builder: (context, _) {
+                // The picker's background, so the cover going up over the
+                // picker changes nothing on screen; black without one.
+                child: coverArt == null ? null : RepaintBoundary(child: coverArt),
+                builder: (context, art) {
                   final a = _cover.value * (1 - Curves.easeOut.transform(_reveal.value));
-                  return ColoredBox(color: KColors.bg.withValues(alpha: a));
+                  if (art == null) return ColoredBox(color: KColors.bg.withValues(alpha: a));
+                  if (a <= 0) return const SizedBox.shrink();
+                  return Opacity(opacity: a, child: art);
                 },
               ),
             ),

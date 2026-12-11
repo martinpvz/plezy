@@ -183,6 +183,67 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a header photo still loading keeps the flyer in the slot until it is shown', (tester) async {
+    await pumpApp(tester);
+    await tapProfile(tester, 'Ana');
+    await advance(tester, 600);
+    await leavePicker(tester);
+    ProfileEntryFlight.headerPictureReady('p1', false);
+    ProfileEntryFlight.homeSettled('p1');
+    await advance(tester, 900);
+    // Landed, but the header is still behind its initials: the flyer stands in.
+    expect(find.byKey(_flyer), findsOneWidget);
+    expect(flyerRect(tester).center.dx, closeTo(slot().center.dx, 1.5));
+    expect(flyerRect(tester).center.dy, closeTo(slot().center.dy, 1.5));
+    expect(ProfileEntryFlight.headerAvatarHidden.value, isTrue);
+    // A report for another profile changes nothing.
+    ProfileEntryFlight.headerPictureReady('p2', true);
+    await advance(tester, 100);
+    expect(find.byKey(_flyer), findsOneWidget);
+    ProfileEntryFlight.headerPictureReady('p1', true);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(_flyer), findsNothing);
+    expect(ProfileEntryFlight.headerAvatarHidden.value, isFalse);
+    expect(ProfileEntryFlight.current, isNull);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a header photo that never loads releases the flyer after the header wait', (tester) async {
+    await pumpApp(tester);
+    await tapProfile(tester, 'Ana');
+    await advance(tester, 600);
+    await leavePicker(tester);
+    ProfileEntryFlight.headerPictureReady('p1', false);
+    ProfileEntryFlight.homeSettled('p1');
+    await advance(tester, 900);
+    expect(find.byKey(_flyer), findsOneWidget);
+    await advance(tester, ProfileEntryFlight.headerWait.inMilliseconds + 100);
+    expect(find.byKey(_flyer), findsNothing);
+    expect(ProfileEntryFlight.headerAvatarHidden.value, isFalse);
+    expect(ProfileEntryFlight.current, isNull);
+  });
+
+  testWidgets('the cover paints the picker background, not plain black', (tester) async {
+    await pumpApp(tester);
+    expect(find.byType(ProfilePickerBackground), findsOneWidget);
+    await tapProfile(tester, 'Ana');
+    await advance(tester, 600);
+    await leavePicker(tester);
+    // The picker is gone; its background is still on screen, in the cover.
+    expect(find.byType(PhoneProfilePicker), findsNothing);
+    expect(find.byType(ProfilePickerBackground), findsOneWidget);
+    final cover = tester.widget<Opacity>(
+      find.ancestor(of: find.byType(ProfilePickerBackground), matching: find.byType(Opacity)).first,
+    );
+    expect(cover.opacity, 1);
+    ProfileEntryFlight.homeSettled('p1');
+    await advance(tester, 1200);
+    expect(find.byType(ProfilePickerBackground), findsNothing);
+    expect(find.byKey(_flyer), findsNothing);
+  });
+
   testWidgets('fast path: Home already ready on arrival shows no arc and goes straight to the header', (tester) async {
     await pumpApp(tester);
     await tapProfile(tester, 'Ana');
