@@ -18,6 +18,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/kinora/page_transitions.dart';
+import 'package:plezy/kinora/profile_entry.dart';
+import 'package:plezy/kinora/splash/kinora_launch_reveal.dart';
 import 'package:plezy/connection/connection.dart';
 import 'package:plezy/focus/covered_route_focus_boundary.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
@@ -1614,6 +1616,70 @@ void main() {
     });
   });
 
+  group('Home settles on its first content, not on every hub', () {
+    setUp(KinoraLaunchReveal.debugReset);
+    tearDown(KinoraLaunchReveal.debugReset);
+
+    MediaItem movie(String id) => testMediaItem(
+      id: id,
+      backend: MediaBackend.plex,
+      kind: MediaKind.movie,
+      title: 'Title $id',
+      serverId: 'server_1',
+      serverName: 'Server',
+    );
+    List<MediaHub> hubs() => [
+      MediaHub(id: 'hub_0', title: 'Row 0', type: 'movie', serverId: 'server_1', items: [movie('h0')], size: 1),
+    ];
+
+    testWidgets('on-deck loaded and hubs still loading: the launch hold and profile flight settle', (tester) async {
+      ProfileEntryFlight.debugReset();
+      final client = await _pumpDiscoverShell(
+        tester,
+        isTv: false,
+        size: const Size(390, 844),
+        continueWatching: [movie('a'), movie('b')],
+        hubs: hubs,
+        holdHubs: true,
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final discover = tester.element(find.byType(DiscoverScreen)).read<DiscoverProvider>();
+      expect(discover.isLoading, isFalse);
+      expect(discover.areHubsLoading, isTrue);
+      expect(KinoraLaunchReveal.debugHolds, 0, reason: 'the cover is released on the hero, not on the last hub');
+      expect(find.byType(HubSection), findsOneWidget, reason: 'Continue Watching is up, hubs under the skeleton');
+
+      client.hubsGate!.complete();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(discover.areHubsLoading, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('no on-deck content: the hold waits for the hubs', (tester) async {
+      final client = await _pumpDiscoverShell(
+        tester,
+        isTv: false,
+        size: const Size(390, 844),
+        hubs: hubs,
+        holdHubs: true,
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final discover = tester.element(find.byType(DiscoverScreen)).read<DiscoverProvider>();
+      expect(discover.isLoading, isFalse);
+      expect(discover.areHubsLoading, isTrue);
+      expect(KinoraLaunchReveal.debugHolds, 1);
+
+      client.hubsGate!.complete();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(KinoraLaunchReveal.debugHolds, 0);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   testWidgets('Kinora phone hero stops scheduling idle progress frames when Home tab is hidden', (tester) async {
     final items = [
       testMediaItem(
@@ -1866,6 +1932,7 @@ Future<_FakeMediaServerClient> _pumpDiscoverShell(
   List<MediaItem> continueWatching = const [],
   List<MediaHub> Function()? hubs,
   bool holdFirstLoad = false,
+  bool holdHubs = false,
   bool kinoraPageTransitions = false,
   double dpr = 1.0,
 }) async {
@@ -1880,6 +1947,7 @@ Future<_FakeMediaServerClient> _pumpDiscoverShell(
 
   final client = _FakeMediaServerClient(hubs: const [], continueWatching: continueWatching, freshHubs: hubs);
   if (holdFirstLoad) client.gate = Completer<void>();
+  if (holdHubs) client.hubsGate = Completer<void>();
   final manager = MultiServerManager()..debugRegisterClientForTesting(client);
   final multiServerProvider = testMultiServerProvider(manager);
   final hiddenLibrariesProvider = HiddenLibrariesProvider();
@@ -1979,6 +2047,9 @@ class _FakeMediaServerClient implements MediaServerClient {
   /// While set, every fetch waits for it: a refresh genuinely in flight.
   Completer<void>? gate;
 
+  /// While set, only the hubs fetch waits for it (Continue Watching answers).
+  Completer<void>? hubsGate;
+
   @override
   ServerId get serverId => ServerId('server_1');
 
@@ -2006,6 +2077,7 @@ class _FakeMediaServerClient implements MediaServerClient {
     HubFetchDiagnostics? diagnostics,
   }) async {
     await gate?.future;
+    await hubsGate?.future;
     return freshHubs?.call() ?? hubs;
   }
 

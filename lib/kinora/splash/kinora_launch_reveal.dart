@@ -118,6 +118,9 @@ class KinoraLaunchReveal extends StatefulWidget {
     };
   }
 
+  @visibleForTesting
+  static int get debugHolds => _holds;
+
   /// Re-arms the reveal so each test starts from a cold launch.
   @visibleForTesting
   static void debugReset() {

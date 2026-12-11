@@ -560,8 +560,17 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   VoidCallback? _releaseLaunchHold;
 
-  /// Home has what it will show: first pass done (or failed).
-  bool _homeSettled() => !_discover.isLoading && !_discover.areHubsLoading || _discover.errorMessage != null;
+  /// Home has its first content: the on-deck / hero pass is in (or failed).
+  /// The hub rows fill in afterwards under the hubs skeleton, below the hero,
+  /// so they do not move what is already on screen. With no on-deck content
+  /// there is no hero to show, so the first rows are the content: wait for
+  /// the hubs (a flight has its own timeout; the launch hold has a cap).
+  bool _homeSettled() {
+    final discover = _discover;
+    if (discover.errorMessage != null) return true;
+    if (discover.isLoading) return false;
+    return discover.onDeck.isNotEmpty || !discover.areHubsLoading;
+  }
 
   /// Tells a profile entry flight (see profile_entry.dart) that Home is ready,
   /// once the frame that builds the rows has been drawn. A static null check
@@ -576,8 +585,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   void _syncLaunchHold() {
     final release = _releaseLaunchHold;
     if (release == null) return;
-    final settled = !_discover.isLoading && !_discover.areHubsLoading;
-    if (!settled && _discover.errorMessage == null) return;
+    if (!_homeSettled()) return;
     _releaseLaunchHold = null;
     release();
   }
