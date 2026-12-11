@@ -337,6 +337,8 @@ class _Translations$settings$es extends Translations$settings$en {
 	@override String get trailerAutoplayAlways => 'Siempre';
 	@override String get trailerAutoplayWifiOnly => 'Solo con Wi-Fi';
 	@override String get trailerAutoplayNever => 'Nunca';
+	@override String get seriesThemeMusic => 'Música del tema en series';
+	@override String get seriesThemeMusicDescription => 'Reproduce suavemente el tema de la serie desde tu servidor mientras su página está abierta';
 	@override String get useGlobalHubs => 'Usar secciones de inicio';
 	@override String get useGlobalHubsDescription => 'Mostrar secciones de inicio unificadas. De lo contrario, usar las recomendaciones de cada biblioteca.';
 	@override String get showServerNameOnHubs => 'Mostrar el nombre del servidor en las secciones';
@@ -3942,6 +3944,8 @@ extension on TranslationsEs {
 			'settings.trailerAutoplayAlways' => 'Siempre',
 			'settings.trailerAutoplayWifiOnly' => 'Solo con Wi-Fi',
 			'settings.trailerAutoplayNever' => 'Nunca',
+			'settings.seriesThemeMusic' => 'Música del tema en series',
+			'settings.seriesThemeMusicDescription' => 'Reproduce suavemente el tema de la serie desde tu servidor mientras su página está abierta',
 			'settings.useGlobalHubs' => 'Usar secciones de inicio',
 			'settings.useGlobalHubsDescription' => 'Mostrar secciones de inicio unificadas. De lo contrario, usar las recomendaciones de cada biblioteca.',
 			'settings.showServerNameOnHubs' => 'Mostrar el nombre del servidor en las secciones',
@@ -4236,10 +4240,10 @@ extension on TranslationsEs {
 			'themeEditor.presets' => 'Predefinidos',
 			'themeEditor.custom' => 'Personalizado',
 			'themeEditor.customEmpty' => 'Aún no creado',
-			'themeEditor.editCustom' => 'Editar tema personalizado',
-			'themeEditor.editCustomDescription' => 'Elige cada color tú mismo',
 			_ => null,
 		} ?? switch (path) {
+			'themeEditor.editCustom' => 'Editar tema personalizado',
+			'themeEditor.editCustomDescription' => 'Elige cada color tú mismo',
 			'themeEditor.locked' => 'Desbloquear con el Pack de temas e iconos',
 			'themeEditor.savedLocked' => 'Guardado — se desbloquea con el Pack de temas e iconos',
 			'themeEditor.title' => 'Tema personalizado',
@@ -4750,10 +4754,10 @@ extension on TranslationsEs {
 			'profiles.noConnections' => 'Sin conexiones',
 			'profiles.plexHomeAccount' => 'Cuenta Plex Home',
 			'profiles.plexAccountChip' => ({required Object account}) => 'Cuenta Plex: ${account}',
-			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} a través de ${account}',
-			'profiles.connectionDefault' => 'Predeterminada',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} a través de ${account}',
+			'profiles.connectionDefault' => 'Predeterminada',
 			'profiles.connectionAs' => ({required Object displayName}) => 'como ${displayName}',
 			'profiles.makeDefault' => 'Establecer como predeterminada',
 			'profiles.removeConnection' => 'Eliminar',
@@ -5264,10 +5268,10 @@ extension on TranslationsEs {
 			'explore.badge.availableIn4k' => 'Disponible en 4K',
 			'explore.badge.requested' => 'Solicitado',
 			'explore.badge.pendingApproval' => 'Pendiente de aprobación',
-			'explore.badge.processing' => 'Procesando',
-			'explore.badge.declined' => 'Rechazado',
 			_ => null,
 		} ?? switch (path) {
+			'explore.badge.processing' => 'Procesando',
+			'explore.badge.declined' => 'Rechazado',
 			'explore.badge.requestFailed' => 'La solicitud falló',
 			'explore.badge.requested4k' => 'Solicitado en 4K',
 			'explore.badge.seasonsAvailable' => ({required Object available, required Object total}) => '${available}/${total} temporadas',
@@ -5778,10 +5782,10 @@ extension on TranslationsEs {
 			'downloads.backgroundWarning.stillNotWorkingDescription' => 'Consulta los pasos para tu dispositivo o envía un registro desde Configuración › Ver registros si el problema continúa.',
 			'downloads.backgroundWarning.dialogTitle' => 'Es posible que las descargas no finalicen',
 			'downloads.backgroundWarning.dialogDownloadAnyway' => 'Descargar de todos modos',
-			'downloads.backgroundWarning.dialogFixFirst' => 'Solucionarlo primero',
-			'downloads.backgroundWarning.statusTile' => 'Descargas en segundo plano',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.backgroundWarning.dialogFixFirst' => 'Solucionarlo primero',
+			'downloads.backgroundWarning.statusTile' => 'Descargas en segundo plano',
 			'downloads.backgroundWarning.statusOk' => 'Permitidas en segundo plano',
 			'downloads.backgroundWarning.statusBlocked' => 'Bloqueadas por la configuración del sistema',
 			'downloads.backgroundWarning.statusDegraded' => 'Limitadas por la configuración del sistema',

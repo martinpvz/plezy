@@ -83,6 +83,8 @@ class PlaybackSettingsScreen extends StatelessWidget {
                 // or optionally on Kinora TV detail (switch).
                 if (kinoraPhoneLayout(context)) _trailerAutoplayTile(),
                 if (kinoraTvLayout(context)) _tvTrailerAutoplayTile(),
+                // Theme music plays on the Kinora phone and TV show pages.
+                if (kinoraPhoneLayout(context) || kinoraTvLayout(context)) _seriesThemeMusicTile(),
               ],
             ),
 
@@ -490,6 +492,13 @@ class PlaybackSettingsScreen extends StatelessWidget {
     pref: SettingsService.tvDetailTrailerAutoplay,
     icon: Symbols.movie_rounded,
     title: t.settings.trailerAutoplay,
+  );
+
+  Widget _seriesThemeMusicTile() => SettingSwitchTile(
+    pref: SettingsService.seriesThemeMusic,
+    icon: Symbols.music_note_rounded,
+    title: t.settings.seriesThemeMusic,
+    subtitle: t.settings.seriesThemeMusicDescription,
   );
 
   Widget _matchContentFrameRateTile() => SettingSwitchTile(

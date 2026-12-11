@@ -238,6 +238,8 @@
     "trailerAutoplayAlways": "Always",
     "trailerAutoplayWifiOnly": "Wi-Fi only",
     "trailerAutoplayNever": "Never",
+    "seriesThemeMusic": "Series theme music",
+    "seriesThemeMusicDescription": "Play a show's theme tune from your server while its page is open",
     "useGlobalHubs": "Use Home Layout",
     "useGlobalHubsDescription": "Show unified home hubs. Otherwise use library recommendations.",
     "showServerNameOnHubs": "Show Server Name on Hubs",

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../mpv/mpv.dart';
 import '../utils/app_logger.dart';
+import 'theme_music/theme_music_controller.dart';
 
 /// Stops a playing music session before the video player builds its core.
 ///
@@ -54,6 +55,8 @@ class PlaybackCoordinator {
     _shutdownVideoSession = shutdown;
     _exitVideoSession = stopAndExit;
     _videoPlayerState = playerState;
+    // A series theme tune never plays under a video.
+    ThemeMusicController.instance.noteVideoStarted();
   }
 
   /// A replaced screen must not release its successor's registration.
@@ -63,6 +66,7 @@ class PlaybackCoordinator {
       _shutdownVideoSession = null;
       _exitVideoSession = null;
       _videoPlayerState = null;
+      ThemeMusicController.instance.noteVideoStopped();
     }
     if (retirement == null || !_videoRetirements.add(retirement)) return;
     unawaited(

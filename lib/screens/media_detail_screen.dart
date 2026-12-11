@@ -112,6 +112,8 @@ import '../kinora/kinora.dart';
 import '../kinora/phone_layout.dart';
 import '../kinora/resume_progress.dart';
 import '../kinora/detail/detail.dart';
+import '../kinora/detail/theme_music_host.dart';
+import '../services/theme_music/theme_music_controller.dart';
 import '../kinora/tv/detail/tv_detail.dart';
 import '../kinora/tv/detail/tv_detail_parts.dart';
 import '../kinora/tv/tv_layout.dart';
@@ -3627,8 +3629,32 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     }
   }
 
+  /// The series theme tune this page asks for: only a show or season page
+  /// that has its full record, online, once the page is at rest.
+  ThemeMusicDemand? _themeMusicDemand(BuildContext context) {
+    if (_isDeleted || widget.isOffline || _isLoadingMetadata) return null;
+    final item = _metadata;
+    if (!item.isShow && !item.isSeason) return null;
+    final atRest = _usesKinoraPhoneLayout(context)
+        ? _phoneRouteCompleted
+        : kinoraTvLayout(context)
+        ? _tvDetailRouteSettled
+        : false;
+    if (!atRest) return null;
+    return ThemeMusicDemand(
+      key: item.globalKey,
+      resolve: () async {
+        if (!_canUseDetail) return null;
+        return _getMediaClientForMetadata(context)?.fetchThemeAudio(_metadata);
+      },
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ThemeMusicHost(demand: _themeMusicDemand(context), trailer: _phoneTrailer, child: _buildDetailPage(context));
+
+  Widget _buildDetailPage(BuildContext context) {
     if (_isDeleted) {
       return Scaffold(
         body: SafeArea(

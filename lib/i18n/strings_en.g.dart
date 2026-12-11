@@ -668,6 +668,12 @@ class Translations$settings$en {
 	/// en: 'Never'
 	String get trailerAutoplayNever => 'Never';
 
+	/// en: 'Series theme music'
+	String get seriesThemeMusic => 'Series theme music';
+
+	/// en: 'Play a show's theme tune from your server while its page is open'
+	String get seriesThemeMusicDescription => 'Play a show\'s theme tune from your server while its page is open';
+
 	/// en: 'Use Home Layout'
 	String get useGlobalHubs => 'Use Home Layout';
 
@@ -9079,6 +9085,8 @@ extension on Translations {
 			'settings.trailerAutoplayAlways' => 'Always',
 			'settings.trailerAutoplayWifiOnly' => 'Wi-Fi only',
 			'settings.trailerAutoplayNever' => 'Never',
+			'settings.seriesThemeMusic' => 'Series theme music',
+			'settings.seriesThemeMusicDescription' => 'Play a show\'s theme tune from your server while its page is open',
 			'settings.useGlobalHubs' => 'Use Home Layout',
 			'settings.useGlobalHubsDescription' => 'Show unified home hubs. Otherwise use library recommendations.',
 			'settings.showServerNameOnHubs' => 'Show Server Name on Hubs',
@@ -9373,10 +9381,10 @@ extension on Translations {
 			'themeEditor.presets' => 'Presets',
 			'themeEditor.custom' => 'Custom',
 			'themeEditor.customEmpty' => 'Not created yet',
-			'themeEditor.editCustom' => 'Edit custom theme',
-			'themeEditor.editCustomDescription' => 'Choose every color yourself',
 			_ => null,
 		} ?? switch (path) {
+			'themeEditor.editCustom' => 'Edit custom theme',
+			'themeEditor.editCustomDescription' => 'Choose every color yourself',
 			'themeEditor.locked' => 'Unlock with the Theme & Icon Pack',
 			'themeEditor.savedLocked' => 'Saved — unlocks with the Theme & Icon Pack',
 			'themeEditor.title' => 'Custom Theme',
@@ -9887,10 +9895,10 @@ extension on Translations {
 			'profiles.connectionsLabel' => 'Connections',
 			'profiles.add' => 'Add',
 			'profiles.deleteProfileButton' => 'Delete profile',
-			'profiles.noConnectionsHint' => 'No connections — add one to use this profile.',
-			'profiles.noConnections' => 'No connections',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.noConnectionsHint' => 'No connections — add one to use this profile.',
+			'profiles.noConnections' => 'No connections',
 			'profiles.plexHomeAccount' => 'Plex Home account',
 			'profiles.plexAccountChip' => ({required Object account}) => 'Plex account: ${account}',
 			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} via ${account}',
@@ -10401,10 +10409,10 @@ extension on Translations {
 			'explore.badge.rankPopular' => ({required Object n}) => '#${n} popular',
 			'explore.badge.rankAiring' => ({required Object n}) => '#${n} airing',
 			'explore.badge.rankRated' => ({required Object n}) => '#${n} rated',
-			'explore.badge.rankTrending' => ({required Object n}) => '#${n} trending',
-			'explore.badge.rankSeasonal' => ({required Object n, required Object season}) => '#${n} in ${season}',
 			_ => null,
 		} ?? switch (path) {
+			'explore.badge.rankTrending' => ({required Object n}) => '#${n} trending',
+			'explore.badge.rankSeasonal' => ({required Object n, required Object season}) => '#${n} in ${season}',
 			'explore.badge.watchingNow' => ({required Object n}) => '${n} watching',
 			'explore.badge.available' => 'Available',
 			'explore.badge.partiallyAvailable' => 'Partly available',
@@ -10915,10 +10923,10 @@ extension on Translations {
 			'downloads.backgroundWarning.sheetIntroDegraded' => 'Your device is limiting when Kinora can download in the background.',
 			'downloads.backgroundWarning.reasonBackgroundRestricted' => 'Kinora\'s background usage is restricted. Set its battery or background usage to "Unrestricted".',
 			'downloads.backgroundWarning.reasonStandbyRestricted' => 'Android has put Kinora in a restricted standby state. Set its battery usage to "Unrestricted".',
-			'downloads.backgroundWarning.reasonDownloadChannelBlocked' => 'Download notifications are turned off, so progress and controls may be unavailable.',
-			'downloads.backgroundWarning.reasonNotificationsDisabled' => 'Notifications are turned off. On Android 13 or newer, they are required for long background downloads.',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.backgroundWarning.reasonDownloadChannelBlocked' => 'Download notifications are turned off, so progress and controls may be unavailable.',
+			'downloads.backgroundWarning.reasonNotificationsDisabled' => 'Notifications are turned off. On Android 13 or newer, they are required for long background downloads.',
 			'downloads.backgroundWarning.reasonDataSaver' => 'Data Saver is on, which blocks background downloads on mobile data. Downloads should still run on Wi-Fi.',
 			'downloads.backgroundWarning.reasonOemUnknown' => 'Downloads repeatedly stopped while Kinora was in the background. Check Kinora\'s battery or background usage settings.',
 			'downloads.backgroundWarning.openSettings' => 'Open settings',
