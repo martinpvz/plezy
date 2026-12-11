@@ -138,6 +138,12 @@ bool shouldHandleDesktopRootEscape({
 /// remote role only. A TV hosting the companion server still prompts: the
 /// picker protects whoever is in front of the TV, and a host reads as in
 /// session from server start to stop, phone paired or not (#3076).
+///
+/// Kinora: TV only. On a phone, like the big streaming apps, the picker comes
+/// with a cold start (the app was closed, by the user or by the OS) and never
+/// with a return to an app still alive in memory, however long it was away.
+/// A TV launcher keeps the app resident for days in front of a shared screen,
+/// so there a resume still asks.
 @visibleForTesting
 bool shouldShowProfileSelectionOnResume({
   required bool resumedFromBackground,
@@ -145,8 +151,10 @@ bool shouldShowProfileSelectionOnResume({
   required bool alreadyShowingProfileSelection,
   required bool isMobilePlatform,
   required bool isDrivingCompanionRemote,
+  required bool isTv,
 }) {
   return resumedFromBackground &&
+      isTv &&
       !isOffline &&
       !alreadyShowingProfileSelection &&
       isMobilePlatform &&
@@ -1254,13 +1262,14 @@ class _MainScreenState extends State<MainScreen>
       alreadyShowingProfileSelection: _isShowingProfileSelection,
       isMobilePlatform: isMobilePlatform,
       isDrivingCompanionRemote: isDrivingCompanionRemote,
+      isTv: PlatformDetector.isTV(),
     );
     // One line per real resume, so an exported log shows why a resume did or
     // did not ask for a profile (#3076).
     if (resumedFromBackground) {
       appLogger.d(
         'Resume profile prompt: show=$showProfileSelection (offline=$_isOffline, '
-        'pickerShowing=$_isShowingProfileSelection, mobilePlatform=$isMobilePlatform, '
+        'pickerShowing=$_isShowingProfileSelection, mobilePlatform=$isMobilePlatform, tv=${PlatformDetector.isTV()}, '
         'drivingRemote=$isDrivingCompanionRemote)',
       );
     }

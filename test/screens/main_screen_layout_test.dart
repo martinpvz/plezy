@@ -201,6 +201,7 @@ void main() {
       bool alreadyShowingProfileSelection = false,
       bool isMobilePlatform = true,
       bool isDrivingCompanionRemote = false,
+      bool isTv = true,
     }) {
       return shouldShowProfileSelectionOnResume(
         resumedFromBackground: resumedFromBackground,
@@ -208,6 +209,7 @@ void main() {
         alreadyShowingProfileSelection: alreadyShowingProfileSelection,
         isMobilePlatform: isMobilePlatform,
         isDrivingCompanionRemote: isDrivingCompanionRemote,
+        isTv: isTv,
       );
     }
 
@@ -220,6 +222,9 @@ void main() {
     expect(should(alreadyShowingProfileSelection: true), isFalse);
     // Desktop "resumed" fires on every window focus gain; startup prompt only.
     expect(should(isMobilePlatform: false), isFalse);
+    // Kinora: a phone returning to the app still in memory keeps its profile;
+    // the picker comes with a cold start only.
+    expect(should(isTv: false), isFalse);
   });
 
   group('ProfileSelectionResumeGate', () {
