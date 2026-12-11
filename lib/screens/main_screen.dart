@@ -120,47 +120,6 @@ bool shouldHandleDesktopRootEscape({
       isHomeTab;
 }
 
-/// Whether a lifecycle resume should raise the "ask for a profile on open"
-/// picker.
-///
-/// Mobile-only: on desktop `resumed` fires on every window focus gain
-/// (alt-tab, click), which is far too frequent — the startup prompt is
-/// sufficient there. An open player does not exempt the resume: "ask on
-/// open" exists so that whoever wakes the device cannot carry on with the
-/// previous profile's session, and a show left paused overnight is exactly
-/// that (#2195). The player stays paused under the picker
-/// ([VideoPlayerScreenState.holdActivePlaybackUntil]). A session that kept
-/// playing in Picture in Picture never left the user's sight, so it never
-/// arms [ProfileSelectionResumeGate]. Never while this device is a companion
-/// remote driving another device: a phone in that role backgrounds and
-/// sleeps constantly, and the picker + PIN would bury a session that already
-/// belongs to the profile that started it (#2087). The exemption covers the
-/// remote role only. A TV hosting the companion server still prompts: the
-/// picker protects whoever is in front of the TV, and a host reads as in
-/// session from server start to stop, phone paired or not (#3076).
-///
-/// Kinora: TV only. On a phone, like the big streaming apps, the picker comes
-/// with a cold start (the app was closed, by the user or by the OS) and never
-/// with a return to an app still alive in memory, however long it was away.
-/// A TV launcher keeps the app resident for days in front of a shared screen,
-/// so there a resume still asks.
-@visibleForTesting
-bool shouldShowProfileSelectionOnResume({
-  required bool resumedFromBackground,
-  required bool isOffline,
-  required bool alreadyShowingProfileSelection,
-  required bool isMobilePlatform,
-  required bool isDrivingCompanionRemote,
-  required bool isTv,
-}) {
-  return resumedFromBackground &&
-      isTv &&
-      !isOffline &&
-      !alreadyShowingProfileSelection &&
-      isMobilePlatform &&
-      !isDrivingCompanionRemote;
-}
-
 /// Latches whether the app has genuinely left the foreground since the last
 /// `resumed`, and consumes that fact on the next resume so the "ask for a
 /// profile on open" rule can re-apply exactly once per backgrounding.
@@ -1247,33 +1206,10 @@ class _MainScreenState extends State<MainScreen>
     if (resumedFromBackground && mounted) {
       unawaited(context.read<SeerrAccountProvider?>()?.refreshUser());
     }
-    final isMobilePlatform = Platform.isAndroid || Platform.isIOS;
-    // Short-circuit on resumedFromBackground: the provider is lazy and
-    // otherwise unused on phones, so an unconditional read would create it
-    // on the first lifecycle event for users who never open the remote.
-    // Driving counts a remote that is still `reconnecting` (isInSession, not
-    // isConnected): on resume the held reconnect cycle means the session is
-    // typically still `reconnecting` (#2035).
-    final isDrivingCompanionRemote =
-        resumedFromBackground && context.read<CompanionRemoteProvider>().isDrivingRemoteSession;
-    final showProfileSelection = shouldShowProfileSelectionOnResume(
-      resumedFromBackground: resumedFromBackground,
-      isOffline: _isOffline,
-      alreadyShowingProfileSelection: _isShowingProfileSelection,
-      isMobilePlatform: isMobilePlatform,
-      isDrivingCompanionRemote: isDrivingCompanionRemote,
-      isTv: PlatformDetector.isTV(),
-    );
-    // One line per real resume, so an exported log shows why a resume did or
-    // did not ask for a profile (#3076).
-    if (resumedFromBackground) {
-      appLogger.d(
-        'Resume profile prompt: show=$showProfileSelection (offline=$_isOffline, '
-        'pickerShowing=$_isShowingProfileSelection, mobilePlatform=$isMobilePlatform, tv=${PlatformDetector.isTV()}, '
-        'drivingRemote=$isDrivingCompanionRemote)',
-      );
-    }
-    if (showProfileSelection) _showProfileSelectionOnResume();
+    // Kinora: a return to the app still alive in memory never asks for a
+    // profile, on a phone or a TV, like the big streaming apps. The picker
+    // ("ask for profile on app open") comes with a cold start only: the app
+    // was closed by the user or by the OS.
     if (refreshStaleContent) _refreshContentAfterStaleResume();
   }
 
@@ -1297,29 +1233,6 @@ class _MainScreenState extends State<MainScreen>
     for (final tab in _contentTabs) {
       _onScreen<Refreshable>(tab, (screen) => screen.refresh());
     }
-  }
-
-  Future<void> _showProfileSelectionOnResume() async {
-    final settingsService = await SettingsService.getInstance();
-    if (!mounted) return;
-
-    final activeProfile = context.read<ActiveProfileProvider>();
-    final requiresSelection = activeProfile.requiresSelectionOnOpen(settingsService);
-    final linkSelectsProfile = DeepLinkService.instance.selectsProfile;
-    appLogger.d(
-      'Resume profile prompt: requiresSelectionOnOpen=$requiresSelection '
-      '(setting=${settingsService.read(SettingsService.requireProfileSelectionOnOpen)}, '
-      'profiles=${activeProfile.profiles.length}), linkSelectsProfile=$linkSelectsProfile',
-    );
-    if (!requiresSelection) return;
-    // The link that brought the app forward names the profile to open.
-    if (linkSelectsProfile) return;
-
-    final selection = _pushProfileSelection();
-    // Pushed synchronously above; from here on the picker stands between
-    // whoever woke the device and the previous profile's session.
-    VideoPlayerScreenState.holdActivePlaybackUntil(selection);
-    await selection;
   }
 
   /// Tabs of the Kinora TV shell that draw their own page on the design canvas.

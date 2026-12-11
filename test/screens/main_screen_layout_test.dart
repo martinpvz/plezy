@@ -194,39 +194,6 @@ void main() {
     );
   });
 
-  test('resume prompt is suppressed while driving a companion remote (#2087)', () {
-    bool should({
-      bool resumedFromBackground = true,
-      bool isOffline = false,
-      bool alreadyShowingProfileSelection = false,
-      bool isMobilePlatform = true,
-      bool isDrivingCompanionRemote = false,
-      bool isTv = true,
-    }) {
-      return shouldShowProfileSelectionOnResume(
-        resumedFromBackground: resumedFromBackground,
-        isOffline: isOffline,
-        alreadyShowingProfileSelection: alreadyShowingProfileSelection,
-        isMobilePlatform: isMobilePlatform,
-        isDrivingCompanionRemote: isDrivingCompanionRemote,
-        isTv: isTv,
-      );
-    }
-
-    expect(should(), isTrue);
-    // A phone driving another device backgrounds constantly; the picker +
-    // PIN would bury the live remote session.
-    expect(should(isDrivingCompanionRemote: true), isFalse);
-    expect(should(resumedFromBackground: false), isFalse);
-    expect(should(isOffline: true), isFalse);
-    expect(should(alreadyShowingProfileSelection: true), isFalse);
-    // Desktop "resumed" fires on every window focus gain; startup prompt only.
-    expect(should(isMobilePlatform: false), isFalse);
-    // Kinora: a phone returning to the app still in memory keeps its profile;
-    // the picker comes with a cold start only.
-    expect(should(isTv: false), isFalse);
-  });
-
   group('ProfileSelectionResumeGate', () {
     test('does not prompt for overlay-style focus loss and regain (#1990)', () {
       final gate = ProfileSelectionResumeGate();
