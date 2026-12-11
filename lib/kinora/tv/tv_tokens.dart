@@ -107,8 +107,8 @@ abstract final class KTv {
 /// mockups' numbers whatever the device pixel ratio (TVs report anything from
 /// 960 to 1920 logical pixels across).
 ///
-/// Inside, `MediaQuery.size` is the canvas size and `devicePixelRatio` is the
-/// real one times the scale, so image requests (`memCacheWidth`, server
+/// Inside, `MediaQuery.size` is the canvas size, text is not scaled by the
+/// system font size, and `devicePixelRatio` is the real one times the scale, so image requests (`memCacheWidth`, server
 /// transcode size) stay the size of the pixels actually shown. Paint only: a
 /// transform, hit testing and focus geometry follow it.
 class KTvCanvas extends StatelessWidget {
@@ -130,6 +130,10 @@ class KTvCanvas extends StatelessWidget {
         padding: media.padding / scale,
         viewPadding: media.viewPadding / scale,
         viewInsets: media.viewInsets / scale,
+        // The canvas is drawn at the mockups' 10-foot sizes and many TV
+        // elements have fixed heights (cards with captions, pills, badges):
+        // the system font scale would overflow them.
+        textScaler: TextScaler.noScaling,
       ),
       child: SizedBox(width: canvas.width, height: canvas.height, child: child),
     );

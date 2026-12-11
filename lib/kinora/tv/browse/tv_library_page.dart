@@ -113,7 +113,8 @@ class KTvLibraryPage extends StatefulWidget {
   final void Function(MediaItem item) onOpen;
   final VoidCallback onFocusTopBar;
 
-  /// Biblioteca: the title shares the chips' row and the grid is 7 columns
+  /// Biblioteca: the title shares the chips' row and the grid is
+  /// [KTv.gridColumns] columns
   /// with titles under the posters.
   final bool compact;
   final KTvLibraryView initialView;
@@ -348,6 +349,18 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     }
     switch (_view) {
       case KTvLibraryView.recommended:
+        // Scrolled deep, the first hubs left the lazy list: back to the top
+        // first, so focus starts on the first hub, not a middle one.
+        final first = _nav.targets.isEmpty ? null : _nav.targets.first;
+        if (first != null && !first.mounted && _hubScroll.hasClients && _hubScroll.offset > 0) {
+          _hubScroll.jumpTo(0);
+          WidgetsBinding.instance
+            ..addPostFrameCallback((_) {
+              if (mounted) _focusContent();
+            })
+            ..scheduleFrame();
+          return;
+        }
         for (final target in _nav.targets) {
           if (target.canFocus && target.requestFocus()) return;
         }

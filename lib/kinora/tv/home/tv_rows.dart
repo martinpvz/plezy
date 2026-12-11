@@ -199,8 +199,9 @@ class KTvMediaCard extends StatelessWidget {
     final height = this.height ?? (wide ? KTv.wideCardH : KTv.posterH);
     final radius = BorderRadius.circular(wide ? KTv.wideRadius : KTv.posterRadius);
     final art = kinoraTvArtwork(item, wide: wide);
-    // The overlays are drawn for the 416 px card at 1.5x; follow wider cards.
-    final scale = wide ? 1.5 * width / KTv.wideCardW : 1.5;
+    // The overlays are drawn for the 416 px card / 180 px poster at 1.5x;
+    // follow larger cards.
+    final scale = 1.5 * width / (wide ? KTv.wideCardW : KTv.posterW);
     final card = KTvFocusable(
       index: index,
       focusNode: focusNode,
@@ -216,17 +217,16 @@ class KTvMediaCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              RepaintBoundary(
-                child: OptimizedMediaImage(
-                  client: client,
-                  imagePath: art.path,
-                  width: width,
-                  height: height,
-                  imageType: art.type,
-                  fadeInDuration: const Duration(milliseconds: 120),
-                  placeholder: (_, _) => const PlaceholderContainer(),
-                  errorWidget: (_, _, _) => const PlaceholderContainer(),
-                ),
+              // KTvFocusable already isolates the card behind a RepaintBoundary.
+              OptimizedMediaImage(
+                client: client,
+                imagePath: art.path,
+                width: width,
+                height: height,
+                imageType: art.type,
+                fadeInDuration: const Duration(milliseconds: 120),
+                placeholder: (_, _) => const PlaceholderContainer(),
+                errorWidget: (_, _, _) => const PlaceholderContainer(),
               ),
               if (continueOverlay)
                 Positioned.fill(

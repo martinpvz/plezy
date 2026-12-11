@@ -250,6 +250,18 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
   /// focusable (loading, empty).
   bool focusInitial() {
     if (_hasHero && _heroTarget.requestFocus()) return true;
+    // Scrolled deep, the hero (or the first rows) left the lazy list: the
+    // loop below would land on whichever middle row is still built. Go back to
+    // the top first and focus from there once it is laid out.
+    if (_scroll.hasClients && _scroll.offset > 0 && _nav.targets.isNotEmpty && !_nav.targets.first.mounted) {
+      _scroll.jumpTo(0);
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (mounted) focusInitial();
+        })
+        ..scheduleFrame();
+      return true;
+    }
     for (final target in _nav.targets) {
       if (target.canFocus && target.requestFocus()) return true;
     }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -331,8 +332,12 @@ class _KTvRowHostState extends State<KTvRowHost> {
     // `alignment` is a share of the free room (viewport minus the row), not of
     // the viewport: ask for the exact gap under the bar, so a tall row (the
     // featured trailers) does not ride up under the logo.
+    // [KTv.rowScrollTop] is measured from the top of the screen. A list that
+    // starts lower (Películas / Series under the title and chips, Buscar under
+    // the bar) only needs what is left of that gap, and at least the focus bleed.
+    final gap = math.max(KTv.focusBleed, KTv.rowScrollTop - _viewportTop(position));
     final free = position.viewportDimension - (box is RenderBox ? box.size.height : 0);
-    final alignment = free > 0 ? (KTv.rowScrollTop / free).clamp(0.0, 1.0) : 0.0;
+    final alignment = free > 0 ? (gap / free).clamp(0.0, 1.0) : 0.0;
     unawaited(
       position.ensureVisible(
         box,
@@ -341,6 +346,17 @@ class _KTvRowHostState extends State<KTvRowHost> {
         curve: Curves.easeOutCubic,
       ),
     );
+  }
+
+  /// Where the scrolling list starts, in canvas pixels from the top of the
+  /// screen (the canvas is scaled to the screen from its top-left corner).
+  static double _viewportTop(ScrollPosition position) {
+    final viewport = position.context.notificationContext?.findRenderObject();
+    if (viewport is! RenderBox || !viewport.hasSize || viewport.size.height <= 0) return 0;
+    final top = viewport.localToGlobal(Offset.zero).dy;
+    final bottom = viewport.localToGlobal(Offset(0, viewport.size.height)).dy;
+    final scale = (bottom - top) / viewport.size.height;
+    return scale > 0 ? top / scale : 0;
   }
 
   @override

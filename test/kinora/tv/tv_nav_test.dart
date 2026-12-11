@@ -61,7 +61,7 @@ void main() {
     final barKey = GlobalKey<KTvTopBarState>();
     final homeKey = GlobalKey<KinoraTvHomeState>();
 
-    Future<void> pumpHome(WidgetTester tester, {required String selected}) async {
+    Future<void> pumpHome(WidgetTester tester, {required String selected, int extraHubs = 0}) async {
       tvScreen(tester);
       final top10 = KTop10Controller(fetch: () async => (items: _items('Top', 5), recent: true));
       addTearDown(top10.dispose);
@@ -79,6 +79,8 @@ void main() {
                     hubs: [
                       MediaHub(id: 'h1', title: 'Agregado', type: 'movie', items: _items('Rec', 12), size: 12),
                       MediaHub(id: 'h2', title: 'Más', type: 'movie', items: _items('More', 12), size: 12),
+                      for (var i = 0; i < extraHubs; i++)
+                        MediaHub(id: 'x$i', title: 'Extra $i', type: 'movie', items: _items('X$i-', 8), size: 8),
                     ],
                     top10: top10,
                     clientFor: (_) => null,
@@ -172,6 +174,23 @@ void main() {
       expect(pageScroll(tester), 0);
     });
 
+    testWidgets('Down from the bar reaches the hero even after it left the lazy list', (tester) async {
+      await pumpHome(tester, selected: 'discover', extraHubs: 10);
+      homeKey.currentState!.focusInitial();
+      await tester.pump();
+      for (var i = 0; i < 12; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      // Deep enough that the hero is out of the lazy list's 1500 px cache.
+      expect(pageScroll(tester), greaterThan(3000));
+
+      barKey.currentState!.focusSelected();
+      await tester.pump();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(_focusLabel(), 'ktv-home-hero');
+      expect(pageScroll(tester), 0);
+    });
+
     testWidgets('Up from the hero stays on the bar pill; Left / Right walk the pills; Down returns to the hero', (
       tester,
     ) async {
@@ -193,7 +212,7 @@ void main() {
     final barKey = GlobalKey<KTvTopBarState>();
     final pageKey = GlobalKey<KTvLibraryPageState>();
 
-    KTvLibrarySource source() => KTvLibrarySource(
+    KTvLibrarySource source({int extraHubs = 0}) => KTvLibrarySource(
       clientFor: (_) => null,
       loadHubs: () async => [
         MediaHub(
@@ -206,6 +225,8 @@ void main() {
         ),
         MediaHub(id: 'recent', title: 'Agregado', type: 'movie', items: _items('Rec', 12), size: 12),
         MediaHub(id: 'more', title: 'Más', type: 'movie', items: _items('More', 12), size: 12),
+        for (var i = 0; i < extraHubs; i++)
+          MediaHub(id: 'x$i', title: 'Extra $i', type: 'movie', items: _items('X$i-', 8), size: 8),
       ],
       loadPage: (start, size, sort) async {
         final all = _items('Grid', 30);
@@ -215,7 +236,11 @@ void main() {
       loadCollections: (start, size) async => const LibraryPage(items: [], totalCount: 0),
     );
 
-    Future<void> pumpPage(WidgetTester tester, {KTvLibraryView view = KTvLibraryView.recommended}) async {
+    Future<void> pumpPage(
+      WidgetTester tester, {
+      KTvLibraryView view = KTvLibraryView.recommended,
+      int extraHubs = 0,
+    }) async {
       tvScreen(tester);
       await tester.pumpWidget(
         MaterialApp(
@@ -229,7 +254,7 @@ void main() {
                     title: 'Películas',
                     initialView: view,
                     libraries: const [KTvLibraryOption(key: 's1:1', title: 'Cine')],
-                    sourceFor: (_) => source(),
+                    sourceFor: (_) => source(extraHubs: extraHubs),
                     onOpen: (_) {},
                     onFocusTopBar: () => barKey.currentState!.focusSelected(),
                   ),
@@ -276,6 +301,41 @@ void main() {
       expect(_focusLabel(), 'ktv-lib-chip-0');
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(_focusLabel(), 'ktv-bar-movies');
+    });
+
+    testWidgets('Recomendado: a focused row sits just under the chips, not 150 px further down', (tester) async {
+      await pumpPage(tester);
+      pageKey.currentState!.focusInitial();
+      await tester.pump();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(_focusLabel(), 'lib-recent[0]');
+
+      final list = find.descendant(of: find.byType(KTvLibraryPage), matching: find.byType(Scrollable)).first;
+      final listTop = tester.getTopLeft(list).dy;
+      final card = FocusManager.instance.primaryFocus!.context!;
+      final cardTop = tester.getTopLeft(find.byElementPredicate((e) => identical(e, card))).dy;
+      // The row title sits above the card; the card is close to the list top.
+      expect(cardTop - listTop, lessThan(KTv.rowScrollTop), reason: 'list top $listTop, card top $cardTop');
+      expect(cardTop, greaterThanOrEqualTo(listTop));
+    });
+
+    testWidgets('Recomendado: Down from the chips after a deep scroll is the first hub again', (tester) async {
+      await pumpPage(tester, extraHubs: 8);
+      pageKey.currentState!.focusInitial();
+      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(_focusLabel(), startsWith('lib-x'));
+
+      // Back to the chips the way the shell does it (Up all the way is
+      // already covered above), then Down.
+      pageKey.currentState!.focusInitial();
+      await tester.pump();
+      expect(_focusLabel(), startsWith('ktv-lib-chip'));
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(_focusLabel(), 'lib-home.continue[0]');
     });
 
     testWidgets('Explorar: a deep grid row goes back up to the chips and the bar; Down from the bar is the chips', (
