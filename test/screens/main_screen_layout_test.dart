@@ -222,6 +222,62 @@ void main() {
     expect(should(isMobilePlatform: false), isFalse);
   });
 
+  test('a quick trip out of the app keeps the profile; a long absence asks again', () {
+    bool should(Duration away) => shouldShowProfileSelectionOnResume(
+      resumedFromBackground: true,
+      isOffline: false,
+      alreadyShowingProfileSelection: false,
+      isMobilePlatform: true,
+      isDrivingCompanionRemote: false,
+      backgroundedFor: away,
+    );
+
+    expect(should(const Duration(seconds: 2)), isFalse);
+    expect(should(const Duration(minutes: 29)), isFalse);
+    expect(should(const Duration(hours: 3, minutes: 59)), isFalse);
+    expect(should(kProfilePromptAfterBackground), isTrue);
+    expect(should(const Duration(hours: 9)), isTrue);
+  });
+
+  group('ProfileSelectionResumeGate away time', () {
+    test('measures from the first latching state, through hidden -> paused churn', () {
+      var now = DateTime(2026, 12, 11, 10);
+      final gate = ProfileSelectionResumeGate(now: () => now);
+      gate.consumePromptOn(AppLifecycleState.inactive);
+      gate.consumePromptOn(AppLifecycleState.hidden);
+      now = now.add(const Duration(minutes: 10));
+      gate.consumePromptOn(AppLifecycleState.paused);
+      now = now.add(const Duration(minutes: 25));
+      gate.consumePromptOn(AppLifecycleState.hidden);
+      gate.consumePromptOn(AppLifecycleState.inactive);
+      expect(gate.consumePromptOn(AppLifecycleState.resumed), isTrue);
+      expect(gate.lastBackgroundDuration, const Duration(minutes: 35));
+    });
+
+    test('a 2 s app switch resumes with a 2 s away time', () {
+      var now = DateTime(2026, 12, 11, 10);
+      final gate = ProfileSelectionResumeGate(now: () => now);
+      gate.consumePromptOn(AppLifecycleState.inactive);
+      gate.consumePromptOn(AppLifecycleState.hidden);
+      gate.consumePromptOn(AppLifecycleState.paused);
+      now = now.add(const Duration(seconds: 2));
+      gate.consumePromptOn(AppLifecycleState.hidden);
+      gate.consumePromptOn(AppLifecycleState.inactive);
+      // Still a real resume (Seerr refresh etc. rely on it)...
+      expect(gate.consumePromptOn(AppLifecycleState.resumed), isTrue);
+      // ...but far too short to ask for a profile.
+      expect(gate.lastBackgroundDuration, const Duration(seconds: 2));
+      expect(gate.lastBackgroundDuration < kProfilePromptAfterBackground, isTrue);
+    });
+
+    test('an overlay-only resume reports no away time', () {
+      final gate = ProfileSelectionResumeGate();
+      gate.consumePromptOn(AppLifecycleState.inactive);
+      expect(gate.consumePromptOn(AppLifecycleState.resumed), isFalse);
+      expect(gate.lastBackgroundDuration, Duration.zero);
+    });
+  });
+
   group('ProfileSelectionResumeGate', () {
     test('does not prompt for overlay-style focus loss and regain (#1990)', () {
       final gate = ProfileSelectionResumeGate();

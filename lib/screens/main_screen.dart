@@ -139,14 +139,24 @@ bool shouldHandleDesktopRootEscape({
 /// picker protects whoever is in front of the TV, and a host reads as in
 /// session from server start to stop, phone paired or not (#3076).
 @visibleForTesting
+/// How long the app must have been in the background before "ask for a
+/// profile on open" asks again on resume. Like the big streaming apps: the
+/// picker comes with a cold start, while switching away and back (a message,
+/// the notification shade, another app, even a long break) keeps the
+/// profile. Only an absence long enough that the OS would usually have
+/// closed the app by then (and some phones never do) asks again.
+const Duration kProfilePromptAfterBackground = Duration(hours: 4);
+
 bool shouldShowProfileSelectionOnResume({
   required bool resumedFromBackground,
   required bool isOffline,
   required bool alreadyShowingProfileSelection,
   required bool isMobilePlatform,
   required bool isDrivingCompanionRemote,
+  Duration backgroundedFor = kProfilePromptAfterBackground,
 }) {
   return resumedFromBackground &&
+      backgroundedFor >= kProfilePromptAfterBackground &&
       !isOffline &&
       !alreadyShowingProfileSelection &&
       isMobilePlatform &&
@@ -172,8 +182,17 @@ bool shouldShowProfileSelectionOnResume({
 /// session back to the app; that frame must not latch it after the fact.
 @visibleForTesting
 class ProfileSelectionResumeGate {
+  ProfileSelectionResumeGate({DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
   bool _wasBackgrounded = false;
   AppLifecycleState? _lastState;
+  DateTime? _backgroundedAt;
+  Duration _lastBackgroundDuration = Duration.zero;
+
+  /// How long the backgrounding consumed by the last prompting `resumed`
+  /// lasted, from the first state that latched it (zero before any).
+  Duration get lastBackgroundDuration => _lastBackgroundDuration;
 
   /// Whether a genuine backgrounding has been observed since the last resume.
   bool get wasBackgrounded => _wasBackgrounded;
@@ -192,20 +211,29 @@ class ProfileSelectionResumeGate {
     switch (state) {
       case AppLifecycleState.resumed:
         final shouldPrompt = _wasBackgrounded;
+        final since = _backgroundedAt;
+        _lastBackgroundDuration = shouldPrompt && since != null ? _now().difference(since) : Duration.zero;
         _wasBackgrounded = false;
+        _backgroundedAt = null;
         return shouldPrompt;
       case AppLifecycleState.hidden:
-        if (previous != AppLifecycleState.paused && !sessionContinuesInPip) _wasBackgrounded = true;
+        if (previous != AppLifecycleState.paused && !sessionContinuesInPip) _latch();
         return false;
       case AppLifecycleState.paused:
-        if (!sessionContinuesInPip) _wasBackgrounded = true;
+        if (!sessionContinuesInPip) _latch();
         return false;
       case AppLifecycleState.detached:
-        _wasBackgrounded = true;
+        _latch();
         return false;
       case AppLifecycleState.inactive:
         return false;
     }
+  }
+
+  // Keeps the earliest moment: hidden -> paused churn must not restart it.
+  void _latch() {
+    _wasBackgrounded = true;
+    _backgroundedAt ??= _now();
   }
 }
 
@@ -1254,12 +1282,14 @@ class _MainScreenState extends State<MainScreen>
       alreadyShowingProfileSelection: _isShowingProfileSelection,
       isMobilePlatform: isMobilePlatform,
       isDrivingCompanionRemote: isDrivingCompanionRemote,
+      backgroundedFor: _profileSelectionResumeGate.lastBackgroundDuration,
     );
     // One line per real resume, so an exported log shows why a resume did or
     // did not ask for a profile (#3076).
     if (resumedFromBackground) {
       appLogger.d(
-        'Resume profile prompt: show=$showProfileSelection (offline=$_isOffline, '
+        'Resume profile prompt: show=$showProfileSelection '
+        '(away=${_profileSelectionResumeGate.lastBackgroundDuration.inSeconds}s, offline=$_isOffline, '
         'pickerShowing=$_isShowingProfileSelection, mobilePlatform=$isMobilePlatform, '
         'drivingRemote=$isDrivingCompanionRemote)',
       );

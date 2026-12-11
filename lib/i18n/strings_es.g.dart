@@ -570,7 +570,7 @@ class _Translations$settings$es extends Translations$settings$en {
 	@override String get deinterlaceFilm => 'Cine';
 	@override String get deinterlaceFilmDescription => 'Restaura los fotogramas originales de películas y animación convertidas por telecine a 29,97 fps, algo habitual en los DVD NTSC. El video grabado para TV se entrecorta. La TV en vivo usa el modo Video';
 	@override String get requireProfileSelectionOnOpen => 'Pedir perfil al abrir la aplicación';
-	@override String get requireProfileSelectionOnOpenDescription => 'Mostrar selección de perfil cada vez que se abre la aplicación';
+	@override String get requireProfileSelectionOnOpenDescription => 'Mostrar la selección de perfil al abrir la aplicación, o al volver después de 4 horas fuera';
 	@override String get forceTvMode => 'Forzar modo TV';
 	@override String get forceTvModeDescription => 'Forzar diseño TV. Para dispositivos que no lo detectan. Requiere reinicio.';
 	@override String get startInFullscreen => 'Iniciar en pantalla completa';
@@ -4175,7 +4175,7 @@ extension on TranslationsEs {
 			'settings.deinterlaceFilm' => 'Cine',
 			'settings.deinterlaceFilmDescription' => 'Restaura los fotogramas originales de películas y animación convertidas por telecine a 29,97 fps, algo habitual en los DVD NTSC. El video grabado para TV se entrecorta. La TV en vivo usa el modo Video',
 			'settings.requireProfileSelectionOnOpen' => 'Pedir perfil al abrir la aplicación',
-			'settings.requireProfileSelectionOnOpenDescription' => 'Mostrar selección de perfil cada vez que se abre la aplicación',
+			'settings.requireProfileSelectionOnOpenDescription' => 'Mostrar la selección de perfil al abrir la aplicación, o al volver después de 4 horas fuera',
 			'settings.forceTvMode' => 'Forzar modo TV',
 			'settings.forceTvModeDescription' => 'Forzar diseño TV. Para dispositivos que no lo detectan. Requiere reinicio.',
 			'settings.startInFullscreen' => 'Iniciar en pantalla completa',
