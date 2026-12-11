@@ -52,8 +52,9 @@ enum RankedVideoCodec {
 /// software-decode a codec (a dual-core Atom, #2443). The setting is shown
 /// only on desktop and is device-local, so elsewhere the probe alone decides.
 ///
-/// The probe is latched once during the startup device-capabilities phase;
-/// refusals are read live, so a changed setting applies to the next
+/// The probe is latched once, started (not awaited) during startup via
+/// [warmUp]; the platform answers it off the UI thread. Until it lands the
+/// accessors report support. Refusals are read live, so a changed setting applies to the next
 /// negotiation.
 class VideoDecodeCapabilities {
   VideoDecodeCapabilities._();
@@ -68,6 +69,19 @@ class VideoDecodeCapabilities {
   /// Get the singleton, probing the platform's decoders on first call.
   static Future<VideoDecodeCapabilities> getInstance() =>
       _singleton.getInstance(VideoDecodeCapabilities._, (instance) => instance._detect());
+
+  /// Starts the probe without making the caller wait or handle a failure.
+  /// Startup calls this unawaited: the platform answer is not needed to build
+  /// the first frame, and until it lands [accepts] advertises every codec,
+  /// the same as an unanswered probe. The returned future completes when the
+  /// probe has (or has failed); [describeSync] is meaningful after that.
+  static Future<void> warmUp() async {
+    try {
+      await getInstance();
+    } catch (_) {
+      // Unprobed: keep advertising both codecs.
+    }
+  }
 
   Future<void> _detect() async {
     try {

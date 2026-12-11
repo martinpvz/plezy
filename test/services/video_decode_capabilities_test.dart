@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/services/settings_service.dart';
@@ -46,6 +48,29 @@ void main() {
     expect(acceptsHevc(), isTrue);
     expect(acceptsAv1(), isFalse);
     expect(VideoDecodeCapabilities.describeSync(), 'hevc=hw av1=none');
+  });
+
+  test('warmUp does not wait for the platform and the answer applies once it lands', () async {
+    final reply = Completer<Object?>();
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(deviceChannel, (_) => reply.future);
+    addTearDown(() => binding.defaultBinaryMessenger.setMockMethodCallHandler(deviceChannel, null));
+
+    var done = false;
+    final warm = VideoDecodeCapabilities.warmUp().then((_) => done = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(done, isFalse, reason: 'the probe is genuinely pending');
+    expect(acceptsAv1(), isTrue, reason: 'both codecs stay advertised until the platform answers');
+
+    reply.complete(<String, Object?>{'hevc': true, 'av1': false});
+    await warm;
+    expect(acceptsAv1(), isFalse);
+    expect(VideoDecodeCapabilities.describeSync(), 'hevc=hw av1=none');
+  });
+
+  test('warmUp swallows a failing probe', () async {
+    stubProbe(PlatformException(code: 'x'));
+    await VideoDecodeCapabilities.warmUp();
+    expect(acceptsHevc(), isTrue);
   });
 
   test('a missing codec entry counts as no hardware decoder', () async {

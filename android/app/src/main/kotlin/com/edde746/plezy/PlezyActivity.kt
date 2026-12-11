@@ -77,6 +77,14 @@ class PlezyActivity : FlutterActivity() {
     @Volatile private var startupPhaseStore: StartupPhaseStore? = null
 
     @Volatile private var previousRuntimeDiagnostics = RuntimeDiagnosticSnapshot()
+    // MediaCodecList enumeration can take tens of milliseconds; it runs here so the
+    // merged UI/platform thread is never blocked by it.
+    private val decodeCapabilitiesExecutor by lazy {
+      Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "plezy-decode-caps").apply { isDaemon = true }
+      }
+    }
+
     private val exitDiagnosticsExecutor by lazy {
       Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "plezy-exit-diagnostics").apply { isDaemon = true }
@@ -872,6 +880,29 @@ class PlezyActivity : FlutterActivity() {
     textureView.resume()
   }
 
+  // Answers on the main thread (channel replies must) after the decoder list was read on a
+  // background thread. A failure is reported as an error, which Dart treats as "unprobed".
+  private fun queryVideoDecodeCapabilities(result: MethodChannel.Result) {
+    try {
+      decodeCapabilitiesExecutor.execute {
+        val support = try {
+          MediaCodecQuery.hardwareVideoDecodeSupport()
+        } catch (_: Throwable) {
+          null
+        }
+        runOnUiThread {
+          if (support != null) {
+            result.success(support)
+          } else {
+            result.error("decode_capabilities_failed", "Decoder enumeration failed", null)
+          }
+        }
+      }
+    } catch (_: RejectedExecutionException) {
+      result.error("decode_capabilities_failed", "Decoder enumeration could not start", null)
+    }
+  }
+
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
     flutterEngine.plugins.add(MpvPlayerPlugin())
@@ -883,7 +914,7 @@ class PlezyActivity : FlutterActivity() {
         "getTvDetection" -> result.success(getAndroidTvDetection())
         "getDeviceName" -> result.success(getDeviceName())
         "getPerformanceSignals" -> result.success(getPerformanceSignals())
-        "getVideoDecodeCapabilities" -> result.success(MediaCodecQuery.hardwareVideoDecodeSupport())
+        "getVideoDecodeCapabilities" -> queryVideoDecodeCapabilities(result)
         "getBackgroundWorkSignals" -> result.success(
           BackgroundWorkClassifier.toMap(BackgroundWorkDiagnostics.read(this))
         )

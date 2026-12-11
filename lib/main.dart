@@ -984,14 +984,15 @@ Future<_StartupDependencies> _initializeStartup(SettingsService settings) async 
       });
     }
 
-    // MainApp reads the first two synchronous facades during its first build
-    // and the Jellyfin device profile the third at playback negotiation. All
-    // three have a working sync fallback, so a detection failure is not fatal.
+    // MainApp reads these two synchronous facades during its first build; both
+    // have a working sync fallback, so a detection failure is not fatal. The
+    // decoder probe is only read at playback negotiation: it starts here but
+    // is not awaited, so the first frame never waits for it.
+    unawaited(VideoDecodeCapabilities.warmUp());
     await _optionalGatePhase(StartupPhase.deviceCapabilities, () async {
       await (
         TvDetectionService.getInstance(forceTv: settings.read(SettingsService.forceTvMode)),
         DevicePerformance.getInstance(override: settings.read(SettingsService.visualEffects)),
-        VideoDecodeCapabilities.getInstance(),
       ).wait;
     });
 
@@ -1111,7 +1112,12 @@ Future<void> _logEnvironmentDiagnostics() async {
     ' [effects: ${DevicePerformance.describeSync()}]',
   );
   appLogger.i('Display: ${DevicePerformance.describeDisplay()}');
-  appLogger.i('Video decoders: ${VideoDecodeCapabilities.describeSync()}');
+  // The probe is not awaited at startup: log it once it has answered.
+  unawaited(
+    VideoDecodeCapabilities.warmUp().then(
+      (_) => appLogger.i('Video decoders: ${VideoDecodeCapabilities.describeSync()}'),
+    ),
+  );
   if (Platform.isAndroid) {
     appLogger.i('Startup RSS: ${ProcessInfo.currentRss >> 20}MB');
   }
