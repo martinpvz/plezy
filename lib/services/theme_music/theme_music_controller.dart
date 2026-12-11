@@ -196,7 +196,8 @@ class ThemeMusicController {
       await player.setVolume(0);
       if (_stale(generation)) return;
       voice.endedWatch = player.playback;
-      voice.endedWatch!.addListener(() => _onPlayback(generation, voice));
+      voice.onPlayback = () => _onPlayback(generation, voice);
+      voice.endedWatch!.addListener(voice.onPlayback!);
       await player.play();
     } catch (e) {
       appLogger.d('Theme music failed to start', error: e);
@@ -250,7 +251,10 @@ class ThemeMusicController {
       if (old != null) _dispose(old);
     }
     if (voice == null) return;
-    if (immediate) {
+    // Not heard yet (still opening, or silent at the start of its fade-in):
+    // nothing to fade, so it goes at once instead of ticking a fade on a
+    // player that may not even be initialised.
+    if (immediate || voice.level <= 0) {
       _dispose(voice);
       return;
     }
@@ -292,6 +296,9 @@ class ThemeMusicController {
     voice.disposed = true;
     voice.fade?.cancel();
     voice.fade = null;
+    final onPlayback = voice.onPlayback;
+    if (onPlayback != null) voice.endedWatch?.removeListener(onPlayback);
+    voice.onPlayback = null;
     if (identical(_retiring, voice)) _retiring = null;
     unawaited(_quietly(voice.player.dispose()));
   }
@@ -303,6 +310,7 @@ class _Voice {
   final ThemeMusicPlayer player;
   final String key;
   ValueListenable<ThemeMusicPlayback>? endedWatch;
+  VoidCallback? onPlayback;
   Timer? fade;
   double level = 0;
   bool disposed = false;

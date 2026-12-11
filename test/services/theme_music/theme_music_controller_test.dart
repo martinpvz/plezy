@@ -146,6 +146,31 @@ void main() {
     });
   });
 
+  test('leaving while the player is still opening disposes it at once (no fade on a silent player)', () {
+    fakeAsync((async) {
+      final opening = Completer<void>();
+      final volumes = <double>[];
+      var disposed = false;
+      final slow = ThemeMusicController(
+        playerFactory: (source) => _OpeningPlayer(opening.future, volumes, () => disposed = true),
+      );
+      final owner = Object();
+      slow.setDemand(owner, demand('a'));
+      async.elapse(const Duration(seconds: 1));
+      expect(slow.phase.value, ThemeMusicPhase.preparing);
+      slow.setDemand(owner, null);
+      async.flushMicrotasks();
+      expect(disposed, isTrue);
+      expect(slow.livePlayers, 0);
+      async.elapse(const Duration(seconds: 1));
+      // No fade ticks were sent to the half-open player.
+      expect(volumes, isEmpty);
+      opening.complete();
+      async.flushMicrotasks();
+      expect(volumes, isEmpty);
+    });
+  });
+
   test('leaving before the delay ends creates nothing', () {
     fakeAsync((async) {
       final owner = Object();
@@ -257,4 +282,28 @@ void main() {
       expect(failing.livePlayers, 0);
     });
   });
+}
+
+class _OpeningPlayer implements ThemeMusicPlayer {
+  _OpeningPlayer(this.opening, this.volumes, this.onDispose);
+
+  final Future<void> opening;
+  final List<double> volumes;
+  final VoidCallback onDispose;
+  final ValueNotifier<ThemeMusicPlayback> _playback = ValueNotifier(const ThemeMusicPlayback());
+
+  @override
+  ValueListenable<ThemeMusicPlayback> get playback => _playback;
+
+  @override
+  Future<void> prepare() => opening;
+
+  @override
+  Future<void> play() async {}
+
+  @override
+  Future<void> setVolume(double v) async => volumes.add(v);
+
+  @override
+  Future<void> dispose() async => onDispose();
 }

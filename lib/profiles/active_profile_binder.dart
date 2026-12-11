@@ -1227,10 +1227,27 @@ class ActiveProfileBinder {
   Future<PlexAuthService> _ensureAuth() {
     final existing = _plexAuth;
     if (existing != null) return Future.value(existing);
-    return _authFuture ??= PlexAuthService.create().then((auth) {
-      _plexAuth = auth;
-      return auth;
-    });
+    final pending = _authFuture;
+    if (pending != null) return pending;
+    late final Future<PlexAuthService> created;
+    created = PlexAuthService.create().then(
+      (auth) {
+        // Disposed (or replaced) while it was being created: never adopt it.
+        if (!identical(_authFuture, created)) {
+          auth.dispose();
+          throw StateError('ActiveProfileBinder disposed while creating PlexAuthService');
+        }
+        _plexAuth = auth;
+        return auth;
+      },
+      onError: (Object error, StackTrace stack) {
+        // A failed creation (e.g. during the picker pre-warm) must not stick:
+        // the next caller tries again.
+        if (identical(_authFuture, created)) _authFuture = null;
+        Error.throwWithStackTrace(error, stack);
+      },
+    );
+    return _authFuture = created;
   }
 
   Future<void>? _prewarm;
@@ -1324,11 +1341,11 @@ class ActiveProfileBinder {
     if (serverManager.plexServerListRefresher == _refreshPlexServerList) {
       serverManager.plexServerListRefresher = null;
     }
-    final pendingAuth = _plexAuth == null ? _authFuture : null;
+    // A creation still in flight disposes its own service when it lands
+    // (see [_ensureAuth]), because [_authFuture] no longer names it.
     _plexAuth?.dispose();
     _plexAuth = null;
     _authFuture = null;
-    if (pendingAuth != null) unawaited(pendingAuth.then((auth) => auth.dispose(), onError: (Object _) {}));
     if (!_started) return;
     activeProfile.removeListener(_onActiveProfileChanged);
     _plexHomePreVerified.clear();

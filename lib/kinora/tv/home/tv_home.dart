@@ -603,6 +603,9 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     final top10 = widget.top10;
     final hasContent =
         widget.onDeck.isNotEmpty || (top10 != null && top10.visible) || widget.hubs.any((hub) => hub.items.isNotEmpty);
+    // Nothing to show from the server: the host rows (which may be empty
+    // themselves) are followed by the "no content" line, never a blank page.
+    final noData = !hasContent && !widget.loading && widget.errorMessage == null;
     return ColoredBox(
       color: KColors.bg,
       child: CustomScrollView(
@@ -636,6 +639,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
                 },
               ),
             ),
+          if (noData && specs.isNotEmpty) SliverToBoxAdapter(child: _buildEmpty(context)),
           const SliverToBoxAdapter(child: SizedBox(height: 120)),
         ],
       ),

@@ -44,6 +44,7 @@ import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterShellArgs
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -79,11 +80,9 @@ class PlezyActivity : FlutterActivity() {
     @Volatile private var previousRuntimeDiagnostics = RuntimeDiagnosticSnapshot()
     // MediaCodecList enumeration can take tens of milliseconds; it runs here so the
     // merged UI/platform thread is never blocked by it.
-    private val decodeCapabilitiesExecutor by lazy {
-      Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "plezy-decode-caps").apply { isDaemon = true }
-      }
-    }
+    // Created on first use and shut down with the activity, so a recreated
+    // activity never leaves an idle thread behind.
+    private var decodeCapabilitiesExecutor: ExecutorService? = null
 
     private val exitDiagnosticsExecutor by lazy {
       Executors.newSingleThreadExecutor { runnable ->
@@ -631,6 +630,9 @@ class PlezyActivity : FlutterActivity() {
   }
 
   override fun onDestroy() {
+    // A probe already queued still finishes and answers; nothing new starts.
+    decodeCapabilitiesExecutor?.shutdown()
+    decodeCapabilitiesExecutor = null
     externalPlayerChannel.dispose()
     systemBarsInsetsHost?.setOnApplyWindowInsetsListener(null)
     systemBarsInsetsHost = null
@@ -884,7 +886,11 @@ class PlezyActivity : FlutterActivity() {
   // background thread. A failure is reported as an error, which Dart treats as "unprobed".
   private fun queryVideoDecodeCapabilities(result: MethodChannel.Result) {
     try {
-      decodeCapabilitiesExecutor.execute {
+      val executor = decodeCapabilitiesExecutor
+        ?: Executors.newSingleThreadExecutor { runnable ->
+          Thread(runnable, "plezy-decode-caps").apply { isDaemon = true }
+        }.also { decodeCapabilitiesExecutor = it }
+      executor.execute {
         val support = try {
           MediaCodecQuery.hardwareVideoDecodeSupport()
         } catch (_: Throwable) {

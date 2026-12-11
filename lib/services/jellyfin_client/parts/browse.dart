@@ -2495,7 +2495,7 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
       final id = song['Id']?.toString();
       if (id == null || id.isEmpty) continue;
       final container = song['Container']?.toString();
-      final url = buildAudioDirectStreamUrl(id, container: container);
+      final url = buildAudioDirectStreamUrl(id, container: container, containerExtension: true);
       return ThemeAudioSource(uri: Uri.parse(url), headers: streamHeaders);
     }
     return null;

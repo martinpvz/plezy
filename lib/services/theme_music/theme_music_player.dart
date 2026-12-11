@@ -54,6 +54,8 @@ class VideoPlayerThemeMusicPlayer implements ThemeMusicPlayer {
   Future<void> prepare() async {
     _controller.addListener(_onValue);
     await _controller.initialize();
+    // Released while it was opening (a timeout, or the page left).
+    if (_disposed) return;
     await _controller.setLooping(false);
   }
 

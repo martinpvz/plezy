@@ -87,7 +87,9 @@ class KTvExplorePageState extends State<KTvExplorePage> {
   @override
   void didUpdateWidget(KTvExplorePage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_refocusAfterLoad || widget.loading) return;
+    // Only once a load that was running has settled: a rebuild that lands
+    // before Retry flips `loading` on must not spend the refocus.
+    if (!_refocusAfterLoad || widget.loading || !oldWidget.loading) return;
     _refocusAfterLoad = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;

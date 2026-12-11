@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../services/music/music_playback_service.dart';
 import '../../services/settings_service.dart';
 import '../../services/theme_music/theme_music_controller.dart';
 import 'detail_trailer.dart';
@@ -17,6 +19,7 @@ import 'detail_trailer.dart';
 ///   player), is being popped, or is being dragged away;
 /// - the app is not in the foreground;
 /// - the hero trailer is on screen with its sound on;
+/// - the in-app music player is playing (or loading) a track;
 /// - the "Series theme music" setting is off.
 class ThemeMusicHost extends StatefulWidget {
   const ThemeMusicHost({super.key, required this.demand, required this.child, this.trailer, this.controller});
@@ -38,6 +41,7 @@ class _ThemeMusicHostState extends State<ThemeMusicHost> with WidgetsBindingObse
   ValueNotifier<bool>? _userGesture;
   ValueNotifier<bool>? _setting;
   KDetailTrailerController? _trailer;
+  MusicPlaybackService? _music;
   bool _routeCurrent = true;
   bool _closing = false;
   bool _dragging = false;
@@ -70,9 +74,11 @@ class _ThemeMusicHostState extends State<ThemeMusicHost> with WidgetsBindingObse
       _userGesture?.removeListener(_onUserGesture);
       _userGesture = gesture?..addListener(_onUserGesture);
     }
+    _watchMusic(_findMusic());
     // Rebuilt by the route's scope when another route covers or uncovers it.
     _routeCurrent = route?.isCurrent ?? true;
-    _closing = _closing || animation?.status == AnimationStatus.reverse;
+    final status = animation?.status;
+    if (status != null) _closing = _isClosing(status);
     _dragging = (gesture?.value ?? false) && _routeCurrent;
     _sync();
   }
@@ -82,6 +88,20 @@ class _ThemeMusicHostState extends State<ThemeMusicHost> with WidgetsBindingObse
     super.didUpdateWidget(old);
     if (!identical(old.trailer, widget.trailer)) _watchTrailer(widget.trailer);
     _sync();
+  }
+
+  MusicPlaybackService? _findMusic() {
+    try {
+      return Provider.of<MusicPlaybackService>(context, listen: false);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  void _watchMusic(MusicPlaybackService? music) {
+    if (identical(music, _music)) return;
+    _music?.removeListener(_sync);
+    _music = music?..addListener(_sync);
   }
 
   void _watchTrailer(KDetailTrailerController? trailer) {
@@ -100,9 +120,15 @@ class _ThemeMusicHostState extends State<ThemeMusicHost> with WidgetsBindingObse
     _sync();
   }
 
+  /// Popping (or being dragged back). A back gesture that is cancelled runs
+  /// the route forward again, which reopens the page to its tune.
+  static bool _isClosing(AnimationStatus status) =>
+      status == AnimationStatus.reverse || status == AnimationStatus.dismissed;
+
   void _onRouteStatus(AnimationStatus status) {
-    if (status != AnimationStatus.reverse && status != AnimationStatus.dismissed) return;
-    _closing = true;
+    final closing = _isClosing(status);
+    if (closing == _closing) return;
+    _closing = closing;
     _sync();
   }
 
@@ -119,9 +145,22 @@ class _ThemeMusicHostState extends State<ThemeMusicHost> with WidgetsBindingObse
     return trailer != null && trailer.videoVisible && !trailer.muted;
   }
 
+  /// The user's own music (mini player) always wins over a theme tune.
+  bool get _musicPlaying {
+    final status = _music?.status;
+    return status == MusicPlaybackStatus.playing || status == MusicPlaybackStatus.loading;
+  }
+
   void _sync() {
     final demand = widget.demand;
-    final open = demand != null && _routeCurrent && !_closing && !_dragging && !_backgrounded && !_trailerAudible;
+    final open =
+        demand != null &&
+        _routeCurrent &&
+        !_closing &&
+        !_dragging &&
+        !_backgrounded &&
+        !_trailerAudible &&
+        !_musicPlaying;
     // Leaving the foreground cuts the tune without a fade (timers may not run).
     final immediate = _backgrounded && !_wasBackgrounded;
     _wasBackgrounded = _backgrounded;
@@ -135,6 +174,7 @@ class _ThemeMusicHostState extends State<ThemeMusicHost> with WidgetsBindingObse
     _userGesture?.removeListener(_onUserGesture);
     _setting?.removeListener(_onSetting);
     _trailer?.removeListener(_sync);
+    _music?.removeListener(_sync);
     _controller.setDemand(this, null);
     super.dispose();
   }

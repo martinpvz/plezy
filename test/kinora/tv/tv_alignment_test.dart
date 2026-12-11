@@ -555,6 +555,12 @@ void main() {
       expect(find.text(t.common.retry), findsOneWidget);
     });
 
+    testWidgets('TV home with no content says so instead of a blank page (host-owned rows present)', (tester) async {
+      await pumpHome(tester);
+      expect(find.text(t.discover.noContentAvailable), findsOneWidget);
+      expect(find.byType(KTvRowSkeleton), findsNothing);
+    });
+
     testWidgets('KTvMediaGridPage puts focus back on the grid after Retry succeeds', (tester) async {
       tvScreen(tester);
       final items = _items('Col', 8);

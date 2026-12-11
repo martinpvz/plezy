@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:plezy/kinora/detail/detail_trailer.dart';
 import 'package:plezy/kinora/detail/theme_music_host.dart';
 import 'package:plezy/media/theme_audio_source.dart';
+import 'package:plezy/services/music/music_playback_service.dart';
 import 'package:plezy/services/theme_music/theme_music_controller.dart';
 import 'package:plezy/services/theme_music/theme_music_player.dart';
 
@@ -174,6 +178,49 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('the in-app music player silences the theme while it plays', (tester) async {
+    final music = _Music();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<MusicPlaybackService>.value(
+        value: music,
+        child: MaterialApp(home: page('show')),
+      ),
+    );
+    await settle(tester);
+    expect(playing(), 1);
+
+    music.set(MusicPlaybackStatus.loading);
+    await tester.pump(const Duration(seconds: 2));
+    expect(playing(), 0);
+    music.set(MusicPlaybackStatus.playing);
+    await settle(tester);
+    expect(playing(), 0);
+
+    music.set(MusicPlaybackStatus.paused);
+    await settle(tester);
+    expect(playing(), 1);
+    await finish(tester);
+  });
+
+  testWidgets('a back gesture that is cancelled brings the theme back', (tester) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(navigatorKey: navigatorKey, home: const SizedBox()));
+    final route = _DrivenRoute(builder: (_) => page('show'));
+    navigatorKey.currentState!.push(route);
+    await tester.pumpAndSettle();
+    await settle(tester);
+    expect(playing(), 1);
+
+    // The user starts dragging the page away, then lets it snap back.
+    unawaited(route.drive.reverse());
+    await tester.pump(const Duration(milliseconds: 100));
+    unawaited(route.drive.forward());
+    await tester.pumpAndSettle();
+    await settle(tester);
+    expect(playing(), 1);
+    await finish(tester);
+  });
+
   testWidgets('a null demand (movie, offline, loading) plays nothing', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -192,4 +239,27 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(playing(), 0);
   });
+}
+
+class _Music extends ChangeNotifier implements MusicPlaybackService {
+  MusicPlaybackStatus _status = MusicPlaybackStatus.idle;
+
+  @override
+  MusicPlaybackStatus get status => _status;
+
+  void set(MusicPlaybackStatus value) {
+    _status = value;
+    notifyListeners();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A page route whose transition the test drives by hand, as a back gesture
+/// does.
+class _DrivenRoute extends MaterialPageRoute<void> {
+  _DrivenRoute({required super.builder});
+
+  AnimationController get drive => controller!;
 }
