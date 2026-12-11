@@ -2174,6 +2174,21 @@ Route<T> _startupRoute<T>(BuildContext context, Widget page) {
   );
 }
 
+/// Route for the cold-start profile picker, pushed over the startup screen.
+///
+/// Under the launch cover (phones) it has no transition: the reveal waits for
+/// the route to settle, and nobody sees a ~300 ms slide. Elsewhere it keeps
+/// the platform transition.
+@visibleForTesting
+Route<T> startupPickerRoute<T>(BuildContext context, Widget page) {
+  if (!KinoraLaunchReveal.willPlay(context)) return MaterialPageRoute<T>(builder: (_) => page);
+  return PageRouteBuilder<T>(
+    pageBuilder: (context, animation, secondaryAnimation) => page,
+    transitionDuration: Duration.zero,
+    reverseTransitionDuration: Duration.zero,
+  );
+}
+
 class SetupScreen extends StatefulWidget {
   const SetupScreen({
     super.key,
@@ -2432,7 +2447,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
       if (shouldPrompt) {
         await Navigator.of(
           context,
-        ).push(MaterialPageRoute(builder: (_) => const ProfileSwitchScreen(requireSelection: true)));
+        ).push(startupPickerRoute<void>(context, const ProfileSwitchScreen(requireSelection: true)));
         if (!mounted) return;
         bindingSucceeded = activeProfile.active != null && activeProfile.lastBindingSucceeded;
       } else if (!linkSwitches) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/database/tvos_database_recovery_store.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/splash/kinora_launch_reveal.dart';
 import 'package:plezy/main.dart';
 import 'package:plezy/screens/auth_screen.dart';
 import 'package:plezy/services/base_shared_preferences_service.dart';
@@ -109,6 +110,38 @@ void main() {
     await tester.binding.handlePopRoute();
     await _pumpTransition(tester);
     expect(find.text(t.welcome.getStarted), findsOneWidget);
+  });
+
+  group('cold-start profile picker route', () {
+    Future<Route<void>> routeOn(WidgetTester tester, TargetPlatform platform) async {
+      late BuildContext captured;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: platform),
+          home: Builder(
+            builder: (context) {
+              captured = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      return startupPickerRoute<void>(captured, const SizedBox());
+    }
+
+    setUp(KinoraLaunchReveal.debugReset);
+    tearDown(KinoraLaunchReveal.debugReset);
+
+    testWidgets('has no transition under the launch cover (phones)', (tester) async {
+      final route = await routeOn(tester, TargetPlatform.android) as ModalRoute<void>;
+      expect(route.transitionDuration, Duration.zero);
+      expect(route.reverseTransitionDuration, Duration.zero);
+    });
+
+    testWidgets('keeps the platform transition where no cover plays', (tester) async {
+      final route = await routeOn(tester, TargetPlatform.linux) as ModalRoute<void>;
+      expect(route, isA<MaterialPageRoute<void>>());
+    });
   });
 }
 
