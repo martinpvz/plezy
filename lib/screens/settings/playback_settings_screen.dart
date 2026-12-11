@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../kinora/phone_layout.dart';
+import '../../kinora/tv/tv_layout.dart';
 import '../../models/audio_channel_limit.dart';
 import '../../models/audio_quality_preset.dart';
 import '../../models/transcode_quality_preset.dart';
@@ -78,8 +79,10 @@ class PlaybackSettingsScreen extends StatelessWidget {
                 if (exoActive) _playbackBufferTile(),
                 if (exoActive) _tunneledPlaybackTile(),
                 if (PlatformDetector.supportsPictureInPicture()) _autoPipTile(),
-                // The trailer plays in the Kinora phone detail hero only.
+                // The trailer plays in the Kinora phone detail hero (segmented)
+                // or optionally on Kinora TV detail (switch).
                 if (kinoraPhoneLayout(context)) _trailerAutoplayTile(),
+                if (kinoraTvLayout(context)) _tvTrailerAutoplayTile(),
               ],
             ),
 
@@ -481,6 +484,12 @@ class PlaybackSettingsScreen extends StatelessWidget {
       ButtonSegment(value: TrailerAutoplay.wifiOnly, label: Text(t.settings.trailerAutoplayWifiOnly)),
       ButtonSegment(value: TrailerAutoplay.never, label: Text(t.settings.trailerAutoplayNever)),
     ],
+  );
+
+  Widget _tvTrailerAutoplayTile() => SettingSwitchTile(
+    pref: SettingsService.tvDetailTrailerAutoplay,
+    icon: Symbols.movie_rounded,
+    title: t.settings.trailerAutoplay,
   );
 
   Widget _matchContentFrameRateTile() => SettingSwitchTile(

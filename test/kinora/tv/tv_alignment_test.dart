@@ -1,0 +1,522 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/connection/connection.dart';
+import 'package:plezy/connection/connection_registry.dart';
+import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/channels/channel_catalog.dart';
+import 'package:plezy/kinora/channels/channel_logos.dart';
+import 'package:plezy/kinora/channels/channel_source.dart';
+import 'package:plezy/kinora/channels/channel_widgets.dart';
+import 'package:plezy/kinora/glass.dart';
+import 'package:plezy/kinora/profile/avatar_confirm_screen.dart';
+import 'package:plezy/kinora/profile/avatar_picker_screen.dart';
+import 'package:plezy/kinora/tv/browse/tv_downloads_page.dart';
+import 'package:plezy/kinora/tv/browse/tv_explore_page.dart';
+import 'package:plezy/kinora/tv/browse/tv_media_grid_page.dart';
+import 'package:plezy/kinora/tv/home/tv_channels.dart';
+import 'package:plezy/kinora/tv/onboarding/tv_profile_edit.dart';
+import 'package:plezy/kinora/tv/tv_layout.dart';
+import 'package:plezy/kinora/tv/tv_list.dart';
+import 'package:plezy/kinora/tv/tv_side_panel.dart';
+import 'package:plezy/kinora/tv/tv_tokens.dart';
+import 'package:plezy/media/media_hub.dart';
+import 'package:plezy/media/media_item.dart';
+import 'package:plezy/models/download_models.dart';
+import 'package:plezy/models/plex/plex_home_user.dart';
+import 'package:plezy/profiles/active_profile_provider.dart';
+import 'package:plezy/profiles/avatar_catalog.dart';
+import 'package:plezy/profiles/plex_home_service.dart';
+import 'package:plezy/profiles/profile.dart';
+import 'package:plezy/profiles/profile_avatar_store.dart';
+import 'package:plezy/profiles/profile_connection.dart';
+import 'package:plezy/profiles/profile_connection_registry.dart';
+import 'package:plezy/services/settings_service.dart';
+import 'package:plezy/utils/platform_detector.dart';
+import 'package:provider/provider.dart';
+
+import '../../test_helpers/media_items.dart';
+import '../../test_helpers/prefs.dart';
+
+List<MediaItem> _items(String prefix, int n) => [
+  for (var i = 0; i < n; i++) testMediaItem(id: '$prefix$i', title: '$prefix $i', serverId: 's1', year: 2020 + i),
+];
+
+String? _focusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
+
+class _FakeChannelsRepo implements KChannelsRepository {
+  _FakeChannelsRepo(this.list, this.shelves);
+
+  final List<KChannelSummary> list;
+  final Map<KChannelShelfKind, KChannelShelf> shelves;
+
+  @override
+  late final ValueNotifier<List<KChannelSummary>?> channels = ValueNotifier(list);
+
+  @override
+  Future<KChannelShelf> shelf(
+    KChannelSummary summary,
+    KChannelShelfKind kind,
+    KChannelClientFor clientFor, {
+    bool force = false,
+  }) async => shelves[kind] ?? KChannelShelf.empty;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeActiveProfileProvider extends ChangeNotifier implements ActiveProfileProvider {
+  _FakeActiveProfileProvider(this.list);
+
+  List<Profile> list;
+  final List<(String, String?)> calls = [];
+
+  @override
+  List<Profile> get profiles => list;
+
+  @override
+  Map<String, Connection> get connectionsById => const {};
+
+  @override
+  Map<String, List<ProfileConnection>> get connectionsByProfile => const {};
+
+  @override
+  String? avatarUrlFor(String profileId) => null;
+
+  @override
+  Future<void> setAvatar(String profileId, String? avatarKey) async {
+    calls.add((profileId, avatarKey));
+    list = [for (final p in list) p.id == profileId ? p.copyWith(avatarKey: avatarKey) : p];
+    notifyListeners();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeProfileConnectionRegistry implements ProfileConnectionRegistry {
+  @override
+  Stream<List<ProfileConnection>> watchForProfile(String profileId) => Stream.value(const []);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeConnectionRegistry implements ConnectionRegistry {
+  @override
+  Stream<List<Connection>> watchConnections() => Stream.value(const []);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakePlexHomeService implements PlexHomeService {
+  @override
+  Stream<Map<String, List<PlexHomeUser>>> get stream => const Stream.empty();
+
+  @override
+  Map<String, List<PlexHomeUser>> get current => const {};
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeAvatarStore extends ProfileAvatarStore {
+  @override
+  Future<List<String>> listCustom() async => const [];
+}
+
+Profile _profile(String id, String name, {String? avatarKey}) =>
+    Profile.local(id: id, displayName: name, avatarKey: avatarKey, createdAt: DateTime(2026, 1, 1));
+
+void main() {
+  setUpAll(KChannelLogos.preload);
+
+  setUp(() async {
+    resetSharedPreferencesForTest();
+    LocaleSettings.setLocaleSync(AppLocale.en);
+    await SettingsService.getInstance();
+    ProfileAvatarStore.debugSetDirectoryPath(null);
+    debugKinoraTvLookOverride = true;
+    TvDetectionService.debugSetAppleTVOverride(true);
+  });
+
+  tearDown(() {
+    debugKinoraTvLookOverride = null;
+    TvDetectionService.debugReset();
+  });
+
+  void tvScreen(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
+  Widget host(Widget child) => MaterialApp(
+    theme: ThemeData(brightness: Brightness.dark),
+    home: Scaffold(
+      backgroundColor: Colors.black,
+      body: FlatGlassScope(child: KTvCanvas(child: child)),
+    ),
+  );
+
+  Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+    await tester.sendKeyEvent(key);
+    await tester.pumpAndSettle();
+  }
+
+  group('KTvChannelPage', () {
+    testWidgets('renders logo, title count, rows, handles D-pad Select and Back cleanly', (tester) async {
+      tvScreen(tester);
+      final channel = KChannelCatalog.channels.first;
+      final summary = KChannelSummary(channel: channel, count: 14, legs: const [], art: const []);
+      final repo = _FakeChannelsRepo(
+        [summary],
+        {
+          KChannelShelfKind.recentlyAdded: KChannelShelf(items: _items('Ch', 4), more: false),
+        },
+      );
+      final opened = <String>[];
+      var backed = 0;
+
+      await tester.pumpWidget(
+        host(
+          KTvChannelPage(
+            summary: summary,
+            repository: repo,
+            clientFor: (_) => null,
+            onOpen: (item) => opened.add(item.id),
+            onBack: () => backed++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(KChannelLogo), findsOneWidget);
+      expect(find.text(t.kinoraChannels.titleCount(n: 14)), findsOneWidget);
+      expect(find.text('Ch 0'), findsOneWidget);
+      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+      expect(find.byType(ImageFiltered, skipOffstage: false), findsNothing);
+
+      // Initial focus landed on the first shelf item: Select opens it.
+      await press(tester, LogicalKeyboardKey.select);
+      expect(opened, ['Ch0']);
+
+      // Up from the first shelf hits Back button; Select pops.
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(backed, 1);
+    });
+  });
+
+  group('KTvMediaGridPage', () {
+    testWidgets('renders header, facts, actions, 6-column grid with titles, and synopsis side panel', (tester) async {
+      tvScreen(tester);
+      final items = _items('Col', 8);
+      var playCalls = 0;
+      final opened = <String>[];
+      var backed = 0;
+
+      await tester.pumpWidget(
+        host(
+          KTvMediaGridPage(
+            title: 'Trilogía Estelar',
+            subtitle: '8 elementos · 2020–2027',
+            facts: const [(label: 'Estudio', value: 'A24')],
+            description: 'Una colección extensa sobre exploración espacial.',
+            actions: [
+              KTvHeaderAction(icon: Symbols.play_arrow_rounded, label: t.common.play, onSelect: () => playCalls++),
+            ],
+            itemCount: items.length,
+            itemAt: (i) => items[i],
+            clientFor: (_) => null,
+            onOpenIndex: (_, item) => opened.add(item.id),
+            onBack: () => backed++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Trilogía Estelar'), findsOneWidget);
+      expect(find.text('8 elementos · 2020–2027'), findsOneWidget);
+      expect(find.text('Estudio: '), findsNothing); // rich text span check via rich text predicate
+      expect(find.text('Col 0'), findsOneWidget);
+      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+
+      // Starts on grid[0]: Select opens Col0.
+      expect(_focusLabel(), 'ktv-grid[0]');
+      await press(tester, LogicalKeyboardKey.select);
+      expect(opened, ['Col0']);
+
+      // Down moves by 6 columns (grid[6]).
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(_focusLabel(), 'ktv-grid[6]');
+
+      // Up twice reaches action chip; Select fires Play; Up reaches MÁS; Select opens side panel.
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'ktv-gridpage-chip-0');
+      await press(tester, LogicalKeyboardKey.select);
+      expect(playCalls, 1);
+
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'ktv-gridpage-more');
+      await press(tester, LogicalKeyboardKey.select);
+      expect(find.byType(KTvPanelScaffold), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(find.byType(KTvPanelScaffold), findsNothing);
+
+      // Up to Back button and Select fires onBack.
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'ktv-gridpage-back');
+      await press(tester, LogicalKeyboardKey.select);
+      expect(backed, 1);
+    });
+  });
+
+  group('KTvProfileEdit & TV avatar screens', () {
+    testWidgets('KTvProfileEdit draws two-column TV layout and triggers Cambiar avatar', (tester) async {
+      tvScreen(tester);
+      final profile = _profile('p1', 'Elena');
+      var changeAvatar = 0;
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ProfileConnectionRegistry>.value(value: _FakeProfileConnectionRegistry()),
+            Provider<ConnectionRegistry>.value(value: _FakeConnectionRegistry()),
+            Provider<PlexHomeService>.value(value: _FakePlexHomeService()),
+          ],
+          child: MaterialApp(
+            theme: ThemeData(brightness: Brightness.dark),
+            home: KTvProfileEdit(
+              profile: profile,
+              avatarUrl: null,
+              onBack: () {},
+              onRename: (_) async {},
+              onChangeAvatar: () => changeAvatar++,
+              onPinChanged: (_) {},
+              onChangePin: () {},
+              onAddServer: () {},
+              onSetDefault: (_) {},
+              onRemoveConnection: (_, _) {},
+              onShowLink: () {},
+              onDelete: () {},
+              onSignOutPlex: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Elena'), findsWidgets);
+      expect(find.text(t.profiles.edit.changeAvatar), findsOneWidget);
+      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+      expect(_focusLabel(), 'ktv-profile-edit-avatar');
+      await press(tester, LogicalKeyboardKey.select);
+      expect(changeAvatar, 1);
+    });
+
+    testWidgets('AvatarPickerScreen on TV navigates tiles via D-pad and enables Save', (tester) async {
+      tvScreen(tester);
+      final owner = _profile('p1', 'Owner');
+      final provider = _FakeActiveProfileProvider([owner]);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ActiveProfileProvider>.value(
+          value: provider,
+          child: MaterialApp(
+            theme: ThemeData(brightness: Brightness.dark),
+            home: AvatarPickerScreen(profile: owner, store: _FakeAvatarStore()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(KTvCanvas), findsOneWidget);
+      expect(find.text(t.profiles.avatarPicker.title), findsOneWidget);
+      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+
+      // Initial focus sits on the first tile of the first catalog row; Select picks it.
+      final firstSlug = KAvatarCatalog.rows.first.keys.first;
+      await press(tester, LogicalKeyboardKey.select);
+      expect(find.byKey(const ValueKey('avatar-selected-ring')), findsOneWidget);
+      expect(find.text('Owner · ${KAvatarCatalog.nameFor(firstSlug)}'), findsOneWidget);
+    });
+
+    testWidgets('AvatarConfirmScreen on TV autofocuses Apply, saves avatar, and pops true', (tester) async {
+      tvScreen(tester);
+      final owner = _profile('p1', 'Owner');
+      final provider = _FakeActiveProfileProvider([owner]);
+      Object? popped;
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ActiveProfileProvider>.value(
+          value: provider,
+          child: MaterialApp(
+            theme: ThemeData(brightness: Brightness.dark),
+            home: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  popped = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => AvatarConfirmScreen(profile: owner, fromKey: null, toKey: 'kinora:zorro'),
+                    ),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(KTvCanvas), findsOneWidget);
+      expect(find.text(t.profiles.avatarPicker.confirmTitle), findsOneWidget);
+      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+      expect(_focusLabel(), 'ktv-avatar-confirm-apply');
+
+      await press(tester, LogicalKeyboardKey.select);
+      expect(provider.calls, [('p1', 'kinora:zorro')]);
+      expect(popped, isTrue);
+    });
+  });
+
+  group('KTvExplorePage', () {
+    testWidgets('renders title, chips, poster captions, and navigates cleanly via D-pad', (tester) async {
+      tvScreen(tester);
+      var topBar = 0;
+      var searched = 0;
+      var refreshed = 0;
+      final opened = <String>[];
+
+      await tester.pumpWidget(
+        host(
+          KTvExplorePage(
+            title: 'Trakt',
+            hubs: [
+              MediaHub(id: 'trend', title: 'Tendencias', type: 'movie', items: _items('Trend', 4), size: 4),
+            ],
+            sources: const [(id: 'trakt', label: 'Trakt'), (id: 'mal', label: 'MyAnimeList')],
+            activeSourceId: 'trakt',
+            loading: false,
+            clientFor: (_) => null,
+            onOpenItem: (item) => opened.add(item.id),
+            onSearch: () => searched++,
+            onRefresh: () => refreshed++,
+            onFocusTopBar: () => topBar++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Trakt'), findsWidgets);
+      expect(find.text('Tendencias'), findsOneWidget);
+      expect(find.text('Trend 0'), findsOneWidget);
+      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+
+      final state = tester.state<KTvExplorePageState>(find.byType(KTvExplorePage));
+      expect(state.focusInitial(), isTrue);
+      await tester.pump();
+      expect(_focusLabel(), 'ktv-explore-chip-0');
+
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(searched, 1);
+
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(refreshed, 1);
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(_focusLabel(), 'explore-trend[0]');
+      await press(tester, LogicalKeyboardKey.select);
+      expect(opened, ['Trend0']);
+
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'ktv-explore-chip-0');
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(topBar, 1);
+    });
+  });
+
+  group('KTvDownloadsPage', () {
+    testWidgets('switches Movies / TV Shows / Music / Manage tabs and shows manage menu', (tester) async {
+      tvScreen(tester);
+      final movies = _items('Mov', 2);
+      final shows = _items('Show', 1);
+      final albums = _items('Alb', 1);
+      var resumedKey = '';
+      var topBar = 0;
+
+      await tester.pumpWidget(
+        host(
+          KTvDownloadsPage(
+            movies: movies,
+            shows: shows,
+            musicAlbums: albums,
+            downloads: {
+              movies.first.globalKey: DownloadProgress(
+                globalKey: movies.first.globalKey,
+                status: DownloadStatus.paused,
+                progress: 45,
+              ),
+            },
+            metadata: {movies.first.globalKey: movies.first},
+            localArtworkFor: (_) => null,
+            onOpenItem: (_) {},
+            onOpenAlbum: (_) {},
+            onPause: (_) {},
+            onResume: (k) => resumedKey = k,
+            onRetry: (_) {},
+            onCancel: (_) {},
+            onDelete: (_) {},
+            onSyncRules: () {},
+            onFocusTopBar: () => topBar++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mov 0'), findsOneWidget);
+      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+
+      final state = tester.state<KTvDownloadsPageState>(find.byType(KTvDownloadsPage));
+      expect(state.focusInitial(), isTrue);
+      await tester.pump();
+      expect(_focusLabel(), 'ktv-downloads-chip-0');
+
+      // Switch to TV Shows.
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(find.text('Show 0'), findsOneWidget);
+
+      // Switch to Music.
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(find.text('Alb 0'), findsOneWidget);
+
+      // Switch to Manage.
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(find.byType(KTvListRow), findsOneWidget);
+      expect(find.text('45%'), findsOneWidget);
+
+      // Down enters manage row, Select opens menu, Select on Resume fires callback.
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(find.text(t.common.resume), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(resumedKey, movies.first.globalKey);
+
+      // Up from Manage chip reaches topBar.
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'ktv-downloads-chip-3');
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(topBar, 1);
+    });
+  });
+}

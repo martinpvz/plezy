@@ -19,9 +19,15 @@ import '../../widgets/background_download_warning_banner.dart';
 import '../../widgets/focusable_tab_chip.dart';
 import '../../widgets/music/mini_player.dart';
 import '../../widgets/music/track_row.dart';
+import '../../kinora/glass.dart';
+import '../../kinora/tokens.dart';
+import '../../kinora/tv/browse/tv_downloads_page.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_tokens.dart';
 import '../../services/settings_service.dart';
 import '../../widgets/settings_builder.dart';
 import '../../utils/global_key_utils.dart';
+import '../../utils/media_navigation_helper.dart';
 import '../../mixins/tab_navigation_mixin.dart';
 import '../../mixins/refreshable.dart';
 import '../../utils/media_image_helper.dart';
@@ -56,6 +62,7 @@ class DownloadsScreenState extends State<DownloadsScreen>
   final _tvShowsTabKey = GlobalKey<_DownloadsGridContentState>();
   final _moviesTabKey = GlobalKey<_DownloadsGridContentState>();
   final _musicTabKey = GlobalKey<_DownloadedMusicContentState>();
+  final _tvDownloadsKey = GlobalKey<KTvDownloadsPageState>();
 
   @override
   List<FocusNode> get tabChipFocusNodes => [
@@ -91,6 +98,10 @@ class DownloadsScreenState extends State<DownloadsScreen>
 
   @override
   void focusActiveTabIfReady() {
+    if (kinoraTvLayout(context)) {
+      _tvDownloadsKey.currentState?.focusInitial();
+      return;
+    }
     suppressAutoFocus = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -162,8 +173,65 @@ class DownloadsScreenState extends State<DownloadsScreen>
     return Text(t.downloads.title);
   }
 
+  Widget _buildKinoraTv(BuildContext context) {
+    return Consumer<DownloadProvider>(
+      builder: (context, downloadProvider, _) => Material(
+        color: KColors.bg,
+        child: FlatGlassScope(
+          child: KTvCanvas(
+            child: KTvDownloadsPage(
+              key: _tvDownloadsKey,
+              movies: downloadProvider.downloadedMovies,
+              shows: downloadProvider.downloadedShows,
+              musicAlbums: downloadProvider.downloadedAlbums,
+              downloads: downloadProvider.downloads,
+              metadata: downloadProvider.metadata,
+              localArtworkFor: (item) => item.serverId == null
+                  ? null
+                  : downloadProvider.getArtworkLocalPath(ServerId(item.serverId!), item.thumbPath),
+              onOpenItem: (item) => unawaited(navigateToMediaItem(context, item, isOffline: true)),
+              onOpenAlbum: (album) {
+                final tracks = downloadProvider.getDownloadedTracksForAlbum(album.globalKey);
+                if (tracks.isNotEmpty) {
+                  unawaited(
+                    playTracks(
+                      context,
+                      tracks: tracks,
+                      startTrack: tracks.first,
+                      playContext: MusicPlayContext(title: album.displayTitle, kind: MusicPlayContextKind.album),
+                    ),
+                  );
+                } else {
+                  unawaited(navigateToMediaItem(context, album, isOffline: true));
+                }
+              },
+              onPause: downloadProvider.pauseDownload,
+              onResume: (globalKey) {
+                final client = _clientForDownload(globalKey);
+                if (client != null) downloadProvider.resumeDownload(globalKey, client);
+              },
+              onRetry: (globalKey) {
+                final client = _clientForDownload(globalKey);
+                if (client != null) downloadProvider.retryDownload(globalKey, client);
+              },
+              onCancel: downloadProvider.cancelDownload,
+              onDelete: downloadProvider.deleteDownload,
+              onSyncRules: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SyncRulesScreen())),
+              onRetryAllFailed: downloadProvider.hasFailedDownloads
+                  ? () => _retryDownloads(downloadProvider.failedDownloadKeys)
+                  : null,
+              onFocusTopBar: () => MainScreenFocusScope.focusSidebarOf(context),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildKinoraTv(context);
+
     return Scaffold(
       body: CustomScrollView(
         primary: false,

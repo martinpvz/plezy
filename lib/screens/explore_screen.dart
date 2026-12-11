@@ -8,6 +8,11 @@ import '../focus/focusable_action_bar.dart';
 import '../focus/hub_vertical_navigation.dart';
 import '../focus/locked_hub_controller.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/glass.dart';
+import '../kinora/tokens.dart';
+import '../kinora/tv/browse/tv_explore_page.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_tokens.dart';
 import '../media/ids.dart';
 import '../media/media_hub.dart';
 import '../media/media_item.dart';
@@ -20,6 +25,7 @@ import '../providers/catalog_sources_provider.dart';
 import '../providers/explore_provider.dart';
 import '../services/catalog/catalog_source.dart';
 import '../services/settings_service.dart';
+import '../utils/media_navigation_helper.dart';
 import '../utils/platform_detector.dart';
 import '../utils/provider_extensions.dart';
 import '../widgets/app_icon.dart';
@@ -70,6 +76,7 @@ class ExploreScreenState extends State<ExploreScreen>
   List<GlobalKey<HubSectionState>> _orderedHubKeys = const [];
   final _actionBarKey = GlobalKey<FocusableActionBarState>();
   final _sourceMenuKey = GlobalKey<AppMenuButtonState<CatalogSourceId>>();
+  final _tvExploreKey = GlobalKey<KTvExplorePageState>();
 
   final _tvBrowseRailKey = GlobalKey<TvBrowseRailState>();
   final _hubFocusMemory = HubFocusMemory();
@@ -149,6 +156,10 @@ class ExploreScreenState extends State<ExploreScreen>
 
   @override
   void focusActiveTabIfReady() {
+    if (kinoraTvLayout(context)) {
+      _tvExploreKey.currentState?.focusInitial();
+      return;
+    }
     if (PlatformDetector.isTV()) {
       if (_explore.rowHubs.isNotEmpty) {
         _tvBrowseRailKey.currentState?.requestFocus();
@@ -275,12 +286,50 @@ class ExploreScreenState extends State<ExploreScreen>
     return _buildSourceSwitcher(sources, active);
   }
 
+  Widget _buildKinoraTv(ExploreProvider explore, CatalogSourcesProvider sources, List<ExploreRowHub> rowHubs) {
+    final active = sources.activeSource;
+    return Material(
+      color: KColors.bg,
+      child: FlatGlassScope(
+        child: KTvCanvas(
+          child: KTvExplorePage(
+            key: _tvExploreKey,
+            title: active?.displayName ?? t.explore.title,
+            hubs: [for (final r in rowHubs) r.hub],
+            sources: [for (final s in sources.connectedSources) (id: s.id.name, label: s.displayName)],
+            activeSourceId: active?.id.name,
+            loading: explore.isLoading,
+            errorMessage: explore.state == ExploreLoadState.error ? (explore.errorMessage ?? t.explore.emptyTitle) : null,
+            emptyMessage: t.explore.emptyMessage(source: active?.displayName ?? ''),
+            clientFor: (item) => context.tryGetMediaClientForServer(serverIdOrNull(item.serverId)),
+            onOpenItem: (item) => unawaited(navigateToMediaItem(context, item)),
+            onSelectSource: (id) {
+              final target = CatalogSourceId.values.where((v) => v.name == id).firstOrNull;
+              if (target != null) unawaited(sources.setActiveSource(target));
+            },
+            onSearch: active == null
+                ? null
+                : () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute<void>(builder: (_) => CatalogSearchScreen(source: active))),
+            onRefresh: () => unawaited(_explore.load()),
+            onFocusTopBar: () => MainScreenFocusScope.focusSidebarOf(context),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final explore = context.watch<ExploreProvider>();
     final sources = context.watch<CatalogSourcesProvider>();
     final rowHubs = explore.rowHubs;
     _updateHubKeys(rowHubs);
+
+    if (kinoraTvLayout(context)) {
+      return _buildKinoraTv(explore, sources, rowHubs);
+    }
 
     // The TV toolbar must remain mounted for loading, error, and empty
     // sources so users can always switch away from a source with no rows.

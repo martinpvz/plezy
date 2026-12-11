@@ -11,12 +11,14 @@ import '../../../media/media_kind.dart';
 import '../../../media/media_server_client.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
+import '../../detail/detail_info.dart';
 import '../../motion.dart';
 import '../../tokens.dart';
 import '../home/tv_rows.dart';
 import '../tv_focus.dart';
 import '../tv_list.dart';
 import '../tv_side_panel.dart';
+import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
 import 'tv_detail_parts.dart';
 
@@ -77,6 +79,8 @@ class KinoraTvDetail extends StatefulWidget {
     this.loading = false,
     this.backdropPath,
     this.onMoreInfo,
+    this.infoCards = const [],
+    this.heroTrailerBuilder,
   });
 
   final MediaItem item;
@@ -142,6 +146,12 @@ class KinoraTvDetail extends StatefulWidget {
 
   /// Overrides the backdrop picked from the item.
   final String? backdropPath;
+
+  /// "Información" cards placed at the bottom of the page.
+  final List<KInfoCardData> infoCards;
+
+  /// Optional auto-playing trailer video layered over the hero backdrop.
+  final Widget Function(BuildContext context, ScrollController scroll, double heroHeight)? heroTrailerBuilder;
 
   @override
   State<KinoraTvDetail> createState() => KinoraTvDetailState();
@@ -473,6 +483,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
         fit: StackFit.expand,
         children: [
           RepaintBoundary(child: _backdrop(size)),
+          if (widget.heroTrailerBuilder != null) widget.heroTrailerBuilder!(context, _scroll, size.height),
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -512,13 +523,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
           Positioned(
             left: KTv.padH,
             top: 250 - 80,
-            child: widget.loading
-                ? const SizedBox(
-                    height: 300,
-                    width: 300,
-                    child: Center(child: CircularProgressIndicator(color: Colors.white)),
-                  )
-                : _heroContent(context),
+            child: widget.loading ? const KTvDetailHeroSkeleton() : _heroContent(context),
           ),
         ],
       ),
@@ -555,7 +560,15 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     if (widget.seasons.isNotEmpty || widget.episodesTitle != null) {
       add('episodes', (context) {
         final focus = _row('episodes');
-        if (widget.episodesLoading || episodes == null || episodes.isEmpty) {
+        if (widget.episodesLoading) {
+          focus.count = 0;
+          return KTvRowHost(
+            focus: focus,
+            nav: _nav,
+            child: const KTvRowSkeleton(wide: true, topGap: 8),
+          );
+        }
+        if (episodes == null || episodes.isEmpty) {
           focus.count = 0;
           return KTvRowHost(
             focus: focus,
@@ -563,12 +576,10 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
             child: SizedBox(
               height: 200,
               child: Center(
-                child: widget.episodesLoading
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : Text(
-                        t.messages.noEpisodesFoundGeneral,
-                        style: const TextStyle(fontFamily: 'Inter', fontSize: 24, color: Color(0x8CFFFFFF)),
-                      ),
+                child: Text(
+                  t.messages.noEpisodesFoundGeneral,
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 24, color: Color(0x8CFFFFFF)),
+                ),
               ),
             ),
           );
@@ -665,6 +676,21 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
         );
       });
     }
+    if (widget.infoCards.isNotEmpty) {
+      add('info', (context) {
+        final cards = widget.infoCards;
+        _row('info').slot = KTvInfoCard.width + KTv.cardGap;
+        return KTvCardRow(
+          focus: _row('info'),
+          nav: _nav,
+          title: t.kinoraDetail.information,
+          itemCount: cards.length,
+          cardHeight: KTvInfoCard.height,
+          itemExtent: KTvInfoCard.width,
+          itemBuilder: (context, i) => KTvInfoCard(card: cards[i], index: i, onSelect: _openSynopsis),
+        );
+      });
+    }
     _declared.clear();
     final episodeList = widget.episodes;
     if (widget.seasons.isNotEmpty) _declared[_row('season')] = 1;
@@ -676,6 +702,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     for (final spec in specs) {
       if (spec.$1.startsWith('hub:')) _declared[spec.$2] = 1;
     }
+    if (widget.infoCards.isNotEmpty) _declared[_row('info')] = widget.infoCards.length;
     // Rows that left take their focus memory with them.
     final live = {'back', 'actions', 'more', for (final spec in specs) spec.$1};
     for (final id in _rows.keys.where((id) => !live.contains(id)).toList()) {

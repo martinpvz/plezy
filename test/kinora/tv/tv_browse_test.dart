@@ -163,12 +163,17 @@ void main() {
       tester,
     ) async {
       await pumpPage(tester);
+      // Recommended tab has no Sort chip.
+      expect(find.text(t.discover.recentlyAdded), findsNothing);
       page(tester).focusInitial();
       await tester.pump();
       await press(tester, LogicalKeyboardKey.arrowRight);
       await press(tester, LogicalKeyboardKey.select);
       expect(pages, isNotEmpty);
       expect(pages.first.$3, KTvSort.added);
+      // Películas Explorar now shows the Sort chip and titles under posters.
+      expect(find.text(t.discover.recentlyAdded), findsOneWidget);
+      expect(find.text('Grid 0'), findsOneWidget);
 
       await press(tester, LogicalKeyboardKey.arrowDown);
       expect(_focusLabel(), 'ktv-grid[0]');

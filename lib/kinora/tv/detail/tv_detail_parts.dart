@@ -17,9 +17,11 @@ import '../../../media/media_item_types.dart';
 import '../../../providers/watch_state_store.dart';
 import '../../tokens.dart';
 import '../home/tv_rows.dart' show kinoraTvArtwork;
+import '../../detail/detail_info.dart';
 import '../../detail/detail_traits.dart';
 import '../../home/card_overlays.dart';
 import '../tv_focus.dart';
+import '../tv_list.dart';
 import '../tv_tokens.dart';
 
 /// The pieces of the TV detail page (Pelicula.dc.html / Detalle.dc.html):
@@ -334,22 +336,34 @@ class KTvCircleButton extends StatelessWidget {
 
 /// The back button, top left of the hero.
 class KTvBackButton extends StatelessWidget {
-  const KTvBackButton({super.key, required this.onSelect, required this.label, this.index = 0, this.onFocusChange});
+  const KTvBackButton({
+    super.key,
+    required this.onSelect,
+    required this.label,
+    this.index = 0,
+    this.focusNode,
+    this.onFocusChange,
+    this.onKeyEvent,
+  });
 
   final VoidCallback onSelect;
   final String label;
   final int index;
+  final FocusNode? focusNode;
   final ValueChanged<bool>? onFocusChange;
+  final FocusOnKeyEventCallback? onKeyEvent;
 
   @override
   Widget build(BuildContext context) {
     return KTvFocusable(
-      index: index,
+      index: focusNode == null ? index : null,
+      focusNode: focusNode,
       scrollIntoView: false,
       borderRadius: const BorderRadius.all(Radius.circular(32)),
       semanticLabel: label,
       onSelect: onSelect,
       onFocusChange: onFocusChange,
+      onKeyEvent: onKeyEvent,
       child: Container(
         width: 64,
         height: 64,
@@ -1107,6 +1121,82 @@ class KTvRelatedCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One "Información" card at the bottom of [KinoraTvDetail]: dark `#1C1C1E`
+/// rounded surface with hairline border, title, uppercase caption and body.
+class KTvInfoCard extends StatelessWidget {
+  const KTvInfoCard({super.key, required this.card, required this.index, this.onSelect});
+
+  final KInfoCardData card;
+  final int index;
+  final VoidCallback? onSelect;
+
+  static const double width = 460;
+  static const double height = 220;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(18));
+    return KTvFocusable(
+      index: index,
+      borderRadius: radius,
+      semanticLabel: [card.title, if (card.caption != null) card.caption!, if (card.body != null) card.body!].join(', '),
+      onSelect: onSelect,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: KTvList.pageGroup,
+          borderRadius: radius,
+          border: const Border.fromBorderSide(BorderSide(color: KColors.hairline)),
+        ),
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(26, 24, 26, 24),
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: _kTvCaptionMaxScale,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    card.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: _inter.copyWith(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.3, height: 1.2),
+                  ),
+                  if (card.caption != null && card.caption!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      card.caption!.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _inter.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.6,
+                        color: KColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                  if (card.body != null && card.body!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      card.body!,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: _inter.copyWith(fontSize: 20, height: 1.32, color: const Color(0xB3FFFFFF)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

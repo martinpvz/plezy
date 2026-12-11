@@ -274,6 +274,7 @@ class KinoraHeroPage extends StatelessWidget {
     required this.onOpen,
     this.tv = false,
     this.tvFocused = false,
+    this.tvFocusedAction = 0,
   });
 
   final MediaItem item;
@@ -285,8 +286,12 @@ class KinoraHeroPage extends StatelessWidget {
   /// circle is a plain tint, never glass.
   final bool tv;
 
-  /// TV: the hero has the D-pad, so the play pill shows the focus.
+  /// TV: the hero has the D-pad, so the selected hero control shows focus.
   final bool tvFocused;
+
+  /// Which TV hero action is highlighted while [tvFocused] is true:
+  /// `0` for the Play pill, `1` for the info `(i)` circle.
+  final int tvFocusedAction;
 
   List<String> _metaParts() {
     if (item.isEpisode) {
@@ -373,18 +378,22 @@ class KinoraHeroPage extends StatelessWidget {
                         Pressable(
                           onTap: onPlay,
                           child: _TvFocusFrame(
-                            focused: tv && tvFocused,
+                            focused: tv && tvFocused && tvFocusedAction == 0,
                             child: _PlayPill(resume: item.hasResumeProgress, tv: tv),
                           ),
                         ),
                         SizedBox(width: tv ? 18 : 12),
                         Semantics(
                           button: true,
+                          focused: tv && tvFocused && tvFocusedAction == 1,
                           label: t.mediaMenu.viewDetails,
                           child: Pressable(
                             onTap: onOpen,
                             child: tv
-                                ? const _TvInfoCircle()
+                                ? _TvFocusFrame(
+                                    focused: tvFocused && tvFocusedAction == 1,
+                                    child: const _TvInfoCircle(),
+                                  )
                                 : const GlassCircle(
                                     size: 46,
                                     child: AppIcon(

@@ -5,11 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/channels/channel_catalog.dart';
+import 'package:plezy/kinora/channels/channel_logos.dart';
+import 'package:plezy/kinora/channels/channel_source.dart';
 import 'package:plezy/kinora/detail/detail_trailer.dart';
 import 'package:plezy/kinora/home/featured_trailer_row.dart';
 import 'package:plezy/kinora/home/top10.dart';
 import 'package:plezy/kinora/motion/bitmap_scale.dart';
 import 'package:plezy/kinora/splash/kinora_logo.dart';
+import 'package:plezy/kinora/tv/home/tv_channels.dart';
+import 'package:plezy/kinora/tv/home/tv_featured_collection.dart';
 import 'package:plezy/kinora/tv/home/tv_home.dart';
 import 'package:plezy/kinora/tv/tv_focus.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
@@ -64,6 +69,8 @@ class _FakePlayer implements KTrailerPlayer {
 String? _focusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
 
 void main() {
+  setUpAll(KChannelLogos.preload);
+
   setUp(() async {
     resetSharedPreferencesForTest();
     await SettingsService.getInstance();
@@ -248,6 +255,8 @@ void main() {
       List<MediaItem>? onDeck,
       List<MediaHub>? hubs,
       KTvHomeRowBuilder? featured,
+      KTvHomeRowBuilder? channels,
+      void Function(MediaHub hub)? onExploreHub,
       bool withTop10 = true,
       Duration heroAdvance = KTv.heroAdvance,
     }) async {
@@ -278,6 +287,8 @@ void main() {
                     ],
                 top10: withTop10 ? top10 : null,
                 featuredBuilder: featured,
+                channelsBuilder: channels,
+                onExploreHub: onExploreHub,
                 heroAdvance: heroAdvance,
                 clientFor: (_) => null,
                 onOpen: (item) => opened.add(item.id),
@@ -347,26 +358,37 @@ void main() {
       expect(topBar, 1);
     });
 
-    testWidgets('Left / Right on the hero change the slide; Select plays; the rows hold the cards', (tester) async {
+    testWidgets('Left / Right on the hero focus (i) info button before advancing slide; Select opens or plays', (
+      tester,
+    ) async {
       await pumpHome(tester);
       home(tester).focusInitial();
       await tester.pump();
       expect(home(tester).heroIndex, 0);
 
+      // 1st Right focuses the (i) info button without changing slide.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(home(tester).heroIndex, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      expect(opened, ['Hero0']);
+      expect(played, isEmpty);
+
+      // 2nd Right advances to slide 1 (back on Play).
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(home(tester).heroIndex, 1);
+
+      // Left from Play returns to slide 0 (on Play); Left at first slide stays.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       expect(home(tester).heroIndex, 0);
-      // Left at the first slide stays (no panel to leave through).
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       expect(home(tester).heroIndex, 0);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       expect(played, ['Hero0']);
-      expect(opened, isEmpty);
     });
 
     testWidgets('Select on a card opens it (the detail page)', (tester) async {
@@ -516,7 +538,68 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       expect(opened, ['Feat1']);
     });
+
+    testWidgets('renders KTvChannelsRow via channelsBuilder and KTvFeaturedCollection with trailing Explorar todo tile', (
+      tester,
+    ) async {
+      final repo = _FakeChannelsRepository([
+        KChannelSummary(channel: KChannelCatalog.channels.first, count: 12, legs: const [], art: const []),
+      ]);
+      final explored = <String>[];
+      final seasonalHub = MediaHub(
+        id: 'xmas',
+        title: 'Especial de Navidad',
+        type: 'movie',
+        items: _items('Xmas', 2),
+        size: 12,
+      );
+      await pumpHome(
+        tester,
+        onDeck: _items('Hero', 1),
+        hubs: [seasonalHub],
+        withTop10: false,
+        channels: (_, _) => KTvChannelsRow(repository: repo),
+        onExploreHub: (hub) => explored.add(hub.id),
+      );
+
+      home(tester).focusInitial();
+      await tester.pump();
+      // Step 1: Continue Watching; Step 2: seasonal KTvFeaturedCollection.
+      for (var i = 0; i < 2; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.byType(KTvFeaturedCollection), findsOneWidget);
+      expect(find.text(t.kinoraHome.featuredCollection.toUpperCase()), findsOneWidget);
+      expect(find.text(t.kinoraHome.exploreAll), findsOneWidget);
+
+      // Navigate across the 2 Xmas posters to the trailing Explorar todo tile and select it.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      expect(explored, ['xmas']);
+
+      // Step 3: KTvChannelsRow sits right after the single hub.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTvChannelsRow), findsOneWidget);
+      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+      expect(find.byType(ImageFiltered, skipOffstage: false), findsNothing);
+    });
   });
+}
+
+class _FakeChannelsRepository implements KChannelsRepository {
+  _FakeChannelsRepository(List<KChannelSummary> list) : channels = ValueNotifier(list);
+
+  @override
+  final ValueNotifier<List<KChannelSummary>?> channels;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 Future<void> resetFeatured() async {

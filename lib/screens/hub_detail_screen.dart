@@ -1,4 +1,10 @@
 import 'dart:async';
+import '../kinora/glass.dart';
+import '../kinora/tokens.dart';
+import '../kinora/tv/browse/tv_media_grid_page.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_menu.dart';
+import '../kinora/tv/tv_tokens.dart';
 import '../media/catalog_item_ref.dart';
 import '../media/ids.dart';
 
@@ -15,6 +21,7 @@ import '../widgets/system_bottom_inset.dart';
 import '../utils/app_logger.dart';
 import '../utils/continuation_pagination_coordinator.dart';
 import '../utils/error_message_utils.dart';
+import '../utils/media_navigation_helper.dart';
 import '../utils/platform_detector.dart';
 import '../utils/media_server_http_client.dart';
 import '../utils/plex_library_section_utils.dart';
@@ -485,8 +492,84 @@ class _HubDetailScreenState extends State<HubDetailScreen>
     _loadMoreItems();
   }
 
+  Future<void> _showTvSortMenu() async {
+    final value = await showKTvMenu<String>(
+      context,
+      title: t.libraries.sort,
+      entries: [
+        for (final sort in _sortOptions)
+          KTvMenuEntry(
+            value: sort.key,
+            label: sort.title,
+            icon: _selectedSort?.key == sort.key
+                ? (_isSortDescending ? Symbols.arrow_downward_rounded : Symbols.arrow_upward_rounded)
+                : Symbols.swap_vert_rounded,
+          ),
+        if (_selectedSort != null) KTvMenuEntry(value: '_clear', label: t.common.reset, icon: Symbols.clear_rounded),
+      ],
+    );
+    if (!mounted || value == null) return;
+    if (value == '_clear') {
+      _selectedSort = null;
+      _isSortDescending = false;
+      _applySort();
+      return;
+    }
+    final chosen = _sortOptions.where((s) => s.key == value).firstOrNull;
+    if (chosen == null) return;
+    if (_selectedSort?.key == chosen.key) {
+      _isSortDescending = !_isSortDescending;
+    } else {
+      _selectedSort = chosen;
+      _isSortDescending = chosen.defaultDirection == 'desc';
+    }
+    _applySort();
+  }
+
+  Widget _buildKinoraTv(BuildContext context) {
+    final isSquare = _filteredItems.isNotEmpty && _filteredItems.every((item) => item.kind.isMusic);
+    final subtitle = _filteredItems.isNotEmpty
+        ? (_filteredItems.length == 1 ? t.playlists.oneItem : t.playlists.itemCount(count: _filteredItems.length))
+        : null;
+    final actions = [
+      if (_sortOptions.isNotEmpty)
+        KTvHeaderAction(
+          icon: Symbols.swap_vert_rounded,
+          label: _selectedSort?.title ?? t.libraries.sort,
+          selected: _selectedSort != null,
+          onSelect: () => unawaited(_showTvSortMenu()),
+        ),
+    ];
+    return Scaffold(
+      backgroundColor: KColors.bg,
+      body: FlatGlassScope(
+        child: KTvCanvas(
+          child: KTvMediaGridPage(
+            title: widget.hub.title,
+            subtitle: subtitle,
+            actions: actions,
+            itemCount: _filteredItems.length,
+            itemAt: (i) => i < _filteredItems.length ? _filteredItems[i] : null,
+            clientFor: (item) => context.tryGetMediaClientForServer(serverIdOrNull(item.serverId)),
+            square: isSquare,
+            loading: _filteredItems.isEmpty && _isLoading,
+            loadingMore: _isLoadingPage,
+            errorMessage: _errorMessage,
+            emptyMessage: t.hubDetail.noItemsFound,
+            onRetry: _loadMoreItems,
+            onNearEnd: _canRequestNextHubPage ? _requestNextHubPage : null,
+            onOpenIndex: (_, item) => unawaited(navigateToMediaItem(context, item, onRefresh: _handleItemRefresh)),
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildKinoraTv(context);
+
     return PrimaryScrollController(
       controller: scrollController,
       child: OverlaySheetHost(

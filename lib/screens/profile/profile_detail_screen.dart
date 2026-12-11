@@ -21,6 +21,7 @@ import '../../profiles/profile_registry.dart';
 import '../../kinora/profile/avatar_picker_screen.dart';
 import '../../kinora/profile/profile_edit_view.dart';
 import '../../kinora/settings/settings_style.dart';
+import '../../kinora/tv/onboarding/tv_profile_edit.dart';
 import '../../kinora/tv/tv_layout.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../widgets/deep_link_dialog.dart';
@@ -261,6 +262,31 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> with Controll
         : _profile.copyWith(avatarKey: live.avatarKey);
   }
 
+  Future<void> _saveNameWith(String name) async {
+    _nameController.text = name;
+    await _saveName();
+  }
+
+  Widget _buildKinoraTv(ActiveProfileProvider provider, String? avatarUrl) {
+    final shown = _shown(provider);
+    return KTvProfileEdit(
+      profile: shown,
+      avatarUrl: avatarUrl,
+      onBack: () => Navigator.of(context).maybePop(),
+      onRename: _saveNameWith,
+      onChangeAvatar: () => unawaited(_changeAvatar(shown)),
+      onPinChanged: (on) => unawaited(on ? _setPin() : _clearPin()),
+      onChangePin: () => unawaited(_setPin()),
+      onAddServer: () => unawaited(_addConnection()),
+      onSetDefault: (pc) =>
+          unawaited(context.read<ProfileConnectionRegistry>().setDefault(_profile.id, pc.connectionId)),
+      onRemoveConnection: (pc, conn) => unawaited(_removeConnection(pc, conn)),
+      onShowLink: () => unawaited(showProfileLinkDialog(context, _profile)),
+      onDelete: () => unawaited(_deleteProfile()),
+      onSignOutPlex: () => unawaited(_signOutPlexAccount()),
+    );
+  }
+
   Widget _buildKinora(ActiveProfileProvider provider, String? avatarUrl) {
     final shown = _shown(provider);
     return KProfileEditView(
@@ -327,6 +353,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> with Controll
     final isLocal = _profile.isLocal;
     final activeProfiles = context.watch<ActiveProfileProvider>();
     final avatarUrl = activeProfiles.avatarUrlFor(_profile.id);
+    if (kinoraTvLayout(context)) {
+      return _buildKinoraTv(activeProfiles, avatarUrl);
+    }
     // Phones get the Kinora page; TV and desktop keep the Material one below.
     if (useKinoraSettings(context) && !kinoraTvLayout(context)) {
       return _buildKinora(activeProfiles, avatarUrl);

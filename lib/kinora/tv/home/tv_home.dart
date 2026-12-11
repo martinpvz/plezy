@@ -14,12 +14,15 @@ import '../../../media/media_item_types.dart';
 import '../../../media/media_server_client.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
+import '../../home/featured_collection.dart';
 import '../../home/home_hero.dart';
 import '../../home/top10.dart';
 import '../../motion.dart';
 import '../../tokens.dart';
 import '../tv_focus.dart';
+import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
+import 'tv_featured_collection.dart';
 import 'tv_rows.dart';
 
 /// Builds a row of the TV Home that the screen owns the data of (the featured
@@ -57,6 +60,8 @@ class KinoraTvHome extends StatefulWidget {
     this.continueWatchingTitle,
     this.top10,
     this.featuredBuilder,
+    this.channelsBuilder,
+    this.onExploreHub,
     this.showHero = true,
     this.loading = false,
     this.errorMessage,
@@ -95,6 +100,13 @@ class KinoraTvHome extends StatefulWidget {
   /// The featured trailer row (built by the screen: it follows the Home's
   /// provider and settings). Null: no such row.
   final KTvHomeRowBuilder? featuredBuilder;
+
+  /// The streaming channels row (Apple TV+, Netflix, etc.) placed halfway down
+  /// the hub list. Null: no such row.
+  final KTvHomeRowBuilder? channelsBuilder;
+
+  /// Called when "Explorar todo" is selected on a seasonal featured collection.
+  final void Function(MediaHub hub)? onExploreHub;
 
   final bool showHero;
   final bool loading;
@@ -136,6 +148,8 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
   final ValueNotifier<int> _heroIndex = ValueNotifier<int>(0);
   final ValueNotifier<double> _heroProgress = ValueNotifier<double>(0);
   final ValueNotifier<bool> _heroFocused = ValueNotifier<bool>(false);
+  final ValueNotifier<int> _heroAction = ValueNotifier<int>(0);
+  late final Listenable _heroListenables = Listenable.merge([_heroFocused, _heroAction]);
   final FocusNode _heroNode = FocusNode(debugLabel: 'ktv-home-hero');
   final KTvNav _nav = KTvNav();
   final Map<String, KTvRowFocus> _rows = {};
@@ -206,6 +220,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     _heroIndex.dispose();
     _heroProgress.dispose();
     _heroFocused.dispose();
+    _heroAction.dispose();
     _heroPages.dispose();
     _scroll.dispose();
     super.dispose();
@@ -281,6 +296,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
   void _onHeroFocus() {
     final focused = _heroNode.hasFocus;
     if (_heroFocused.value != focused) _heroFocused.value = focused;
+    if (_heroAction.value != 0) _heroAction.value = 0;
     if (focused && _scroll.hasClients && _scroll.offset > 0) {
       unawaited(
         _scroll.animateTo(
@@ -326,6 +342,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     if (!_heroPages.hasClients || index < 0 || index >= widget.onDeck.length) return;
     _heroElapsed = Duration.zero;
     _heroProgress.value = 0;
+    _heroAction.value = 0;
     unawaited(
       _heroPages.animateToPage(
         index,
@@ -339,16 +356,31 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     final items = widget.onDeck;
     if (items.isEmpty) return KeyEventResult.ignored;
     final current = items[_heroIndex.value.clamp(0, items.length - 1)];
-    final select = handleOneShotSelect(event, () => widget.onPlay(current));
+    final select = handleOneShotSelect(
+      event,
+      () => _heroAction.value == 1 ? widget.onOpen(current) : widget.onPlay(current),
+    );
     if (select != KeyEventResult.ignored) return select;
     if (!event.isActionable) return KeyEventResult.ignored;
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.arrowLeft) {
-      if (_heroIndex.value > 0) _goToSlide(_heroIndex.value - 1);
+      if (_heroAction.value == 1) {
+        _heroAction.value = 0;
+        _heroElapsed = Duration.zero;
+        _heroProgress.value = 0;
+      } else if (_heroIndex.value > 0) {
+        _goToSlide(_heroIndex.value - 1);
+      }
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowRight) {
-      if (_heroIndex.value < items.length - 1) _goToSlide(_heroIndex.value + 1);
+      if (_heroAction.value == 0) {
+        _heroAction.value = 1;
+        _heroElapsed = Duration.zero;
+        _heroProgress.value = 0;
+      } else if (_heroIndex.value < items.length - 1) {
+        _goToSlide(_heroIndex.value + 1);
+      }
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowDown) {
@@ -402,6 +434,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
         onPageChanged: (index) {
           if (index < 0 || index >= items.length) return;
           _heroIndex.value = index;
+          _heroAction.value = 0;
           _heroElapsed = Duration.zero;
           _heroProgress.value = 0;
         },
@@ -409,13 +442,14 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
         onTouchEnd: () {},
         pageBuilder: (context, index) {
           final item = items[index];
-          return ValueListenableBuilder<bool>(
-            valueListenable: _heroFocused,
-            builder: (context, focused, _) => KinoraHeroPage(
+          return ListenableBuilder(
+            listenable: _heroListenables,
+            builder: (context, _) => KinoraHeroPage(
               item: widget.resolveItem?.call(context, item) ?? item,
               client: widget.clientFor(item),
               tv: true,
-              tvFocused: focused,
+              tvFocused: _heroFocused.value,
+              tvFocusedAction: _heroAction.value,
               onPlay: () => widget.onPlay(item),
               onOpen: () => widget.onOpen(item),
             ),
@@ -491,11 +525,44 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
         );
       });
     }
+    final visibleHubs = [
+      for (final hub in widget.hubs)
+        if (hub.items.isNotEmpty) hub,
+    ];
+    final channels = widget.channelsBuilder;
+    final channelsAt = visibleHubs.isEmpty ? 0 : (visibleHubs.length ~/ 2).clamp(1, visibleHubs.length);
+    void addChannels() {
+      if (channels == null) return;
+      add('channels', (context) {
+        return KTvRowHost(
+          focus: _rowFocus('channels'),
+          nav: _nav,
+          child: channels(context, _scroll),
+        );
+      });
+    }
+
     final seen = <String>{};
-    for (final hub in widget.hubs) {
-      if (hub.items.isEmpty) continue;
+    for (var idx = 0; idx < visibleHubs.length; idx++) {
+      if (idx == channelsAt) addChannels();
+      final hub = visibleHubs[idx];
       var id = 'hub:${hub.serverId ?? ''}:${hub.identifier ?? hub.id}';
       if (!seen.add(id)) id = '$id#${seen.length}';
+      final seasonTheme = KSeasonTheme.forHub(hub);
+      if (seasonTheme != null) {
+        add(id, (context) {
+          return KTvFeaturedCollection(
+            hub: hub,
+            theme: seasonTheme,
+            focus: _rowFocus(id),
+            nav: _nav,
+            clientFor: widget.clientFor,
+            onOpen: widget.onOpen,
+            onExplore: widget.onExploreHub == null ? null : () => widget.onExploreHub!(hub),
+          );
+        });
+        continue;
+      }
       final wide = hub.items.every((item) => item.isEpisode);
       add(id, (context) {
         final items = hub.items;
@@ -520,6 +587,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
         );
       });
     }
+    if (channelsAt == visibleHubs.length) addChannels();
     // Rows that left take their focus memory with them.
     final live = {for (final spec in specs) spec.$1};
     for (final id in _rows.keys.where((id) => !live.contains(id)).toList()) {
@@ -542,7 +610,13 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
           SliverToBoxAdapter(child: _hasHero ? _buildHero(context) : top),
           if (widget.loading && widget.onDeck.isEmpty && specs.isEmpty)
             const SliverToBoxAdapter(
-              child: SizedBox(height: 360, child: Center(child: CircularProgressIndicator())),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  KTvRowSkeleton(wide: true, topGap: 10),
+                  KTvRowSkeleton(hasCaption: true),
+                ],
+              ),
             )
           else if (widget.errorMessage != null && specs.isEmpty)
             SliverToBoxAdapter(child: _buildError(context))

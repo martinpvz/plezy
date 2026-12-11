@@ -8,6 +8,8 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import '../../connection/connection.dart';
+import '../../focus/dpad_navigator.dart';
+import '../../focus/key_event_utils.dart';
 import '../../i18n/strings.g.dart';
 import '../../media/media_browser_dialect.dart';
 import '../../profiles/active_profile_provider.dart';
@@ -17,9 +19,13 @@ import '../../profiles/profile_avatar_store.dart';
 import '../../services/jellyfin_user_image.dart';
 import '../../utils/app_logger.dart';
 import '../../widgets/app_icon.dart';
+import '../glass.dart';
 import '../settings/avatar_ring.dart';
 import '../settings/settings_style.dart';
 import '../tokens.dart';
+import '../tv/tv_layout.dart';
+import '../tv/tv_side_panel.dart';
+import '../tv/tv_tokens.dart';
 import 'avatar_widgets.dart';
 import 'profile_style.dart';
 
@@ -65,8 +71,17 @@ class AvatarConfirmScreen extends StatefulWidget {
 }
 
 class _AvatarConfirmScreenState extends State<AvatarConfirmScreen> {
+  final FocusNode _tvCancelNode = FocusNode(debugLabel: 'ktv-avatar-confirm-cancel');
+  final FocusNode _tvApplyNode = FocusNode(debugLabel: 'ktv-avatar-confirm-apply');
   bool _alsoJellyfin = true;
   bool _applying = false;
+
+  @override
+  void dispose() {
+    _tvCancelNode.dispose();
+    _tvApplyNode.dispose();
+    super.dispose();
+  }
 
   /// The profile's Jellyfin connections. Emby has the same route but the
   /// switch names Jellyfin, so only Jellyfin servers are offered.
@@ -137,6 +152,162 @@ class _AvatarConfirmScreenState extends State<AvatarConfirmScreen> {
     }
   }
 
+  Widget _buildTv(
+    BuildContext context,
+    String? derivedUrl,
+    String newName,
+    List<JellyfinConnection> servers,
+  ) {
+    return Scaffold(
+      backgroundColor: KColors.bg,
+      body: FlatGlassScope(
+        child: KTvCanvas(
+          child: KProfileBackground(
+            child: Focus(
+              canRequestFocus: false,
+              onKeyEvent: (_, event) => _applying
+                  ? KeyEventResult.handled
+                  : handleBackKeyAction(event, () => Navigator.of(context).pop(false)),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 920),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: KTv.padH, vertical: KTv.padV),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          t.profiles.avatarPicker.confirmTitle,
+                          textAlign: TextAlign.center,
+                          style: KText.largeTitle.copyWith(fontSize: 56, letterSpacing: -1.4),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          t.profiles.avatarPicker.confirmSubtitle,
+                          textAlign: TextAlign.center,
+                          style: KText.callout.copyWith(fontSize: 24, color: KColors.textSecondary),
+                        ),
+                        const SizedBox(height: 56),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Opacity(
+                              opacity: 0.6,
+                              child: KAvatarRing(
+                                size: 140,
+                                inset: 10,
+                                child: AvatarKeyCircle(
+                                  avatarKey: widget.fromKey,
+                                  size: 120,
+                                  profile: widget.profile,
+                                  avatarUrl: derivedUrl,
+                                ),
+                              ),
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 36),
+                              child: AppIcon(Symbols.arrow_forward_rounded, size: 44, color: KColors.textSecondary),
+                            ),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                KAvatarRing(
+                                  size: 204,
+                                  inset: 12,
+                                  child: AvatarKeyCircle(
+                                    avatarKey: widget.toKey,
+                                    size: 180,
+                                    profile: widget.profile,
+                                    avatarUrl: derivedUrl,
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                Text(
+                                  newName,
+                                  style: KText.title.copyWith(fontSize: 26, fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        if (servers.isNotEmpty) ...[
+                          const SizedBox(height: 44),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 680),
+                            child: KSettingsGroupBox(
+                              margin: EdgeInsets.zero,
+                              children: [
+                                KSettingsRow(
+                                  title: Text(t.profiles.avatarPicker.alsoJellyfin),
+                                  trailing: KSettingsSwitch(
+                                    value: _alsoJellyfin,
+                                    onChanged: (v) => setState(() => _alsoJellyfin = v),
+                                  ),
+                                  onTap: () => setState(() => _alsoJellyfin = !_alsoJellyfin),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 48),
+                        SizedBox(
+                          width: 640,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Focus(
+                                  canRequestFocus: false,
+                                  onKeyEvent: (_, event) {
+                                    if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowRight) {
+                                      _tvApplyNode.requestFocus();
+                                      return KeyEventResult.handled;
+                                    }
+                                    return KeyEventResult.ignored;
+                                  },
+                                  child: KTvPanelButton(
+                                    focusNode: _tvCancelNode,
+                                    label: t.profiles.avatarPicker.notNow,
+                                    primary: false,
+                                    onSelect: _applying ? () {} : () => Navigator.of(context).pop(false),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 24),
+                              Expanded(
+                                child: Focus(
+                                  canRequestFocus: false,
+                                  onKeyEvent: (_, event) {
+                                    if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+                                      _tvCancelNode.requestFocus();
+                                      return KeyEventResult.handled;
+                                    }
+                                    return KeyEventResult.ignored;
+                                  },
+                                  child: KTvPanelButton(
+                                    key: const ValueKey('avatar-confirm-apply'),
+                                    focusNode: _tvApplyNode,
+                                    label: t.profiles.avatarPicker.useThis,
+                                    primary: true,
+                                    autofocus: true,
+                                    onSelect: _applying ? () {} : _apply,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.read<ActiveProfileProvider>();
@@ -146,6 +317,10 @@ class _AvatarConfirmScreenState extends State<AvatarConfirmScreen> {
     final accountLabel = accountPhotoLabel(widget.profile, derivedUrl);
     final newName = avatarKeyName(widget.toKey) ?? accountLabel;
     final servers = widget.toKey == null ? const <JellyfinConnection>[] : _jellyfin(provider);
+
+    if (kinoraTvLayout(context)) {
+      return _buildTv(context, derivedUrl, newName, servers);
+    }
 
     return Scaffold(
       backgroundColor: KColors.bg,

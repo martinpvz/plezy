@@ -180,7 +180,7 @@ class KFeaturedCollection extends StatelessWidget {
       child: Stack(
         children: [
           Positioned.fill(
-            child: RepaintBoundary(child: _SeasonSky(theme: theme)),
+            child: RepaintBoundary(child: KSeasonSky(theme: theme)),
           ),
           Padding(
             padding: const EdgeInsets.only(top: 84, bottom: 92),
@@ -439,15 +439,15 @@ class _FeaturedPosterState extends State<_FeaturedPoster> {
 }
 
 /// The section's background, drawn from a texture rendered once per size.
-class _SeasonSky extends StatefulWidget {
-  const _SeasonSky({required this.theme});
+class KSeasonSky extends StatefulWidget {
+  const KSeasonSky({super.key, required this.theme});
   final KSeasonTheme theme;
 
   @override
-  State<_SeasonSky> createState() => _SeasonSkyState();
+  State<KSeasonSky> createState() => _KSeasonSkyState();
 }
 
-class _SeasonSkyState extends State<_SeasonSky> {
+class _KSeasonSkyState extends State<KSeasonSky> {
   static final LinkedHashMap<(KSeasonTheme, int, int), ui.Image> _skyCache =
       LinkedHashMap<(KSeasonTheme, int, int), ui.Image>();
   static const int _maxCache = 4;

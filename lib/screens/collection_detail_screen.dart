@@ -1,9 +1,15 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
+import '../kinora/glass.dart';
+import '../kinora/tokens.dart';
+import '../kinora/tv/browse/tv_media_grid_page.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_tokens.dart';
 import '../media/ids.dart';
 import '../focus/focusable_action_bar.dart';
 import '../media/library_query.dart';
@@ -24,6 +30,7 @@ import '../utils/downloads_folder_actions.dart';
 import '../utils/desktop_window_padding.dart';
 import '../utils/layout_constants.dart';
 import '../utils/media_image_helper.dart';
+import '../utils/media_navigation_helper.dart';
 import '../utils/media_server_http_client.dart';
 import '../utils/platform_detector.dart';
 import '../utils/snackbar_helper.dart';
@@ -508,8 +515,55 @@ class _CollectionDetailScreenState extends BaseMediaListDetailScreen<CollectionD
     ];
   }
 
+  Widget _buildKinoraTv(BuildContext context) {
+    final artPath = widget.collection.heroArtCandidates(containerAspectRatio: 16 / 9).firstOrNull;
+    final actions = [
+      for (final a in getAppBarActions())
+        KTvHeaderAction(
+          icon: a.icon,
+          label: a.tooltip ?? '',
+          onSelect: a.onPressed ?? () {},
+          destructive: a.iconColor == Colors.red,
+        ),
+    ];
+    return Scaffold(
+      backgroundColor: KColors.bg,
+      body: FlatGlassScope(
+        child: KTvCanvas(
+          child: KTvMediaGridPage(
+            title: widget.collection.displayTitle,
+            subtitle: _metaLine(),
+            description: widget.collection.summary,
+            actions: actions,
+            leadingPosterPath: widget.collection.thumbPath,
+            leadingLocalFilePath: _offlineArtworkPath(widget.collection.thumbPath),
+            leadingClient: widget.isOffline ? null : mediaClient,
+            backdropPath: artPath,
+            backdropLocalFilePath: artPath == null ? null : _offlineArtworkPath(artPath),
+            backdropClient: widget.isOffline ? null : mediaClient,
+            itemCount: totalSize,
+            itemAt: (i) => loadedItems[i],
+            clientFor: (_) => widget.isOffline ? null : mediaClient,
+            localFilePathFor: widget.isOffline ? (item) => _offlineArtworkPath(item.thumbPath) : null,
+            square: _isMusic,
+            loading: isLoading && totalSize == 0,
+            errorMessage: errorMessage,
+            emptyMessage: emptyMessage,
+            onRetry: loadItems,
+            onItemVisible: (i) => ensureIndexLoaded(i, pageSize: _pageSize),
+            onOpenIndex: (_, item) =>
+                unawaited(navigateToMediaItem(context, item, isOffline: widget.isOffline, onRefresh: updateItem)),
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildKinoraTv(context);
+
     final size = MediaQuery.sizeOf(context);
     final isTv = PlatformDetector.isTV();
     final compact = size.width < ScreenBreakpoints.mobile;

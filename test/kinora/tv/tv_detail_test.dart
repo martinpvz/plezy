@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/detail/detail_info.dart';
 import 'package:plezy/kinora/settings/choice_sheets.dart';
 import 'package:plezy/kinora/detail/detail_traits.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail.dart';
@@ -202,6 +203,58 @@ void main() {
       await _key(tester, LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('ktv-season-1')), findsNothing);
+    });
+
+    testWidgets('renders bottom infoCards row, opens detail info panel on Select, and stays flat', (tester) async {
+      await _pump(
+        tester,
+        KinoraTvDetail(
+          item: testMediaItem(id: 'm', kind: MediaKind.movie, title: 'Fjord', serverId: 's1'),
+          client: null,
+          kindLabel: 'PELICULA',
+          playLabel: 'Reproducir',
+          onPlay: () {},
+          onBack: () {},
+          metaLine: '2025 · Drama',
+          synopsis: 'Sinopsis corta',
+          infoCards: const [
+            KInfoCardData(title: 'Audio', caption: 'ESPAÑOL · INGLÉS', body: 'Dolby Atmos'),
+            KInfoCardData(title: 'Subtítulos', caption: 'ESPAÑOL', body: 'SDH'),
+          ],
+        ),
+      );
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), 'info[0]');
+      expect(find.text('Dolby Atmos', skipOffstage: false), findsOneWidget);
+      expect(find.text('SDH', skipOffstage: false), findsOneWidget);
+      await _key(tester, LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTvPanelScaffold), findsOneWidget);
+      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+      await _key(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTvPanelScaffold), findsNothing);
+    });
+
+    testWidgets('mounts heroTrailerBuilder when provided', (tester) async {
+      await _pump(
+        tester,
+        KinoraTvDetail(
+          item: testMediaItem(id: 'm', kind: MediaKind.movie, title: 'Fjord', serverId: 's1'),
+          client: null,
+          kindLabel: 'PELICULA',
+          playLabel: 'Reproducir',
+          onPlay: () {},
+          onBack: () {},
+          heroTrailerBuilder: (_, _, _) => const DecoratedBox(
+            key: ValueKey('tv-hero-trailer-stub'),
+            decoration: BoxDecoration(color: Colors.red),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('tv-hero-trailer-stub')), findsOneWidget);
+      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
     });
   });
 

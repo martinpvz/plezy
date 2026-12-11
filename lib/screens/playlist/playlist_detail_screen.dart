@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../focus/focusable_action_bar.dart';
+import '../../kinora/glass.dart';
+import '../../kinora/tokens.dart';
+import '../../kinora/tv/browse/tv_media_grid_page.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_tokens.dart';
 import '../../media/library_query.dart';
 import '../../media/media_item.dart';
 import '../../media/media_playlist.dart';
@@ -682,8 +687,53 @@ class _PlaylistDetailScreenState extends BaseMediaListDetailScreen<PlaylistDetai
     return handleBackNavigation();
   }
 
+  Widget _buildKinoraTv(BuildContext context) {
+    final actions = [
+      for (final a in getAppBarActions())
+        KTvHeaderAction(
+          icon: a.icon,
+          label: a.tooltip ?? '',
+          onSelect: a.onPressed ?? () {},
+          destructive: a.iconColor == Colors.red,
+        ),
+    ];
+    final subtitleParts = [
+      if (widget.playlist.smart) t.playlists.smartPlaylist,
+      if (items.isNotEmpty) (items.length == 1 ? t.playlists.oneItem : t.playlists.itemCount(count: items.length)),
+    ];
+    final subtitle = subtitleParts.isEmpty ? null : subtitleParts.join('  ·  ');
+    return Scaffold(
+      backgroundColor: KColors.bg,
+      body: FlatGlassScope(
+        child: KTvCanvas(
+          child: KTvMediaGridPage(
+            title: widget.playlist.title,
+            subtitle: subtitle,
+            description: widget.playlist.summary,
+            actions: actions,
+            leadingPosterPath: widget.playlist.displayImagePath,
+            leadingClient: mediaClient,
+            itemCount: items.length,
+            itemAt: (i) => i < items.length ? items[i] : null,
+            clientFor: (_) => mediaClient,
+            square: _isAudioPlaylist,
+            loading: isLoading && items.isEmpty,
+            loadingMore: _continuation.isLoading,
+            errorMessage: errorMessage,
+            emptyMessage: emptyMessage,
+            onRetry: loadItems,
+            onOpenIndex: (index, _) => unawaited(_playFromItem(index)),
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildKinoraTv(context);
+
     final isKeyboardMode = InputModeTracker.isKeyboardMode(context);
     final allowsNativeBackGesture = PlatformDetector.isHandheldIOS(context);
 

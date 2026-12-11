@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
+import '../../focus/dpad_navigator.dart';
+import '../../focus/key_event_utils.dart';
 import '../../i18n/strings.g.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../profiles/avatar_catalog.dart';
@@ -20,6 +22,7 @@ import '../../utils/app_logger.dart';
 import '../../utils/dialogs.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../widgets/app_icon.dart';
+import '../glass.dart';
 import '../motion.dart';
 import '../pressable.dart';
 import '../settings/avatar_ring.dart';
@@ -27,6 +30,12 @@ import '../settings/settings_style.dart';
 import '../sheet.dart';
 import '../sheet_menu.dart';
 import '../tokens.dart';
+import '../tv/browse/tv_browse_kit.dart';
+import '../tv/detail/tv_detail_parts.dart';
+import '../tv/tv_focus.dart';
+import '../tv/tv_layout.dart';
+import '../tv/tv_side_panel.dart';
+import '../tv/tv_tokens.dart';
 import 'avatar_confirm_screen.dart';
 import 'avatar_crop_screen.dart';
 import 'avatar_widgets.dart';
@@ -101,12 +110,47 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
   List<String> _custom = const [];
   bool _precached = false;
 
+  final FocusNode _tvBackNode = FocusNode(debugLabel: 'ktv-avatar-back');
+  final FocusNode _tvSaveNode = FocusNode(debugLabel: 'ktv-avatar-save');
+  final ScrollController _tvScroll = ScrollController();
+  final KTvNav _tvNav = KTvNav();
+  final Map<String, KTvRowFocus> _tvRows = {};
+  bool _tvInitialFocused = false;
+
+  KTvRowFocus _tvRow(String id) => _tvRows.putIfAbsent(id, () => KTvRowFocus(debugLabel: 'ktv-avatar-$id'));
+
   static String? _normalize(String? key) => ProfileAvatarKey.parse(key) == null ? null : key;
 
   @override
   void initState() {
     super.initState();
+    _tvNav.onTopBoundary = () => _tvBackNode.requestFocus();
+    _tvNav.nudge = _tvNudge;
     unawaited(_loadCustom());
+  }
+
+  @override
+  void dispose() {
+    _tvBackNode.dispose();
+    _tvSaveNode.dispose();
+    _tvScroll.dispose();
+    for (final row in _tvRows.values) {
+      row.dispose();
+    }
+    super.dispose();
+  }
+
+  void _tvNudge(int dir) {
+    if (!_tvScroll.hasClients) return;
+    final pos = _tvScroll.position;
+    final target = (pos.pixels + dir * 240).clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    if (target != pos.pixels) _tvScroll.jumpTo(target);
+  }
+
+  void _focusTvActiveRow() {
+    for (final target in _tvNav.targets) {
+      if (target.canFocus && target.requestFocus()) return;
+    }
   }
 
   @override
@@ -260,6 +304,280 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
     if (applied == true && mounted) Navigator.of(context).pop(true);
   }
 
+  Widget _buildTv(
+    BuildContext context,
+    String? derivedUrl,
+    String accountLabel,
+    String draftName,
+  ) {
+    const double tvTile = 124;
+    const double tvTileGap = 28;
+    final sections = <
+        ({
+          String id,
+          String title,
+          ValueKey<String>? rowKey,
+          List<({String? key, String tileKey, String label, bool isAccount})> items,
+        })>[
+      if (_custom.isNotEmpty)
+        (
+          id: 'mine',
+          title: t.profiles.avatarPicker.mine,
+          rowKey: null,
+          items: [
+            for (final key in _custom)
+              (key: key, tileKey: 'avatar-tile-$key', label: t.profiles.avatarPicker.customName, isAccount: false),
+          ],
+        ),
+      for (final row in KAvatarCatalog.rows)
+        (
+          id: row.id,
+          title: row.title,
+          rowKey: ValueKey('avatar-row-${row.id}'),
+          items: [
+            for (final slug in row.keys)
+              (
+                key: ProfileAvatarKey.catalog(slug),
+                tileKey: 'avatar-tile-${ProfileAvatarKey.catalog(slug)}',
+                label: KAvatarCatalog.nameFor(slug),
+                isAccount: false,
+              ),
+          ],
+        ),
+      (
+        id: 'other',
+        title: t.profiles.avatarPicker.other,
+        rowKey: null,
+        items: [(key: null, tileKey: 'avatar-tile-account', label: accountLabel, isAccount: true)],
+      ),
+    ];
+
+    final targets = <KTvRowFocus>[];
+    for (final s in sections) {
+      final f = _tvRow(s.id)
+        ..count = s.items.length
+        ..slot = tvTile + tvTileGap;
+      targets.add(f);
+    }
+    _tvNav.targets = targets;
+
+    if (!_tvInitialFocused) {
+      _tvInitialFocused = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _focusTvActiveRow();
+      });
+    }
+
+    final changed = _draft != _current;
+
+    return Scaffold(
+      backgroundColor: KColors.bg,
+      body: FlatGlassScope(
+        child: KTvCanvas(
+          child: KProfileBackground(
+            child: Focus(
+              canRequestFocus: false,
+              onKeyEvent: (_, event) => handleBackKeyAction(event, () => Navigator.of(context).maybePop()),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 500,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(KTv.padH, KTv.padV, 48, KTv.padV),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          KTvBackButton(
+                            focusNode: _tvBackNode,
+                            label: MaterialLocalizations.of(context).backButtonTooltip,
+                            onSelect: () => Navigator.of(context).maybePop(),
+                            onKeyEvent: (_, event) {
+                              if (!event.isActionable) return KeyEventResult.ignored;
+                              if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+                                _tvSaveNode.requestFocus();
+                                return KeyEventResult.handled;
+                              }
+                              if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+                                _focusTvActiveRow();
+                                return KeyEventResult.handled;
+                              }
+                              if (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
+                                  event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                                return KeyEventResult.handled;
+                              }
+                              return KeyEventResult.ignored;
+                            },
+                          ),
+                          Expanded(
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  KAvatarRing(
+                                    size: 204,
+                                    inset: 12,
+                                    child: AvatarKeyCircle(
+                                      avatarKey: _draft,
+                                      size: 180,
+                                      profile: widget.profile,
+                                      avatarUrl: derivedUrl,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+                                  Text(
+                                    '${widget.profile.displayName} · $draftName',
+                                    key: const ValueKey('avatar-picker-preview-name'),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: KText.title.copyWith(fontSize: 26, fontWeight: FontWeight.w600),
+                                  ),
+                                  const SizedBox(height: 36),
+                                  Focus(
+                                    canRequestFocus: false,
+                                    onKeyEvent: (_, event) {
+                                      if (!event.isActionable) return KeyEventResult.ignored;
+                                      if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                                        _tvBackNode.requestFocus();
+                                        return KeyEventResult.handled;
+                                      }
+                                      if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+                                        _focusTvActiveRow();
+                                        return KeyEventResult.handled;
+                                      }
+                                      return KeyEventResult.ignored;
+                                    },
+                                    child: Opacity(
+                                      opacity: changed ? 1.0 : 0.4,
+                                      child: SizedBox(
+                                        width: 300,
+                                        child: KTvPanelButton(
+                                          key: const ValueKey('avatar-picker-save'),
+                                          focusNode: _tvSaveNode,
+                                          label: t.profiles.avatarPicker.save,
+                                          primary: changed,
+                                          onSelect: changed ? () => unawaited(_save()) : () {},
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: KTv.padV),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(KTv.focusBleed, 0, KTv.padH, 16),
+                            child: KTvPageTitle(t.profiles.avatarPicker.title, fontSize: 56, letterSpacing: -1.4),
+                          ),
+                          Expanded(
+                            child: ListView.builder(
+                              controller: _tvScroll,
+                              clipBehavior: Clip.hardEdge,
+                              padding: const EdgeInsets.only(bottom: KTv.padV * 2),
+                              addAutomaticKeepAlives: false,
+                              itemCount: sections.length,
+                              itemBuilder: (context, sIndex) {
+                                final section = sections[sIndex];
+                                final focus = _tvRow(section.id);
+                                return KTvRowHost(
+                                  key: section.rowKey,
+                                  focus: focus,
+                                  nav: _tvNav,
+                                  child: Padding(
+                                    padding: EdgeInsets.only(top: sIndex == 0 ? 4 : 28),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(KTv.focusBleed, 0, KTv.padH, 4),
+                                          child: Text(
+                                            section.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: KText.section.copyWith(fontSize: 30, letterSpacing: -0.4),
+                                          ),
+                                        ),
+                                        SizedBox(
+                                          height: tvTile + 2 * KTv.focusBleed,
+                                          child: ListView.builder(
+                                            controller: focus.scroll,
+                                            scrollDirection: Axis.horizontal,
+                                            clipBehavior: Clip.none,
+                                            addAutomaticKeepAlives: false,
+                                            addSemanticIndexes: false,
+                                            itemExtent: tvTile + tvTileGap,
+                                            padding: const EdgeInsets.fromLTRB(
+                                              KTv.focusBleed,
+                                              KTv.focusBleed,
+                                              KTv.padH,
+                                              KTv.focusBleed,
+                                            ),
+                                            itemCount: section.items.length,
+                                            itemBuilder: (context, i) {
+                                              final entry = section.items[i];
+                                              return Padding(
+                                                padding: const EdgeInsets.only(right: tvTileGap),
+                                                child: _TvAvatarTile(
+                                                  key: ValueKey(entry.tileKey),
+                                                  index: i,
+                                                  size: tvTile,
+                                                  selected: _draft == entry.key,
+                                                  label: entry.label,
+                                                  onSelect: () => _select(entry.key),
+                                                  onKeyEvent: i == 0
+                                                      ? (_, event) {
+                                                          if (event.isActionable &&
+                                                              event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+                                                            (changed ? _tvSaveNode : _tvBackNode).requestFocus();
+                                                            return KeyEventResult.handled;
+                                                          }
+                                                          return KeyEventResult.ignored;
+                                                        }
+                                                      : null,
+                                                  child: AvatarKeyCircle(
+                                                    avatarKey: entry.key,
+                                                    size: tvTile,
+                                                    profile: widget.profile,
+                                                    avatarUrl: entry.isAccount ? derivedUrl : null,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.read<ActiveProfileProvider>();
@@ -268,6 +586,10 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final accountLabel = accountPhotoLabel(widget.profile, derivedUrl);
     final draftName = avatarKeyName(_draft) ?? accountLabel;
+
+    if (kinoraTvLayout(context)) {
+      return _buildTv(context, derivedUrl, accountLabel, draftName);
+    }
 
     return Scaffold(
       backgroundColor: KColors.bg,
@@ -548,6 +870,61 @@ class _Tile extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TvAvatarTile extends StatelessWidget {
+  const _TvAvatarTile({
+    super.key,
+    required this.index,
+    required this.size,
+    required this.selected,
+    required this.label,
+    required this.onSelect,
+    required this.child,
+    this.onKeyEvent,
+  });
+
+  final int index;
+  final double size;
+  final bool selected;
+  final String label;
+  final VoidCallback onSelect;
+  final FocusOnKeyEventCallback? onKeyEvent;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return KTvFocusable(
+      index: index,
+      borderRadius: BorderRadius.circular(size / 2),
+      semanticLabel: label,
+      onSelect: onSelect,
+      onKeyEvent: onKeyEvent,
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: Padding(padding: EdgeInsets.all(selected ? 6 : 0), child: child),
+            ),
+            if (selected)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    key: const ValueKey('avatar-selected-ring'),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFFFFFFF), width: 3.5),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

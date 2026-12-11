@@ -138,63 +138,182 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
         : directEpisodes && (_isLoadingSeasons || _isLoadingEpisodes);
     final extras = widget.isOffline ? const <MediaItem>[] : (_extras ?? const <MediaItem>[]);
     final roles = metadata.roles ?? const <MediaRole>[];
+    final infoCards = _buildTvInfoCards(context, metadata, source, traits, rating);
 
     return SettingValueBuilder<bool>(
       pref: SettingsService.hideSpoilers,
-      builder: (context, hideSpoilers, _) => KinoraTvDetail(
-        item: metadata,
-        client: client,
-        clientFor: (_) => mediaClient,
-        loading: loading,
-        kindLabel: _phoneKindLabel(metadata),
-        logo: _tvDetailLogo(context, metadata),
-        metaLine: metaLine,
-        badges: kTvQualityBadges(
-          traits: traits,
-          contentRating: rating == null ? null : formatContentRating(rating),
-          ratings: _titleRatings(metadata),
-        ),
-        playLabel: playLabel,
-        progress: progress,
-        remaining: remaining,
-        onPlay: () => unawaited(_playPrimary(context, metadata)),
-        onBack: _popMediaDetail,
-        actions: actions,
-        synopsis: synopsis?.text,
-        synopsisLead: synopsis?.lead,
-        onMoreInfo: () => _openTvInfoPanel(context, metadata),
-        extras: extras,
-        extraKind: (extra) =>
-            primaryTrailer(metadata, [extra]) != null ? t.kinoraMenu.trailer : t.common.mediaKind.clip,
-        onPlayExtra: (extra) =>
-            unawaited(navigateToVideoPlayer(context, metadata: extra, isLaunchCurrent: () => _canUseDetail)),
-        seasons: seasons,
-        selectedSeason: _selectedSeasonIndex,
-        onSelectSeason: (index) {
-          if (_canUseDetail) _selectSeason(index);
+      builder: (context, hideSpoilers, _) => SettingValueBuilder<bool>(
+        pref: SettingsService.tvDetailTrailerAutoplay,
+        builder: (context, tvTrailerAutoplay, _) {
+          Widget buildDetail({required bool trailerShowing}) {
+            final fullActions = [
+              ...actions,
+              if (trailerShowing)
+                KTvDetailAction(
+                  icon: _phoneTrailer.muted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
+                  label: _phoneTrailer.muted ? t.kinoraDetail.unmuteTrailer : t.kinoraDetail.muteTrailer,
+                  onSelect: _phoneTrailer.toggleMute,
+                ),
+            ];
+            return KinoraTvDetail(
+              item: metadata,
+              client: client,
+              clientFor: (_) => mediaClient,
+              loading: loading,
+              kindLabel: _phoneKindLabel(metadata),
+              logo: _tvDetailLogo(context, metadata),
+              metaLine: metaLine,
+              badges: kTvQualityBadges(
+                traits: traits,
+                contentRating: rating == null ? null : formatContentRating(rating),
+                ratings: _titleRatings(metadata),
+              ),
+              playLabel: playLabel,
+              progress: progress,
+              remaining: remaining,
+              onPlay: () => unawaited(_playPrimary(context, metadata)),
+              onBack: _popMediaDetail,
+              actions: fullActions,
+              synopsis: synopsis?.text,
+              synopsisLead: synopsis?.lead,
+              onMoreInfo: () => _openTvInfoPanel(context, metadata),
+              extras: extras,
+              extraKind: (extra) =>
+                  primaryTrailer(metadata, [extra]) != null ? t.kinoraMenu.trailer : t.common.mediaKind.clip,
+              onPlayExtra: (extra) =>
+                  unawaited(navigateToVideoPlayer(context, metadata: extra, isLaunchCurrent: () => _canUseDetail)),
+              seasons: seasons,
+              selectedSeason: _selectedSeasonIndex,
+              onSelectSeason: (index) {
+                if (_canUseDetail) _selectSeason(index);
+              },
+              episodes: _isLoadingEpisodes && !seriesWithSeasons ? null : _episodes,
+              episodesTitle: directEpisodes ? t.libraries.groupings.episodes : null,
+              episodesLoading: episodesLoading,
+              nextEpisodeId: metadata.isShow ? _showPlayEpisode()?.id : null,
+              hideSpoilers: hideSpoilers,
+              onPlayEpisode: (episode) => unawaited(
+                navigateToVideoPlayerWithRefresh(
+                  context,
+                  metadata: episode,
+                  isOffline: widget.isOffline,
+                  onRefresh: () => unawaited(_refreshItemInPlace(episode)),
+                  isLaunchCurrent: () => _canUseDetail,
+                ),
+              ),
+              cast: [for (final actor in roles) KTvCastEntry(name: actor.tag, role: actor.role, imagePath: actor.thumbPath)],
+              onCast: (index) => _navigateToActorMedia(roles[index]),
+              related: _relatedHubs,
+              infoCards: infoCards,
+              heroTrailerBuilder: tvTrailerAutoplay
+                  ? (ctx, scroll, heroHeight) => KDetailHeroTrailer(
+                      key: ValueKey<String>('tv-trailer:${metadata.globalKey}'),
+                      controller: _phoneTrailer,
+                      ready:
+                          !loading &&
+                          _tvDetailRouteSettled &&
+                          !widget.isOffline &&
+                          _hasLoadedExtras &&
+                          !KMotion.reduced(ctx) &&
+                          TrailerPreview.pick(metadata, _extras) != null,
+                      resolve: _resolveTvTrailer,
+                      playerFactory: MediaDetailScreen.debugTrailerPlayerFactory ?? VideoPlayerTrailerPlayer.create,
+                      scrollController: scroll,
+                      heroHeight: heroHeight,
+                    )
+                  : null,
+              onOpen: (item) => unawaited(
+                navigateToMediaItem(context, item, onRefresh: (source) => unawaited(_refreshItemInPlace(source))),
+              ),
+            );
+          }
+
+          if (!tvTrailerAutoplay) return buildDetail(trailerShowing: false);
+          return ListenableBuilder(
+            listenable: _phoneTrailer,
+            builder: (context, _) => buildDetail(trailerShowing: _phoneTrailer.videoVisible),
+          );
         },
-        episodes: _isLoadingEpisodes && !seriesWithSeasons ? null : _episodes,
-        episodesTitle: directEpisodes ? t.libraries.groupings.episodes : null,
-        episodesLoading: episodesLoading,
-        nextEpisodeId: metadata.isShow ? _showPlayEpisode()?.id : null,
-        hideSpoilers: hideSpoilers,
-        onPlayEpisode: (episode) => unawaited(
-          navigateToVideoPlayerWithRefresh(
-            context,
-            metadata: episode,
-            isOffline: widget.isOffline,
-            onRefresh: () => unawaited(_refreshItemInPlace(episode)),
-            isLaunchCurrent: () => _canUseDetail,
-          ),
-        ),
-        cast: [for (final actor in roles) KTvCastEntry(name: actor.tag, role: actor.role, imagePath: actor.thumbPath)],
-        onCast: (index) => _navigateToActorMedia(roles[index]),
-        related: _relatedHubs,
-        onOpen: (item) => unawaited(
-          navigateToMediaItem(context, item, onRefresh: (source) => unawaited(_refreshItemInPlace(source))),
-        ),
       ),
     );
+  }
+
+  Future<KTrailerSource?> _resolveTvTrailer() async {
+    if (!_canUseDetail) return null;
+    final trailer = TrailerPreview.pick(_metadata, _extras);
+    final client = getServerBoundMediaClient(context);
+    if (trailer == null || client == null) return null;
+    return TrailerPreview.resolve(client: client, trailer: trailer);
+  }
+
+  List<KInfoCardData> _buildTvInfoCards(
+    BuildContext context,
+    MediaItem metadata,
+    MediaItem? source,
+    KMediaTraits traits,
+    String? rating,
+  ) {
+    final genres = metadata.genres ?? const <String>[];
+    final cards = <KInfoCardData>[
+      KInfoCardData(
+        title: metadata.displayTitle,
+        caption: genres.isEmpty ? null : genres.take(3).join(', '),
+        body: metadata.tagline ?? metadata.summary,
+      ),
+    ];
+    if (metadata.isShow && _seasons.isNotEmpty) {
+      final season = _seasons[_selectedSeasonIndex.clamp(0, _seasons.length - 1)];
+      final count = season.leafCount;
+      final watched = season.viewedLeafCount;
+      cards.add(
+        KInfoCardData(
+          title: season.title ?? t.common.seasonNumber(number: (season.index ?? 1).toString()),
+          caption: [
+            if (count != null) t.kinoraDetail.episodeCount(n: count),
+            if (season.year != null) season.year.toString(),
+          ].join(' · '),
+          body: [
+            if (season.summary?.isNotEmpty == true) season.summary!,
+            if (count != null && watched != null && count > 0)
+              t.kinoraDetail.watchedOf(watched: watched.toString(), total: count.toString()),
+          ].join(' '),
+        ),
+      );
+    } else if (traits.videoLabels.isNotEmpty) {
+      final serverName = (source ?? metadata).serverName;
+      cards.add(
+        KInfoCardData(
+          title: [
+            ...traits.videoLabels.where((l) => !l.startsWith('DV')),
+            if (traits.dolbyVision) 'Dolby Vision',
+          ].join(' · '),
+          caption: t.kinoraDetail.onYourServer,
+          body: [?traits.sizeLabel, ?serverName].join(' · '),
+        ),
+      );
+    }
+    if (traits.audioTracks.isNotEmpty || traits.subtitleTracks.isNotEmpty) {
+      cards.add(
+        KInfoCardData(
+          title: t.kinoraDetail.languages,
+          caption: traits.audioTracks.isNotEmpty ? '${t.kinoraDetail.audio}: ${traits.audioTracks.take(3).join(', ')}' : null,
+          body: traits.subtitleTracks.isNotEmpty
+              ? '${t.kinoraDetail.subtitles}: ${traits.subtitleTracks.take(4).join(', ')}'
+              : null,
+        ),
+      );
+    }
+    final accessBadges = [if (traits.sdh) 'SDH', if (traits.cc) 'CC', if (traits.ad) 'AD'];
+    if (accessBadges.isNotEmpty) {
+      cards.add(
+        KInfoCardData(
+          title: t.kinoraDetail.accessibility,
+          caption: rating == null ? null : formatContentRating(rating),
+          body: accessBadges.join(' · '),
+        ),
+      );
+    }
+    return cards;
   }
 
   /// The clear logo, or the title in 112 / 800 when there is none.

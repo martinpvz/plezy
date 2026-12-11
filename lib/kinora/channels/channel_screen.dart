@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,11 +7,16 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../focus/locked_hub_controller.dart';
 import '../../i18n/strings.g.dart';
 import '../../media/media_hub.dart';
+import '../../screens/hub_detail_screen.dart';
 import '../../utils/media_image_helper.dart';
+import '../../utils/media_navigation_helper.dart';
 import '../../widgets/hub_section.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../kinora.dart';
 import '../staged.dart';
+import '../tv/home/tv_channels.dart';
+import '../tv/tv_layout.dart';
+import '../tv/tv_tokens.dart';
 import 'channel_source.dart';
 import 'channel_widgets.dart';
 
@@ -68,8 +74,36 @@ class _KChannelScreenState extends State<KChannelScreen> {
     return false;
   }
 
+  Widget _buildTv(BuildContext context) {
+    return Scaffold(
+      backgroundColor: KColors.bg,
+      body: FlatGlassScope(
+        child: KTvCanvas(
+          child: KTvChannelPage(
+            summary: widget.summary,
+            repository: widget.repository,
+            clientFor: widget.clientFor,
+            onOpen: (item) => unawaited(navigateToMediaItem(context, item)),
+            onOpenMore: (kind, hub) => unawaited(
+              Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => HubDetailScreen(
+                    hub: hub,
+                    loadItems: () => widget.repository.everything(widget.summary, kind, widget.clientFor),
+                  ),
+                ),
+              ),
+            ),
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildTv(context);
     final padding = MediaQuery.paddingOf(context);
     final size = MediaQuery.sizeOf(context);
     final headerHeight = (size.height * 0.42).clamp(280.0, 440.0).roundToDouble();
@@ -156,7 +190,7 @@ class KChannelHeader extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               ClipRect(
-                child: _PosterWall(art: summary.art, clientFor: clientFor),
+                child: KChannelPosterWall(art: summary.art, clientFor: clientFor),
               ),
               // Dimmed at the top for the logo, gone into the page at the bottom.
               const DecoratedBox(
@@ -195,11 +229,19 @@ class KChannelHeader extends StatelessWidget {
 
 /// A still, tilted grid of the channel's posters (the Welcome wall's look,
 /// from the user's own server). With fewer posters than cells they repeat.
-class _PosterWall extends StatelessWidget {
-  const _PosterWall({required this.art, required this.clientFor});
+class KChannelPosterWall extends StatelessWidget {
+  const KChannelPosterWall({
+    super.key,
+    required this.art,
+    required this.clientFor,
+    this.minColumnWidth = 112,
+    this.emptyFill = KColors.surface,
+  });
 
   final List<KChannelArt> art;
   final KChannelClientFor clientFor;
+  final double minColumnWidth;
+  final Color? emptyFill;
 
   static const double _gap = 8;
   static const double _tilt = -0.19;
@@ -210,14 +252,14 @@ class _PosterWall extends StatelessWidget {
       for (final entry in art)
         if (entry.posterPath != null) entry,
     ];
-    if (posters.isEmpty) return const ColoredBox(color: KColors.surface);
+    if (posters.isEmpty) return emptyFill == null ? const SizedBox.shrink() : ColoredBox(color: emptyFill!);
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
         // The rotated grid has to cover the header's corners.
         final wallWidth = size.width * 1.5;
         final wallHeight = size.height * 1.5 + size.width * 0.3;
-        final columns = math.max(4, (wallWidth / 112).round());
+        final columns = math.max(4, (wallWidth / minColumnWidth).round());
         final tileWidth = ((wallWidth - _gap * (columns - 1)) / columns).floorToDouble();
         final tileHeight = (tileWidth * 1.5).floorToDouble();
         final rows = (wallHeight / (tileHeight + _gap)).ceil() + 1;

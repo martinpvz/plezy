@@ -167,6 +167,8 @@ class KTvMediaCard extends StatelessWidget {
     this.index,
     required this.onSelect,
     this.wide = false,
+    this.square = false,
+    this.localFilePath,
     this.continueOverlay = false,
     this.focusNode,
     this.width,
@@ -182,6 +184,8 @@ class KTvMediaCard extends StatelessWidget {
   final int? index;
   final VoidCallback onSelect;
   final bool wide;
+  final bool square;
+  final String? localFilePath;
 
   /// Grid cards: the grid's own focus node, a size other than the row's, and
   /// the title under the artwork (the Library grid).
@@ -196,9 +200,10 @@ class KTvMediaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = this.width ?? (wide ? KTv.wideCardW : KTv.posterW);
-    final height = this.height ?? (wide ? KTv.wideCardH : KTv.posterH);
+    final height = this.height ?? (wide ? KTv.wideCardH : (square ? width : KTv.posterH));
     final radius = BorderRadius.circular(wide ? KTv.wideRadius : KTv.posterRadius);
     final art = kinoraTvArtwork(item, wide: wide);
+    final imageType = square && !wide ? ImageType.square : art.type;
     // The overlays are drawn for the 416 px card / 180 px poster at 1.5x;
     // follow larger cards.
     final scale = 1.5 * width / (wide ? KTv.wideCardW : KTv.posterW);
@@ -221,9 +226,10 @@ class KTvMediaCard extends StatelessWidget {
               OptimizedMediaImage(
                 client: client,
                 imagePath: art.path,
+                localFilePath: localFilePath,
                 width: width,
                 height: height,
-                imageType: art.type,
+                imageType: imageType,
                 fadeInDuration: const Duration(milliseconds: 120),
                 placeholder: (_, _) => const PlaceholderContainer(),
                 errorWidget: (_, _, _) => const PlaceholderContainer(),

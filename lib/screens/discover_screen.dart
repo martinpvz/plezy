@@ -68,6 +68,7 @@ import '../services/settings_service.dart';
 import '../widgets/settings_builder.dart';
 import '../widgets/fitting_title_text.dart';
 import '../widgets/tv_browse_rail.dart';
+import '../kinora/tv/home/tv_channels.dart';
 import '../kinora/tv/home/tv_home.dart';
 import '../kinora/tv/tv_layout.dart';
 import '../kinora/tv/tv_tokens.dart';
@@ -1733,6 +1734,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                   onPlay: (item) =>
                       unawaited(navigateToVideoPlayer(context, metadata: context.readFreshWatchState(item))),
                   onFocusTopBar: () => MainScreenFocusScope.focusSidebarOf(context),
+                  channelsBuilder: (context, _) => const KTvChannelsRow(),
+                  onExploreHub: (hub) => unawaited(
+                    Navigator.push(context, MaterialPageRoute<void>(builder: (context) => HubDetailScreen(hub: hub))),
+                  ),
                   featuredBuilder: (context, scroll) => KFeaturedTrailerRow(
                     tv: true,
                     scrollController: scroll,

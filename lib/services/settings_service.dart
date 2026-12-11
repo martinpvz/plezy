@@ -1057,6 +1057,9 @@ class SettingsService extends BaseSharedPreferencesService {
     defaultValue: TrailerAutoplay.always,
   );
 
+  /// Whether the TV detail hero auto-plays the title's trailer (opt-in on TV).
+  static const tvDetailTrailerAutoplay = BoolPref('tv_detail_trailer_autoplay', defaultValue: false);
+
   /// The collection the phone Home's "Fila destacada" shows (big cards that
   /// play their trailer), or null for none (the default: no row).
   static final featuredCollection = JsonPref<FeaturedCollectionChoice?>(
@@ -1616,6 +1619,7 @@ class SettingsService extends BaseSharedPreferencesService {
     continueWatchingAction,
     episodeAction,
     trailerAutoplay,
+    tvDetailTrailerAutoplay,
     keyboardHotkeys,
     // Library filters, one pair per tracker service.
     for (final s in TrackerService.values) ...[trackerFilterModePref(s), trackerFilterIdsPref(s)],

@@ -2,6 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../kinora/glass.dart';
+import '../kinora/tokens.dart';
+import '../kinora/tv/browse/tv_media_grid_page.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_tokens.dart';
 import '../media/ids.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../media/library_query.dart';
@@ -14,6 +19,7 @@ import '../mixins/paginated_item_loader.dart';
 import '../mixins/standard_paginated_view.dart';
 import '../utils/app_logger.dart';
 import '../utils/error_message_utils.dart';
+import '../utils/media_navigation_helper.dart';
 import '../utils/media_server_http_client.dart';
 import '../utils/provider_extensions.dart';
 import '../widgets/collapsible_text.dart';
@@ -272,8 +278,44 @@ class _ActorMediaScreenState extends BaseMediaListDetailScreen<ActorMediaScreen>
     );
   }
 
+  Widget _buildKinoraTv(BuildContext context) {
+    final subtitleParts = [
+      if (widget.characterName != null && widget.characterName!.isNotEmpty) widget.characterName!,
+      if (totalSize > 0) t.discover.titleCount(n: totalSize),
+    ];
+    final subtitle = subtitleParts.isEmpty ? null : subtitleParts.join('  ·  ');
+    return Scaffold(
+      backgroundColor: KColors.bg,
+      body: FlatGlassScope(
+        child: KTvCanvas(
+          child: KTvMediaGridPage(
+            title: widget.actorName,
+            subtitle: subtitle,
+            facts: _personFacts(),
+            description: _details.biography,
+            leadingIsAvatar: true,
+            leadingAvatarPath: widget.actorThumb,
+            leadingClient: _mediaClientOrNull,
+            itemCount: totalSize,
+            itemAt: (i) => loadedItems[i],
+            clientFor: (_) => _mediaClientOrNull,
+            loading: isLoading && totalSize == 0,
+            errorMessage: errorMessage,
+            emptyMessage: emptyMessage,
+            onRetry: loadItems,
+            onItemVisible: (i) => ensureIndexLoaded(i, pageSize: _pageSize),
+            onOpenIndex: (_, item) => unawaited(navigateToMediaItem(context, item, onRefresh: updateItem)),
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildKinoraTv(context);
+
     return buildDetailScaffold(
       slivers: [
         CustomAppBar(

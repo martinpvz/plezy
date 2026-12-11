@@ -16,6 +16,7 @@ import '../../../widgets/placeholder_container.dart';
 import '../../tokens.dart';
 import '../home/tv_rows.dart';
 import '../tv_focus.dart';
+import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
 import 'tv_browse_kit.dart';
 
@@ -395,6 +396,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   Widget _header(BuildContext context) {
     final libraries = widget.libraries;
     final library = _library;
+    final showSort = widget.compact || _view == KTvLibraryView.explore;
     final specs = <KTvChipSpec>[
       KTvChipSpec(
         label: t.libraries.tabs.recommended,
@@ -411,10 +413,9 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
         selected: _view == KTvLibraryView.collections,
         onSelect: () => _selectView(KTvLibraryView.collections),
       ),
-      if (widget.compact)
-        KTvChipSpec(label: _sortLabel, icon: Symbols.swap_vert_rounded, trailing: true, onSelect: _toggleSort),
+      if (showSort) KTvChipSpec(label: _sortLabel, icon: Symbols.swap_vert_rounded, trailing: true, onSelect: _toggleSort),
       if (libraries.length > 1 && library != null)
-        KTvChipSpec(label: library.title, trailing: !widget.compact, onSelect: _nextLibrary),
+        KTvChipSpec(label: library.title, trailing: !showSort, onSelect: _nextLibrary),
     ];
     final chips = KTvChipRow(
       chips: specs,
@@ -478,14 +479,23 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     return KeyEventResult.ignored;
   }
 
-  Widget _spinner() => const Center(child: CupertinoActivityIndicator(color: KColors.text, radius: 16));
+  Widget _recommendedSkeleton() => const SingleChildScrollView(
+    physics: NeverScrollableScrollPhysics(),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        KTvRowSkeleton(wide: true, topGap: KTv.focusBleed),
+        KTvRowSkeleton(hasCaption: true),
+      ],
+    ),
+  );
 
   Widget _content(BuildContext context) {
     if (widget.errorMessage != null && widget.libraries.isEmpty) {
       return _message(widget.errorMessage!, retry: widget.onRetry != null);
     }
     if (widget.libraries.isEmpty) {
-      return widget.loading ? _spinner() : _message(t.libraries.noLibrariesFound);
+      return widget.loading ? _recommendedSkeleton() : _message(t.libraries.noLibrariesFound);
     }
     return switch (_view) {
       KTvLibraryView.recommended => _recommended(context),
@@ -497,7 +507,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   Widget _recommended(BuildContext context) {
     final hubs = _hubs;
     if (_hubsFailed) return _message(t.libraries.noRecommendations, retry: true);
-    if (hubs == null) return _spinner();
+    if (hubs == null) return _recommendedSkeleton();
     if (hubs.isEmpty) return _message(t.libraries.noRecommendations);
     final source = _source!;
     _nav.targets = [for (final hub in hubs) _rowFocus(hub.id)];
@@ -550,19 +560,21 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   Widget _explorer(BuildContext context) {
     final paged = _explore;
     if (paged.failed && paged.items.isEmpty) return _message(t.libraries.noItemsMatchFilters, retry: true);
-    if (paged.items.isEmpty) return paged.loaded ? _message(t.libraries.thisLibraryIsEmpty) : _spinner();
     final source = _source!;
     final columns = KTv.gridColumns;
     final gap = widget.compact ? 40.0 : KTv.cardGap;
+    if (paged.items.isEmpty) {
+      return paged.loaded ? _message(t.libraries.thisLibraryIsEmpty) : KTvGridSkeleton(crossSpacing: gap);
+    }
     final cellW = (KTv.designWidth - 2 * KTv.padH - (columns - 1) * gap) / columns;
     final posterH = cellW * 1.5;
     return KTvFocusGrid(
       key: _gridKey,
       itemCount: paged.items.length,
       columns: columns,
-      cellHeight: widget.compact ? posterH + KTv.captionHeight : posterH,
+      cellHeight: posterH + KTv.captionHeight,
       crossSpacing: gap,
-      mainSpacing: widget.compact ? 36 : KTv.cardGap,
+      mainSpacing: 36,
       onTopBoundary: _focusChips,
       onNearEnd: paged.hasMore ? () => unawaited(_loadMore(paged)) : null,
       footer: _footer(paged),
@@ -577,7 +589,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
             focusNode: node,
             width: cellW,
             height: posterH,
-            label: widget.compact,
+            label: true,
             onSelect: () => widget.onOpen(item),
           ),
         );
@@ -588,10 +600,21 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   Widget _collectionsGrid(BuildContext context) {
     final paged = _collections;
     if (paged.failed && paged.items.isEmpty) return _message(t.libraries.noCollections, retry: true);
-    if (paged.items.isEmpty) return paged.loaded ? _message(t.libraries.noCollections) : _spinner();
-    final source = _source!;
     const columns = 4;
     const gap = 32.0;
+    if (paged.items.isEmpty) {
+      return paged.loaded
+          ? _message(t.libraries.noCollections)
+          : const KTvGridSkeleton(
+              columns: columns,
+              crossSpacing: gap,
+              mainSpacing: gap,
+              cardHeight: 300,
+              hasCaption: false,
+              cardRadius: 20,
+            );
+    }
+    final source = _source!;
     const cellW = (KTv.designWidth - 2 * KTv.padH - (columns - 1) * gap) / columns;
     return KTvFocusGrid(
       key: _gridKey,

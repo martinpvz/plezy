@@ -11,6 +11,7 @@ import '../../../utils/app_logger.dart';
 import '../../tokens.dart';
 import '../home/tv_rows.dart';
 import '../tv_focus.dart';
+import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
 import 'tv_browse_kit.dart';
 
@@ -144,8 +145,6 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
     );
   }
 
-  Widget _spinner() => const Center(child: CupertinoActivityIndicator(color: KColors.text, radius: 16));
-
   Widget _message(String text, {bool retry = false}) {
     return Center(
       child: Column(
@@ -184,7 +183,7 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
     if (_failed && _items.isEmpty) {
       return _message(t.errors.unableToLoad(context: widget.title), retry: true);
     }
-    if (_items.isEmpty) return _loaded ? _message(t.messages.noResultsFound) : _spinner();
+    if (_items.isEmpty) return _loaded ? _message(t.messages.noResultsFound) : const KTvGridSkeleton();
     const gap = KTv.cardGap;
     const cellW = (KTv.designWidth - 2 * KTv.padH - (_columns - 1) * gap) / _columns;
     const posterH = cellW * 1.5;
@@ -192,7 +191,8 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
       key: _gridKey,
       itemCount: _items.length,
       columns: _columns,
-      cellHeight: posterH,
+      cellHeight: posterH + KTv.captionHeight,
+      mainSpacing: 36,
       onTopBoundary: () {},
       onNearEnd: _hasMore && !_failed ? () => unawaited(_loadMore()) : null,
       footer: _loading
@@ -212,6 +212,7 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
             focusNode: node,
             width: cellW,
             height: posterH,
+            label: true,
             onSelect: () => widget.onOpen(item),
           ),
         );
