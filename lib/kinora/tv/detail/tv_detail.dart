@@ -562,11 +562,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
         final focus = _row('episodes');
         if (widget.episodesLoading) {
           focus.count = 0;
-          return KTvRowHost(
-            focus: focus,
-            nav: _nav,
-            child: const KTvRowSkeleton(wide: true, topGap: 8),
-          );
+          return KTvRowHost(focus: focus, nav: _nav, child: const KTvRowSkeleton(wide: true, topGap: 8));
         }
         if (episodes == null || episodes.isEmpty) {
           focus.count = 0;

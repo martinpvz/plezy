@@ -1144,7 +1144,11 @@ class KTvInfoCard extends StatelessWidget {
     return KTvFocusable(
       index: index,
       borderRadius: radius,
-      semanticLabel: [card.title, if (card.caption != null) card.caption!, if (card.body != null) card.body!].join(', '),
+      semanticLabel: [
+        card.title,
+        if (card.caption != null) card.caption!,
+        if (card.body != null) card.body!,
+      ].join(', '),
       onSelect: onSelect,
       child: DecoratedBox(
         decoration: BoxDecoration(

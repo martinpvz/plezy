@@ -77,38 +77,30 @@ class _KTvProfileEditState extends State<KTvProfileEdit> {
     super.dispose();
   }
 
+  /// Moves focus into the settings column: the row it last rested on, else
+  /// its first focusable row. (Requesting focus on the bare scope would leave
+  /// the scope itself focused with no row highlighted.)
   void _focusRightPane() {
-    _rightScopeNode.requestFocus();
+    final last = _rightScopeNode.focusedChild;
+    if (last != null && last.canRequestFocus && last.context != null) {
+      last.requestFocus();
+      return;
+    }
+    final first = _rightScopeNode.traversalDescendants.firstOrNull;
+    (first ?? _rightScopeNode).requestFocus();
   }
 
   Future<void> _openRenamePanel() async {
-    final controller = TextEditingController(text: widget.profile.displayName);
-    final fieldNode = FocusNode(debugLabel: 'ktv-rename-field');
-    final cancelNode = FocusNode(debugLabel: 'ktv-rename-cancel');
-    final saveNode = FocusNode(debugLabel: 'ktv-rename-save');
-
-    String? renamed;
-    try {
-      renamed = await showKTvSidePanel<String>(
-        context,
-        builder: (panelContext) => _RenameSidePanel(
-          controller: controller,
-          fieldNode: fieldNode,
-          cancelNode: cancelNode,
-          saveNode: saveNode,
-          onCancel: () => Navigator.of(panelContext).pop(),
-          onSave: () {
-            final value = controller.text.trim();
-            Navigator.of(panelContext).pop(value.isEmpty ? null : value);
-          },
-        ),
-      );
-    } finally {
-      controller.dispose();
-      fieldNode.dispose();
-      cancelNode.dispose();
-      saveNode.dispose();
-    }
+    // The panel owns its controller and focus nodes: they must outlive the
+    // route's exit transition, which keeps the panel mounted after the pop.
+    final renamed = await showKTvSidePanel<String>(
+      context,
+      builder: (panelContext) => _RenameSidePanel(
+        initialName: widget.profile.displayName,
+        onCancel: () => Navigator.of(panelContext).pop(),
+        onSave: (value) => Navigator.of(panelContext).pop(value.isEmpty ? null : value),
+      ),
+    );
     if (!mounted || renamed == null || renamed == widget.profile.displayName) return;
     await widget.onRename(renamed);
   }
@@ -364,8 +356,7 @@ class _ChangeAvatarButtonState extends State<_ChangeAvatarButton> {
           widget.onRight();
           return KeyEventResult.handled;
         }
-        if (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
-            event.logicalKey == LogicalKeyboardKey.arrowDown) {
+        if (event.logicalKey == LogicalKeyboardKey.arrowLeft || event.logicalKey == LogicalKeyboardKey.arrowDown) {
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
@@ -391,10 +382,7 @@ class _ChangeAvatarButtonState extends State<_ChangeAvatarButton> {
                 const SizedBox(width: 12),
                 Text(
                   widget.label,
-                  style: KText.button.copyWith(
-                    fontSize: 24,
-                    color: _focused ? const Color(0xFF000000) : KColors.text,
-                  ),
+                  style: KText.button.copyWith(fontSize: 24, color: _focused ? const Color(0xFF000000) : KColors.text),
                 ),
               ],
             ),
@@ -405,22 +393,35 @@ class _ChangeAvatarButtonState extends State<_ChangeAvatarButton> {
   }
 }
 
-class _RenameSidePanel extends StatelessWidget {
-  const _RenameSidePanel({
-    required this.controller,
-    required this.fieldNode,
-    required this.cancelNode,
-    required this.saveNode,
-    required this.onCancel,
-    required this.onSave,
-  });
+class _RenameSidePanel extends StatefulWidget {
+  const _RenameSidePanel({required this.initialName, required this.onCancel, required this.onSave});
 
-  final TextEditingController controller;
-  final FocusNode fieldNode;
-  final FocusNode cancelNode;
-  final FocusNode saveNode;
+  final String initialName;
   final VoidCallback onCancel;
-  final VoidCallback onSave;
+  final ValueChanged<String> onSave;
+
+  @override
+  State<_RenameSidePanel> createState() => _RenameSidePanelState();
+}
+
+class _RenameSidePanelState extends State<_RenameSidePanel> {
+  late final TextEditingController controller = TextEditingController(text: widget.initialName);
+  final FocusNode fieldNode = FocusNode(debugLabel: 'ktv-rename-field');
+  final FocusNode cancelNode = FocusNode(debugLabel: 'ktv-rename-cancel');
+  final FocusNode saveNode = FocusNode(debugLabel: 'ktv-rename-save');
+
+  @override
+  void dispose() {
+    controller.dispose();
+    fieldNode.dispose();
+    cancelNode.dispose();
+    saveNode.dispose();
+    super.dispose();
+  }
+
+  void onCancel() => widget.onCancel();
+
+  void onSave() => widget.onSave(controller.text.trim());
 
   @override
   Widget build(BuildContext context) {
@@ -481,12 +482,7 @@ class _RenameSidePanel extends StatelessWidget {
                 }
                 return KeyEventResult.ignored;
               },
-              child: KTvPanelButton(
-                focusNode: cancelNode,
-                primary: false,
-                label: t.common.cancel,
-                onSelect: onCancel,
-              ),
+              child: KTvPanelButton(focusNode: cancelNode, primary: false, label: t.common.cancel, onSelect: onCancel),
             ),
           ),
           const SizedBox(width: 18),
@@ -504,12 +500,7 @@ class _RenameSidePanel extends StatelessWidget {
                 }
                 return KeyEventResult.ignored;
               },
-              child: KTvPanelButton(
-                focusNode: saveNode,
-                primary: true,
-                label: t.common.save,
-                onSelect: onSave,
-              ),
+              child: KTvPanelButton(focusNode: saveNode, primary: true, label: t.common.save, onSelect: onSave),
             ),
           ),
         ],

@@ -413,7 +413,8 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
         selected: _view == KTvLibraryView.collections,
         onSelect: () => _selectView(KTvLibraryView.collections),
       ),
-      if (showSort) KTvChipSpec(label: _sortLabel, icon: Symbols.swap_vert_rounded, trailing: true, onSelect: _toggleSort),
+      if (showSort)
+        KTvChipSpec(label: _sortLabel, icon: Symbols.swap_vert_rounded, trailing: true, onSelect: _toggleSort),
       if (libraries.length > 1 && library != null)
         KTvChipSpec(label: library.title, trailing: !showSort, onSelect: _nextLibrary),
     ];

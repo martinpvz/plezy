@@ -385,7 +385,8 @@ class KinoraHeroPage extends StatelessWidget {
                         SizedBox(width: tv ? 18 : 12),
                         Semantics(
                           button: true,
-                          focused: tv && tvFocused && tvFocusedAction == 1,
+                          // Null on phones: no focus semantics there.
+                          focused: tv ? tvFocused && tvFocusedAction == 1 : null,
                           label: t.mediaMenu.viewDetails,
                           child: Pressable(
                             onTap: onOpen,

@@ -160,12 +160,10 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
     }
     if (entries.isEmpty) return;
 
-    final action = await showKTvMenu<String>(
-      context,
-      title: item?.displayTitle ?? key,
-      entries: entries,
-    );
-    if (!mounted || action == null) return;
+    final action = await showKTvMenu<String>(context, title: item?.displayTitle ?? key, entries: entries);
+    if (!mounted) return;
+    _ensureManageFocusAfterFrame();
+    if (action == null) return;
     switch (action) {
       case 'pause':
         widget.onPause(key);
@@ -180,6 +178,30 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
       case 'open':
         if (item != null) widget.onOpenItem(item);
     }
+  }
+
+  @override
+  void didUpdateWidget(KTvDownloadsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A row can leave the Manage list (a deleted or cancelled download) while
+    // it holds focus; without this the D-pad would be left on nothing.
+    if (_tab == KTvDownloadsTab.manage && _manageNodes.any((n) => n.hasFocus)) _ensureManageFocusAfterFrame();
+  }
+
+  void _ensureManageFocusAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _tab != KTvDownloadsTab.manage) return;
+      if (_manageNodes.any((n) => n.hasFocus) || _chipNodes.any((n) => n.hasFocus)) return;
+      final count = _sortedDownloads().length;
+      for (var i = count - 1; i >= 0; i--) {
+        final node = _manageNode(i);
+        if (node.context != null) {
+          node.requestFocus();
+          return;
+        }
+      }
+      _focusChips();
+    });
   }
 
   Widget _header(BuildContext context) {
@@ -338,10 +360,7 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
       children: [
         KTvListGroup(
           color: KTvList.pageGroup,
-          children: [
-            for (var i = 0; i < entries.length; i++)
-              _buildManageRow(entries[i].key, entries[i].value, i),
-          ],
+          children: [for (var i = 0; i < entries.length; i++) _buildManageRow(entries[i].key, entries[i].value, i)],
         ),
       ],
     );

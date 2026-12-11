@@ -534,11 +534,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     void addChannels() {
       if (channels == null) return;
       add('channels', (context) {
-        return KTvRowHost(
-          focus: _rowFocus('channels'),
-          nav: _nav,
-          child: channels(context, _scroll),
-        );
+        return KTvRowHost(focus: _rowFocus('channels'), nav: _nav, child: channels(context, _scroll));
       });
     }
 
@@ -601,6 +597,12 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     final specs = _rowSpecs();
     _nav.targets = [if (_hasHero) _heroTarget, for (final spec in specs) spec.$2];
     final top = _hasHero ? null : const SizedBox(height: KTv.barReserve);
+    // The host-owned rows (featured, channels) are always in [specs] but can
+    // collapse to nothing, so loading and error are judged on the data rows
+    // only; otherwise the skeleton and Retry could never show.
+    final top10 = widget.top10;
+    final hasContent =
+        widget.onDeck.isNotEmpty || (top10 != null && top10.visible) || widget.hubs.any((hub) => hub.items.isNotEmpty);
     return ColoredBox(
       color: KColors.bg,
       child: CustomScrollView(
@@ -608,17 +610,14 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
         scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
         slivers: [
           SliverToBoxAdapter(child: _hasHero ? _buildHero(context) : top),
-          if (widget.loading && widget.onDeck.isEmpty && specs.isEmpty)
+          if (widget.loading && !hasContent)
             const SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  KTvRowSkeleton(wide: true, topGap: 10),
-                  KTvRowSkeleton(hasCaption: true),
-                ],
+                children: [KTvRowSkeleton(wide: true, topGap: 10), KTvRowSkeleton(hasCaption: true)],
               ),
             )
-          else if (widget.errorMessage != null && specs.isEmpty)
+          else if (widget.errorMessage != null && !hasContent)
             SliverToBoxAdapter(child: _buildError(context))
           else if (specs.isEmpty && !widget.loading)
             SliverToBoxAdapter(child: _buildEmpty(context))

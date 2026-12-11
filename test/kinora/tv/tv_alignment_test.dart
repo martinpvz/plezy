@@ -16,10 +16,12 @@ import 'package:plezy/kinora/tv/browse/tv_downloads_page.dart';
 import 'package:plezy/kinora/tv/browse/tv_explore_page.dart';
 import 'package:plezy/kinora/tv/browse/tv_media_grid_page.dart';
 import 'package:plezy/kinora/tv/home/tv_channels.dart';
+import 'package:plezy/kinora/tv/home/tv_home.dart';
 import 'package:plezy/kinora/tv/onboarding/tv_profile_edit.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_list.dart';
 import 'package:plezy/kinora/tv/tv_side_panel.dart';
+import 'package:plezy/kinora/tv/tv_skeletons.dart';
 import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/media/media_hub.dart';
 import 'package:plezy/media/media_item.dart';
@@ -173,9 +175,7 @@ void main() {
       final summary = KChannelSummary(channel: channel, count: 14, legs: const [], art: const []);
       final repo = _FakeChannelsRepo(
         [summary],
-        {
-          KChannelShelfKind.recentlyAdded: KChannelShelf(items: _items('Ch', 4), more: false),
-        },
+        {KChannelShelfKind.recentlyAdded: KChannelShelf(items: _items('Ch', 4), more: false)},
       );
       final opened = <String>[];
       var backed = 0;
@@ -397,9 +397,7 @@ void main() {
         host(
           KTvExplorePage(
             title: 'Trakt',
-            hubs: [
-              MediaHub(id: 'trend', title: 'Tendencias', type: 'movie', items: _items('Trend', 4), size: 4),
-            ],
+            hubs: [MediaHub(id: 'trend', title: 'Tendencias', type: 'movie', items: _items('Trend', 4), size: 4)],
             sources: const [(id: 'trakt', label: 'Trakt'), (id: 'mal', label: 'MyAnimeList')],
             activeSourceId: 'trakt',
             loading: false,
@@ -517,6 +515,129 @@ void main() {
       expect(_focusLabel(), 'ktv-downloads-chip-3');
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(topBar, 1);
+    });
+  });
+
+  group('review fixes', () {
+    Future<void> pumpHome(WidgetTester tester, {bool loading = false, String? error, VoidCallback? onRetry}) async {
+      tvScreen(tester);
+      await tester.pumpWidget(
+        host(
+          KinoraTvHome(
+            onDeck: const [],
+            hubs: const [],
+            // Like Discover: a host-owned row that can collapse to nothing.
+            channelsBuilder: (context, _) => const SizedBox.shrink(),
+            featuredBuilder: (context, _) => const SizedBox.shrink(),
+            loading: loading,
+            errorMessage: error,
+            onRetry: onRetry,
+            clientFor: (_) => null,
+            onOpen: (_) {},
+            onPlay: (_) {},
+            onFocusTopBar: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('TV home shows its loading skeleton even with host-owned rows (channels/featured)', (tester) async {
+      await pumpHome(tester, loading: true);
+      expect(find.byType(KTvRowSkeleton), findsWidgets);
+    });
+
+    testWidgets('TV home shows the error and Retry even with host-owned rows (channels/featured)', (tester) async {
+      var retried = 0;
+      await pumpHome(tester, error: 'No se pudo cargar', onRetry: () => retried++);
+      expect(find.text('No se pudo cargar'), findsOneWidget);
+      expect(find.text(t.common.retry), findsOneWidget);
+    });
+
+    testWidgets('KTvMediaGridPage puts focus back on the grid after Retry succeeds', (tester) async {
+      tvScreen(tester);
+      final items = _items('Col', 8);
+      final state = ValueNotifier<({int count, bool loading, String? error})>((
+        count: 0,
+        loading: false,
+        error: 'Boom',
+      ));
+      var retries = 0;
+      await tester.pumpWidget(
+        host(
+          ValueListenableBuilder(
+            valueListenable: state,
+            builder: (context, s, _) => KTvMediaGridPage(
+              title: 'Hub',
+              itemCount: s.count,
+              itemAt: (i) => items[i],
+              clientFor: (_) => null,
+              loading: s.loading,
+              errorMessage: s.error,
+              onRetry: () {
+                retries++;
+                state.value = (count: 0, loading: true, error: null);
+              },
+              onOpenIndex: (_, _) {},
+              onBack: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), 'ktv-gridpage-retry');
+
+      await press(tester, LogicalKeyboardKey.select);
+      expect(retries, 1);
+      state.value = (count: items.length, loading: false, error: null);
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), 'ktv-grid[0]');
+    });
+
+    testWidgets('KTvProfileEdit rename panel closes cleanly (controller outlives the exit transition)', (tester) async {
+      tvScreen(tester);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ProfileConnectionRegistry>.value(value: _FakeProfileConnectionRegistry()),
+            Provider<ConnectionRegistry>.value(value: _FakeConnectionRegistry()),
+            Provider<PlexHomeService>.value(value: _FakePlexHomeService()),
+          ],
+          child: MaterialApp(
+            theme: ThemeData(brightness: Brightness.dark),
+            home: KTvProfileEdit(
+              profile: _profile('p1', 'Elena'),
+              avatarUrl: null,
+              onBack: () {},
+              onRename: (_) async {},
+              onChangeAvatar: () {},
+              onPinChanged: (_) {},
+              onChangePin: () {},
+              onAddServer: () {},
+              onSetDefault: (_) {},
+              onRemoveConnection: (_, _) {},
+              onShowLink: () {},
+              onDelete: () {},
+              onSignOutPlex: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      // Right enters the settings column on a real row, not on the bare scope.
+      expect(FocusManager.instance.primaryFocus, isNot(isA<FocusScopeNode>()));
+      await press(tester, LogicalKeyboardKey.select);
+      expect(find.byType(KTvPanelScaffold), findsOneWidget);
+      // Cancel mid-transition: the panel keeps building while it slides out.
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(KTvPanelScaffold), findsNothing);
     });
   });
 }

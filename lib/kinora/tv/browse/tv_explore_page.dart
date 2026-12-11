@@ -80,6 +80,27 @@ class KTvExplorePageState extends State<KTvExplorePage> {
     _nav.nudge = _nudge;
   }
 
+  /// Set when Retry is pressed: its pill is replaced by the skeleton, so focus
+  /// is placed again when the load settles.
+  bool _refocusAfterLoad = false;
+
+  @override
+  void didUpdateWidget(KTvExplorePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_refocusAfterLoad || widget.loading) return;
+    _refocusAfterLoad = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.hubs.isNotEmpty) {
+        _focusContent();
+      } else if (widget.errorMessage != null && _retryNode.context != null) {
+        _retryNode.requestFocus();
+      } else {
+        _focusChips();
+      }
+    });
+  }
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -160,8 +181,7 @@ class KTvExplorePageState extends State<KTvExplorePage> {
   }
 
   Widget _header(BuildContext context) {
-    final activeLabel =
-        widget.sources.where((s) => s.id == widget.activeSourceId).firstOrNull?.label ?? widget.title;
+    final activeLabel = widget.sources.where((s) => s.id == widget.activeSourceId).firstOrNull?.label ?? widget.title;
     final specs = <KTvChipSpec>[
       if (widget.sources.length > 1)
         KTvChipSpec(
@@ -224,7 +244,10 @@ class KTvExplorePageState extends State<KTvExplorePage> {
               scrollIntoView: false,
               borderRadius: BorderRadius.circular(28),
               semanticLabel: t.common.retry,
-              onSelect: widget.onRefresh,
+              onSelect: () {
+                _refocusAfterLoad = true;
+                widget.onRefresh?.call();
+              },
               onKeyEvent: (_, event) {
                 if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowUp) {
                   _focusChips();

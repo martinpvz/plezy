@@ -109,7 +109,12 @@ class KTvFeaturedCollection extends StatelessWidget {
                     addAutomaticKeepAlives: false,
                     addSemanticIndexes: false,
                     itemExtent: KTv.rowPosterW + KTv.cardGap,
-                    padding: const EdgeInsets.fromLTRB(KTv.padH, KTv.focusBleed, KTv.padH - KTv.cardGap, KTv.focusBleed),
+                    padding: const EdgeInsets.fromLTRB(
+                      KTv.padH,
+                      KTv.focusBleed,
+                      KTv.padH - KTv.cardGap,
+                      KTv.focusBleed,
+                    ),
                     itemCount: itemCount,
                     itemBuilder: (context, index) {
                       if (hasExplore && index == items.length) {

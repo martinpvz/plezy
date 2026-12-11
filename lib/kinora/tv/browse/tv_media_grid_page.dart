@@ -138,7 +138,7 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _tryInitialFocus();
       });
-    } else if (oldWidget.errorMessage == null && widget.errorMessage != null && !_initialFocused) {
+    } else if (oldWidget.errorMessage != widget.errorMessage && widget.errorMessage != null && !_initialFocused) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _tryInitialFocus();
       });
@@ -274,7 +274,9 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
   }
 
   Widget _buildHeaderLeading() {
-    if (widget.leadingIsAvatar || widget.leadingAvatarPath != null || (widget.leadingPosterPath == null && widget.facts.isNotEmpty)) {
+    if (widget.leadingIsAvatar ||
+        widget.leadingAvatarPath != null ||
+        (widget.leadingPosterPath == null && widget.facts.isNotEmpty)) {
       const size = 128.0;
       return ClipOval(
         child: SizedBox.square(
@@ -349,12 +351,7 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
                     child: SizedBox.square(
                       dimension: 64,
                       child: Center(
-                        child: AppIcon(
-                          Symbols.arrow_back_ios_new_rounded,
-                          size: 28,
-                          weight: 600,
-                          color: KColors.text,
-                        ),
+                        child: AppIcon(Symbols.arrow_back_ios_new_rounded, size: 28, weight: 600, color: KColors.text),
                       ),
                     ),
                   ),
@@ -478,7 +475,12 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
               scrollIntoView: false,
               borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
               semanticLabel: t.common.retry,
-              onSelect: widget.onRetry,
+              onSelect: () {
+                // The retry pill is replaced by the loading skeleton: let the
+                // page place focus again once content (or the error) returns.
+                _initialFocused = false;
+                widget.onRetry?.call();
+              },
               onKeyEvent: (_, event) {
                 if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowUp) {
                   _focusHeaderBottom();
