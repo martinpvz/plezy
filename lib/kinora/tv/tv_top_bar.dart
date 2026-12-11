@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../focus/dpad_navigator.dart';
 import '../../i18n/strings.g.dart';
 import '../../widgets/app_icon.dart';
+import '../splash/kinora_logo.dart';
 import '../tokens.dart';
 import 'tv_focus.dart';
 import 'tv_tokens.dart';
@@ -125,21 +126,16 @@ class KTvTopBarState extends State<KTvTopBar> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'K',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 44,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -2,
-                color: KColors.text,
-                height: 1,
-              ),
-            ),
+            const KinoraLogo(height: KTv.logoSize, semanticLabel: 'Kinora'),
             DecoratedBox(
+              // The glass capsule without a blur: a flat tint, a hairline rim and
+              // one static shadow, so it reads over any artwork (and costs the
+              // GPU nothing).
               decoration: const BoxDecoration(
-                color: Color(0xD928282C),
+                color: Color(0xE628282C),
                 borderRadius: BorderRadius.all(Radius.circular(34)),
+                border: Border.fromBorderSide(BorderSide(color: Color(0x1FFFFFFF))),
+                boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 28, offset: Offset(0, 8))],
               ),
               child: Padding(
                 padding: const EdgeInsets.all(6),
@@ -170,8 +166,15 @@ class KTvTopBarState extends State<KTvTopBar> {
               semanticLabel: t.screens.switchProfile,
               onSelect: widget.onAvatarSelect,
               onKeyEvent: (_, event) => _onKey(items.length, event),
-              child: ClipOval(
-                child: SizedBox.square(dimension: KTv.avatarSize, child: widget.avatar),
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.fromBorderSide(BorderSide(color: Color(0x33FFFFFF), width: 2)),
+                ),
+                child: ClipOval(
+                  child: SizedBox.square(dimension: KTv.avatarSize, child: widget.avatar),
+                ),
               ),
             ),
           ],

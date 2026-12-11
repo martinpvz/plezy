@@ -9,6 +9,7 @@ import 'package:plezy/kinora/detail/detail_trailer.dart';
 import 'package:plezy/kinora/home/featured_trailer_row.dart';
 import 'package:plezy/kinora/home/top10.dart';
 import 'package:plezy/kinora/motion/bitmap_scale.dart';
+import 'package:plezy/kinora/splash/kinora_logo.dart';
 import 'package:plezy/kinora/tv/home/tv_home.dart';
 import 'package:plezy/kinora/tv/tv_focus.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
@@ -199,7 +200,7 @@ void main() {
 
     testWidgets('draws the logo, the pills and the avatar; no blur', (tester) async {
       await pumpBar(tester);
-      expect(find.text('K'), findsOneWidget);
+      expect(find.byType(KinoraLogo), findsOneWidget);
       for (final label in ['Inicio', 'Películas', 'Series', 'TV', 'Biblioteca']) {
         expect(find.text(label), findsOneWidget);
       }
