@@ -27,6 +27,7 @@ import 'media_person.dart';
 import 'media_playlist.dart';
 import 'playback_report_metadata.dart';
 import 'server_capabilities.dart';
+import 'theme_audio_source.dart';
 
 /// Default number of items requested for horizontal hub previews.
 const int defaultHubPreviewLimit = 20;
@@ -461,6 +462,11 @@ abstract class MediaServerClient {
   /// the normal video playback flow; external/remote trailer URLs are out of
   /// scope for this neutral surface.
   Future<List<MediaItem>> fetchExtras(String id);
+
+  /// The theme tune the server stores for the series [item] is (or belongs
+  /// to): Plex's `theme`, Jellyfin/Emby's `ThemeSongs`. Null when there is
+  /// none; never plays anything itself.
+  Future<ThemeAudioSource?> fetchThemeAudio(MediaItem item);
 
   /// Page through media featuring a specific person/actor.
   Future<LibraryPage<MediaItem>> fetchPersonMediaPage(String personId, {int? start, int? size, AbortController? abort});

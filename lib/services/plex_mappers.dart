@@ -610,6 +610,8 @@ class PlexMetadataDto {
   final int? parentIndex;
   @JsonKey(fromJson: flexibleInt)
   final int? index;
+  final String? theme;
+  final String? parentTheme;
   final String? grandparentTheme;
   @JsonKey(fromJson: flexibleInt)
   final int? viewOffset;
@@ -709,6 +711,8 @@ class PlexMetadataDto {
     this.parentRatingKey,
     this.parentIndex,
     this.index,
+    this.theme,
+    this.parentTheme,
     this.grandparentTheme,
     this.viewOffset,
     this.viewCount,
@@ -833,6 +837,8 @@ class PlexMetadataDto {
     String? parentRatingKey,
     int? parentIndex,
     int? index,
+    String? theme,
+    String? parentTheme,
     String? grandparentTheme,
     int? viewOffset,
     int? viewCount,
@@ -904,6 +910,8 @@ class PlexMetadataDto {
       parentRatingKey: parentRatingKey ?? this.parentRatingKey,
       parentIndex: parentIndex ?? this.parentIndex,
       index: index ?? this.index,
+      theme: theme ?? this.theme,
+      parentTheme: parentTheme ?? this.parentTheme,
       grandparentTheme: grandparentTheme ?? this.grandparentTheme,
       viewOffset: viewOffset ?? this.viewOffset,
       viewCount: viewCount ?? this.viewCount,
@@ -952,6 +960,11 @@ Map<String, Object?>? _rawMetadata(PlexMetadataDto dto) {
   if (dto.key != null) raw['key'] = dto.key;
   if (dto.skipChildren != null) raw['skipChildren'] = dto.skipChildren;
   if (dto.flattenSeasons != null) raw['flattenSeasons'] = dto.flattenSeasons;
+  // Theme tune keys (`/library/metadata/{id}/theme/{ts}`), read by the series
+  // theme music ([PlexThemeKeys]).
+  if (dto.theme != null) raw['theme'] = dto.theme;
+  if (dto.parentTheme != null) raw['parentTheme'] = dto.parentTheme;
+  if (dto.grandparentTheme != null) raw['grandparentTheme'] = dto.grandparentTheme;
   return raw.isEmpty ? null : raw;
 }
 

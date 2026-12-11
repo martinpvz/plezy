@@ -2482,6 +2482,25 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
     return _playableExtrasFromRaw(results.expand((items) => items));
   }
 
+  /// The first of the series' theme songs, streamed through the audio
+  /// endpoint (same self-authenticating URL as a track's direct play).
+  @override
+  Future<ThemeAudioSource?> fetchThemeAudio(MediaItem item) async {
+    if (isOfflineMode || !const {MediaKind.show, MediaKind.season, MediaKind.episode}.contains(item.kind)) return null;
+    final songs = await _safeFetchItemsArray(paths.themeSongs(item.id), {
+      'userId': connection.userId,
+      'inheritFromParent': 'true',
+    });
+    for (final song in songs) {
+      final id = song['Id']?.toString();
+      if (id == null || id.isEmpty) continue;
+      final container = song['Container']?.toString();
+      final url = buildAudioDirectStreamUrl(id, container: container);
+      return ThemeAudioSource(uri: Uri.parse(url), headers: streamHeaders);
+    }
+    return null;
+  }
+
   List<MediaItem> _playableExtrasFromRaw(Iterable<Map<String, dynamic>> rawExtras) {
     final extras = <MediaItem>[];
     final seenIds = <String>{};

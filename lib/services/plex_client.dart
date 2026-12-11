@@ -80,6 +80,8 @@ import 'plex_api_cache.dart';
 import 'plex_constants.dart';
 import 'plex_lyrics_parser.dart';
 import 'plex_mappers.dart';
+import 'theme_music/plex_theme_keys.dart';
+import '../media/theme_audio_source.dart';
 import 'plex_playback_mapper.dart';
 import 'playback_initialization_types.dart';
 import 'subtitle_preference.dart';
@@ -4716,6 +4718,25 @@ class PlexClient
       librarySectionTitle: libraryTitle ?? folder.libraryTitle,
     );
     return raw.map((m) => _classifyFolderRow(PlexMappers.mediaItem(m))).toList();
+  }
+
+  /// The show's theme tune (`/library/metadata/{id}/theme/{ts}`) as an
+  /// authenticated URL on the server in use; the token rides in the query like
+  /// the other media URLs this client builds. A season whose own record names
+  /// no theme asks its show.
+  @override
+  Future<ThemeAudioSource?> fetchThemeAudio(MediaItem item) async {
+    var key = PlexThemeKeys.of(item);
+    final showId = item.parentId;
+    if (key == null && item.kind == MediaKind.season && showId != null) {
+      final show = await fetchItem(showId);
+      key = show == null ? null : PlexThemeKeys.of(show);
+    }
+    if (key == null) return null;
+    return ThemeAudioSource(
+      uri: PlexThemeKeys.url(baseUrl: config.baseUrl, key: key, token: config.token),
+      headers: streamHeaders,
+    );
   }
 
   /// Plex-specific: extras (trailers, behind-the-scenes) for a media item.

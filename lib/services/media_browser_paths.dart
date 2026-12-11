@@ -79,6 +79,10 @@ class MediaBrowserPaths {
       ? '$_user/Items/${_id(itemId)}/LocalTrailers'
       : '/Items/${_id(itemId)}/LocalTrailers';
 
+  /// Theme songs of a series (`theme.mp3` next to the show); with
+  /// `inheritFromParent` a season or episode answers with its series'.
+  String themeSongs(String itemId) => '/Items/${_id(itemId)}/ThemeSongs';
+
   /// Extras/behind-the-scenes children.
   String specialFeatures(String itemId) => dialect.requiresUserScopedItemRoutes
       ? '$_user/Items/${_id(itemId)}/SpecialFeatures'
