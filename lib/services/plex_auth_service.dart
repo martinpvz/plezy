@@ -107,6 +107,23 @@ class PlexAuthService {
 
   String get clientIdentifier => _clientIdentifier;
 
+  /// Open (DNS + TCP + TLS) the keep-alive connections the next profile bind
+  /// uses: `clients.plex.tv` (`/resources`) and `plex.tv` (`/switch`). Goes
+  /// through [_http], the same pool those requests use, with the public
+  /// `/ping` endpoint and NO token, so nothing account- or profile-specific
+  /// leaves the device. Never throws; each host is bounded by [timeout].
+  Future<void> warmConnections({Duration timeout = const Duration(seconds: 3)}) {
+    Future<void> ping(String url) async {
+      try {
+        await _http.get(url, headers: _getCommonHeaders(), timeout: timeout);
+      } catch (_) {
+        // Warm-up only: a failure just means the bind pays for the connect.
+      }
+    }
+
+    return Future.wait([ping('$_clientsApi/ping'), ping('$_plexApiBase/ping')]).then((_) {});
+  }
+
   Map<String, String> _getCommonHeaders({String? authToken}) {
     final headers = {
       'Accept': 'application/json',

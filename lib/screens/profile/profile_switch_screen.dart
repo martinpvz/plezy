@@ -9,6 +9,7 @@ import '../../focus/focusable_wrapper.dart';
 import '../../i18n/strings.g.dart';
 import '../../media/media_backend.dart';
 import '../../mixins/mounted_set_state_mixin.dart';
+import '../../profiles/active_profile_binder.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../profiles/profile.dart';
 import '../../profiles/profile_activation.dart';
@@ -57,6 +58,26 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
   final Map<String, GlobalKey<AppMenuButtonState<_TileAction>>> _profileMenuKeys = {};
   bool _switching = false;
   String? _switchingProfileId;
+
+  @override
+  void initState() {
+    super.initState();
+    // Cold-start picker only: while the user chooses, warm the plex.tv
+    // connections and server DNS the bind will need. After the first frame so
+    // it never competes with the reveal animation; fire-and-forget.
+    if (widget.requireSelection) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ActiveProfileBinder? binder;
+        try {
+          binder = Provider.of<ActiveProfileBinder>(context, listen: false);
+        } on ProviderNotFoundException {
+          return;
+        }
+        unawaited(binder.prewarmForProfilePicker());
+      });
+    }
+  }
 
   @override
   void dispose() {

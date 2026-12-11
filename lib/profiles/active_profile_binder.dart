@@ -1,14 +1,19 @@
 import 'dart:async';
 import '../media/ids.dart';
 
+import 'dart:io' show InternetAddress;
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 
 import '../connection/connection.dart';
 import '../connection/connection_registry.dart';
 import '../exceptions/media_server_exceptions.dart';
 import '../providers/multi_server_provider.dart';
+import '../services/connectivity_probe.dart';
 import '../services/multi_server_manager.dart';
 import '../services/plex_auth_service.dart';
+import '../services/storage_service.dart';
 import '../utils/app_logger.dart';
 import 'active_profile_provider.dart';
 import 'plex_home_switch.dart';
@@ -1214,9 +1219,85 @@ class ActiveProfileBinder {
     return _bindGeneration == generation && activeProfile.activeId == profileId;
   }
 
-  Future<PlexAuthService> _ensureAuth() async {
-    return _plexAuth ??= await PlexAuthService.create();
+  Future<PlexAuthService>? _authFuture;
+
+  /// One shared [PlexAuthService] (one HTTP pool). The creation future is
+  /// cached so a pre-warm racing the first bind can never create two services
+  /// and leave the warmed one unused.
+  Future<PlexAuthService> _ensureAuth() {
+    final existing = _plexAuth;
+    if (existing != null) return Future.value(existing);
+    return _authFuture ??= PlexAuthService.create().then((auth) {
+      _plexAuth = auth;
+      return auth;
+    });
   }
+
+  Future<void>? _prewarm;
+
+  /// Fire-and-forget connection pre-warm for the cold-start profile picker.
+  ///
+  /// Warms only profile-agnostic, unauthenticated things: the plex.tv
+  /// connections of the binder's own [PlexAuthService] (reused by the bind's
+  /// `/resources` and `/switch`), and OS DNS for the already-persisted server
+  /// hostnames (so the post-tap endpoint race skips resolver latency). It never
+  /// sends a token, never contacts a media server, and never reads a profile's
+  /// connection rows. Skipped while a bind is running, offline, or when no Plex
+  /// account exists. Swallows every failure and is bounded by short timeouts.
+  Future<void> prewarmForProfilePicker({
+    Future<bool> Function()? isOnline,
+    Future<void> Function(String host)? resolveHost,
+  }) {
+    if (_isSwitching) return Future.value();
+    return _prewarm ??= _runPrewarm(isOnline ?? _defaultIsOnline, resolveHost ?? _resolveHostBounded).whenComplete(() {
+      _prewarm = null;
+    });
+  }
+
+  static Future<bool> _defaultIsOnline() async {
+    final results = await ConnectivityProbe.check(timeout: const Duration(seconds: 1));
+    return results.isEmpty || !results.every((r) => r == ConnectivityResult.none);
+  }
+
+  static Future<void> _resolveHostBounded(String host) async {
+    await InternetAddress.lookup(host).timeout(const Duration(seconds: 2));
+  }
+
+  Future<void> _runPrewarm(Future<bool> Function() isOnline, Future<void> Function(String host) resolveHost) async {
+    try {
+      if (!await isOnline()) return;
+      final accounts = (await connections.list()).whereType<PlexAccountConnection>().toList(growable: false);
+      if (accounts.isEmpty || _isSwitching) return;
+
+      final hosts = <String>{};
+      final storage = await StorageService.getInstance();
+      for (final account in accounts) {
+        for (final server in account.servers) {
+          final cached = storage.getServerEndpoint(ServerId(server.clientIdentifier));
+          for (final uri in [?cached, ...server.connections.map((c) => c.uri)]) {
+            final host = Uri.tryParse(uri)?.host ?? '';
+            if (host.isEmpty || InternetAddress.tryParse(host) != null) continue;
+            hosts.add(host);
+          }
+        }
+      }
+
+      final auth = await _ensureAuth();
+      await Future.wait([
+        auth.warmConnections(),
+        for (final host in hosts.take(_maxPrewarmHosts))
+          () async {
+            try {
+              await resolveHost(host);
+            } catch (_) {}
+          }(),
+      ]);
+    } catch (e) {
+      appLogger.d('ActiveProfileBinder: picker pre-warm skipped', error: e);
+    }
+  }
+
+  static const int _maxPrewarmHosts = 12;
 
   Future<bool> _shouldDeferInitialBind(Profile profile) async {
     final shouldDefer = shouldDeferInitialBind;
@@ -1243,13 +1324,16 @@ class ActiveProfileBinder {
     if (serverManager.plexServerListRefresher == _refreshPlexServerList) {
       serverManager.plexServerListRefresher = null;
     }
+    final pendingAuth = _plexAuth == null ? _authFuture : null;
+    _plexAuth?.dispose();
+    _plexAuth = null;
+    _authFuture = null;
+    if (pendingAuth != null) unawaited(pendingAuth.then((auth) => auth.dispose(), onError: (Object _) {}));
     if (!_started) return;
     activeProfile.removeListener(_onActiveProfileChanged);
     _plexHomePreVerified.clear();
     _userInitiatedActivations.clear();
     _lastFailedProfileId = null;
-    _plexAuth?.dispose();
-    _plexAuth = null;
     _started = false;
   }
 }

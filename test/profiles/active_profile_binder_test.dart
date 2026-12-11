@@ -1278,6 +1278,102 @@ void main() {
       expect(binder.debugLastBoundProfileId, nextProfile.id);
       expect(activeProfile.lastBindingSucceeded, isTrue);
     });
+
+    group('profile picker pre-warm', () {
+      bool isPing(http.BaseRequest r) => r.url.path.endsWith('/ping');
+
+      http.Response ok(http.BaseRequest r) => isPing(r)
+          ? http.Response('{}', 200, headers: {'content-type': 'application/json'})
+          : http.Response(jsonEncode([_serverJson()]), 200, headers: {'content-type': 'application/json'});
+
+      test('warms the same client the bind uses, with no token and no media-server request', () async {
+        final requests = <http.BaseRequest>[];
+        await prepareLocalPlex(
+          cachedToken: 'cached-user-token',
+          cachedServers: [_server(accessToken: 'account-server-token')],
+          httpClient: MockClient((request) async {
+            requests.add(request);
+            return ok(request);
+          }),
+        );
+        final resolved = <String>[];
+
+        await binder.prewarmForProfilePicker(isOnline: () async => true, resolveHost: (h) async => resolved.add(h));
+
+        final warm = List.of(requests);
+        expect(warm.map((r) => r.url.host).toSet(), {'clients.plex.tv', 'plex.tv'});
+        expect(warm.every(isPing), isTrue);
+        for (final r in warm) {
+          expect(r.headers.containsKey('X-Plex-Token'), isFalse);
+          expect('${r.url} ${r.headers}'.contains('cached-user-token'), isFalse);
+          expect('${r.url} ${r.headers}'.contains('account-token'), isFalse);
+        }
+        // Persisted server hostnames only; IP literals are never resolved.
+        expect(resolved, ['192-168-1-3.machine.plex.direct']);
+
+        // The very same injected client (the binder's single PlexAuthService
+        // pool) then serves the bind's /resources.
+        await binder.rebindActive();
+        expect(requests.length, greaterThan(warm.length));
+        expect(
+          requests.skip(warm.length).any((r) => r.url.host == 'clients.plex.tv' && r.url.path.endsWith('/resources')),
+          isTrue,
+        );
+      });
+
+      test('swallows request, DNS and connectivity failures', () async {
+        await prepareLocalPlex(
+          cachedToken: 'cached-user-token',
+          cachedServers: [_server(accessToken: 'account-server-token')],
+          httpClient: MockClient((request) async => throw http.ClientException('boom')),
+        );
+
+        await binder.prewarmForProfilePicker(isOnline: () async => true, resolveHost: (_) async => throw 'dns down');
+        await binder.prewarmForProfilePicker(isOnline: () async => throw 'probe failed');
+      });
+
+      test('does nothing offline', () async {
+        var calls = 0;
+        await prepareLocalPlex(
+          cachedToken: 'cached-user-token',
+          cachedServers: [_server(accessToken: 'account-server-token')],
+          httpClient: MockClient((request) async {
+            calls++;
+            return ok(request);
+          }),
+        );
+        var resolves = 0;
+
+        await binder.prewarmForProfilePicker(isOnline: () async => false, resolveHost: (_) async => resolves++);
+
+        expect(calls, 0);
+        expect(resolves, 0);
+      });
+
+      test('the bind does not wait for a hung pre-warm', () async {
+        final hang = Completer<void>();
+        final capturing = _CapturingMultiServerManager();
+        await prepareLocalPlex(
+          cachedToken: 'cached-user-token',
+          testManager: capturing,
+          httpClient: MockClient((request) async {
+            if (isPing(request)) {
+              await hang.future;
+            }
+            return ok(request);
+          }),
+        );
+
+        final warm = binder.prewarmForProfilePicker(isOnline: () async => true, resolveHost: (_) => hang.future);
+        await Future<void>.delayed(Duration.zero);
+        await binder.rebindActive().timeout(const Duration(seconds: 2));
+
+        expect(activeProfile.lastBindingSucceeded, isTrue);
+        expect(capturing.refreshCalls, 1);
+        hang.complete();
+        await warm;
+      });
+    });
   });
 
   group('rebind cycle semantics', () {
