@@ -74,6 +74,7 @@ class KTvCardRow extends StatelessWidget {
     required this.itemBuilder,
     this.itemExtent,
     this.topGap = KTv.sectionGap,
+    this.captionHeight = 0,
   });
 
   final KTvRowFocus focus;
@@ -86,6 +87,9 @@ class KTvCardRow extends StatelessWidget {
   final double cardHeight;
   final double? itemExtent;
   final double topGap;
+
+  /// Extra height under the cards for a caption ([KTvMediaCard.label]).
+  final double captionHeight;
 
   /// Builds card [index]; the row pads it with the gap on its right.
   final IndexedWidgetBuilder itemBuilder;
@@ -110,7 +114,7 @@ class KTvCardRow extends StatelessWidget {
                 child: KTvSectionTitle(title: title!, subtitle: subtitle),
               ),
             SizedBox(
-              height: cardHeight + 2 * KTv.focusBleed,
+              height: cardHeight + captionHeight + 2 * KTv.focusBleed,
               child: ListView.builder(
                 controller: focus.scroll,
                 scrollDirection: Axis.horizontal,
@@ -195,7 +199,8 @@ class KTvMediaCard extends StatelessWidget {
     final height = this.height ?? (wide ? KTv.wideCardH : KTv.posterH);
     final radius = BorderRadius.circular(wide ? KTv.wideRadius : KTv.posterRadius);
     final art = kinoraTvArtwork(item, wide: wide);
-    const scale = 1.5;
+    // The overlays are drawn for the 416 px card at 1.5x; follow wider cards.
+    final scale = wide ? 1.5 * width / KTv.wideCardW : 1.5;
     final card = KTvFocusable(
       index: index,
       focusNode: focusNode,
@@ -253,20 +258,41 @@ class KTvMediaCard extends StatelessWidget {
         children: [
           card,
           const SizedBox(height: 14),
-          Text(
-            item.displayTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: KText.callout.copyWith(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              height: 1.2,
-              color: KColors.textSecondary,
-            ),
-          ),
+          _CardCaption(item: item, node: focusNode, row: index),
         ],
       ),
     );
+  }
+}
+
+/// The title (and year) under a poster: dim at rest, bright once the card has
+/// focus, like the mockup's grid. Listens to the card's focus node, so only
+/// this text repaints when focus moves.
+class _CardCaption extends StatelessWidget {
+  const _CardCaption({required this.item, this.node, this.row});
+
+  final MediaItem item;
+  final FocusNode? node;
+
+  /// Position in the enclosing row, when the card has no node of its own.
+  final int? row;
+
+  @override
+  Widget build(BuildContext context) {
+    final focusNode = node ?? (row == null ? null : KTvRowScope.maybeOf(context)?.focus.nodeAt(row!));
+    Widget text(bool focused) => Text(
+      item.displayTitle,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: KText.callout.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        height: 1.2,
+        color: focused ? KColors.text : KColors.textSecondary,
+      ),
+    );
+    if (focusNode == null) return text(false);
+    return ListenableBuilder(listenable: focusNode, builder: (context, _) => text(focusNode.hasFocus));
   }
 }
 
@@ -289,26 +315,26 @@ class KTvTop10Item extends StatelessWidget {
   final VoidCallback onSelect;
 
   /// How far the poster covers the number's right side.
-  static const double overlap = 30;
+  static const double overlap = 40;
 
-  /// The number's size is `KTv.rankFontSize`; the slot is as tall as the
+  /// The number's size is `KTv.rowRankFontSize`; the slot is as tall as the
   /// poster and as wide as the digits plus the poster.
-  static double slotWidth(int rank) => KTop10Rank.of(rank, size: KTv.rankFontSize).width - overlap + KTv.posterW;
+  static double slotWidth(int rank) => KTop10Rank.of(rank, size: KTv.rowRankFontSize).width - overlap + KTv.rowPosterW;
 
   @override
   Widget build(BuildContext context) {
-    final glyph = KTop10Rank.of(rank, size: KTv.rankFontSize);
+    final glyph = KTop10Rank.of(rank, size: KTv.rowRankFontSize);
     final posterLeft = glyph.width - overlap;
     return SizedBox(
-      width: posterLeft + KTv.posterW,
-      height: KTv.posterH,
+      width: posterLeft + KTv.rowPosterW,
+      height: KTv.rowPosterH,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           // The number's baseline sits on the poster's bottom edge.
           Positioned(
             left: 0,
-            top: KTv.posterH - glyph.baseline,
+            top: KTv.rowPosterH - glyph.baseline,
             width: glyph.width,
             height: glyph.height,
             child: ExcludeSemantics(
@@ -320,7 +346,14 @@ class KTvTop10Item extends StatelessWidget {
             top: 0,
             child: Semantics(
               label: '$rank',
-              child: KTvMediaCard(item: item, client: client, index: index, onSelect: onSelect),
+              child: KTvMediaCard(
+                item: item,
+                client: client,
+                index: index,
+                width: KTv.rowPosterW,
+                height: KTv.rowPosterH,
+                onSelect: onSelect,
+              ),
             ),
           ),
         ],

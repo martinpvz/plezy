@@ -174,12 +174,12 @@ void main() {
       expect(_focusLabel(), 'ktv-grid[0]');
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(_focusLabel(), 'ktv-grid[1]');
-      // Eight columns: Down is eight cells on.
+      // Six columns: Down is six cells on.
       await press(tester, LogicalKeyboardKey.arrowDown);
-      expect(_focusLabel(), 'ktv-grid[9]');
+      expect(_focusLabel(), 'ktv-grid[7]');
       await press(tester, LogicalKeyboardKey.arrowLeft);
       await press(tester, LogicalKeyboardKey.arrowLeft);
-      expect(_focusLabel(), 'ktv-grid[8]', reason: 'the left edge traps Left');
+      expect(_focusLabel(), 'ktv-grid[6]', reason: 'the left edge traps Left');
       await press(tester, LogicalKeyboardKey.arrowUp);
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(_focusLabel(), 'ktv-lib-chip-1');
@@ -201,7 +201,7 @@ void main() {
       expect(opened, ['col0']);
     });
 
-    testWidgets('Biblioteca: compact header, 7 columns, a sort chip and the library switch', (tester) async {
+    testWidgets('Biblioteca: compact header, 6 columns, a sort chip and the library switch', (tester) async {
       await pumpPage(
         tester,
         title: 'Lib',
@@ -223,7 +223,7 @@ void main() {
       await press(tester, LogicalKeyboardKey.arrowDown);
       expect(_focusLabel(), 'ktv-grid[0]');
       await press(tester, LogicalKeyboardKey.arrowDown);
-      expect(_focusLabel(), 'ktv-grid[7]', reason: 'seven columns');
+      expect(_focusLabel(), 'ktv-grid[6]', reason: 'six columns');
     });
   });
 

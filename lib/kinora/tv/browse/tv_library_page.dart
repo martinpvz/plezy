@@ -504,8 +504,9 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
           nav: _nav,
           title: wide ? t.discover.continueWatching : hub.title,
           itemCount: hub.items.length,
-          cardHeight: wide ? KTv.wideCardH : KTv.posterH,
-          itemExtent: wide ? KTv.wideCardW : KTv.posterW,
+          cardHeight: wide ? KTv.rowWideH : KTv.rowPosterH,
+          itemExtent: wide ? KTv.rowWideW : KTv.rowPosterW,
+          captionHeight: wide ? 0 : KTv.captionHeight,
           topGap: index == 0 ? 0 : KTv.sectionGap,
           itemBuilder: (context, i) {
             final item = hub.items[i];
@@ -513,7 +514,10 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
               item: item,
               client: source.clientFor(item),
               index: i,
+              width: wide ? KTv.rowWideW : KTv.rowPosterW,
+              height: wide ? KTv.rowWideH : KTv.rowPosterH,
               wide: wide,
+              label: !wide,
               continueOverlay: wide,
               onSelect: () => widget.onOpen(item),
             );
@@ -535,7 +539,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     if (paged.failed && paged.items.isEmpty) return _message(t.libraries.noItemsMatchFilters, retry: true);
     if (paged.items.isEmpty) return paged.loaded ? _message(t.libraries.thisLibraryIsEmpty) : _spinner();
     final source = _source!;
-    final columns = widget.compact ? 7 : 8;
+    final columns = KTv.gridColumns;
     final gap = widget.compact ? 40.0 : KTv.cardGap;
     final cellW = (KTv.designWidth - 2 * KTv.padH - (columns - 1) * gap) / columns;
     final posterH = cellW * 1.5;

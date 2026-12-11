@@ -45,7 +45,7 @@ class KTvGenreBrowse extends StatefulWidget {
 
 class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
   static const int _pageSize = 60;
-  static const int _columns = 8;
+  static const int _columns = KTv.gridColumns;
 
   final GlobalKey<KTvFocusGridState> _gridKey = GlobalKey<KTvFocusGridState>();
   final FocusNode _retryNode = FocusNode(debugLabel: 'ktv-genre-retry');

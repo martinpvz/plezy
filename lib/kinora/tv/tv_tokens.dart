@@ -23,6 +23,9 @@ abstract final class KTv {
   /// has no full-bleed artwork of its own (every tab but Home).
   static const double barReserve = barTop + barHeight + 24;
 
+  /// The Kinora mark in the bar's top left: tall enough to read from the sofa.
+  static const double logoSize = 56;
+
   static const double pillHeight = 56;
   static const double avatarSize = 56;
 
@@ -43,6 +46,23 @@ abstract final class KTv {
   static const double posterW = 180;
   static const double posterH = 270;
   static const double posterRadius = 14;
+
+  /// The Home's and the library pages' rows and grids draw their cards larger
+  /// than the mockups' 180 x 270 / 416 x 234: on a real television, from the
+  /// sofa, the mockup sizes read as thumbnails. (The detail page keeps the
+  /// sizes above.) Cards scale with the canvas, so this holds on any screen.
+  static const double rowPosterW = 240;
+  static const double rowPosterH = 360;
+  static const double rowWideW = 480;
+  static const double rowWideH = 270;
+
+  /// Room under a poster for its title (a row's card with a caption).
+  static const double captionHeight = 44;
+
+  /// Columns of the Explore grids (Películas / Series: 6; Biblioteca: 6 with
+  /// titles) and the Top 10 digits at the larger poster.
+  static const int gridColumns = 6;
+  static const double rowRankFontSize = 280;
 
   /// Featured trailer row.
   static const double featuredW = 480;

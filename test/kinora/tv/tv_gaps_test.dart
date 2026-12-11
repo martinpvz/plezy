@@ -107,7 +107,7 @@ void main() {
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(_focusLabel(), 'ktv-grid[1]');
       await press(tester, LogicalKeyboardKey.arrowDown);
-      expect(_focusLabel(), 'ktv-grid[9]');
+      expect(_focusLabel(), 'ktv-grid[7]');
       await press(tester, LogicalKeyboardKey.arrowUp);
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(_focusLabel(), 'ktv-grid[1]', reason: 'Up from the first row stays on the grid');
@@ -120,7 +120,7 @@ void main() {
 
     testWidgets('scrolling to the end asks for the next page', (tester) async {
       await pumpGenre(tester, total: 200);
-      for (var i = 0; i < 9; i++) {
+      for (var i = 0; i < 12; i++) {
         await press(tester, LogicalKeyboardKey.arrowDown);
       }
       expect(requested, contains(60));
