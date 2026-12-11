@@ -13,6 +13,10 @@ import '../../../widgets/app_icon.dart';
 import '../../../widgets/media_rating_badge.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/placeholder_container.dart';
+import '../../../media/media_item_types.dart';
+import '../../../providers/watch_state_store.dart';
+import '../../tokens.dart';
+import '../home/tv_rows.dart' show kinoraTvArtwork;
 import '../../detail/detail_traits.dart';
 import '../../home/card_overlays.dart';
 import '../tv_focus.dart';
@@ -506,60 +510,156 @@ class KTvSeasonCapsule extends StatelessWidget {
 }
 
 // ----------------------------------------------------------------- cards ---
+//
+// The three card kinds follow the phone detail (`KEpisodeTile`, `KExtraCard`,
+// `CastMemberStrip`, the shelf posters): one rounded card with the artwork
+// edge to edge and the words over a bottom scrim, not artwork with a caption
+// block under it. Sizes are the phone's at TV scale; the focus is the TV's
+// (scale, ring, shadow) and wraps the card only.
 
-const double kTvDetailCardNameHeight = 12 + 29 + 2 + 23 + 8;
+/// Episode card, the phone's 264 x 234 at TV scale.
+const double kTvEpisodeW = 440;
+const double kTvEpisodeH = 390;
 
-/// Height of an episode / extra card with its two text lines.
-const double kTvDetailCardHeight = KTv.wideCardH + kTvDetailCardNameHeight;
+/// Extra / trailer card: the phone's 300 x 186 (0.62) at TV scale.
+const double kTvExtraW = 440;
+const double kTvExtraH = kTvExtraW * 0.62;
 
-Widget _cardTexts(String name, String? meta) {
-  return Padding(
-    padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: _inter.copyWith(fontSize: 24, fontWeight: FontWeight.w600, height: 1.2),
-        ),
-        if (meta != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              meta,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: _inter.copyWith(
-                fontSize: 19,
-                fontWeight: FontWeight.w500,
-                height: 1.2,
-                color: const Color(0x8CFFFFFF),
-              ),
-            ),
-          ),
-      ],
+/// Related poster and its caption (title, year) underneath.
+const double kTvRelatedW = 200;
+const double kTvRelatedPosterH = 300;
+const double kTvRelatedH = kTvRelatedPosterH + 12 + 28 + 24;
+
+const double _kCardRadius = 16;
+const BorderRadius _kCardBorder = BorderRadius.all(Radius.circular(_kCardRadius));
+
+/// The artwork's focal point: the phone crops stills a little above centre,
+/// where the faces are.
+const Alignment _stillAlignment = Alignment(0, -0.35);
+
+const TextStyle _overlayTitle = TextStyle(
+  fontFamily: 'Inter',
+  fontWeight: FontWeight.w700,
+  height: 1.2,
+  color: Color(0xFFFFFFFF),
+);
+
+Widget _hairline() => const Positioned.fill(
+  child: IgnorePointer(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: _kCardBorder,
+        border: Border.fromBorderSide(BorderSide(color: Color(0x24FFFFFF))),
+      ),
+    ),
+  ),
+);
+
+Widget _stillArt(
+  MediaServerClient? client,
+  String? path, {
+  required double width,
+  required double height,
+  ImageType type = ImageType.thumb,
+  IconData fallbackIcon = Symbols.movie_rounded,
+}) {
+  final fallback = PlaceholderContainer(child: AppIcon(fallbackIcon, fill: 1, size: 44));
+  if (path == null || path.isEmpty) return fallback;
+  return RepaintBoundary(
+    child: OptimizedMediaImage(
+      client: client,
+      imagePath: path,
+      width: width,
+      height: height,
+      imageType: type,
+      alignment: _stillAlignment,
+      fadeInDuration: const Duration(milliseconds: 120),
+      placeholder: (_, _) => const PlaceholderContainer(),
+      errorWidget: (_, _, _) => fallback,
     ),
   );
 }
 
-Widget _wideArt(MediaItem item, MediaServerClient? client, {String? path, ImageType type = ImageType.thumb}) {
-  return OptimizedMediaImage(
+/// A small, smoothly upscaled decode of a still: a hidden spoiler reads as
+/// colour and light only, and costs nothing per frame (same idea as the phone).
+Widget _spoilerArt(BuildContext context, MediaServerClient? client, String? path, ImageType type) {
+  final url = MediaImageHelper.getOptimizedImageUrl(
     client: client,
-    imagePath: path,
-    width: KTv.wideCardW,
-    height: KTv.wideCardH,
+    thumbPath: path,
+    maxWidth: kTvEpisodeW,
+    maxHeight: kTvEpisodeH,
+    pixelRatio: MediaImageHelper.artworkPixelRatio(context, imageType: type),
     imageType: type,
-    fadeInDuration: const Duration(milliseconds: 120),
-    placeholder: (_, _) => const PlaceholderContainer(),
-    errorWidget: (_, _, _) => const PlaceholderContainer(),
+  );
+  if (url.isEmpty) return const ColoredBox(color: KColors.surface);
+  return Image(
+    image: MediaImageHelper.serverArtworkProvider(imageUrl: url, memWidth: 20, memHeight: 20),
+    fit: BoxFit.cover,
+    alignment: _stillAlignment,
+    filterQuality: FilterQuality.medium,
+    gaplessPlayback: true,
+    excludeFromSemantics: true,
+    errorBuilder: (_, _, _) => const ColoredBox(color: KColors.surface),
   );
 }
 
-/// A 416 x 234 card of the episode row: still, watched check, progress bar,
-/// the "Siguiente episodio" pill, title and "T1 E5 · 42 min".
+/// The phone's episode scrim: clear over the top, ramping to near black.
+const Widget _episodeScrim = Positioned.fill(
+  child: DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Color(0x00000000),
+          Color(0x00000000),
+          Color(0x2E000000),
+          Color(0x7A000000),
+          Color(0xB8000000),
+          Color(0xD6000000),
+        ],
+        stops: [0.0, 0.28, 0.44, 0.62, 0.82, 1.0],
+      ),
+    ),
+  ),
+);
+
+class _TvProgressBar extends StatelessWidget {
+  const _TvProgressBar({required this.value});
+
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 64,
+      height: 6,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: KColors.progressTrack,
+          borderRadius: BorderRadius.all(Radius.circular(3)),
+        ),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: FractionallySizedBox(
+            widthFactor: value.clamp(0.04, 1.0),
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                color: KColors.progressFill,
+                borderRadius: BorderRadius.all(Radius.circular(3)),
+              ),
+              child: SizedBox(height: 6),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An episode of the row, like the phone's tile: the still edge to edge, "EPISODIO 3",
+/// the title, a short summary, then the progress bar or the watched check
+/// with the runtime ("quedan 26 min", "44 min").
 class KTvEpisodeCard extends StatelessWidget {
   const KTvEpisodeCard({
     super.key,
@@ -582,122 +682,147 @@ class KTvEpisodeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = episode.durationMs ?? 0;
+    final episode = context.withFreshWatchState(this.episode);
+    final blur = hideSpoilers && episode.shouldHideSpoiler;
+    final duration = episode.durationMs;
     final offset = episode.viewOffsetMs ?? 0;
-    final started = hasMeaningfulProgress(offset, duration) && !episode.isWatched;
+    final progress = duration != null && hasMeaningfulProgress(offset, duration) && !episode.isWatched
+        ? (offset / duration).clamp(0.0, 1.0)
+        : null;
+    final String? durationText;
+    if (duration == null) {
+      durationText = null;
+    } else if (progress != null) {
+      durationText = t.discover.minutesLeft(minutes: ((duration - offset) / 60000).ceil().toString());
+    } else {
+      durationText = formatDurationTextual(duration);
+    }
     final art = kinoraTvArtworkOf(episode);
-    const radius = BorderRadius.all(Radius.circular(KTv.wideRadius));
-    final title = episode.displayTitle;
+    final number = episode.index;
+    final summary = episode.summary;
+    final title = episode.title ?? episode.displayTitle;
     return KTvFocusable(
       index: index,
-      borderRadius: radius,
+      borderRadius: _kCardBorder,
       semanticLabel: title,
       onSelect: onSelect,
-      child: SizedBox(
-        width: KTv.wideCardW,
-        height: kTvDetailCardHeight,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: radius,
-              child: SizedBox(
-                width: KTv.wideCardW,
-                height: KTv.wideCardH,
-                child: Stack(
-                  fit: StackFit.expand,
+      child: ClipRRect(
+        borderRadius: _kCardBorder,
+        child: SizedBox(
+          width: kTvEpisodeW,
+          height: kTvEpisodeH,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: KColors.surface),
+              if (blur)
+                _spoilerArt(context, client, art.path, art.type)
+              else
+                _stillArt(client, art.path, width: kTvEpisodeW, height: kTvEpisodeH, type: art.type),
+              _episodeScrim,
+              if (isNext)
+                Positioned(
+                  left: 16,
+                  top: 16,
+                  child: Container(
+                    height: 34,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFFFFFF),
+                      borderRadius: BorderRadius.all(Radius.circular(17)),
+                    ),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Text(
+                        t.kinoraHome.nextEpisode,
+                        maxLines: 1,
+                        style: _inter.copyWith(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF000000),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (episode.isWatched)
+                const Positioned(
+                  top: 14,
+                  right: 14,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: Color(0xE6FFFFFF), shape: BoxShape.circle),
+                    child: Padding(
+                      padding: EdgeInsets.all(5),
+                      child: AppIcon(Symbols.check_rounded, size: 24, weight: 700, color: Color(0xFF000000)),
+                    ),
+                  ),
+                ),
+              Positioned(
+                left: 24,
+                right: 24,
+                bottom: 20,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    RepaintBoundary(
-                      child: _wideArt(episode, client, path: art.path, type: art.type),
+                    if (number != null)
+                      Text(
+                        t.kinoraDetail.episodeNumber(number: number.toString()).toUpperCase(),
+                        maxLines: 1,
+                        style: _inter.copyWith(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                          color: const Color(0xB3FFFFFF),
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _overlayTitle.copyWith(fontSize: 26),
                     ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x00000000), Color(0x00000000), Color(0xB3000000)],
-                          stops: [0, 0.55, 1],
-                        ),
+                    if (!blur && summary != null && summary.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        summary,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: _inter.copyWith(fontSize: 20, height: 1.32, color: const Color(0xC7FFFFFF)),
                       ),
-                    ),
-                    if (isNext)
-                      Positioned(
-                        left: 14,
-                        top: 14,
-                        child: Container(
-                          height: 32,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFFFFFFF),
-                            borderRadius: BorderRadius.all(Radius.circular(16)),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            t.kinoraHome.nextEpisode,
-                            style: _inter.copyWith(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF000000),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (episode.isWatched)
-                      Positioned(
-                        right: 14,
-                        top: 14,
-                        child: Container(
-                          width: 34,
-                          height: 34,
-                          decoration: const BoxDecoration(color: _pillFill, shape: BoxShape.circle),
-                          child: const Center(
-                            child: AppIcon(Symbols.check_rounded, size: 22, weight: 700, color: Color(0xFFFFFFFF)),
-                          ),
-                        ),
-                      ),
-                    if (started)
-                      Positioned(
-                        left: 16,
-                        right: 16,
-                        bottom: 16,
-                        height: 6,
-                        child: DecoratedBox(
-                          decoration: const BoxDecoration(
-                            color: Color(0x4DFFFFFF),
-                            borderRadius: BorderRadius.all(Radius.circular(3)),
-                          ),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: FractionallySizedBox(
-                              widthFactor: (offset / duration).clamp(0.0, 1.0),
-                              child: const DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: Color(0xFFFFFFFF),
-                                  borderRadius: BorderRadius.all(Radius.circular(3)),
-                                ),
-                                child: SizedBox(height: 6),
+                    ],
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        if (progress != null) ...[
+                          _TvProgressBar(value: progress),
+                          const SizedBox(width: 12),
+                        ] else if (episode.isWatched) ...[
+                          const AppIcon(Symbols.check_circle_rounded, fill: 1, size: 22, color: Color(0xD9FFFFFF)),
+                          const SizedBox(width: 8),
+                        ],
+                        if (durationText != null)
+                          Flexible(
+                            child: Text(
+                              durationText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _inter.copyWith(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w500,
+                                color: const Color(0xCCFFFFFF),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                    const IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: radius,
-                          border: Border.fromBorderSide(BorderSide(color: Color(0x1FFFFFFF))),
-                        ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ),
-            _cardTexts(
-              episode.index != null ? '${episode.index}. $title' : title,
-              KContinueCardOverlay.nextEpisodeMetaFor(episode),
-            ),
-          ],
+              _hairline(),
+            ],
+          ),
         ),
       ),
     );
@@ -711,8 +836,8 @@ class KTvEpisodeCard extends StatelessWidget {
   return (path: episode.artPath, type: ImageType.art);
 }
 
-/// A trailer / extra card (Tráileres y extras): 416 x 234 still with the
-/// duration pill, then the name and its kind.
+/// A trailer / extra card (Tráileres y extras), the phone's `KExtraCard`: the
+/// still with the name and its runtime over the bottom scrim.
 class KTvExtraCard extends StatelessWidget {
   const KTvExtraCard({
     super.key,
@@ -727,79 +852,71 @@ class KTvExtraCard extends StatelessWidget {
   final MediaServerClient? client;
   final int index;
 
-  /// "Tráiler" / "Extra".
+  /// "Tráiler" / "Extra": read out with the name.
   final String kind;
   final VoidCallback onSelect;
 
   @override
   Widget build(BuildContext context) {
-    const radius = BorderRadius.all(Radius.circular(KTv.wideRadius));
     final duration = item.durationMs;
     return KTvFocusable(
       index: index,
-      borderRadius: radius,
-      semanticLabel: item.displayTitle,
+      borderRadius: _kCardBorder,
+      semanticLabel: '${item.displayTitle}, $kind',
       onSelect: onSelect,
-      child: SizedBox(
-        width: KTv.wideCardW,
-        height: kTvDetailCardHeight,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: radius,
-              child: SizedBox(
-                width: KTv.wideCardW,
-                height: KTv.wideCardH,
-                child: Stack(
-                  fit: StackFit.expand,
+      child: ClipRRect(
+        borderRadius: _kCardBorder,
+        child: SizedBox(
+          width: kTvExtraW,
+          height: kTvExtraH,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: KColors.surface),
+              _stillArt(client, item.thumbPath ?? item.artPath, width: kTvExtraW, height: kTvExtraH),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00000000), Color(0x00000000), Color(0x99000000)],
+                    stops: [0, 0.5, 1],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 22,
+                right: 22,
+                bottom: 18,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    RepaintBoundary(child: _wideArt(item, client, path: item.thumbPath ?? item.artPath)),
-                    if (duration != null && duration > 0)
-                      Positioned(
-                        left: 14,
-                        bottom: 14,
-                        child: Container(
-                          height: 32,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: const BoxDecoration(
-                            color: _pillFill,
-                            borderRadius: BorderRadius.all(Radius.circular(16)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const AppIcon(Symbols.play_arrow_rounded, size: 18, fill: 1, color: Color(0xFFFFFFFF)),
-                              const SizedBox(width: 8),
-                              Text(
-                                formatDurationTimestamp(Duration(milliseconds: duration)),
-                                style: _inter.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    const IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: radius,
-                          border: Border.fromBorderSide(BorderSide(color: Color(0x1FFFFFFF))),
-                        ),
-                      ),
+                    Text(
+                      item.displayTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _overlayTitle.copyWith(fontSize: 24, fontWeight: FontWeight.w600),
                     ),
+                    if (duration != null)
+                      Text(
+                        formatDurationTextual(duration),
+                        style: _inter.copyWith(fontSize: 20, color: const Color(0xBFFFFFFF)),
+                      ),
                   ],
                 ),
               ),
-            ),
-            _cardTexts(item.displayTitle, kind),
-          ],
+              _hairline(),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A person of the Reparto row: 196 px round photo, name, role.
+/// A person of the Reparto row, like the phone's circular strip: the photo
+/// in a circle (the focus is the ring around it), name and role under it.
 class KTvCastCard extends StatelessWidget {
   const KTvCastCard({
     super.key,
@@ -815,26 +932,26 @@ class KTvCastCard extends StatelessWidget {
   final VoidCallback onSelect;
 
   static const double photo = 196;
-  static const double height = photo + 12 + 26 + 22 + 8;
+  static const double height = photo + 14 + 26 + 24;
 
   @override
   Widget build(BuildContext context) {
-    return KTvFocusable(
-      index: index,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(photo / 2), bottom: Radius.circular(16)),
-      semanticLabel: entry.name,
-      onSelect: onSelect,
-      child: SizedBox(
-        width: photo,
-        height: height,
-        child: Column(
-          children: [
-            ClipOval(
+    return SizedBox(
+      width: photo,
+      height: height,
+      child: Column(
+        children: [
+          KTvFocusable(
+            index: index,
+            borderRadius: const BorderRadius.all(Radius.circular(photo / 2)),
+            semanticLabel: [entry.name, if (entry.role != null) entry.role!].join(', '),
+            onSelect: onSelect,
+            child: ClipOval(
               child: SizedBox(
                 width: photo,
                 height: photo,
                 child: entry.imagePath == null
-                    ? const PlaceholderContainer()
+                    ? const PlaceholderContainer(child: AppIcon(Symbols.person_rounded, fill: 1, size: 64))
                     : OptimizedMediaImage(
                         client: client,
                         imagePath: entry.imagePath,
@@ -843,33 +960,131 @@ class KTvCastCard extends StatelessWidget {
                         imageType: ImageType.square,
                         fadeInDuration: const Duration(milliseconds: 120),
                         placeholder: (_, _) => const PlaceholderContainer(),
-                        errorWidget: (_, _, _) => const PlaceholderContainer(),
+                        errorWidget: (_, _, _) =>
+                            const PlaceholderContainer(child: AppIcon(Symbols.person_rounded, fill: 1, size: 64)),
                       ),
               ),
             ),
-            const SizedBox(height: 12),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            entry.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: _inter.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.2),
+          ),
+          if (entry.role != null)
             Text(
-              entry.name,
+              entry.role!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: _inter.copyWith(fontSize: 21, fontWeight: FontWeight.w600, height: 1.2),
+              style: _inter.copyWith(
+                fontSize: 19,
+                fontWeight: FontWeight.w500,
+                height: 1.25,
+                color: const Color(0x8CFFFFFF),
+              ),
             ),
-            if (entry.role != null)
-              Text(
-                entry.role!,
+        ],
+      ),
+    );
+  }
+}
+
+/// A "Más como esto" poster as the phone's shelf draws it: the poster with
+/// its watch overlay, the title and the year under it. Episode hubs use
+/// [KTvMediaCard] wide cards instead.
+class KTvRelatedCard extends StatelessWidget {
+  const KTvRelatedCard({
+    super.key,
+    required this.item,
+    required this.client,
+    required this.index,
+    required this.onSelect,
+  });
+
+  final MediaItem item;
+  final MediaServerClient? client;
+  final int index;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final art = kinoraTvArtwork(item, wide: false);
+    const radius = BorderRadius.all(Radius.circular(KTv.posterRadius));
+    final caption = item.year?.toString();
+    return SizedBox(
+      width: kTvRelatedW,
+      height: kTvRelatedH,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          KTvFocusable(
+            index: index,
+            borderRadius: radius,
+            semanticLabel: item.displayTitle,
+            onSelect: onSelect,
+            child: ClipRRect(
+              borderRadius: radius,
+              child: SizedBox(
+                width: kTvRelatedW,
+                height: kTvRelatedPosterH,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    RepaintBoundary(
+                      child: OptimizedMediaImage(
+                        client: client,
+                        imagePath: art.path,
+                        width: kTvRelatedW,
+                        height: kTvRelatedPosterH,
+                        imageType: art.type,
+                        fadeInDuration: const Duration(milliseconds: 120),
+                        placeholder: (_, _) => const PlaceholderContainer(),
+                        errorWidget: (_, _, _) => const PlaceholderContainer(),
+                      ),
+                    ),
+                    Positioned.fill(child: KCardWatchOverlay(item: item, scale: 1.5)),
+                    const IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: radius,
+                          border: Border.fromBorderSide(BorderSide(color: KColors.hairline)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(
+              item.displayTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _inter.copyWith(fontSize: 21, fontWeight: FontWeight.w600, height: 1.3),
+            ),
+          ),
+          if (caption != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Text(
+                caption,
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
                 style: _inter.copyWith(
                   fontSize: 18,
                   fontWeight: FontWeight.w500,
-                  height: 1.2,
-                  color: const Color(0x8CFFFFFF),
+                  height: 1.25,
+                  color: KColors.textTertiary,
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

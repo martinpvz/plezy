@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/scheduler.dart';
 
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_hub.dart';
@@ -146,9 +147,63 @@ class KinoraTvDetail extends StatefulWidget {
   State<KinoraTvDetail> createState() => KinoraTvDetailState();
 }
 
+/// Up / Down between the rows of the detail page, deterministically: the page
+/// knows its rows in order and how many cards each holds, so a step goes to
+/// the neighbouring row that has cards, whether or not the lazy list has built
+/// it yet (the hero is scrolled to when Up needs it; a card the row's own list
+/// has scrolled away is brought back first). It never skips a row for being
+/// off screen and never gives up silently.
+class _DetailNav extends KTvNav {
+  _DetailNav(this._state);
+
+  final KinoraTvDetailState _state;
+  int _token = 0;
+
+  @override
+  void move(KTvFocusTarget from, {required bool up}) {
+    final index = targets.indexOf(from);
+    if (index < 0) return;
+    final dir = up ? -1 : 1;
+    // A held Up stops on the action row: the back button is one deliberate press away.
+    if (up && KTvKeyRepeat.active && identical(from, _state._row('actions'))) return;
+    for (var j = index + dir; j >= 0 && j < targets.length; j += dir) {
+      final target = targets[j];
+      if (!_state._hasCards(target)) continue;
+      _reach(target, dir, ++_token, 0);
+      return;
+    }
+    if (up) onTopBoundary?.call();
+  }
+
+  void _reach(KTvFocusTarget target, int dir, int token, int tries) {
+    if (token != _token) return;
+    if (target.mounted && target.canFocus) {
+      if (target.requestFocus()) return;
+      // Built, but the card it remembers is scrolled out of its own list: back to the start.
+      if (target is KTvRowFocus && target.scroll.hasClients) {
+        target.last = 0;
+        target.scroll.jumpTo(0);
+      }
+    } else if (!target.mounted) {
+      // Not built: bring it into the lazy list. The hero is at the very top.
+      final scroll = _state._scroll;
+      if (!scroll.hasClients) return;
+      if (dir < 0 && _state._isHeroRow(target)) {
+        scroll.jumpTo(0);
+      } else {
+        _state._nudge(dir);
+      }
+    }
+    if (tries >= 10) return;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) => _reach(target, dir, token, tries + 1))
+      ..scheduleFrame();
+  }
+}
+
 class KinoraTvDetailState extends State<KinoraTvDetail> {
   final ScrollController _scroll = ScrollController();
-  final KTvNav _nav = KTvNav();
+  late final KTvNav _nav = _DetailNav(this);
   final Map<String, KTvRowFocus> _rows = {};
   bool _hasMore = false;
 
@@ -176,6 +231,20 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
 
   /// Focus the play capsule (the page's first stop).
   bool focusInitial() => _row('actions').focusAt(0);
+
+  /// Rows whose cards are known before the lazy list builds them.
+  final Map<KTvFocusTarget, int> _declared = {};
+
+  /// Whether [target] holds something focusable: declared by the page for the
+  /// lazily built rows, read off the row itself for the hero's.
+  bool _hasCards(KTvFocusTarget target) {
+    final declared = _declared[target];
+    if (declared != null) return declared > 0;
+    return target is KTvRowFocus ? target.count > 0 : true;
+  }
+
+  bool _isHeroRow(KTvFocusTarget target) =>
+      identical(target, _rows['back']) || identical(target, _rows['actions']) || identical(target, _rows['more']);
 
   void _heroFocus(bool focused) {
     if (!focused || !_scroll.hasClients || _scroll.offset <= 0) return;
@@ -498,6 +567,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
             ),
           );
         }
+        focus.slot = kTvEpisodeW + KTv.cardGap;
         return KTvCardRow(
           // A new season is a new list: it starts at its first episode.
           key: ValueKey('episodes-${widget.selectedSeason}'),
@@ -506,8 +576,8 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
           topGap: widget.seasons.isNotEmpty ? 8 : KTv.sectionGap,
           title: widget.seasons.isNotEmpty ? null : widget.episodesTitle,
           itemCount: episodes.length,
-          cardHeight: kTvDetailCardHeight,
-          itemExtent: KTv.wideCardW,
+          cardHeight: kTvEpisodeH,
+          itemExtent: kTvEpisodeW,
           itemBuilder: (context, i) => KTvEpisodeCard(
             episode: episodes[i],
             client: _clientFor(episodes[i]),
@@ -522,13 +592,14 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     if (widget.extras.isNotEmpty) {
       add('extras', (context) {
         final extras = widget.extras;
+        _row('extras').slot = kTvExtraW + KTv.cardGap;
         return KTvCardRow(
           focus: _row('extras'),
           nav: _nav,
           title: t.discover.extras,
           itemCount: extras.length,
-          cardHeight: kTvDetailCardHeight,
-          itemExtent: KTv.wideCardW,
+          cardHeight: kTvExtraH,
+          itemExtent: kTvExtraW,
           itemBuilder: (context, i) => KTvExtraCard(
             item: extras[i],
             client: _clientFor(extras[i]),
@@ -542,6 +613,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     if (widget.cast.isNotEmpty) {
       add('cast', (context) {
         final cast = widget.cast;
+        _row('cast').slot = KTvCastCard.photo + KTv.cardGap;
         return KTvCardRow(
           focus: _row('cast'),
           nav: _nav,
@@ -562,22 +634,41 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
       add(id, (context) {
         final items = hub.items;
         final wide = items.every((i) => i.kind == MediaKind.episode);
+        _row(id).slot = (wide ? KTv.wideCardW : kTvRelatedW) + KTv.cardGap;
         return KTvCardRow(
           focus: _row(id),
           nav: _nav,
           title: hub.title,
           itemCount: items.length,
-          cardHeight: wide ? KTv.wideCardH : KTv.posterH,
-          itemExtent: wide ? KTv.wideCardW : KTv.posterW,
-          itemBuilder: (context, i) => KTvMediaCard(
-            item: items[i],
-            client: _clientFor(items[i]),
-            index: i,
-            wide: wide,
-            onSelect: () => widget.onOpen?.call(items[i]),
-          ),
+          cardHeight: wide ? KTv.wideCardH : kTvRelatedH,
+          itemExtent: wide ? KTv.wideCardW : kTvRelatedW,
+          itemBuilder: (context, i) => wide
+              ? KTvMediaCard(
+                  item: items[i],
+                  client: _clientFor(items[i]),
+                  index: i,
+                  wide: true,
+                  onSelect: () => widget.onOpen?.call(items[i]),
+                )
+              : KTvRelatedCard(
+                  item: items[i],
+                  client: _clientFor(items[i]),
+                  index: i,
+                  onSelect: () => widget.onOpen?.call(items[i]),
+                ),
         );
       });
+    }
+    _declared.clear();
+    final episodeList = widget.episodes;
+    if (widget.seasons.isNotEmpty) _declared[_row('season')] = 1;
+    if (widget.seasons.isNotEmpty || widget.episodesTitle != null) {
+      _declared[_row('episodes')] = widget.episodesLoading || episodeList == null ? 0 : episodeList.length;
+    }
+    if (widget.extras.isNotEmpty) _declared[_row('extras')] = widget.extras.length;
+    if (widget.cast.isNotEmpty) _declared[_row('cast')] = widget.cast.length;
+    for (final spec in specs) {
+      if (spec.$1.startsWith('hub:')) _declared[spec.$2] = 1;
     }
     // Rows that left take their focus memory with them.
     final live = {'back', 'actions', 'more', for (final spec in specs) spec.$1};

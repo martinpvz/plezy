@@ -6,10 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/settings/choice_sheets.dart';
+import 'package:plezy/kinora/detail/detail_traits.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail_parts.dart';
+import 'package:plezy/kinora/tv/tv_focus.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_side_panel.dart';
+import 'package:plezy/media/media_hub.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/utils/platform_detector.dart';
@@ -52,9 +55,11 @@ Future<BuildContext> _pump(WidgetTester tester, Widget child) async {
   return ctx;
 }
 
-Future<void> _key(WidgetTester tester, LogicalKeyboardKey key) async {
-  await tester.sendKeyEvent(key);
-  await tester.pump(const Duration(milliseconds: 400));
+Future<void> _key(WidgetTester tester, LogicalKeyboardKey key, [int times = 1]) async {
+  for (var i = 0; i < times; i++) {
+    await tester.sendKeyEvent(key);
+    await tester.pump(const Duration(milliseconds: 400));
+  }
 }
 
 Widget _detail({bool show = false, VoidCallback? onBack}) {
@@ -77,8 +82,69 @@ Widget _detail({bool show = false, VoidCallback? onBack}) {
   );
 }
 
+String? _focusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
+
+double _pageOffset(WidgetTester tester) {
+  final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
+  return scrollable.position.pixels;
+}
+
+/// A movie with every lower row: extras, cast (more than fit on screen) and a
+/// related hub.
+Widget _fullMovie({int hubs = 1}) {
+  return KinoraTvDetail(
+    item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
+    client: null,
+    kindLabel: 'PELICULA',
+    playLabel: 'Reproducir',
+    onPlay: () {},
+    onBack: () {},
+    metaLine: '2025 · Drama',
+    synopsis: _long,
+    actions: [
+      KTvDetailAction(icon: Icons.movie, label: 'Trailer', onSelect: () {}),
+      KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {}),
+    ],
+    extras: [for (var i = 0; i < 6; i++) testMediaItem(id: 'x$i', title: 'Extra $i', durationMs: 90000)],
+    cast: [for (var i = 0; i < 14; i++) KTvCastEntry(name: 'Actor $i', role: 'Rol')],
+    related: [
+      for (var h = 0; h < hubs; h++)
+        MediaHub(
+          id: 'h$h',
+          title: 'Mas como esto $h',
+          type: 'movie',
+          items: [for (var i = 0; i < 16; i++) testMediaItem(id: 'r$h-$i', title: 'Rel $i')],
+        ),
+    ],
+  );
+}
+
+Widget _fullShow() {
+  return KinoraTvDetail(
+    item: testMediaItem(id: 'm', kind: MediaKind.show, title: 'Fjord', serverId: 's1'),
+    client: null,
+    kindLabel: 'SERIE',
+    playLabel: 'Reproducir',
+    onPlay: () {},
+    onBack: () {},
+    metaLine: '2025 · Drama',
+    synopsis: _long,
+    actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {})],
+    seasons: const [
+      KTvSeasonOption(label: 'Temporada 1'),
+      KTvSeasonOption(label: 'Temporada 2'),
+    ],
+    episodes: [
+      for (var i = 0; i < 12; i++)
+        testMediaItem(id: 'e$i', kind: MediaKind.episode, title: 'Ep $i', serverId: 's1', index: i + 1),
+    ],
+    cast: [for (var i = 0; i < 14; i++) KTvCastEntry(name: 'Actor $i', role: 'Rol')],
+  );
+}
+
 void main() {
   setUp(() async {
+    KTvKeyRepeat.reset();
     resetSharedPreferencesForTest();
     await SettingsService.getInstance();
     debugKinoraTvLookOverride = true;
@@ -136,6 +202,153 @@ void main() {
       await _key(tester, LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('ktv-season-1')), findsNothing);
+    });
+  });
+
+  group('hero pieces', () {
+    testWidgets('badges, scores and ratings keep their own width in the Wrap', (tester) async {
+      await _pump(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 900,
+            child: Wrap(
+              spacing: 12,
+              children: kTvQualityBadges(
+                traits: const KMediaTraits(is4k: true, hdr: true, cc: true),
+                contentRating: 'PG-13',
+              ),
+            ),
+          ),
+        ),
+      );
+      for (final type in [KTvOutlineBadge, KTvSolidBadge]) {
+        for (final element in find.byType(type).evaluate()) {
+          expect(element.size!.width, lessThan(140), reason: '$type stretched');
+        }
+      }
+    });
+
+    testWidgets('extras and episodes carry their words inside the card, like the phone', (tester) async {
+      await _pump(tester, _fullMovie());
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      await tester.pump(const Duration(seconds: 1));
+      final card = find.ancestor(of: find.text('Extra 0'), matching: find.byType(KTvExtraCard));
+      expect(card, findsOneWidget);
+      final cardBox = tester.getRect(card);
+      final title = tester.getRect(find.text('Extra 0'));
+      expect(cardBox.contains(title.center), isTrue);
+    });
+  });
+
+  group('D-pad up / down', () {
+    // Walks Down through every row (after moving along each one, so the rows
+    // remember a far card), then Up back to Play. Each step must land on the
+    // neighbouring row, never skip one and never lose focus.
+    Future<void> walk(WidgetTester tester, List<String> rows) async {
+      expect(_onPlay(), isTrue);
+      final seen = <String>[];
+      // Down.
+      for (var i = 0; i < rows.length; i++) {
+        await _key(tester, LogicalKeyboardKey.arrowDown);
+        final label = _focusLabel() ?? 'none';
+        seen.add(label);
+        expect(label, startsWith(rows[i]), reason: 'down step ${i + 1}: $seen');
+        for (var r = 0; r < 7; r++) {
+          await _key(tester, LogicalKeyboardKey.arrowRight);
+        }
+        expect(_focusLabel(), startsWith(rows[i]), reason: 'right in ${rows[i]}');
+      }
+      // Up: the same rows in reverse, the card each row remembered.
+      for (var i = rows.length - 2; i >= 0; i--) {
+        await _key(tester, LogicalKeyboardKey.arrowUp);
+        expect(_focusLabel(), startsWith(rows[i]), reason: 'up to ${rows[i]}');
+      }
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(_onPlay() || _focusLabel()!.startsWith('actions'), isTrue, reason: 'up to the actions: ${_focusLabel()}');
+      await tester.pumpAndSettle();
+      expect(_pageOffset(tester), 0, reason: 'the hero is fully visible again');
+      expect(tester.takeException(), isNull);
+    }
+
+    testWidgets('movie: Play -> every row -> back up to Play', (tester) async {
+      await _pump(tester, _fullMovie());
+      await walk(tester, ['more', 'extras', 'cast', 'hub:']);
+    });
+
+    testWidgets('movie with many rows: quick Up presses climb back to Play', (tester) async {
+      await _pump(tester, _fullMovie(hubs: 6));
+      for (var i = 0; i < 9; i++) {
+        await _key(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(_focusLabel(), startsWith('hub:'));
+      // Fast presses: a frame or two between them.
+      for (var i = 0; i < 9; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      await tester.pumpAndSettle();
+      expect(_onPlay(), isTrue, reason: 'at ${_focusLabel()}');
+      expect(_pageOffset(tester), 0);
+    });
+
+    testWidgets('movie: holding Up (key repeat) climbs back to the actions', (tester) async {
+      await _pump(tester, _fullMovie(hubs: 6));
+      for (var i = 0; i < 9; i++) {
+        await _key(tester, LogicalKeyboardKey.arrowDown);
+      }
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowUp);
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(_onPlay(), isTrue, reason: 'at ${_focusLabel()}');
+      expect(_pageOffset(tester), 0);
+    });
+
+    testWidgets('one press from Play reaches Back, and Down returns', (tester) async {
+      await _pump(tester, _fullMovie());
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(_onPlay(), isTrue);
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), startsWith('back'));
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      expect(_onPlay(), isTrue);
+    });
+
+    testWidgets('Up from the first lower row is never the Back button', (tester) async {
+      await _pump(tester, _fullMovie());
+      for (var i = 0; i < 3; i++) {
+        await _key(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(_focusLabel(), startsWith('cast'));
+      for (var i = 0; i < 3; i++) {
+        await _key(tester, LogicalKeyboardKey.arrowUp);
+        expect(_focusLabel(), isNot(startsWith('back')));
+      }
+      expect(_focusLabel(), startsWith('actions'));
+    });
+
+    testWidgets('a row remembers a far card across a round trip', (tester) async {
+      await _pump(tester, _fullMovie());
+      await _key(tester, LogicalKeyboardKey.arrowDown, 3); // cast
+      for (var i = 0; i < 12; i++) {
+        await _key(tester, LogicalKeyboardKey.arrowRight);
+      }
+      expect(_focusLabel(), 'cast[12]');
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'cast[12]');
+    });
+
+    testWidgets('series: Play -> season -> episodes -> cast -> back up to Play', (tester) async {
+      await _pump(tester, _fullShow());
+      await walk(tester, ['more', 'season', 'episodes', 'cast']);
     });
   });
 
