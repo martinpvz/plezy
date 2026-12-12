@@ -850,7 +850,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     if (!position.hasPixels || !position.hasViewportDimension) return false;
     // The phone hero is shorter than the screen: it is gone once the page has
     // scrolled its height, not a whole viewport.
-    final heroExtent = _phoneLayout ? kinoraHeroHeight(MediaQuery.sizeOf(context)) : position.viewportDimension;
+    final heroExtent = _phoneLayout ? kinoraHeroHeightFor(context) : position.viewportDimension;
     return position.pixels > heroExtent;
   }
 
@@ -1765,7 +1765,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   Widget _buildPhoneHero(BuildContext context) {
-    final height = kinoraHeroHeight(MediaQuery.sizeOf(context));
+    final height = kinoraHeroHeightFor(context);
     return SliverToBoxAdapter(
       child: Focus(
         focusNode: _heroFocusNode,

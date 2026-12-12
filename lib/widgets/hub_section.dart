@@ -36,6 +36,7 @@ import 'horizontal_scroll_with_arrows.dart';
 import 'tv_browse_rail.dart';
 import '../i18n/strings.g.dart';
 import '../kinora/home/phone_layout.dart';
+import '../kinora/phone_layout.dart' show KTablet, kinoraTablet;
 import '../kinora/motion.dart';
 import '../kinora/tokens.dart';
 
@@ -882,7 +883,7 @@ class HubSectionState extends State<HubSection>
                     // grid behind it render the same card at equal width.
                     final gridGap = phone ? KSpace.rowGap - 6 : svc.read(SettingsService.gridSpacing).gridGap;
                     final cardWidth = phone
-                        ? _kinoraCardWidth(constraints.maxWidth, wide: useWideLayout)
+                        ? kinoraHubCardWidth(constraints.maxWidth, wide: useWideLayout, tablet: kinoraTablet(context))
                         : isTv && widget.cardSizing == HubCardSizing.shelf
                         ? _getTvCardWidth(
                             context,
@@ -1154,17 +1155,6 @@ class HubSectionState extends State<HubSection>
     );
   }
 
-  /// Kinora phone card widths (the 6px of MediaCard's own padding included).
-  /// Posters: three across with the fourth peeking, as in the canvas (104pt
-  /// on a 390pt phone). Landscape: about two thirds of the screen (244pt).
-  double _kinoraCardWidth(double available, {required bool wide}) {
-    if (wide) return (available * 0.64).clamp(200.0, 340.0) + 6;
-    const visible = 3;
-    const peek = 22.0;
-    final poster = (available - KSpace.screenH - visible * KSpace.rowGap - peek) / visible;
-    return poster.clamp(96.0, 150.0) + 6;
-  }
-
   void _onItemTapped(int index) {
     if (_totalItemCount == 0) return;
     final clamped = index.clamp(0, _totalItemCount - 1).toInt();
@@ -1301,4 +1291,20 @@ class _RenderHubReorderShift extends RenderProxyBox {
       hitTest: (result, position) => super.hitTestChildren(result, position: position),
     );
   }
+}
+
+/// Kinora phone card widths (the 6px of MediaCard's own padding included).
+/// Posters: three across with the fourth peeking, as in the canvas (104pt
+/// on a 390pt phone). Landscape: about two thirds of the screen (244pt).
+///
+/// [tablet]: the caps grow by [KTablet.cardScale] so rows keep their
+/// proportion on a big screen (phones keep the exact values above).
+@visibleForTesting
+double kinoraHubCardWidth(double available, {required bool wide, bool tablet = false}) {
+  final scale = tablet ? KTablet.cardScale : 1.0;
+  if (wide) return (available * 0.64).clamp(200.0, 340.0 * scale) + 6;
+  const visible = 3;
+  const peek = 22.0;
+  final poster = (available - KSpace.screenH - visible * KSpace.rowGap - peek) / visible;
+  return poster.clamp(96.0, 150.0 * scale) + 6;
 }

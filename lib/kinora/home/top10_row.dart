@@ -9,6 +9,7 @@ import '../../services/settings_service.dart' show ViewMode;
 import '../../widgets/media_card.dart';
 import '../../widgets/row_image_prefetch.dart';
 import '../../widgets/row_proximity.dart';
+import '../phone_layout.dart';
 import '../tokens.dart';
 import 'top10.dart';
 
@@ -119,8 +120,13 @@ class KTop10Row extends StatelessWidget {
   /// Height of the list: the posters plus room for the press-in scale.
   static const double listHeight = posterHeight + 4;
 
+  /// Size scale of the whole row (poster, rank number, gap): [KTablet.cardScale]
+  /// on tablets, 1 on phones.
+  static double scaleOf(BuildContext context) => kinoraTablet(context) ? KTablet.cardScale : 1.0;
+
   @override
   Widget build(BuildContext context) {
+    final k = scaleOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -152,9 +158,9 @@ class KTop10Row extends StatelessWidget {
           ),
         ),
         SizedBox(
-          height: listHeight,
+          height: listHeight * k,
           child: _KWhenNear(
-            builder: (context) => _KTop10List(items: items, onRefresh: onRefresh),
+            builder: (context) => _KTop10List(items: items, onRefresh: onRefresh, scale: k),
           ),
         ),
       ],
@@ -166,9 +172,10 @@ class KTop10Row extends StatelessWidget {
 /// (no scroll cache), so the posters just past the right edge are warmed
 /// decode-only (see [RowImagePrefetcher]) to be there when their card is.
 class _KTop10List extends StatefulWidget {
-  const _KTop10List({required this.items, this.onRefresh});
+  const _KTop10List({required this.items, this.onRefresh, this.scale = 1.0});
 
   final List<MediaItem> items;
+  final double scale;
   final void Function(MediaItem source)? onRefresh;
 
   @override
@@ -195,7 +202,8 @@ class _KTop10ListState extends State<_KTop10List> {
   @override
   void didUpdateWidget(_KTop10List oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.items, widget.items)) {
+    if (!identical(oldWidget.items, widget.items) || oldWidget.scale != widget.scale) {
+      _edgesFor = null;
       _prefetch.reset();
       _warmed = false;
       _scheduleWarm();
@@ -216,7 +224,12 @@ class _KTop10ListState extends State<_KTop10List> {
     var x = KSpace.screenH;
     final edges = <double>[x];
     for (var i = 0; i < widget.items.length; i++) {
-      x += KTop10Rank.of(i + 1).width - KTop10Row.overlap + KTop10Row.posterWidth + KTop10Row.gap;
+      final k = widget.scale;
+      x +=
+          KTop10Rank.of(i + 1, size: KTop10Rank.fontSize * k).width -
+          KTop10Row.overlap * k +
+          KTop10Row.posterWidth * k +
+          KTop10Row.gap * k;
       edges.add(x);
     }
     _edges = edges;
@@ -234,8 +247,8 @@ class _KTop10ListState extends State<_KTop10List> {
   ImageProvider? _providerFor(BuildContext context, int index) => mediaCardPosterProvider(
     context,
     widget.items[index],
-    posterWidth: KTop10Row.posterWidth,
-    posterHeight: KTop10Row.posterHeight,
+    posterWidth: KTop10Row.posterWidth * widget.scale,
+    posterHeight: KTop10Row.posterHeight * widget.scale,
   );
 
   void _onScroll() {
@@ -310,36 +323,48 @@ class _KTop10ListState extends State<_KTop10List> {
         rank: index + 1,
         last: index == items.length - 1,
         onRefresh: widget.onRefresh,
+        scale: widget.scale,
       ),
     );
   }
 }
 
 class _KTop10Item extends StatelessWidget {
-  const _KTop10Item({super.key, required this.item, required this.rank, required this.last, this.onRefresh});
+  const _KTop10Item({
+    super.key,
+    required this.item,
+    required this.rank,
+    required this.last,
+    this.onRefresh,
+    this.scale = 1.0,
+  });
 
   final MediaItem item;
   final int rank;
   final bool last;
+  final double scale;
   final void Function(MediaItem source)? onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    final glyph = KTop10Rank.of(rank);
-    final posterLeft = glyph.width - KTop10Row.overlap;
-    final width = posterLeft + KTop10Row.posterWidth;
+    final k = scale;
+    final glyph = KTop10Rank.of(rank, size: KTop10Rank.fontSize * k);
+    final posterW = KTop10Row.posterWidth * k;
+    final posterH = KTop10Row.posterHeight * k;
+    final posterLeft = glyph.width - KTop10Row.overlap * k;
+    final width = posterLeft + posterW;
     return Padding(
-      padding: EdgeInsets.only(right: last ? 0 : KTop10Row.gap),
+      padding: EdgeInsets.only(right: last ? 0 : KTop10Row.gap * k),
       child: SizedBox(
         width: width,
-        height: KTop10Row.posterHeight,
+        height: posterH,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             // The number's baseline sits on the poster's bottom edge.
             Positioned(
               left: 0,
-              top: KTop10Row.posterHeight - glyph.baseline,
+              top: posterH - glyph.baseline,
               width: glyph.width,
               height: glyph.height,
               child: ExcludeSemantics(
@@ -349,14 +374,14 @@ class _KTop10Item extends StatelessWidget {
             Positioned(
               left: posterLeft,
               top: 0,
-              width: KTop10Row.posterWidth,
-              height: KTop10Row.posterHeight,
+              width: posterW,
+              height: posterH,
               child: Semantics(
                 label: '$rank',
                 child: MediaCard(
                   item: item,
-                  width: KTop10Row.posterWidth,
-                  height: KTop10Row.posterHeight,
+                  width: posterW,
+                  height: posterH,
                   fullBleedImage: true,
                   viewModeOverride: ViewMode.grid,
                   onRefresh: onRefresh,

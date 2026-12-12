@@ -197,7 +197,19 @@ void main() {
     expect(find.text('Tendencias'), findsNothing);
   });
 
+  testWidgets('on a tablet the cards are scaled by KTablet.cardScale', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(820, 1180);
+    addTearDown(tester.view.reset);
+    await h.pump(tester);
+    expect(tester.getSize(find.byType(ClipRRect).first), const Size(375, 500));
+  });
+
   testWidgets('the row shows the collection title, its subtitle and the cards', (tester) async {
+    // A phone: the default 800 x 600 window is a (small) tablet.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
     await h.pump(tester);
 
     expect(find.text('Tendencias'), findsOneWidget);

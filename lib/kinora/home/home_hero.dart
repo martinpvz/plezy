@@ -17,6 +17,7 @@ import '../../widgets/optimized_media_image.dart' show ClearLogoImage;
 import '../fades.dart';
 import '../glass.dart';
 import '../motion.dart';
+import '../phone_layout.dart';
 import '../pressable.dart';
 import '../tokens.dart';
 import '../tv/tv_tokens.dart';
@@ -24,6 +25,23 @@ import '../tv/tv_tokens.dart';
 /// Hero height for a phone viewport: the canvas' ~600pt, never more than
 /// about three quarters of the screen so the first row still peeks.
 double kinoraHeroHeight(Size viewport) => math.min(600.0, viewport.height * 0.74).clamp(360.0, 600.0);
+
+/// Left inset and widest content column of the hero's text block on tablets
+/// held landscape (the block is left-aligned there instead of centred).
+const double kKinoraTabletHeroInset = 56;
+const double kKinoraTabletHeroContentWidth = 440;
+
+/// Hero height for the current window. Phones: [kinoraHeroHeight], untouched.
+/// Tablets: landscape shows about 54 % of the screen (the artwork is a wide
+/// strip with the first rows peeking, like the Apple TV app on iPad); portrait
+/// about 58 % so it still reads as a poster rather than a short wide crop.
+double kinoraHeroHeightFor(BuildContext context) {
+  final viewport = MediaQuery.sizeOf(context);
+  if (!kinoraTablet(context)) return kinoraHeroHeight(viewport);
+  return kinoraTabletLandscape(context)
+      ? (viewport.height * 0.54).clamp(320.0, 560.0)
+      : (viewport.height * 0.58).clamp(480.0, 700.0);
+}
 
 /// Kinora phone Home hero (Main board): full-bleed artwork that pages
 /// horizontally with a crossfade + drift parallax ([HeroCarouselBackdrop]),
@@ -79,6 +97,7 @@ class KinoraHomeHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final leftAligned = !tv && kinoraTabletLandscape(context);
     final art = RepaintBoundary(
       child: ValueListenableBuilder<int>(
         valueListenable: pageIndex,
@@ -168,18 +187,26 @@ class KinoraHomeHero extends StatelessWidget {
                   left: 0,
                   right: 0,
                   bottom: tv ? 36 : 22,
-                  child: Center(
-                    // The active dot's fill animates all the time the hero is
-                    // on screen: without its own layer every one of those
-                    // frames would paint the whole hero again.
-                    child: RepaintBoundary(
-                      child: _HeroDots(
-                        count: itemCount,
-                        tv: tv,
-                        pageIndex: pageIndex,
-                        progress: indicatorProgress,
-                        onSelect: (i) =>
-                            controller.animateToPage(i, duration: KMotion.slow, curve: Curves.easeInOutCubicEmphasized),
+                  child: Align(
+                    // Tablet landscape: the dots sit under the left-aligned block.
+                    alignment: leftAligned ? Alignment.centerLeft : Alignment.center,
+                    child: Padding(
+                      padding: EdgeInsets.only(left: leftAligned ? kKinoraTabletHeroInset : 0),
+                      // The active dot's fill animates all the time the hero is
+                      // on screen: without its own layer every one of those
+                      // frames would paint the whole hero again.
+                      child: RepaintBoundary(
+                        child: _HeroDots(
+                          count: itemCount,
+                          tv: tv,
+                          pageIndex: pageIndex,
+                          progress: indicatorProgress,
+                          onSelect: (i) => controller.animateToPage(
+                            i,
+                            duration: KMotion.slow,
+                            curve: Curves.easeInOutCubicEmphasized,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -312,6 +339,7 @@ class KinoraHeroPage extends StatelessWidget {
     final title = item.grandparentTitle ?? item.displayTitle;
     final rating = item.contentRating == null ? '' : formatContentRating(item.contentRating!);
     final label = item.isEpisode ? '${item.grandparentTitle}, ${item.title}' : item.title;
+    final leftAligned = !tv && kinoraTabletLandscape(context);
     final titleStyle = TextStyle(
       fontFamily: 'Inter',
       fontSize: tv ? 88 : 40,
@@ -335,86 +363,112 @@ class KinoraHeroPage extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             Positioned(
-              left: tv ? KTv.padH : KSpace.screenH,
+              left: tv ? KTv.padH : (leftAligned ? kKinoraTabletHeroInset : KSpace.screenH),
               right: tv ? KTv.padH : KSpace.screenH,
               bottom: tv ? 72 : 52,
-              child: LayoutBuilder(
-                builder: (context, constraints) => Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ClearLogoImage(
-                      client: client,
-                      logoPath: item.clearLogoPath,
-                      width: math.min(tv ? 640 : 290, constraints.maxWidth),
-                      height: tv ? 190 : 104,
-                      fallbackWidth: constraints.maxWidth,
-                      alignment: Alignment.bottomCenter,
-                      fallbackBuilder: (context) => FittingTitleText(
-                        title,
-                        style: titleStyle,
-                        textAlign: TextAlign.center,
-                        alignment: Alignment.bottomCenter,
+              child: _HeroBlockFrame(
+                leftAligned: leftAligned,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: leftAligned ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                    children: [
+                      ClearLogoImage(
+                        client: client,
+                        logoPath: item.clearLogoPath,
+                        width: math.min(tv ? 640 : 290, constraints.maxWidth),
+                        height: tv ? 190 : 104,
+                        fallbackWidth: constraints.maxWidth,
+                        alignment: leftAligned ? Alignment.bottomLeft : Alignment.bottomCenter,
+                        fallbackBuilder: (context) => FittingTitleText(
+                          title,
+                          style: titleStyle,
+                          textAlign: leftAligned ? TextAlign.left : TextAlign.center,
+                          alignment: leftAligned ? Alignment.bottomLeft : Alignment.bottomCenter,
+                        ),
                       ),
-                    ),
-                    SizedBox(height: tv ? 18 : 12),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            _metaParts().join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: KText.callout.copyWith(fontSize: tv ? 24 : 15, color: const Color(0xE6FFFFFF)),
+                      SizedBox(height: tv ? 18 : 12),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _metaParts().join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: KText.callout.copyWith(fontSize: tv ? 24 : 15, color: const Color(0xE6FFFFFF)),
+                            ),
                           ),
-                        ),
-                        if (rating.isNotEmpty) ...[SizedBox(width: tv ? 12 : 7), _RatingChip(rating, tv: tv)],
-                      ],
-                    ),
-                    SizedBox(height: tv ? 18 : 16),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Pressable(
-                          onTap: onPlay,
-                          child: _TvFocusFrame(
-                            focused: tv && tvFocused && tvFocusedAction == 0,
-                            child: _PlayPill(resume: item.hasResumeProgress, tv: tv),
+                          if (rating.isNotEmpty) ...[SizedBox(width: tv ? 12 : 7), _RatingChip(rating, tv: tv)],
+                        ],
+                      ),
+                      SizedBox(height: tv ? 18 : 16),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Pressable(
+                            onTap: onPlay,
+                            child: _TvFocusFrame(
+                              focused: tv && tvFocused && tvFocusedAction == 0,
+                              child: _PlayPill(resume: item.hasResumeProgress, tv: tv),
+                            ),
                           ),
-                        ),
-                        SizedBox(width: tv ? 18 : 12),
-                        Semantics(
-                          button: true,
-                          // Null on phones: no focus semantics there.
-                          focused: tv ? tvFocused && tvFocusedAction == 1 : null,
-                          label: t.mediaMenu.viewDetails,
-                          child: Pressable(
-                            onTap: onOpen,
-                            child: tv
-                                ? _TvFocusFrame(
-                                    focused: tvFocused && tvFocusedAction == 1,
-                                    child: const _TvInfoCircle(),
-                                  )
-                                : const GlassCircle(
-                                    size: 46,
-                                    child: AppIcon(
-                                      Symbols.info_rounded,
-                                      fill: 0,
-                                      weight: 600,
-                                      size: 22,
-                                      color: KColors.text,
+                          SizedBox(width: tv ? 18 : 12),
+                          Semantics(
+                            button: true,
+                            // Null on phones: no focus semantics there.
+                            focused: tv ? tvFocused && tvFocusedAction == 1 : null,
+                            label: t.mediaMenu.viewDetails,
+                            child: Pressable(
+                              onTap: onOpen,
+                              child: tv
+                                  ? _TvFocusFrame(
+                                      focused: tvFocused && tvFocusedAction == 1,
+                                      child: const _TvInfoCircle(),
+                                    )
+                                  : const GlassCircle(
+                                      size: 46,
+                                      child: AppIcon(
+                                        Symbols.info_rounded,
+                                        fill: 0,
+                                        weight: 600,
+                                        size: 22,
+                                        color: KColors.text,
+                                      ),
                                     ),
-                                  ),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Tablet landscape: the title block is left-aligned in a column at most
+/// [kKinoraTabletHeroContentWidth] wide. Everywhere else it is the page's own
+/// full-width, centred block, untouched.
+class _HeroBlockFrame extends StatelessWidget {
+  const _HeroBlockFrame({required this.leftAligned, required this.child});
+
+  final bool leftAligned;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!leftAligned) return child;
+    return Align(
+      alignment: Alignment.bottomLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kKinoraTabletHeroContentWidth),
+        child: child,
       ),
     );
   }

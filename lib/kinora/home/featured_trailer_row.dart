@@ -33,6 +33,7 @@ import '../hero_source.dart';
 import '../idle_gate.dart';
 import '../motion.dart';
 import '../pressable.dart';
+import '../phone_layout.dart';
 import '../tokens.dart';
 import '../tv/tv_focus.dart';
 import '../tv/tv_tokens.dart';
@@ -229,8 +230,12 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   /// A resolved transcode URL is not kept longer than this.
   static const Duration _sourceLife = Duration(minutes: 4);
 
-  double get _cardW => widget.tv ? KTv.featuredW : KFeaturedTrailerRow.cardWidth;
-  double get _cardH => widget.tv ? KTv.featuredH : KFeaturedTrailerRow.cardHeight;
+  /// Tablet: the phone card scaled by [KTablet.cardScale]. Set by `build`
+  /// (the scroll maths read the last built value).
+  bool _tablet = false;
+  double get _scale => _tablet && !widget.tv ? KTablet.cardScale : 1.0;
+  double get _cardW => widget.tv ? KTv.featuredW : KFeaturedTrailerRow.cardWidth * _scale;
+  double get _cardH => widget.tv ? KTv.featuredH : KFeaturedTrailerRow.cardHeight * _scale;
   double get _gap => widget.tv ? KTv.cardGap : KFeaturedTrailerRow.gap;
   double get _extent => _cardW + _gap;
   double get _padH => widget.tv ? KTv.padH : KSpace.screenH;
@@ -628,6 +633,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     if (widget.tv) KTvRowScope.maybeOf(context)?.focus.count = choice == null ? 0 : _items.length;
     if (choice == null || _items.isEmpty) return const SizedBox.shrink();
     KFeaturedTrailerRow.debugBuilds++;
+    _tablet = kinoraTablet(context);
     final title = choice.title.isEmpty ? t.kinoraHome.featuredCollection : choice.title;
     final tv = widget.tv;
     return Padding(
@@ -788,8 +794,9 @@ class _FeaturedCardState extends State<_FeaturedCard> {
     final radius = tv ? _tvRadius : _radius;
     final client = context.tryGetMediaClientWithFallback(serverIdOrNull(item.serverId));
     final heroItem = mediaDetailHeroItemFor(item);
-    final w = tv ? KTv.featuredW : KFeaturedTrailerRow.cardWidth;
-    final h = tv ? KTv.featuredH : KFeaturedTrailerRow.cardHeight;
+    final scale = !tv && kinoraTablet(context) ? KTablet.cardScale : 1.0;
+    final w = tv ? KTv.featuredW : KFeaturedTrailerRow.cardWidth * scale;
+    final h = tv ? KTv.featuredH : KFeaturedTrailerRow.cardHeight * scale;
     final k = w / KFeaturedTrailerRow.cardWidth;
     final artPath = item.heroArtCandidates(containerAspectRatio: w / h).firstOrNull;
     final card = KHeroSource(
