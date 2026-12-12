@@ -45,10 +45,12 @@ class _KConnectViewState extends State<KConnectView> {
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     final error = widget.error;
+    // Tablets: the form sits in the centred content column (0 on phones).
+    final gutter = kinoraSettingsGutter(context);
     return ColoredBox(
       color: KColors.bg,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(20, pad.top + 8, 20, pad.bottom + 24),
+        padding: EdgeInsets.fromLTRB(20 + gutter, pad.top + 8, 20 + gutter, pad.bottom + 24),
         children: [
           Align(
             alignment: Alignment.centerLeft,

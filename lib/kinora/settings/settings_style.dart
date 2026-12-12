@@ -8,6 +8,7 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/system_bottom_inset.dart';
 import '../glass.dart';
 import '../motion.dart';
+import '../phone_layout.dart';
 import '../pressable.dart';
 import '../tokens.dart';
 import '../tv/tv_layout.dart';
@@ -26,6 +27,20 @@ bool useKinoraSettings(BuildContext context) => PlatformDetector.isMobile(contex
 /// only as phone designs (onboarding, profile picker, add connection) keep
 /// asking [useKinoraSettings].
 bool useKinoraSettingsLook(BuildContext context) => useKinoraSettings(context) || kinoraTvLayout(context);
+
+/// Width of the settings column: the full width on phones, at most
+/// [KTablet.contentMaxWidth] on tablets (rows keep the phone style instead of
+/// stretching over a 1000 px screen).
+double kinoraSettingsColumnWidth(BuildContext context) {
+  final width = MediaQuery.sizeOf(context).width;
+  return kinoraTablet(context) ? width.clamp(0.0, KTablet.contentMaxWidth).toDouble() : width;
+}
+
+/// Space each side of the centred settings column: 0 on phones.
+double kinoraSettingsGutter(BuildContext context) {
+  if (!kinoraTablet(context)) return 0;
+  return ((MediaQuery.sizeOf(context).width - KTablet.contentMaxWidth) / 2).clamp(0.0, double.infinity).toDouble();
+}
 
 /// Measurements and colours of the canvas `.grp/.row/.ic/.gh` classes.
 abstract final class KSettings {
@@ -275,7 +290,7 @@ class KSettingsRow extends StatelessWidget {
         if (value != null) ...[
           const SizedBox(width: 10),
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
+            constraints: BoxConstraints(maxWidth: kinoraSettingsColumnWidth(context) * 0.42),
             child: DefaultTextStyle.merge(
               style: KSettings.valueText,
               maxLines: 1,
@@ -803,6 +818,16 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
     if (kinoraTvLayout(context)) return _buildTv(context);
     final top = MediaQuery.paddingOf(context).top;
     final barTop = top + 6;
+    final gutter = kinoraSettingsGutter(context);
+    // Tablets: every sliver sits in the centred column; the scroll view (and
+    // its scroll region) still spans the screen. Phones: gutter is 0, the
+    // slivers are used as they are.
+    Widget columned(Widget sliver) => gutter == 0
+        ? sliver
+        : SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: gutter),
+            sliver: sliver,
+          );
     return Focus(
       canRequestFocus: false,
       onKeyEvent: (_, event) {
@@ -831,7 +856,7 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
                     controller: _controller,
                     slivers: [
                       SliverPadding(
-                        padding: EdgeInsets.fromLTRB(20, barTop + _barHeight + 4, 20, 18),
+                        padding: EdgeInsets.fromLTRB(20 + gutter, barTop + _barHeight + 4, 20 + gutter, 18),
                         sliver: SliverToBoxAdapter(
                           child: Semantics(
                             header: true,
@@ -844,7 +869,7 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
                           ),
                         ),
                       ),
-                      ...widget.slivers,
+                      for (final sliver in widget.slivers) columned(sliver),
                       const SliverToBoxAdapter(child: SizedBox(height: 32)),
                       const SliverSystemBottomInset(),
                     ],
@@ -875,8 +900,8 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
                 ),
               ),
               Positioned(
-                left: 18,
-                right: 18,
+                left: 18 + gutter,
+                right: 18 + gutter,
                 top: barTop,
                 height: _barHeight,
                 // Flat glass: the bar sits on a black page under a dark scrim,

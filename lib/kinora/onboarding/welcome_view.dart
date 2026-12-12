@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../i18n/strings.g.dart';
 import '../motion.dart';
 import '../pressable.dart';
+import '../settings/settings_style.dart';
 import '../splash/kinora_logo.dart';
 import '../tokens.dart';
 import 'poster_wall.dart';
@@ -23,6 +24,7 @@ class KWelcomeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final gutter = kinoraSettingsGutter(context);
     return ColoredBox(
       color: KColors.bg,
       child: Stack(
@@ -43,8 +45,8 @@ class KWelcomeView extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: 24,
-            right: 24,
+            left: 24 + gutter,
+            right: 24 + gutter,
             bottom: bottom + 24,
             child: Column(
               mainAxisSize: MainAxisSize.min,

@@ -58,6 +58,33 @@ class KShellGeometry {
     return (kinoraTablet(context) ? full.clamp(circle, KTablet.tabBarMaxWidth) : full).toDouble();
   }
 
+  /// Width of the Search screen's glass field inside an [available]-wide area.
+  /// Phones: the rest of the row after the Home circle (end-anchored, so it
+  /// stretches). Tablets: as wide as the tab capsule that the field replaces
+  /// (so the morph between the two lines up), never wider than
+  /// [KTablet.searchFieldMaxWidth].
+  static double searchDockFieldWidth(BuildContext context, double available) {
+    final inner = (available - 2 * side).clamp(0.0, double.infinity);
+    final rest = (inner - (searchFieldStart - side)).clamp(0.0, double.infinity);
+    if (!kinoraTablet(context)) return rest;
+    // The capsule's width with the Search circle beside it, minus the circle
+    // the field starts after.
+    final capsule = capsuleWidth(context, available, showSearch: true);
+    final replaced = capsule + gap + barHeight - (searchFieldStart - side);
+    return replaced.clamp(0.0, KTablet.searchFieldMaxWidth).clamp(0.0, rest).toDouble();
+  }
+
+  /// Inset from the start edge of the Home circle in Search mode, which is
+  /// where the Search screen's field starts from. Phones: [side]. Tablets: the
+  /// Home circle + field pair is centred, like the capsule + Search circle
+  /// pair of [barInset].
+  static double searchDockInset(BuildContext context, double available) {
+    if (!kinoraTablet(context)) return side;
+    final inner = (available - 2 * side).clamp(0.0, double.infinity);
+    final pair = (searchFieldStart - side + searchDockFieldWidth(context, available)).clamp(0.0, inner);
+    return side + (inner - pair) / 2;
+  }
+
   /// Bottom offset of the bar inside the tab content: the system bottom inset
   /// plus [bottomGap]. Falls back to the view padding outside the shell.
   static double barBottom(BuildContext context) =>

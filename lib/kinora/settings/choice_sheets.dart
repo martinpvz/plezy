@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
 import '../../widgets/app_icon.dart';
+import '../phone_layout.dart';
 import '../pressable.dart';
 import '../sheet.dart';
 import '../sheet_menu.dart';
@@ -28,7 +29,9 @@ Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) {
   return showKSheet<T>(
     context,
     isScrollControlled: true,
-    constraints: BoxConstraints(maxHeight: height * 0.9),
+    // An explicit constraint replaces the sheet's default 700 px width cap,
+    // so tablets restate it (phones keep the full width).
+    constraints: BoxConstraints(maxWidth: kinoraTablet(context) ? 700 : double.infinity, maxHeight: height * 0.9),
     builder: builder,
   );
 }

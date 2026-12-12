@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../kinora.dart';
+import '../phone_layout.dart';
 import '../shell/geometry.dart';
 
 /// Geometry of the Search field beside the collapsed tab bar (a single glass
@@ -160,6 +161,18 @@ class _KSearchDockFieldState extends State<KSearchDockField> with SingleTickerPr
     final sideStart = rtl ? sides.right : sides.left;
     final sideEnd = rtl ? sides.left : sides.right;
     final barBottom = KShellGeometry.barBottom(context);
+    // Phones: the field fills the rest of the row, from [KSearchDockMetrics.left]
+    // to [KSearchDockMetrics.edge]. Tablets: a capped field, with the Home
+    // circle beside it, centred as a pair (the same place the tab capsule and
+    // its Search circle sit, so the morph lines up).
+    var start = KSearchDockMetrics.left;
+    var end = KSearchDockMetrics.edge;
+    if (kinoraTablet(context)) {
+      final available = MediaQuery.sizeOf(context).width - sides.left - sides.right;
+      final inset = KShellGeometry.searchDockInset(context, available);
+      start = inset + KSearchDockMetrics.circle + KSearchDockMetrics.gap;
+      end = inset;
+    }
     return AnimatedBuilder(
       animation: _reveal,
       builder: (context, child) {
@@ -172,8 +185,8 @@ class _KSearchDockFieldState extends State<KSearchDockField> with SingleTickerPr
           child: child,
         );
         return PositionedDirectional(
-          start: KSearchDockMetrics.left + sideStart,
-          end: KSearchDockMetrics.edge + sideEnd,
+          start: start + sideStart,
+          end: end + sideEnd,
           bottom: barBottom,
           height: KSearchDockMetrics.height,
           // Keep ClipRRect permanently mounted so TextField never unmounts when

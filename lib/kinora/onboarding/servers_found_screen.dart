@@ -30,13 +30,14 @@ class KServersFoundScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
+    final gutter = kinoraSettingsGutter(context);
     return Scaffold(
       backgroundColor: KColors.bg,
       body: Column(
         children: [
           Expanded(
             child: ListView(
-              padding: EdgeInsets.fromLTRB(20, pad.top + 8, 20, 24),
+              padding: EdgeInsets.fromLTRB(20 + gutter, pad.top + 8, 20 + gutter, 24),
               children: [
                 Align(
                   alignment: Alignment.centerLeft,
@@ -66,7 +67,7 @@ class KServersFoundScreen extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, pad.bottom + 20),
+            padding: EdgeInsets.fromLTRB(20 + gutter, 8, 20 + gutter, pad.bottom + 20),
             child: KPrimaryButton(label: t.welcome.continueButton, onPressed: () => Navigator.of(context).pop(true)),
           ),
         ],
