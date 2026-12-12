@@ -1018,7 +1018,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       );
     }
     return Align(
-      alignment: Alignment.topCenter,
+      alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: KTablet.contentMaxWidth),
         child: stack([...firstColumn, ...secondColumn]),
