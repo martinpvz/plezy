@@ -3,6 +3,7 @@ import '../test_helpers/layer_audit.dart';
 import 'package:drift/native.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/kinora/glass.dart';
 import 'package:plezy/kinora/home/home_header.dart';
 import 'package:plezy/kinora/home/home_hero.dart';
@@ -76,6 +77,8 @@ void main() {
   setUpAll(() => initializeDateFormatting('en'));
 
   setUp(() {
+    // Tablet-sized windows get the Kinora phone layout too; these tests pin Plezy's.
+    debugKinoraPhoneLayoutOverride = false;
     resetSharedPreferencesForTest();
     SettingsService.resetForTesting();
     TvDetectionService.debugSetAppleTVOverride(true);
@@ -83,6 +86,7 @@ void main() {
   });
 
   tearDown(() {
+    debugKinoraPhoneLayoutOverride = null;
     TvDetectionService.debugSetAppleTVOverride(null);
   });
 
@@ -1940,6 +1944,7 @@ Future<_FakeMediaServerClient> _pumpDiscoverShell(
   await SettingsService.getInstance();
   tester.view.devicePixelRatio = dpr;
   tester.view.physicalSize = size * dpr;
+  debugKinoraPhoneLayoutOverride = size.shortestSide < 600 ? null : false;
   addTearDown(() {
     tester.view.resetDevicePixelRatio();
     tester.view.resetPhysicalSize();

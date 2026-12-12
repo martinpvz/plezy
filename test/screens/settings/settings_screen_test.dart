@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/connection/connection_registry.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
@@ -71,6 +72,8 @@ void main() {
   });
 
   setUp(() async {
+    // Tablet-sized windows get the Kinora phone layout too; these tests pin Plezy's.
+    debugKinoraPhoneLayoutOverride = false;
     resetSharedPreferencesForTest();
     SettingsService.resetForTesting();
     DownloadStorageService.resetForTesting();
@@ -84,6 +87,7 @@ void main() {
   });
 
   tearDown(() async {
+    debugKinoraPhoneLayoutOverride = null;
     TvDetectionService.debugSetAppleTVOverride(null);
     PlatformDetector.debugSetIsDesktopOSOverride(null);
     DownloadStorageService.resetForTesting();
@@ -1048,6 +1052,7 @@ Future<_SettingsHarness> _pumpSettingsScreen(
   double dpr = 1,
 }) async {
   tester.view.physicalSize = size * dpr;
+  debugKinoraPhoneLayoutOverride = size.shortestSide < 600 ? null : false;
   tester.view.devicePixelRatio = dpr;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);

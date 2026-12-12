@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/providers/theme_provider.dart';
@@ -16,11 +17,15 @@ import '../../test_helpers/prefs.dart';
 
 void main() {
   setUp(() async {
+    // Tablet-sized windows get the Kinora phone layout too; these tests pin Plezy's.
+    debugKinoraPhoneLayoutOverride = false;
     resetSharedPreferencesForTest();
     SettingsService.resetForTesting();
     await SettingsService.getInstance();
     LocaleSettings.setLocaleSync(AppLocale.en);
   });
+
+  tearDown(() => debugKinoraPhoneLayoutOverride = null);
 
   testWidgets('appearance screen renders every reorganized group', (tester) async {
     tester.view.devicePixelRatio = 1;

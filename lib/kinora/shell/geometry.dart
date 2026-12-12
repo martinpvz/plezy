@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../phone_layout.dart';
 import '../tokens.dart';
 
 /// Geometry of the phone shell's floating Liquid Glass tab bar.
@@ -35,6 +36,27 @@ class KShellGeometry {
 
   /// Gap between the bar and an accessory above it (offline reconnect pill).
   static const double accessoryGap = 10;
+
+  /// Horizontal inset of the bar from the edges of a [available]-wide area.
+  /// Phones: [side]. Tablets: the capsule is capped at
+  /// [KTablet.tabBarMaxWidth] and, with the Search circle beside it when
+  /// [showSearch], the pair is centred.
+  static double barInset(BuildContext context, double available, {required bool showSearch}) {
+    if (!kinoraTablet(context)) return side;
+    final extra = showSearch ? gap + barHeight : 0.0;
+    final inner = (available - 2 * side).clamp(0.0, double.infinity);
+    final capsule = (inner - extra).clamp(circle, KTablet.tabBarMaxWidth);
+    final pair = (capsule + extra).clamp(0.0, inner);
+    return side + (inner - pair) / 2;
+  }
+
+  /// Width of the tab capsule inside an [available]-wide area.
+  static double capsuleWidth(BuildContext context, double available, {required bool showSearch}) {
+    final inner = (available - 2 * side).clamp(0.0, double.infinity);
+    final extra = showSearch ? gap + barHeight : 0.0;
+    final full = showSearch ? (inner - extra).clamp(circle, inner) : inner;
+    return (kinoraTablet(context) ? full.clamp(circle, KTablet.tabBarMaxWidth) : full).toDouble();
+  }
 
   /// Bottom offset of the bar inside the tab content: the system bottom inset
   /// plus [bottomGap]. Falls back to the view padding outside the shell.

@@ -37,7 +37,8 @@ class KinoraTabItem {
 ///   field beside it.
 ///
 /// Lay it out with the full screen width; it applies [KShellGeometry.side]
-/// itself and is [KShellGeometry.barHeight] tall. Its bottom edge is the bar's
+/// itself (on tablets the capsule is capped and centred, see
+/// [KShellGeometry.barInset]) and is [KShellGeometry.barHeight] tall. Its bottom edge is the bar's
 /// bottom edge.
 class KinoraTabBar extends StatefulWidget {
   const KinoraTabBar({
@@ -223,14 +224,17 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
         height: KShellGeometry.barHeight,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final inner = (constraints.maxWidth - 2 * KShellGeometry.side).clamp(0.0, double.infinity);
-            final capsuleWidth = widget.showSearch
-                ? (inner - KShellGeometry.gap - KShellGeometry.barHeight).clamp(KShellGeometry.circle, inner)
-                : inner;
+            final capsuleWidth = KShellGeometry.capsuleWidth(
+              context,
+              constraints.maxWidth,
+              showSearch: widget.showSearch,
+            );
+            // Phones: the fixed side inset. Tablets: the capped pair centred.
+            final inset = KShellGeometry.barInset(context, constraints.maxWidth, showSearch: widget.showSearch);
             return RepaintBoundary(
               child: AnimatedBuilder(
                 animation: _watched!,
-                builder: (context, _) => _buildBar(context, capsuleWidth.toDouble()),
+                builder: (context, _) => _buildBar(context, capsuleWidth.toDouble(), inset),
               ),
             );
           },
@@ -239,7 +243,7 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
     );
   }
 
-  Widget _buildBar(BuildContext context, double capsuleWidth) {
+  Widget _buildBar(BuildContext context, double capsuleWidth, double inset) {
     final m = _collapse.value;
     final mc = m.clamp(0.0, 1.0);
     final s = _search.value.clamp(0.0, 1.0);
@@ -273,7 +277,9 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
       clipBehavior: Clip.none,
       children: [
         PositionedDirectional(
-          start: KShellGeometry.side,
+          // In Search mode the Home circle sits at the plain side inset, where
+          // the Search screen's field expects it (tablets: [inset] is larger).
+          start: lerpDouble(inset, KShellGeometry.side, s)!,
           bottom: 0,
           width: width,
           height: height,
@@ -305,7 +311,7 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
         ),
         if (searchOpacity > 0.01)
           PositionedDirectional(
-            end: KShellGeometry.side,
+            end: inset,
             bottom: 0,
             width: searchSize,
             height: searchSize,

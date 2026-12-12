@@ -1326,7 +1326,7 @@ class _MainScreenState extends State<MainScreen>
   );
 
   /// The saved startup section, or null where it is not on offer: the Kinora
-  /// phone only offers its own tab bar's sections, so a stored Libraries or
+  /// phone and tablet only offers its own tab bar's sections, so a stored Libraries or
   /// Explore opens Home there.
   NavigationTabId? get _preferredStartup {
     final stored = SettingsService.instanceOrNull?.read(SettingsService.startupSection);
@@ -2323,8 +2323,8 @@ class _MainScreenState extends State<MainScreen>
         key: ProfileNavigationScope.of(context).mainScaffoldMessengerKey,
         child: switch (IphoneDuo.verticalBarEdgeOf(context)) {
           final VerticalBarEdge edge => _buildVerticalBarShell(context, edge),
-          // Phones keep the Kinora shell when rotated (their tabs are Kinora
-          // layouts in both orientations); tablets and cars get the rail.
+          // The Kinora layout (phones and tablets) keeps the floating bar when
+          // rotated; only Plezy's layout (cars) gets the rail.
           null when PlatformDetector.shouldUseLandscapeNavigationRail(context) && !kinoraPhoneLayout(context) =>
             _buildLandscapeShell(context),
           null => _buildPortraitShell(context),
@@ -2548,7 +2548,7 @@ class _MainScreenState extends State<MainScreen>
   ///
   /// On a Kinora phone the bar is Inicio, Películas, Series, TV
   /// ([kinoraPhoneBarTabs]) and Libraries / Explore / Downloads open from
-  /// Home's profile menu ([KinoraShellMenu]); elsewhere (tablet portrait) it
+  /// Home's profile menu ([KinoraShellMenu]), on tablets too; elsewhere it
   /// carries Plezy's tabs.
   Widget _buildPortraitShell(BuildContext context) {
     final phone = kinoraPhoneLayout(context);

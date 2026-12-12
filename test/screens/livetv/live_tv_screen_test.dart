@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/exceptions/media_server_exceptions.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
@@ -35,11 +36,15 @@ void main() {
   setUpAll(() => initializeDateFormatting('en'));
 
   setUp(() async {
+    // Tablet-sized windows get the Kinora phone layout too; these tests pin Plezy's.
+    debugKinoraPhoneLayoutOverride = false;
     resetSharedPreferencesForTest();
     LocaleSettings.setLocaleSync(AppLocale.en);
     final settings = await SettingsService.getInstance();
     await settings.write(SettingsService.liveTvDefaultFavorites, true);
   });
+
+  tearDown(() => debugKinoraPhoneLayoutOverride = null);
 
   testWidgets('loaded empty favorites shows the favorites empty state and can restore all channels', (tester) async {
     final harness = await _pumpLiveTvScreen(tester);
@@ -310,6 +315,7 @@ void main() {
   group('Kinora phone layout', () {
     void usePhoneViewport(WidgetTester tester) {
       tester.view.physicalSize = const Size(390, 844);
+      debugKinoraPhoneLayoutOverride = null; // phone-sized: the Kinora layout
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
     }

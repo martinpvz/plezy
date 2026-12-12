@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/connection/connection.dart';
 import 'package:plezy/connection/connection_registry.dart';
 import 'package:plezy/database/app_database.dart';
@@ -58,6 +59,8 @@ void main() {
   late Directory temporaryDirectory;
 
   setUp(() async {
+    // Tablet-sized windows get the Kinora phone layout too; these tests pin Plezy's.
+    debugKinoraPhoneLayoutOverride = false;
     resetSharedPreferencesForTest();
     SettingsService.resetForTesting();
     DownloadStorageService.resetForTesting();
@@ -88,6 +91,7 @@ void main() {
   });
 
   tearDown(() async {
+    debugKinoraPhoneLayoutOverride = null;
     downloadProvider.dispose();
     downloadManager.dispose();
     multiServerProvider.dispose();

@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/connection/connection_registry.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
@@ -29,17 +30,21 @@ void main() {
   const wide = Size(1000, 4000);
 
   setUp(() async {
+    // Tablet-sized windows get the Kinora phone layout too; these tests pin Plezy's.
+    debugKinoraPhoneLayoutOverride = false;
     resetSharedPreferencesForTest();
     SettingsService.resetForTesting();
     await SettingsService.getInstance();
     LocaleSettings.setLocaleSync(AppLocale.en);
     PlatformDetector.debugSetIsDesktopOSOverride(true);
   });
+  tearDown(() => debugKinoraPhoneLayoutOverride = null);
   tearDown(() => PlatformDetector.debugSetIsDesktopOSOverride(null));
 
   void useSize(WidgetTester tester, Size size) {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
+    debugKinoraPhoneLayoutOverride = size.shortestSide < 600 ? null : false;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
   }

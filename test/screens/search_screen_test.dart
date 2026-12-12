@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/exceptions/media_server_exceptions.dart';
 import 'package:plezy/focus/dpad_navigator.dart';
 import 'package:plezy/focus/focusable_text_field.dart';
@@ -51,6 +52,8 @@ void main() {
   });
 
   setUp(() async {
+    // Tablet-sized windows get the Kinora phone layout too; these tests pin Plezy's.
+    debugKinoraPhoneLayoutOverride = false;
     _resetGlobalTestState();
     resetSharedPreferencesForTest();
     await SettingsService.getInstance();
@@ -60,6 +63,7 @@ void main() {
     await StorageService.getInstance();
   });
 
+  tearDown(() => debugKinoraPhoneLayoutOverride = null);
   tearDown(_resetGlobalTestState);
 
   testWidgets('stale callbacks are no-ops after SearchScreen is disposed', (tester) async {
@@ -825,6 +829,7 @@ void main() {
       List<MediaItem>? items,
       List<MediaPerson> people = const [],
     }) async {
+      debugKinoraPhoneLayoutOverride = null; // phone-sized: the Kinora layout
       final result = await _pumpTvSearchScreen(tester, tv: false, items: items, people: people);
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();

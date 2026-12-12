@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SemanticsNode;
 import 'package:flutter/services.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/kinora/splash/kinora_logo.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
@@ -29,6 +30,8 @@ void main() {
   late FakeAppIconPlatform platform;
 
   setUp(() async {
+    // Tablet-sized windows get the Kinora phone layout too; these tests pin Plezy's.
+    debugKinoraPhoneLayoutOverride = false;
     resetSharedPreferencesForTest();
     SettingsService.resetForTesting();
     await SettingsService.getInstance();
@@ -36,6 +39,8 @@ void main() {
     platform = FakeAppIconPlatform()..install();
     addTearDown(platform.uninstall);
   });
+
+  tearDown(() => debugKinoraPhoneLayoutOverride = null);
 
   void useViewport(WidgetTester tester, Size size) {
     tester.view.devicePixelRatio = 1;

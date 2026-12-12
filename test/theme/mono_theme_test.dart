@@ -197,14 +197,20 @@ void main() {
   group('Kinora phone look', () {
     tearDown(() {
       debugKinoraPhoneLookOverride = null;
+      debugKinoraPhoneDeviceOverride = null;
       debugDefaultTargetPlatformOverride = null;
     });
 
-    test('System paints the Kinora palette on phones only; other choices keep theirs', () {
+    test('System paints the Kinora palette on phones; a non-phone device keeps its theme choice', () {
       debugKinoraPhoneLookOverride = true;
+      debugKinoraPhoneDeviceOverride = false;
       expect(ThemeProvider.paletteFor(settings.ThemeMode.system), MonoPalette.kinora);
       expect(ThemeProvider.paletteFor(settings.ThemeMode.light), MonoPalette.light);
       expect(ThemeProvider.paletteFor(settings.ThemeMode.dark), MonoPalette.dark);
+      debugKinoraPhoneDeviceOverride = null;
+      // Phones and tablets alike: every choice paints Kinora.
+      expect(ThemeProvider.paletteFor(settings.ThemeMode.light), MonoPalette.kinora);
+      expect(ThemeProvider.paletteFor(settings.ThemeMode.dark), MonoPalette.kinora);
       expect(ThemeProvider.materialThemeModeFor(MonoPalette.kinora), ThemeMode.dark);
       expect(ThemeProvider.nativeSplashMode(MonoPalette.kinora), 'oled');
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:drift/native.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/kinora/settings/choice_sheets.dart';
 import 'package:plezy/widgets/media_progress_bar.dart';
 import 'package:plezy/media/ids.dart';
@@ -83,6 +84,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    // Tablet-sized windows get the Kinora phone layout too; these tests pin Plezy's.
+    debugKinoraPhoneLayoutOverride = false;
     resetSharedPreferencesForTest();
     SettingsService.resetForTesting();
     TvDetectionService.debugSetAppleTVOverride(true);
@@ -90,6 +93,7 @@ void main() {
   });
 
   tearDown(() {
+    debugKinoraPhoneLayoutOverride = null;
     TvDetectionService.debugSetAppleTVOverride(null);
   });
 
@@ -2258,6 +2262,7 @@ void main() {
 
       Future<void> resizeTo(double width) async {
         tester.view.physicalSize = Size(width, 2400);
+        debugKinoraPhoneLayoutOverride = width < 600 ? null : false;
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
       }
@@ -2350,6 +2355,7 @@ void main() {
       expect(tester.widget<FittingTitleText>(title()).textAlign, isNull);
 
       tester.view.physicalSize = const Size(420, 2400);
+      debugKinoraPhoneLayoutOverride = null; // phone-sized: the Kinora layout
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -2401,6 +2407,7 @@ void main() {
 
     Future<void> toPhone(WidgetTester tester) async {
       tester.view.physicalSize = const Size(390, 844);
+      debugKinoraPhoneLayoutOverride = null; // phone-sized: the Kinora layout
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
     }
@@ -2518,6 +2525,7 @@ void main() {
         ),
       );
       tester.view.physicalSize = const Size(390, 844);
+      debugKinoraPhoneLayoutOverride = null; // phone-sized: the Kinora layout
       await tester.pump();
 
       await tester.tap(find.text('open'));
@@ -2602,6 +2610,7 @@ void main() {
         ),
       );
       tester.view.physicalSize = const Size(390, 844);
+      debugKinoraPhoneLayoutOverride = null; // phone-sized: the Kinora layout
       await tester.pump();
       await tester.tap(find.text('open'));
       await tester.pump();
@@ -2690,6 +2699,7 @@ void main() {
           ),
         );
         tester.view.physicalSize = const Size(390, 844);
+        debugKinoraPhoneLayoutOverride = null; // phone-sized: the Kinora layout
         await tester.pump();
 
         await tester.tap(find.text('open'));
@@ -2811,6 +2821,7 @@ void main() {
       final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
       await pumpPhoneDetail(tester, client, movie);
       tester.view.physicalSize = const Size(390, 844);
+      debugKinoraPhoneLayoutOverride = null; // phone-sized: the Kinora layout
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -2852,6 +2863,7 @@ void main() {
         ),
       );
       tester.view.physicalSize = const Size(390, 844);
+      debugKinoraPhoneLayoutOverride = null; // phone-sized: the Kinora layout
       await tester.pump();
       // As over a network: the item arrives while the page is in the air.
       final metadataGate = client.metadataGate = Completer<void>();
@@ -2902,6 +2914,7 @@ void main() {
         ),
       );
       tester.view.physicalSize = const Size(390, 844);
+      debugKinoraPhoneLayoutOverride = null; // phone-sized: the Kinora layout
       await tester.pump();
       await tester.tap(find.text('open'));
       await tester.pump();
