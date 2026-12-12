@@ -103,6 +103,29 @@ void main() {
       expect(DevicePerformance.displayBudgetFactor(), 2.0);
     });
 
+    test('handheld tablets cap at 1.4x; phones and TVs are unchanged', () {
+      DevicePerformance.debugReset(autoReduced: false, override: VisualEffectsSetting.auto);
+      // 12.9" iPad Pro: 2048 physical, 1024 logical.
+      DevicePerformance.debugHandheldOverride = true;
+      DevicePerformance.debugDisplayLogicalShortestSideOverride = 1024;
+      detectAt(2048);
+      expect(DevicePerformance.displayBudgetFactor(), 1.4);
+
+      // Galaxy S25 Ultra: 1440 physical, ~480 logical: below the cap anyway.
+      DevicePerformance.debugDisplayLogicalShortestSideOverride = 480;
+      detectAt(1440);
+      expect(DevicePerformance.displayBudgetFactor(), closeTo(1440 / 1080, 0.001));
+      // A hypothetical 4K phone-sized panel is not capped (not a tablet).
+      detectAt(2160);
+      expect(DevicePerformance.displayBudgetFactor(), 2.0);
+
+      // A 4K TV (not handheld) keeps 2x even at a tablet-like logical size.
+      DevicePerformance.debugHandheldOverride = false;
+      DevicePerformance.debugDisplayLogicalShortestSideOverride = 1080;
+      detectAt(2160);
+      expect(DevicePerformance.displayBudgetFactor(), 2.0);
+    });
+
     test('reduced tier pins the budget to 1.0 even after a 4K latch', () {
       DevicePerformance.debugReset(autoReduced: true, override: VisualEffectsSetting.auto);
       detectAt(2160);

@@ -12,6 +12,7 @@ import '../../utils/formatters.dart';
 import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../kinora.dart';
+import '../phone_layout.dart';
 import 'live_schedule.dart';
 import 'phone_guide.dart';
 
@@ -435,6 +436,10 @@ class KLiveNowCard extends StatelessWidget {
   static const double width = 250;
   static const double height = 172;
 
+  /// Card size: phone-sized on phones, [KTablet.cardScale] larger on tablets.
+  static double widthOf(BuildContext context) => kinoraTablet(context) ? width * KTablet.cardScale : width;
+  static double heightOf(BuildContext context) => kinoraTablet(context) ? height * KTablet.cardScale : height;
+
   final LiveTvChannel channel;
   final LiveTvProgram program;
   final MediaServerClient? client;
@@ -447,6 +452,7 @@ class KLiveNowCard extends StatelessWidget {
     final image = program.thumb ?? program.art ?? channel.art ?? channel.thumb;
     final (light, dark) = kChannelColors(channel);
     final title = program.grandparentTitle ?? program.title;
+    final width = widthOf(context), height = heightOf(context);
     return Semantics(
       button: true,
       label: '${_channelLabel(channel)}, $title',
@@ -678,6 +684,10 @@ class KRecordingCard extends StatelessWidget {
   static const double width = 200;
   static const double imageHeight = 114;
 
+  static double widthOf(BuildContext context) => kinoraTablet(context) ? width * KTablet.cardScale : width;
+  static double imageHeightOf(BuildContext context) =>
+      kinoraTablet(context) ? imageHeight * KTablet.cardScale : imageHeight;
+
   final KScheduledGrab grab;
   final VoidCallback onTap;
 
@@ -700,6 +710,7 @@ class KRecordingCard extends StatelessWidget {
         ? null
         : formatDurationTextual(program.durationMinutes * 60000);
     final image = program?.thumb ?? program?.art;
+    final width = widthOf(context), imageHeight = imageHeightOf(context);
 
     return Semantics(
       button: true,

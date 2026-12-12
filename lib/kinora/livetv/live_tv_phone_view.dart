@@ -523,7 +523,7 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
           ),
           RepaintBoundary(
             child: SizedBox(
-              height: KLiveNowCard.height,
+              height: KLiveNowCard.heightOf(context),
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
@@ -665,7 +665,8 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
           if (grabs.isNotEmpty)
             RepaintBoundary(
               child: SizedBox(
-                height: KRecordingCard.imageHeight + 8 + MediaQuery.textScalerOf(context).scale(14) * 2.7 + 4,
+                height:
+                    KRecordingCard.imageHeightOf(context) + 8 + MediaQuery.textScalerOf(context).scale(14) * 2.7 + 4,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),

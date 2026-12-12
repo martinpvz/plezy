@@ -148,6 +148,13 @@ void main() {
     await tester.pump();
   }
 
+  test('tile width: phones keep 150 max, tablets scale the ceiling by cardScale', () {
+    expect(KChannelsRow.tileWidthFor(412), isNot(greaterThan(150)));
+    expect(KChannelsRow.tileWidthFor(1180), 150);
+    expect(KChannelsRow.tileWidthFor(1180, tablet: true), 187);
+    expect(KChannelsRow.tileWidthFor(412, tablet: true), KChannelsRow.tileWidthFor(412));
+  });
+
   testWidgets('the row takes no space while no channel has three titles', (tester) async {
     usePhone(tester);
     server

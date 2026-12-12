@@ -9,6 +9,7 @@ import 'package:plezy/exceptions/media_server_exceptions.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/livetv/live_tv_phone_view.dart';
+import 'package:plezy/kinora/livetv/live_widgets.dart' show KLiveNowCard;
 import 'package:plezy/kinora/livetv/phone_guide.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/live_tv_support.dart';
@@ -376,6 +377,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
+
+    for (final (name, size, scale) in [
+      ('phone', const Size(412, 915), 1.0),
+      ('tablet portrait', const Size(820, 1180), 1.25),
+      ('tablet landscape', const Size(1280, 800), 1.25),
+    ]) {
+      testWidgets('live-now cards are phone-sized on a phone and scaled on a tablet ($name)', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        debugKinoraPhoneLayoutOverride = true;
+        final harness = await _pumpLiveTvScreen(
+          tester,
+          channelKeys: const ['channel-a', 'channel-b'],
+          schedule: airingNow(const ['channel-a', 'channel-b']),
+        );
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          harness.dispose();
+        });
+        harness.liveTv.favorites.complete(const []);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(t.liveTv.showAllChannels));
+        await tester.pumpAndSettle();
+        final card = tester.getSize(find.byType(KLiveNowCard).first);
+        expect(card.width, closeTo(250 * scale, 0.5));
+        expect(card.height, closeTo(172 * scale, 0.5));
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('category chips filter the guide by what is airing', (tester) async {
       usePhoneViewport(tester);

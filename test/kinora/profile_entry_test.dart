@@ -29,7 +29,8 @@ class _FakeProvider extends ChangeNotifier implements ActiveProfileProvider {
 
 const _flyer = ValueKey('profile-entry-flyer');
 const _arc = ValueKey('profile-entry-arc');
-const _viewSize = Size(412, 915);
+const _phoneSize = Size(412, 915);
+var _viewSize = _phoneSize;
 const _top = 48.0;
 
 /// Steps frame by frame, as a device does: a timer that fires inside a long
@@ -48,6 +49,7 @@ void main() {
 
   setUp(() {
     LocaleSettings.setLocaleSync(AppLocale.en);
+    _viewSize = _phoneSize;
     ProfileEntryFlight.debugReset();
     nav = GlobalKey<NavigatorState>();
     selected = [];
@@ -348,5 +350,62 @@ void main() {
     }
 
     expect(depthOrder(flyerElement), greaterThan(depthOrder(routeElement)));
+  });
+
+  Future<Rect> flyToHeader(WidgetTester tester, {Future<void> Function()? midFlight}) async {
+    await tapProfile(tester, 'Ana');
+    await advance(tester, 600);
+    await leavePicker(tester);
+    ProfileEntryFlight.homeSettled('p1');
+    await tester.pump();
+    Rect? last;
+    var frames = 0;
+    while (find.byKey(_flyer).evaluate().isNotEmpty && frames < 200) {
+      last = flyerRect(tester);
+      await advance(tester, 16);
+      frames++;
+      if (frames == 6 && midFlight != null) await midFlight();
+    }
+    expect(find.byKey(_flyer), findsNothing);
+    return last!;
+  }
+
+  for (final size in const [Size(820, 1180), Size(1180, 820), Size(1280, 800)]) {
+    testWidgets('on a tablet ($size) the flyer centres on the screen and lands in the header slot', (tester) async {
+      _viewSize = size;
+      await pumpApp(tester);
+      await tapProfile(tester, 'Ana');
+      await advance(tester, 600);
+      final r = flyerRect(tester);
+      expect(r.center.dx, closeTo(size.width / 2, 0.5));
+      expect(r.center.dy, closeTo(size.height * 0.47, 0.5));
+      await leavePicker(tester);
+      ProfileEntryFlight.homeSettled('p1');
+      await tester.pump();
+      Rect? last;
+      for (var i = 0; i < 200 && find.byKey(_flyer).evaluate().isNotEmpty; i++) {
+        last = flyerRect(tester);
+        await advance(tester, 16);
+      }
+      expect(last!.center.dx, closeTo(slot().center.dx, 1.5));
+      expect(last.center.dy, closeTo(slot().center.dy, 1.5));
+      expect(ProfileEntryFlight.headerAvatarHidden.value, isFalse);
+    });
+  }
+
+  testWidgets('rotating a tablet mid-flight does not throw and lands in the rotated slot', (tester) async {
+    _viewSize = const Size(820, 1180);
+    await pumpApp(tester);
+    final last = await flyToHeader(
+      tester,
+      midFlight: () async {
+        _viewSize = const Size(1180, 820);
+        tester.view.physicalSize = _viewSize * 2;
+        await tester.pump();
+      },
+    );
+    expect(tester.takeException(), isNull);
+    expect(last.center.dx, closeTo(slot().center.dx, 1.5));
+    expect(last.center.dy, closeTo(slot().center.dy, 1.5));
   });
 }

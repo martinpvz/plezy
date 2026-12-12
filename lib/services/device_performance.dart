@@ -155,7 +155,41 @@ class DevicePerformance {
     var factor = math.min(shortestSide / 1080, 2.0);
     final mem = totalMemBytes;
     if (mem != null && mem < _fullDisplayBudgetMemBytes) factor = math.min(factor, 1.5);
+    if (_isHandheldTablet()) factor = math.min(factor, _tabletBudgetCap);
     _displayBudgetFactor = math.max(factor, 1.0);
+  }
+
+  /// Budget ceiling on handheld tablets. A 12.9" iPad Pro (2048 px short side)
+  /// would otherwise earn ~1.9×: hero art decoding at ~3650×2050 (~30 MB each)
+  /// for a display held at arm's length, behind gradient scrims. 1.4 is what a
+  /// 1440p flagship phone earns (~1.33×), so tablet artwork is as sharp per
+  /// logical point as the phone's at about half the bytes per hero.
+  static const double _tabletBudgetCap = 1.4;
+
+  @visibleForTesting
+  static double? debugDisplayLogicalShortestSideOverride;
+
+  @visibleForTesting
+  static bool? debugHandheldOverride;
+
+  /// A touch handheld (Android / iOS, never a TV) whose logical shortest side
+  /// is at least the 600 dp tablet breakpoint (iPad, Android tablet, unfolded
+  /// foldable). Phones are never one, so they keep the uncapped factor.
+  static bool _isHandheldTablet() {
+    final handheld = debugHandheldOverride ?? ((Platform.isAndroid || Platform.isIOS) && !PlatformDetector.isTV());
+    if (!handheld) return false;
+    final logical = debugDisplayLogicalShortestSideOverride ?? _displayLogicalShortestSide();
+    return logical != null && logical >= 600;
+  }
+
+  static double? _displayLogicalShortestSide() {
+    try {
+      final view = PlatformDispatcher.instance.implicitView;
+      if (view == null || view.devicePixelRatio <= 0) return null;
+      return view.display.size.shortestSide / view.devicePixelRatio;
+    } catch (_) {
+      return null;
+    }
   }
 
   static double? _displayShortestSide() {
@@ -275,6 +309,8 @@ class DevicePerformance {
   static void debugReset({bool? autoReduced, VisualEffectsSetting? override, int? totalMemBytes, bool? midTier}) {
     _displayBudgetFactor = 1.0;
     debugDisplayShortestSideOverride = null;
+    debugDisplayLogicalShortestSideOverride = null;
+    debugHandheldOverride = null;
     if (autoReduced == null && override == null && totalMemBytes == null && midTier == null) {
       _singleton.debugReset();
       return;

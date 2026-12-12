@@ -20,6 +20,7 @@ import '../../services/plex_discover_client.dart';
 import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../../widgets/row_proximity.dart';
+import '../phone_layout.dart';
 import '../pressable.dart';
 import '../tokens.dart';
 import 'channel_availability.dart';
@@ -217,11 +218,14 @@ class KChannelsRow extends StatelessWidget {
   final EdgeInsets padding;
 
   /// Width of a poster card in a Kinora phone row (see `HubSection`).
-  static double tileWidthFor(double available) {
+  ///
+  /// [tablet] lifts the ceiling by [KTablet.cardScale] so the tile matches the
+  /// scaled poster cards of the rows around it.
+  static double tileWidthFor(double available, {bool tablet = false}) {
     const visible = 3;
     const peek = 22.0;
     final poster = (available - KSpace.screenH - visible * KSpace.rowGap - peek) / visible;
-    return poster.clamp(96.0, 150.0).floorToDouble();
+    return poster.clamp(96.0, tablet ? 150.0 * KTablet.cardScale : 150.0).floorToDouble();
   }
 
   @override
@@ -273,7 +277,7 @@ class KChannelsRow extends StatelessWidget {
             ),
             LayoutBuilder(
               builder: (context, constraints) {
-                final tileWidth = tileWidthFor(constraints.maxWidth);
+                final tileWidth = tileWidthFor(constraints.maxWidth, tablet: kinoraTablet(context));
                 return SizedBox(
                   height: KChannelTile.heightFor(tileWidth),
                   child: _KWhenNear(
