@@ -13,6 +13,7 @@ import '../../utils/media_navigation_helper.dart';
 import '../../widgets/hub_section.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../kinora.dart';
+import '../phone_layout.dart';
 import '../staged.dart';
 import '../tv/home/tv_channels.dart';
 import '../tv/tv_layout.dart';
@@ -179,6 +180,7 @@ class KChannelHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final channel = summary.channel;
+    final k = kinoraTablet(context) ? KTablet.cardScale : 1.0;
     return Semantics(
       header: true,
       label: '${channel.name}, ${t.kinoraChannels.titleCount(n: summary.count)}',
@@ -210,7 +212,7 @@ class KChannelHeader extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    KChannelLogo(channel: channel, maxWidth: 160, maxHeight: 60),
+                    KChannelLogo(channel: channel, maxWidth: 160 * k, maxHeight: 60 * k),
                     const SizedBox(height: 12),
                     Text(
                       t.kinoraChannels.titleCount(n: summary.count),

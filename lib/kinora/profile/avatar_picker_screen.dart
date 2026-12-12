@@ -304,53 +304,50 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
     if (applied == true && mounted) Navigator.of(context).pop(true);
   }
 
-  Widget _buildTv(
-    BuildContext context,
-    String? derivedUrl,
-    String accountLabel,
-    String draftName,
-  ) {
+  Widget _buildTv(BuildContext context, String? derivedUrl, String accountLabel, String draftName) {
     const double tvTile = 124;
     const double tvTileGap = 28;
-    final sections = <
-        ({
-          String id,
-          String title,
-          ValueKey<String>? rowKey,
-          List<({String? key, String tileKey, String label, bool isAccount})> items,
-        })>[
-      if (_custom.isNotEmpty)
-        (
-          id: 'mine',
-          title: t.profiles.avatarPicker.mine,
-          rowKey: null,
-          items: [
-            for (final key in _custom)
-              (key: key, tileKey: 'avatar-tile-$key', label: t.profiles.avatarPicker.customName, isAccount: false),
-          ],
-        ),
-      for (final row in KAvatarCatalog.rows)
-        (
-          id: row.id,
-          title: row.title,
-          rowKey: ValueKey('avatar-row-${row.id}'),
-          items: [
-            for (final slug in row.keys)
-              (
-                key: ProfileAvatarKey.catalog(slug),
-                tileKey: 'avatar-tile-${ProfileAvatarKey.catalog(slug)}',
-                label: KAvatarCatalog.nameFor(slug),
-                isAccount: false,
-              ),
-          ],
-        ),
-      (
-        id: 'other',
-        title: t.profiles.avatarPicker.other,
-        rowKey: null,
-        items: [(key: null, tileKey: 'avatar-tile-account', label: accountLabel, isAccount: true)],
-      ),
-    ];
+    final sections =
+        <
+          ({
+            String id,
+            String title,
+            ValueKey<String>? rowKey,
+            List<({String? key, String tileKey, String label, bool isAccount})> items,
+          })
+        >[
+          if (_custom.isNotEmpty)
+            (
+              id: 'mine',
+              title: t.profiles.avatarPicker.mine,
+              rowKey: null,
+              items: [
+                for (final key in _custom)
+                  (key: key, tileKey: 'avatar-tile-$key', label: t.profiles.avatarPicker.customName, isAccount: false),
+              ],
+            ),
+          for (final row in KAvatarCatalog.rows)
+            (
+              id: row.id,
+              title: row.title,
+              rowKey: ValueKey('avatar-row-${row.id}'),
+              items: [
+                for (final slug in row.keys)
+                  (
+                    key: ProfileAvatarKey.catalog(slug),
+                    tileKey: 'avatar-tile-${ProfileAvatarKey.catalog(slug)}',
+                    label: KAvatarCatalog.nameFor(slug),
+                    isAccount: false,
+                  ),
+              ],
+            ),
+          (
+            id: 'other',
+            title: t.profiles.avatarPicker.other,
+            rowKey: null,
+            items: [(key: null, tileKey: 'avatar-tile-account', label: accountLabel, isAccount: true)],
+          ),
+        ];
 
     final targets = <KTvRowFocus>[];
     for (final s in sections) {
@@ -584,6 +581,8 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
     final derivedUrl = provider.avatarUrlFor(widget.profile.id);
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
+    // Tablets: header and Save sit in the centred 680 column; rows run edge to edge.
+    final gutter = kinoraSettingsGutter(context);
     final accountLabel = accountPhotoLabel(widget.profile, derivedUrl);
     final draftName = avatarKeyName(_draft) ?? accountLabel;
 
@@ -597,7 +596,7 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
         child: Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(18, top + 10, 18, 0),
+              padding: EdgeInsets.fromLTRB(18 + gutter, top + 10, 18 + gutter, 0),
               child: Row(
                 children: [
                   const KGlassBackButton(),
@@ -672,7 +671,7 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(20, 8, 20, bottom + 14),
+              padding: EdgeInsets.fromLTRB(20 + gutter, 8, 20 + gutter, bottom + 14),
               child: SizedBox(
                 width: double.infinity,
                 child: KWhiteButton(

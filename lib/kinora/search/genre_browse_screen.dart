@@ -16,6 +16,7 @@ import '../../widgets/media_grid_delegate.dart';
 import '../../utils/media_navigation_helper.dart';
 import '../kinora.dart';
 import '../page_transitions.dart';
+import '../phone_layout.dart';
 import '../tv/browse/tv_genre_browse.dart';
 import '../tv/tv_layout.dart';
 import '../tv/tv_tokens.dart';
@@ -24,6 +25,18 @@ import 'explore_genres.dart';
 /// Opens the titles of one genre tile from the Search empty state.
 Future<void> openGenreBrowse(BuildContext context, KExploreGenre entry) {
   return Navigator.of(context).push<void>(kinoraPageRoute<void>(context, (_) => KGenreBrowseScreen(entry: entry)));
+}
+
+/// Columns of the genre poster grid for a grid [extent] wide. Phones: exactly
+/// 3. Tablets: as many as keep a poster near the phone's width times
+/// [KTablet.cardScale].
+@visibleForTesting
+int kinoraGenreBrowseColumns(BuildContext context, double extent, double spacing) {
+  const phoneColumns = 3;
+  if (!kinoraTablet(context)) return phoneColumns;
+  final phoneCell = (412 - 2 * (KSpace.screenH - 3) - spacing * (phoneColumns - 1)) / phoneColumns;
+  final target = phoneCell * KTablet.cardScale;
+  return ((extent + spacing) / (target + spacing)).round().clamp(phoneColumns, 12);
 }
 
 /// Phone page listing a library's titles in one genre (the same selection
@@ -38,7 +51,6 @@ class KGenreBrowseScreen extends StatefulWidget {
 
 class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
   static const int _pageSize = 60;
-  static const int _columns = 3;
 
   final List<MediaItem> _items = [];
   int _total = 0;
@@ -195,7 +207,8 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
       sliver: SliverLayoutBuilder(
         builder: (context, constraints) {
           const spacing = KSpace.rowGap - 6;
-          final cellWidth = (constraints.crossAxisExtent - spacing * (_columns - 1)) / _columns;
+          final columns = kinoraGenreBrowseColumns(context, constraints.crossAxisExtent, spacing);
+          final cellWidth = (constraints.crossAxisExtent - spacing * (columns - 1)) / columns;
           final cellHeight = MediaGridDelegate.cellHeightFor(
             context: context,
             itemWidth: cellWidth,
@@ -204,7 +217,7 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
           final artHeight = (cellWidth - MediaCard.gridCardPadding.horizontal) * 1.5;
           return SliverGrid.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: _columns,
+              crossAxisCount: columns,
               mainAxisExtent: cellHeight + 8,
               crossAxisSpacing: spacing,
             ),

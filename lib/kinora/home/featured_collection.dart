@@ -8,6 +8,7 @@ import '../../i18n/strings.g.dart';
 import '../../media/media_hub.dart';
 import '../../media/media_item.dart';
 import '../../media/media_item_types.dart';
+import '../phone_layout.dart';
 import '../resume_progress.dart';
 import '../../media/catalog_item_ref.dart';
 import '../../media/ids.dart';
@@ -169,6 +170,14 @@ class KFeaturedCollection extends StatelessWidget {
 
   static const double posterWidth = 132;
   static const double posterHeight = 198;
+
+  /// Poster size for this window: the phone's 132 x 198, scaled by
+  /// [KTablet.cardScale] on tablets (exactly 1.0 on phones).
+  static Size posterSizeOf(BuildContext context) {
+    final k = kinoraTablet(context) ? KTablet.cardScale : 1.0;
+    return Size(posterWidth * k, posterHeight * k);
+  }
+
   static const double _fade = 80;
 
   @override
@@ -230,7 +239,7 @@ class KFeaturedCollection extends StatelessWidget {
                 const SizedBox(height: 18),
                 SizedBox(
                   // Room under the posters for their shadow.
-                  height: posterHeight + 28,
+                  height: posterSizeOf(context).height + 28,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     clipBehavior: Clip.none,
@@ -319,8 +328,9 @@ class _FeaturedPosterState extends State<_FeaturedPoster> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    const w = KFeaturedCollection.posterWidth;
-    const h = KFeaturedCollection.posterHeight;
+    final posterSize = KFeaturedCollection.posterSizeOf(context);
+    final w = posterSize.width;
+    final h = posterSize.height;
     final client = context.tryGetMediaClientWithFallback(serverIdOrNull(item.serverId));
     final warms = !item.isCatalogItem;
     // The page a tap opens (an episode opens its show).

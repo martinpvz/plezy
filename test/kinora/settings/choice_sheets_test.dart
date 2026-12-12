@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/screens/settings/settings_utils.dart';
 import 'package:plezy/utils/dialogs.dart';
 import 'package:plezy/widgets/app_icon.dart';
@@ -44,6 +45,24 @@ const _options = [
 ];
 
 void main() {
+  tearDown(() => debugKinoraPhoneLayoutOverride = null);
+
+  testWidgets('on a tablet the selection sheet keeps the 700 px cap, on a phone it spans the width', (tester) async {
+    debugKinoraPhoneLayoutOverride = true;
+    final context = await _pumpHost(tester);
+    unawaited(showSelectionDialog<String>(context: context, title: 'Effects', options: _options, currentValue: 'b'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const ValueKey('kchoice-1'))).width, closeTo(390, 40));
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    tester.view.physicalSize = const Size(1180, 820);
+    await tester.pump();
+    unawaited(showSelectionDialog<String>(context: context, title: 'Effects', options: _options, currentValue: 'b'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const ValueKey('kchoice-1'))).width, lessThanOrEqualTo(KTablet.sheetMaxWidth));
+  });
+
   testWidgets('selection sheet marks the current option with a check, no radios', (tester) async {
     final context = await _pumpHost(tester);
     unawaited(

@@ -15,6 +15,7 @@ import '../../widgets/media_card.dart';
 import '../../widgets/media_grid_delegate.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../kinora.dart';
+import '../phone_layout.dart';
 
 /// One section of the phone search results: every hit of one media kind, or
 /// the people.
@@ -138,11 +139,15 @@ class _MediaShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shape = _shape;
-    final cardWidth = switch (shape) {
-      CardShape.wide => 232.0,
-      CardShape.square => 142.0,
-      CardShape.poster => 124.0,
-    };
+    // Tablets: the phone card scaled by cardScale (exactly 1.0 on phones).
+    final k = kinoraTablet(context) ? KTablet.cardScale : 1.0;
+    final cardWidth =
+        switch (shape) {
+          CardShape.wide => 232.0,
+          CardShape.square => 142.0,
+          CardShape.poster => 124.0,
+        } *
+        k;
     final artWidth = cardWidth - MediaCard.gridCardPadding.horizontal;
     final artHeight = switch (shape) {
       CardShape.wide => artWidth * 9 / 16,

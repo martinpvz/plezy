@@ -35,6 +35,7 @@ import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/utils/media_server_http_client.dart';
 import 'package:plezy/widgets/backend_badge.dart';
 import 'package:plezy/widgets/focusable_media_card.dart';
+import 'package:plezy/widgets/media_card.dart';
 import 'package:plezy/widgets/focusable_tab_chip.dart';
 import 'package:plezy/widgets/loading_indicator_box.dart';
 import 'package:plezy/widgets/person_search_row.dart';
@@ -854,6 +855,21 @@ void main() {
       expect(find.byType(KSearchSectionShelf), findsWidgets);
       expect(find.text('Paw Patrol: The Movie'), findsOneWidget);
       expect(find.text(t.search.people), findsOneWidget);
+    });
+
+    testWidgets('result shelf cards are cardScale wider on a tablet than on a phone', (tester) async {
+      final (_, key) = await pumpPhone(tester, items: _mixedKindItems(), people: [_christophWaltz()]);
+      (key.currentState! as SearchInputFocusable).submitSearchQuery('paw');
+      await tester.pumpAndSettle();
+      double cardWidth() => tester
+          .getSize(find.ancestor(of: find.text('Paw Patrol: The Movie'), matching: find.byType(MediaCard)).first)
+          .width;
+      final phoneWidth = cardWidth();
+
+      debugKinoraPhoneLayoutOverride = true;
+      tester.view.physicalSize = const Size(1180, 820);
+      await tester.pumpAndSettle();
+      expect(cardWidth(), closeTo(phoneWidth * KTablet.cardScale, 0.01));
     });
 
     testWidgets('KSearchDockField reveal keeps EditableText mounted and focused across overshoot', (tester) async {

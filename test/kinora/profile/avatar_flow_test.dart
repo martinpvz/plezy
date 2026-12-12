@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/connection/connection.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/profile/avatar_confirm_screen.dart';
@@ -140,6 +141,20 @@ void main() {
   });
 
   group('avatar picker', () {
+    testWidgets('on a tablet the Save button sits in the 680 column; on a phone it spans the width', (tester) async {
+      addTearDown(() => debugKinoraPhoneLayoutOverride = null);
+      debugKinoraPhoneLayoutOverride = true;
+      final owner = _profile('p1', 'Owner');
+      await _pumpHost(tester, _FakeProvider([owner]), AvatarPickerScreen(profile: owner, store: _FakeStore([])));
+      final save = find.byKey(const ValueKey('avatar-picker-save'));
+      expect(tester.getSize(save).width, 450 - 40);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pump();
+      expect(tester.getSize(save).width, KTablet.contentMaxWidth - 40);
+      expect(tester.getCenter(save).dx, closeTo(640, 0.01));
+    });
+
     testWidgets('selecting a catalog avatar enables Save; Save + confirm applies it and closes the picker', (
       tester,
     ) async {

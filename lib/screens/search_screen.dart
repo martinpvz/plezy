@@ -10,6 +10,7 @@ import '../exceptions/media_server_exceptions.dart';
 import '../focus/focusable_text_field.dart';
 import '../i18n/strings.g.dart';
 import '../kinora/kinora.dart';
+import '../kinora/phone_layout.dart';
 import '../kinora/search/explore_genres.dart';
 import '../kinora/search/genre_browse_screen.dart';
 import '../kinora/search/kinora_phone.dart';
@@ -909,12 +910,7 @@ class _SearchScreenState extends State<SearchScreen>
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
           sliver: SliverGrid.builder(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              mainAxisSpacing: 11,
-              crossAxisSpacing: 11,
-              childAspectRatio: 0.665,
-            ),
+            gridDelegate: kinoraExploreGridDelegate(context),
             itemCount: genres.length,
             itemBuilder: (context, index) {
               final entry = genres[index];
@@ -987,3 +983,21 @@ final class _KindResults extends _SearchFilter {
 final class _PeopleResults extends _SearchFilter {
   const _PeopleResults();
 }
+
+/// Grid of the Search "explore" genre tiles. Phones: exactly three columns.
+/// Tablets keep the phone tile (about 118 px wide) scaled by
+/// [KTablet.cardScale] and fit as many as the width allows.
+@visibleForTesting
+SliverGridDelegate kinoraExploreGridDelegate(BuildContext context) => kinoraTablet(context)
+    ? const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 118 * KTablet.cardScale,
+        mainAxisSpacing: 11,
+        crossAxisSpacing: 11,
+        childAspectRatio: 0.665,
+      )
+    : const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 11,
+        crossAxisSpacing: 11,
+        childAspectRatio: 0.665,
+      );

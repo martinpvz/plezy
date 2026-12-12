@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -372,7 +371,7 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
               program: program,
               client: _clientFor(channel.serverId),
               now: _now,
-              height: math.min(560, media.size.height * 0.66),
+              height: kinoraLiveHeroHeightFor(context),
               onWatch: () => unawaited(tuneChannel(channel)),
               onDetails: () => _openProgram(channel, program),
               onRecord: widget.hasDvr && _clientFor(channel.serverId)?.liveTvDvr != null

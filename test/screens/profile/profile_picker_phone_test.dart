@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/connection/connection.dart';
+import 'package:plezy/kinora/phone_layout.dart';
+import 'package:plezy/kinora/settings/avatar_ring.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/profiles/active_profile_provider.dart';
 import 'package:plezy/profiles/profile.dart';
@@ -25,6 +27,37 @@ class _FakeProvider extends ChangeNotifier implements ActiveProfileProvider {
 
 void main() {
   setUp(() => LocaleSettings.setLocaleSync(AppLocale.en));
+  tearDown(() => debugKinoraPhoneLayoutOverride = null);
+
+  for (final (size, tablet) in const [(Size(412, 915), false), (Size(1180, 820), true)]) {
+    testWidgets('avatar ring is 96 on phones and 96 x cardScale on tablets: $size', (tester) async {
+      debugKinoraPhoneLayoutOverride = true;
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final provider = _FakeProvider([
+        for (var i = 0; i < 3; i++)
+          Profile.local(id: 'p$i', displayName: 'Profile $i', createdAt: DateTime(2026, 1, 1 + i)),
+      ]);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PhoneProfilePicker(
+            provider: provider,
+            loading: false,
+            switchingId: null,
+            canGoBack: false,
+            onBack: () {},
+            onSelect: (_) {},
+            onAdd: () {},
+            onEdit: (_) {},
+            emptyState: const SizedBox(),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.getSize(find.byType(KAvatarRing).first).width, tablet ? 96 * KTablet.cardScale : 96);
+    });
+  }
 
   for (final size in const [Size(412, 915), Size(360, 640)]) {
     testWidgets('backdrop fills the screen and the end of the list clears the bottom inset at $size', (tester) async {

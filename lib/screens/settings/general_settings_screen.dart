@@ -45,7 +45,8 @@ class GeneralSettingsScreen extends StatelessWidget {
                 title: t.settings.requireProfileSelectionOnOpen,
                 subtitle: t.settings.requireProfileSelectionOnOpenDescription,
               ),
-            if ((Platform.isAndroid || PlatformDetector.isDesktopOS()) && !kinoraPhoneLayout(context))
+            if ((Platform.isAndroid || PlatformDetector.isDesktopOS()) &&
+                (!kinoraPhoneLayout(context) || kinoraTablet(context)))
               SettingSwitchTile(
                 pref: SettingsService.forceTvMode,
                 icon: Symbols.tv_rounded,

@@ -31,7 +31,10 @@ Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) {
     isScrollControlled: true,
     // An explicit constraint replaces the sheet's default 700 px width cap,
     // so tablets restate it (phones keep the full width).
-    constraints: BoxConstraints(maxWidth: kinoraTablet(context) ? 700 : double.infinity, maxHeight: height * 0.9),
+    constraints: BoxConstraints(
+      maxWidth: kinoraTablet(context) ? KTablet.sheetMaxWidth : double.infinity,
+      maxHeight: height * 0.9,
+    ),
     builder: builder,
   );
 }

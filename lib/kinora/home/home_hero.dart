@@ -28,18 +28,22 @@ double kinoraHeroHeight(Size viewport) => math.min(600.0, viewport.height * 0.74
 
 /// Left inset and widest content column of the hero's text block on tablets
 /// held landscape (the block is left-aligned there instead of centred).
-const double kKinoraTabletHeroInset = 56;
+const double kKinoraTabletHeroInset = KSpace.screenH;
 const double kKinoraTabletHeroContentWidth = 550;
 
 /// Hero height for the current window. Phones: [kinoraHeroHeight], untouched.
 /// Tablets: landscape shows about 54 % of the screen (the artwork is a wide
 /// strip with the first rows peeking, like the Apple TV app on iPad); portrait
 /// about 58 % so it still reads as a poster rather than a short wide crop.
+/// Shortest landscape hero on tablets: the scaled text block (about 300 px)
+/// plus the status bar and [KinoraHomeHeader] must fit without overlapping.
+const double _kTabletLandscapeHeroMin = 420;
+
 double kinoraHeroHeightFor(BuildContext context) {
   final viewport = MediaQuery.sizeOf(context);
   if (!kinoraTablet(context)) return kinoraHeroHeight(viewport);
   return kinoraTabletLandscape(context)
-      ? (viewport.height * 0.54).clamp(320.0, 560.0)
+      ? (viewport.height * 0.54).clamp(_kTabletLandscapeHeroMin, 560.0)
       : (viewport.height * 0.58).clamp(480.0, 700.0);
 }
 
@@ -189,9 +193,9 @@ class KinoraHomeHero extends StatelessWidget {
                   bottom: tv ? 36 : 22,
                   child: Align(
                     // Tablet landscape: the dots sit under the left-aligned block.
-                    alignment: leftAligned ? Alignment.centerLeft : Alignment.center,
+                    alignment: leftAligned ? AlignmentDirectional.centerStart : Alignment.center,
                     child: Padding(
-                      padding: EdgeInsets.only(left: leftAligned ? kKinoraTabletHeroInset : 0),
+                      padding: EdgeInsetsDirectional.only(start: leftAligned ? kKinoraTabletHeroInset : 0),
                       // The active dot's fill animates all the time the hero is
                       // on screen: without its own layer every one of those
                       // frames would paint the whole hero again.
@@ -340,6 +344,8 @@ class KinoraHeroPage extends StatelessWidget {
     final rating = item.contentRating == null ? '' : formatContentRating(item.contentRating!);
     final label = item.isEpisode ? '${item.grandparentTitle}, ${item.title}' : item.title;
     final leftAligned = !tv && kinoraTabletLandscape(context);
+    // Start-aligned (left in LTR, right in RTL) on tablet landscape.
+    final startAlignment = AlignmentDirectional.bottomStart.resolve(Directionality.of(context));
     // Tablets: the text block is the phone's, scaled like the detail page.
     final k = !tv && kinoraTablet(context) ? KTablet.cardScale : 1.0;
     final titleStyle = TextStyle(
@@ -364,9 +370,9 @@ class KinoraHeroPage extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Positioned(
-              left: tv ? KTv.padH : (leftAligned ? kKinoraTabletHeroInset : KSpace.screenH),
-              right: tv ? KTv.padH : KSpace.screenH,
+            PositionedDirectional(
+              start: tv ? KTv.padH : (leftAligned ? kKinoraTabletHeroInset : KSpace.screenH),
+              end: tv ? KTv.padH : KSpace.screenH,
               bottom: tv ? 72 : 52,
               child: _HeroBlockFrame(
                 leftAligned: leftAligned,
@@ -381,12 +387,12 @@ class KinoraHeroPage extends StatelessWidget {
                         width: math.min(tv ? 640 : 290 * k, constraints.maxWidth),
                         height: tv ? 190 : 104 * k,
                         fallbackWidth: constraints.maxWidth,
-                        alignment: leftAligned ? Alignment.bottomLeft : Alignment.bottomCenter,
+                        alignment: leftAligned ? startAlignment : Alignment.bottomCenter,
                         fallbackBuilder: (context) => FittingTitleText(
                           title,
                           style: titleStyle,
-                          textAlign: leftAligned ? TextAlign.left : TextAlign.center,
-                          alignment: leftAligned ? Alignment.bottomLeft : Alignment.bottomCenter,
+                          textAlign: leftAligned ? TextAlign.start : TextAlign.center,
+                          alignment: leftAligned ? startAlignment : Alignment.bottomCenter,
                         ),
                       ),
                       SizedBox(height: tv ? 18 : 12 * k),
@@ -437,7 +443,7 @@ class KinoraHeroPage extends StatelessWidget {
                                         Symbols.info_rounded,
                                         fill: 0,
                                         weight: 600,
-                                        size: 22,
+                                        size: 22 * k,
                                         color: KColors.text,
                                       ),
                                     ),
@@ -470,7 +476,7 @@ class _HeroBlockFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!leftAligned) return child;
     return Align(
-      alignment: Alignment.bottomLeft,
+      alignment: AlignmentDirectional.bottomStart,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: kKinoraTabletHeroContentWidth),
         child: child,

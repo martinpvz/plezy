@@ -2496,6 +2496,25 @@ void main() {
       expect(tester.getSize(bottomSdh).width, lessThan(80));
       expect(find.text('Ventisca Films'), findsWidgets);
       expect(find.text('© 2024 Ventisca Films'), findsOneWidget);
+
+      // Phone: Technical details and Languages stack in one column.
+      final tech = find.text(t.kinoraDetail.technicalSheet);
+      final languages = find.text(t.kinoraDetail.languages);
+      expect(tester.getTopLeft(languages).dx, tester.getTopLeft(tech).dx);
+      expect(tester.getTopLeft(languages).dy, greaterThan(tester.getTopLeft(tech).dy));
+
+      // Tablet landscape: the two blocks sit side by side.
+      debugKinoraPhoneLayoutOverride = true;
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.scrollUntilVisible(
+        tech,
+        400,
+        scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first,
+      );
+      expect(tester.getTopLeft(languages).dy, tester.getTopLeft(tech).dy);
+      expect(tester.getTopLeft(languages).dx, greaterThan(tester.getTopLeft(tech).dx + 200));
       expect(tester.takeException(), isNull);
     });
 

@@ -637,9 +637,10 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       gap();
       sections.add(KeyedSubtree(key: _extrasSectionKey, child: KSectionTitle(t.discover.extras)));
       final client = _getMediaClientForMetadata(context);
+      final extraWidth = KExtraCard.widthOf(context);
       sections.add(
         SizedBox(
-          height: 300 * 0.62,
+          height: KExtraCard.heightFor(extraWidth),
           child: RepaintBoundary(
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
@@ -651,6 +652,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                 return KExtraCard(
                   item: extra,
                   client: client,
+                  width: extraWidth,
                   onTap: () =>
                       unawaited(navigateToVideoPlayer(context, metadata: extra, isLaunchCurrent: () => _canUseDetail)),
                 );
@@ -818,7 +820,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
           onNotification: (n) {
             if (live &&
                 n.metrics.axis == Axis.horizontal &&
-                n.metrics.extentAfter < kEpisodeTileWidth * 2 &&
+                n.metrics.extentAfter < kEpisodeTileWidthOf(context) * 2 &&
                 _episodeListHasMore &&
                 !_episodeListLoadingMore &&
                 !_episodeListPageError) {
@@ -840,7 +842,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                   return SizedBox(
                     key: _episodeTailKey,
                     width: 96,
-                    height: kEpisodeTileWidth * 9 / 16,
+                    height: kEpisodeTileWidthOf(context) * 9 / 16,
                     child: Center(
                       child: _episodeListPageError
                           ? KGlassIconButton(
@@ -993,6 +995,37 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     );
   }
 
+  /// The Technical details and Languages / Accessibility blocks of the
+  /// Information section. Phones: one column, as always. Tablets: landscape
+  /// puts them side by side, portrait stacks them in the centred content column.
+  Widget _infoColumns(BuildContext context, {required List<Widget> firstColumn, required List<Widget> secondColumn}) {
+    Widget stack(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    if (!kinoraTablet(context)) return stack([...firstColumn, ...secondColumn]);
+    if (kinoraTabletLandscape(context)) {
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: KTablet.contentMaxWidth * 1.5),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: stack(firstColumn)),
+              const SizedBox(width: 32),
+              Expanded(child: stack(secondColumn)),
+            ],
+          ),
+        ),
+      );
+    }
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: KTablet.contentMaxWidth),
+        child: stack([...firstColumn, ...secondColumn]),
+      ),
+    );
+  }
+
   Widget _buildPhoneInfoSection(BuildContext context, MediaItem metadata) {
     final source = _phoneMediaSource(context, metadata);
     final traits = KMediaTraits.of(source);
@@ -1040,6 +1073,31 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     final tech = _phoneTechGroup(metadata, withCopyright: true);
     final languages = _phoneLanguageGroup(traits);
     final subtitles = traits.subtitleTracks.join(', ');
+    final techWidgets = <Widget>[if (!tech.isEmpty) KInfoGroupView(tech)];
+    final languageWidgets = <Widget>[
+      if (!languages.isEmpty) ...[
+        KInfoHeading(t.kinoraDetail.languages),
+        if (traits.audioTracks.isNotEmpty)
+          KDefinition(label: t.kinoraDetail.audio, value: traits.audioTracks.join(', ')),
+        if (subtitles.isNotEmpty)
+          KDefinition(
+            label: t.kinoraDetail.subtitles,
+            value: subtitles,
+            valueWidget: KClampedValue(
+              text: subtitles,
+              moreLabel: t.kinoraDetail.more,
+              onMore: () => _openPhoneInfoSheet(context, metadata),
+            ),
+          ),
+      ],
+      if (traits.hasAccessibility) ...[
+        KInfoHeading(t.kinoraDetail.accessibility),
+        if (traits.sdh) KAccessibilityNote(badge: 'SDH', description: t.kinoraDetail.sdhDescription, first: true),
+        if (traits.cc) KAccessibilityNote(badge: 'CC', description: t.kinoraDetail.ccDescription, first: !traits.sdh),
+        if (traits.ad)
+          KAccessibilityNote(badge: 'AD', description: t.kinoraDetail.adDescription, first: !traits.sdh && !traits.cc),
+      ],
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1048,40 +1106,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
         KInfoCardsRow(cards: cards),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!tech.isEmpty) KInfoGroupView(tech),
-              if (!languages.isEmpty) ...[
-                KInfoHeading(t.kinoraDetail.languages),
-                if (traits.audioTracks.isNotEmpty)
-                  KDefinition(label: t.kinoraDetail.audio, value: traits.audioTracks.join(', ')),
-                if (subtitles.isNotEmpty)
-                  KDefinition(
-                    label: t.kinoraDetail.subtitles,
-                    value: subtitles,
-                    valueWidget: KClampedValue(
-                      text: subtitles,
-                      moreLabel: t.kinoraDetail.more,
-                      onMore: () => _openPhoneInfoSheet(context, metadata),
-                    ),
-                  ),
-              ],
-              if (traits.hasAccessibility) ...[
-                KInfoHeading(t.kinoraDetail.accessibility),
-                if (traits.sdh)
-                  KAccessibilityNote(badge: 'SDH', description: t.kinoraDetail.sdhDescription, first: true),
-                if (traits.cc)
-                  KAccessibilityNote(badge: 'CC', description: t.kinoraDetail.ccDescription, first: !traits.sdh),
-                if (traits.ad)
-                  KAccessibilityNote(
-                    badge: 'AD',
-                    description: t.kinoraDetail.adDescription,
-                    first: !traits.sdh && !traits.cc,
-                  ),
-              ],
-            ],
-          ),
+          child: _infoColumns(context, firstColumn: techWidgets, secondColumn: languageWidgets),
         ),
       ],
     );

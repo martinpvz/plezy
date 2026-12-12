@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -13,6 +15,7 @@ import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../kinora.dart';
 import '../phone_layout.dart';
+import '../home/home_hero.dart' show kKinoraTabletHeroInset, kKinoraTabletHeroContentWidth;
 import 'live_schedule.dart';
 import 'phone_guide.dart';
 
@@ -149,6 +152,14 @@ String _channelLabel(LiveTvChannel channel) {
 String? kProgramImage(LiveTvProgram program, LiveTvChannel? channel) =>
     program.art ?? program.thumb ?? channel?.art ?? channel?.thumb;
 
+/// Live TV hero height. Phones: `min(560, h * 0.66)`, untouched. Tablet
+/// landscape never goes below 440 so the scaled text block clears the header.
+double kinoraLiveHeroHeightFor(BuildContext context) {
+  final h = MediaQuery.sizeOf(context).height;
+  final base = math.min(560.0, h * 0.66);
+  return kinoraTabletLandscape(context) ? base.clamp(440.0, 560.0) : base;
+}
+
 /// Live hero at the top of the page: what is on now on the featured channel.
 class KLiveHero extends StatelessWidget {
   const KLiveHero({
@@ -191,6 +202,11 @@ class KLiveHero extends StatelessWidget {
     final image = kProgramImage(program, channel);
     final subtitle = _subtitle();
     final start = program.startTime, end = program.endTime;
+    // Tablets: the Home hero's language. Landscape is left-aligned at the
+    // Home inset; text, pill and progress bar scale by cardScale. Phones: k is 1.
+    final k = kinoraTablet(context) ? KTablet.cardScale : 1.0;
+    final startAligned = kinoraTabletLandscape(context);
+    final textAlign = startAligned ? TextAlign.start : TextAlign.center;
 
     return SizedBox(
       height: height,
@@ -233,134 +249,149 @@ class KLiveHero extends StatelessWidget {
               child: const ProgressiveBlur(maxBlur: 22, tint: Color(0xC7000000)),
             ),
           ),
-          Positioned(
-            left: KSpace.screenH,
-            right: KSpace.screenH,
+          PositionedDirectional(
+            start: startAligned ? kKinoraTabletHeroInset : KSpace.screenH,
+            end: KSpace.screenH,
             bottom: 26,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
+            child: Align(
+              alignment: startAligned ? AlignmentDirectional.bottomStart : Alignment.bottomCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: startAligned ? kKinoraTabletHeroContentWidth : double.infinity),
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: startAligned ? CrossAxisAlignment.start : CrossAxisAlignment.center,
                   children: [
-                    const KLiveBadge(),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0x66000000),
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(color: const Color(0x4DFFFFFF)),
-                        ),
-                        child: Text(
-                          _channelLabel(channel),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: KColors.text,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    program.grandparentTitle ?? program.title,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 36,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.8,
-                      height: 1.05,
-                      color: KColors.text,
-                      shadows: [Shadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4))],
-                    ),
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontFamily: 'Inter', fontSize: 15, color: Color(0xE0FFFFFF)),
-                  ),
-                ],
-                if (start != null && end != null) ...[
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: 260,
-                    child: Row(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(formatClockTime(start, is24Hour: is24h), style: _timeStyle),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ValueListenableBuilder<int>(
-                            valueListenable: now,
-                            builder: (context, nowEpoch, _) => KProgressBar(value: _progressAt(program, nowEpoch)),
+                        const KLiveBadge(),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0x66000000),
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(color: const Color(0x4DFFFFFF)),
+                            ),
+                            child: Text(
+                              _channelLabel(channel),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 13 * k,
+                                fontWeight: FontWeight.w600,
+                                color: KColors.text,
+                              ),
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Text(formatClockTime(end, is24Hour: is24h), style: _timeStyle),
                       ],
                     ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+                    SizedBox(height: 12 * k),
                     Semantics(
-                      button: true,
-                      child: Pressable(
-                        onTap: onWatch,
-                        onLongPress: onDetails,
-                        child: Container(
-                          height: 46,
-                          padding: const EdgeInsets.symmetric(horizontal: 28),
-                          decoration: BoxDecoration(
-                            color: const Color(0xF5FFFFFF),
-                            borderRadius: BorderRadius.circular(23),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Symbols.play_arrow_rounded, fill: 1, size: 22, color: Color(0xFF000000)),
-                              const SizedBox(width: 6),
-                              Text(
-                                t.liveTv.watchLive,
-                                style: KText.button.copyWith(fontSize: 17, color: const Color(0xFF000000)),
-                              ),
-                            ],
-                          ),
+                      header: true,
+                      child: Text(
+                        program.grandparentTitle ?? program.title,
+                        maxLines: 2,
+                        textAlign: textAlign,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 36 * k,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.8 * k,
+                          height: 1.05,
+                          color: KColors.text,
+                          shadows: const [Shadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4))],
                         ),
                       ),
                     ),
-                    if (onRecord != null) ...[
-                      const SizedBox(width: 12),
-                      Semantics(
-                        button: true,
-                        label: recording ? t.liveTv.manageRecording : t.liveTv.record,
-                        child: Pressable(
-                          onTap: onRecord,
-                          child: GlassCircle(size: 46, child: _RecordGlyph(active: recording)),
+                    if (subtitle != null) ...[
+                      SizedBox(height: 6 * k),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: textAlign,
+                        style: TextStyle(fontFamily: 'Inter', fontSize: 15 * k, color: const Color(0xE0FFFFFF)),
+                      ),
+                    ],
+                    if (start != null && end != null) ...[
+                      SizedBox(height: 14 * k),
+                      SizedBox(
+                        width: 260 * k,
+                        child: Row(
+                          children: [
+                            Text(formatClockTime(start, is24Hour: is24h), style: _timeStyle),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: ValueListenableBuilder<int>(
+                                valueListenable: now,
+                                builder: (context, nowEpoch, _) => KProgressBar(value: _progressAt(program, nowEpoch)),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(formatClockTime(end, is24Hour: is24h), style: _timeStyle),
+                          ],
                         ),
                       ),
                     ],
+                    SizedBox(height: 16 * k),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Semantics(
+                          button: true,
+                          child: Pressable(
+                            onTap: onWatch,
+                            onLongPress: onDetails,
+                            child: Container(
+                              height: 46 * k,
+                              padding: EdgeInsets.symmetric(horizontal: 28 * k),
+                              decoration: BoxDecoration(
+                                color: const Color(0xF5FFFFFF),
+                                borderRadius: BorderRadius.circular(23 * k),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Symbols.play_arrow_rounded,
+                                    fill: 1,
+                                    size: 22 * k,
+                                    color: const Color(0xFF000000),
+                                  ),
+                                  SizedBox(width: 6 * k),
+                                  Text(
+                                    t.liveTv.watchLive,
+                                    style: KText.button.copyWith(fontSize: 17 * k, color: const Color(0xFF000000)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (onRecord != null) ...[
+                          SizedBox(width: 12 * k),
+                          Semantics(
+                            button: true,
+                            label: recording ? t.liveTv.manageRecording : t.liveTv.record,
+                            child: Pressable(
+                              onTap: onRecord,
+                              child: GlassCircle(
+                                size: 46 * k,
+                                child: _RecordGlyph(active: recording),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ],

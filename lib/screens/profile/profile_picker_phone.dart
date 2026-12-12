@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../connection/connection.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/kinora.dart';
+import '../../kinora/phone_layout.dart';
 import '../../kinora/profile_entry.dart';
 import '../../kinora/settings/avatar_ring.dart';
 import '../../kinora/settings/settings_style.dart';
@@ -161,6 +162,7 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTick
     final profiles = widget.provider.profiles;
     final top = MediaQuery.paddingOf(context).top;
     final glow = _glowProfile();
+    final k = kinoraTablet(context) ? KTablet.cardScale : 1.0;
     return Scaffold(
       backgroundColor: KColors.bg,
       body: Stack(
@@ -222,8 +224,8 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTick
                       const SizedBox(height: 44),
                       Wrap(
                         alignment: WrapAlignment.center,
-                        spacing: 26,
-                        runSpacing: 26,
+                        spacing: 26 * k,
+                        runSpacing: 26 * k,
                         children: [
                           for (final p in profiles)
                             _Exit(
@@ -434,6 +436,8 @@ class _AvatarTileState extends State<_AvatarTile> with SingleTickerProviderState
   Widget build(BuildContext context) {
     final p = widget.profile;
     final enabled = widget.onTap != null;
+    // Tablets: avatars are the phone's 96 scaled by cardScale (k is 1 on phones).
+    final k = kinoraTablet(context) ? KTablet.cardScale : 1.0;
     return Semantics(
       button: true,
       label: p.displayName,
@@ -448,7 +452,7 @@ class _AvatarTileState extends State<_AvatarTile> with SingleTickerProviderState
           opacity: widget.dimmed ? 0.4 : 1,
           duration: KMotion.normal,
           child: SizedBox(
-            width: 96,
+            width: 96 * k,
             child: Column(
               children: [
                 AnimatedBuilder(
@@ -456,14 +460,19 @@ class _AvatarTileState extends State<_AvatarTile> with SingleTickerProviderState
                   builder: (context, child) => Transform.scale(scale: _scale.value, child: child),
                   child: SizedBox.square(
                     key: widget.ringKey,
-                    dimension: 96,
+                    dimension: 96 * k,
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
                         KAvatarRing(
-                          size: 96,
-                          inset: 9,
-                          child: ProfileAvatar(profile: p, size: 78, avatarUrl: widget.avatarUrl, showLockBadge: false),
+                          size: 96 * k,
+                          inset: 9 * k,
+                          child: ProfileAvatar(
+                            profile: p,
+                            size: 78 * k,
+                            avatarUrl: widget.avatarUrl,
+                            showLockBadge: false,
+                          ),
                         ),
                         if (widget.editing)
                           const Positioned.fill(
@@ -482,14 +491,14 @@ class _AvatarTileState extends State<_AvatarTile> with SingleTickerProviderState
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
+                SizedBox(height: 10 * k),
                 Text(
                   p.displayName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: KText.body.copyWith(
-                    fontSize: 15,
+                    fontSize: 15 * k,
                     fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
@@ -534,26 +543,29 @@ class _AddTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final k = kinoraTablet(context) ? KTablet.cardScale : 1.0;
     return Semantics(
       button: true,
       label: t.profiles.addProfile,
       child: Pressable(
         onTap: onTap,
         child: SizedBox(
-          width: 96,
+          width: 96 * k,
           child: Column(
             children: [
-              const KAvatarRing(
-                size: 96,
-                child: Center(child: AppIcon(Symbols.add_rounded, size: 36, weight: 300, color: Color(0xD9FFFFFF))),
+              KAvatarRing(
+                size: 96 * k,
+                child: Center(
+                  child: AppIcon(Symbols.add_rounded, size: 36 * k, weight: 300, color: const Color(0xD9FFFFFF)),
+                ),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: 10 * k),
               ExcludeSemantics(
                 child: Text(
                   t.profiles.addProfile,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: KText.body.copyWith(fontSize: 15, color: KColors.textTertiary),
+                  style: KText.body.copyWith(fontSize: 15 * k, color: KColors.textTertiary),
                 ),
               ),
             ],

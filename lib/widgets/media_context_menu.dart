@@ -549,7 +549,10 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       context,
       showDragHandle: true,
       isScrollControlled: true,
-      constraints: BoxConstraints(maxHeight: height * 0.9),
+      constraints: BoxConstraints(
+        maxWidth: kinoraTablet(context) ? KTablet.sheetMaxWidth : double.infinity,
+        maxHeight: height * 0.9,
+      ),
       builder: (sheetContext) => MediaActionSheet(
         title: _itemMenuTitle(),
         subtitle: item == null ? null : _phoneMetaLine(item),

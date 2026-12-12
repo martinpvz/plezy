@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/kinora/sheet.dart';
 import 'package:plezy/focus/focusable_action_bar.dart';
@@ -209,6 +210,10 @@ void main() {
     final observer = MusicUiRouteObserver();
     final insets = MiniPlayerInsetController();
     addTearDown(insets.dispose);
+    // A phone-sized window (the default 800 x 600 counts as a tablet).
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 800);
+    addTearDown(tester.view.reset);
 
     await tester.pumpWidget(wrap(service: service, observer: observer, insets: insets));
     await tester.pumpAndSettle();
@@ -234,6 +239,24 @@ void main() {
     rect = tester.getRect(card);
     expect(rect.left, 12);
     expect(screen.height - rect.bottom, 12);
+  });
+
+  testWidgets('on a tablet the card is capped to the tab capsule width and centred', (tester) async {
+    debugKinoraPhoneLayoutOverride = true;
+    addTearDown(() => debugKinoraPhoneLayoutOverride = null);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      wrap(
+        service: _FakeMusicService(track: _track),
+        observer: MusicUiRouteObserver(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byKey(const ValueKey('mini_player_card')));
+    expect(rect.width, KTablet.tabBarMaxWidth);
+    expect(rect.center.dx, closeTo(640, 0.01));
   });
 
   for (final direction in TextDirection.values) {

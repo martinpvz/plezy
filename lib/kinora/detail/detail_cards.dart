@@ -22,6 +22,7 @@ import '../../widgets/download_status_icon.dart';
 import '../../widgets/media_context_menu.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../../widgets/placeholder_container.dart';
+import '../phone_layout.dart';
 import '../pressable.dart';
 import '../resume_progress.dart';
 import '../tokens.dart';
@@ -30,12 +31,18 @@ import '../tokens.dart';
 const double kEpisodeTileWidth = 264;
 const double _episodeBaseHeight = 234;
 const double _episodeImageHeight = kEpisodeTileWidth * 9 / 16;
+
+/// Episode card width in this window: [kEpisodeTileWidth], scaled by
+/// [KTablet.cardScale] on tablets (exactly 1.0 on phones).
+double kEpisodeTileWidthOf(BuildContext context) =>
+    kEpisodeTileWidth * (kinoraTablet(context) ? KTablet.cardScale : 1.0);
 const double _episodeRadius = 16;
 
 /// Height of a [KEpisodeTile] (and of the season row) at the current text
 /// scale: 234 at 1.0, as on the canvas.
 double kEpisodeRowHeight(BuildContext context) =>
-    _episodeImageHeight + MediaQuery.textScalerOf(context).scale(1) * (_episodeBaseHeight - _episodeImageHeight);
+    _episodeImageHeight * (kinoraTablet(context) ? KTablet.cardScale : 1.0) +
+    MediaQuery.textScalerOf(context).scale(1) * (_episodeBaseHeight - _episodeImageHeight);
 
 /// Apple TV episode card: one rounded card with the still continuous edge to
 /// edge, its bottom ~60% dissolved through a pre-baked progressive Gaussian blur
@@ -92,6 +99,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     final index = episode.index;
 
     final cardHeight = kEpisodeRowHeight(context);
+    final tileWidth = kEpisodeTileWidthOf(context);
     final soft = _softProvider(context, episode, cardHeight, width: blur ? _spoilerWidth : _softWidth);
 
     final summary = episode.summary;
@@ -196,12 +204,12 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
             excludeFromSemantics: true,
             errorBuilder: (_, _, _) => const ColoredBox(color: KColors.surface),
           )
-        : _thumbnail(episode, cardHeight);
+        : _thumbnail(episode, tileWidth, cardHeight);
     final content = RepaintBoundary(
       child: ClipRRect(
         borderRadius: const BorderRadius.all(Radius.circular(_episodeRadius)),
         child: SizedBox(
-          width: kEpisodeTileWidth,
+          width: tileWidth,
           height: cardHeight,
           child: Stack(
             clipBehavior: Clip.hardEdge,
@@ -311,7 +319,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     final url = MediaImageHelper.getOptimizedImageUrl(
       client: widget.client,
       thumbPath: path,
-      maxWidth: kEpisodeTileWidth,
+      maxWidth: kEpisodeTileWidthOf(context),
       maxHeight: cardHeight,
       pixelRatio: MediaImageHelper.artworkPixelRatio(context, imageType: ImageType.thumb),
       imageType: ImageType.thumb,
@@ -320,7 +328,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     return MediaImageHelper.serverArtworkProvider(imageUrl: url, memWidth: softWidth, memHeight: softWidth);
   }
 
-  Widget _thumbnail(MediaItem episode, double cardHeight) {
+  Widget _thumbnail(MediaItem episode, double tileWidth, double cardHeight) {
     const fallback = PlaceholderContainer(child: AppIcon(Symbols.movie_rounded, fill: 1, size: 32));
     const stillAlignment = Alignment(0, -0.35);
     if (widget.isOffline && widget.localPosterPath != null) {
@@ -328,7 +336,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
         client: null,
         imagePath: null,
         localFilePath: widget.localPosterPath,
-        width: kEpisodeTileWidth,
+        width: tileWidth,
         height: cardHeight,
         fit: BoxFit.cover,
         alignment: stillAlignment,
@@ -339,7 +347,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     return OptimizedMediaImage.thumb(
       client: widget.client,
       imagePath: episode.thumbPath,
-      width: kEpisodeTileWidth,
+      width: tileWidth,
       height: cardHeight,
       fit: BoxFit.cover,
       alignment: stillAlignment,
@@ -565,6 +573,12 @@ class _DownloadBadge extends StatelessWidget {
 /// Trailer / extra card (300×186-ish, 16 radius) with title and duration.
 class KExtraCard extends StatelessWidget {
   const KExtraCard({super.key, required this.item, required this.onTap, this.client, this.width = 300});
+
+  /// Card height for [width] (the extras row is this tall).
+  static double heightFor(double width) => width * 0.62;
+
+  /// Card width in this window: 300 scaled by [KTablet.cardScale] on tablets.
+  static double widthOf(BuildContext context) => 300 * (kinoraTablet(context) ? KTablet.cardScale : 1.0);
   final MediaItem item;
   final VoidCallback onTap;
   final MediaServerClient? client;
@@ -572,7 +586,7 @@ class KExtraCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = width * 0.62;
+    final height = heightFor(width);
     final duration = item.durationMs;
     return Pressable(
       onTap: onTap,

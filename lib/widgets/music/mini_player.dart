@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -7,6 +8,8 @@ import 'package:provider/provider.dart';
 import '../../focus/focusable_action_bar.dart';
 import '../../focus/focusable_wrapper.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/phone_layout.dart';
+import '../../kinora/shell/geometry.dart';
 import '../../media/ids.dart';
 import '../../media/media_item.dart';
 import '../../mixins/context_menu_tap_mixin.dart';
@@ -238,13 +241,17 @@ class _MusicMiniPlayerOverlayState extends State<MusicMiniPlayerOverlay> {
         // The measured rail already includes its leading safe padding.
         final start = startInset > safeStart ? startInset : safeStart;
         final bottom = 12 + (bottomInset > 0 ? bottomInset : padding.bottom);
+        // Tablets: no wider than the shell's tab capsule, centred like it.
+        final tabletInset = kinoraTablet(context)
+            ? KShellGeometry.barInset(context, MediaQuery.sizeOf(context).width, showSearch: false)
+            : null;
         return Stack(
           children: [
             AnimatedPositionedDirectional(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutCubic,
-              start: 12 + start,
-              end: 12 + safeEnd,
+              start: tabletInset == null ? 12 + start : math.max(tabletInset, 12 + start),
+              end: tabletInset == null ? 12 + safeEnd : math.max(tabletInset, 12 + safeEnd),
               bottom: bottom,
               child: switcher,
             ),

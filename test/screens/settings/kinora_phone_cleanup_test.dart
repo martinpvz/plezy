@@ -41,10 +41,14 @@ void main() {
   tearDown(() => debugKinoraPhoneLayoutOverride = null);
   tearDown(() => PlatformDetector.debugSetIsDesktopOSOverride(null));
 
+  // True: the Kinora phone layout on a tablet-sized window (an Android tablet).
+  var tabletPhoneLayout = false;
+  tearDown(() => tabletPhoneLayout = false);
+
   void useSize(WidgetTester tester, Size size) {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
-    debugKinoraPhoneLayoutOverride = size.shortestSide < 600 ? null : false;
+    debugKinoraPhoneLayoutOverride = tabletPhoneLayout ? true : (size.shortestSide < 600 ? null : false);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
   }
@@ -136,6 +140,12 @@ void main() {
     testWidgets('Force TV mode is hidden on the phone', (tester) async {
       await pumpGeneral(tester, phone);
       expect(text(t.settings.forceTvMode), findsNothing);
+    });
+
+    testWidgets('Force TV mode shows on an Android tablet-sized window', (tester) async {
+      tabletPhoneLayout = true;
+      await pumpGeneral(tester, const Size(1280, 800));
+      expect(text(t.settings.forceTvMode), findsOneWidget);
     });
 
     testWidgets('Force TV mode stays on wide layouts', (tester) async {
