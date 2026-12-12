@@ -11,7 +11,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
   /// (or faded in) a second time.
   Widget _buildPhoneDetail(BuildContext context, MediaItem metadata, {bool loading = false}) {
     final size = MediaQuery.sizeOf(context);
-    final heroHeight = kinoraDetailHeroHeight(size);
+    final heroHeight = kinoraDetailHeroHeight(size, tablet: kinoraTablet(context));
     _phoneHeroHeight = heroHeight;
     final blockSystemBack = InputModeTracker.shouldBlockSystemBack(context);
 
@@ -102,7 +102,11 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
 
   /// The hero logo's slot for a [screenWidth]-wide page (see
   /// [_buildPhoneHeroContent]: the content column is the width less 40).
-  static Size _phoneHeroLogoSlot(double screenWidth) => Size(math.min(300, screenWidth - 40), 92);
+  /// A tablet's slot is 1.25x ([KTablet.cardScale]) so the logo is not lost on
+  /// the big screen.
+  static Size _phoneHeroLogoSlot(double screenWidth, {bool tablet = false}) => tablet
+      ? Size(math.min(300 * KTablet.cardScale, screenWidth - 40), 92 * KTablet.cardScale)
+      : Size(math.min(300, screenWidth - 40), 92);
 
   /// Starts fetching and decoding [item]'s clear logo with the same provider
   /// the hero's [ClearLogoImage] resolves, as soon as its path is known (the
@@ -114,7 +118,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     if (!mounted || widget.isOffline || !_usesKinoraPhoneLayout(context)) return;
     final path = item.clearLogoPath;
     if (path == null || path.isEmpty) return;
-    final slot = _phoneHeroLogoSlot(MediaQuery.sizeOf(context).width);
+    final slot = _phoneHeroLogoSlot(MediaQuery.sizeOf(context).width, tablet: kinoraTablet(context));
     final ratio = MediaImageHelper.artworkPixelRatio(context, imageType: ImageType.heroLogo);
     final url = MediaImageHelper.getOptimizedImageUrl(
       client: _getArtworkMediaClient(context),
@@ -287,22 +291,32 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     // fades its own colours like the rest of the column (see [KRevealAlpha]).
     final hasLogo = metadata.clearLogoPath != null;
     Widget logoOrTitle(Widget child) => hasLogo ? KRevealFade(child: child) : child;
-    return Column(
+    // Tablets: the column is capped (and centred on a portrait tablet, left
+    // aligned with an inset on a landscape one, see the end of this method).
+    final tablet = kinoraTablet(context);
+    final leftAligned = kinoraTabletLandscape(context);
+    final columnWidth = tablet ? math.min(width, KTablet.contentMaxWidth) : width;
+    final slot = _phoneHeroLogoSlot(width + 40, tablet: tablet);
+    final column = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(child: KHeroCapsule(_phoneKindLabel(metadata))),
+        Align(
+          alignment: leftAligned ? AlignmentDirectional.centerStart : Alignment.center,
+          child: KHeroCapsule(_phoneKindLabel(metadata)),
+        ),
         const SizedBox(height: 10),
-        Center(
+        Align(
+          alignment: leftAligned ? AlignmentDirectional.centerStart : Alignment.center,
           child: logoOrTitle(
             _buildDetailLogoOrTitle(
               context,
               metadata,
               // Same slot [_warmPhoneHeroLogo] fetches for (width = page - 40).
-              width: _phoneHeroLogoSlot(width + 40).width,
-              height: _phoneHeroLogoSlot(width + 40).height,
-              availableWidth: width,
-              alignment: Alignment.center,
+              width: slot.width,
+              height: slot.height,
+              availableWidth: columnWidth,
+              alignment: leftAligned ? Alignment.centerLeft : Alignment.center,
               overDarkArtwork: true,
               // In a Builder: the builder's own context may be the page's,
               // above the reveal.
@@ -311,10 +325,10 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                   final reveal = KRevealAlpha.of(context);
                   return FittingTitleText(
                     title,
-                    textAlign: TextAlign.center,
-                    alignment: Alignment.center,
+                    textAlign: leftAligned ? TextAlign.start : TextAlign.center,
+                    alignment: leftAligned ? Alignment.centerLeft : Alignment.center,
                     style: KText.largeTitle.copyWith(
-                      fontSize: 40,
+                      fontSize: tablet ? 40 * KTablet.cardScale : 40,
                       fontWeight: FontWeight.w800,
                       color: KText.largeTitle.color?.faded(reveal),
                       shadows: [
@@ -336,7 +350,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
           Builder(
             builder: (context) => Text(
               genreLine,
-              textAlign: TextAlign.center,
+              textAlign: leftAligned ? TextAlign.start : TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -348,7 +362,18 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
           ),
         ],
         const SizedBox(height: 16),
-        SizedBox(height: 48, child: _buildPhoneActionRow(context, metadata)),
+        SizedBox(
+          height: 48,
+          child: tablet
+              ? Align(
+                  alignment: leftAligned ? AlignmentDirectional.centerStart : Alignment.center,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: KTablet.actionRowMaxWidth),
+                    child: _buildPhoneActionRow(context, metadata),
+                  ),
+                )
+              : _buildPhoneActionRow(context, metadata),
+        ),
         if (synopsis != null) ...[
           const SizedBox(height: 14),
           KClampedSynopsis(
@@ -367,6 +392,18 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
           },
         ),
       ],
+    );
+    if (!tablet) return column;
+    return Align(
+      heightFactor: 1,
+      alignment: leftAligned ? AlignmentDirectional.bottomStart : Alignment.bottomCenter,
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(start: leftAligned ? 20 : 0),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: columnWidth),
+          child: column,
+        ),
+      ),
     );
   }
 
@@ -933,7 +970,12 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       controller.show<void>(
         backgroundColor: kDetailSheetColor,
         showDragHandle: true,
-        constraints: BoxConstraints(maxHeight: size.height - top - 12, maxWidth: size.width),
+        // A tablet gets the normal capped sheet width (like every other
+        // Kinora sheet), not a sheet as wide as the screen.
+        constraints: BoxConstraints(
+          maxHeight: size.height - top - 12,
+          maxWidth: kinoraTablet(context) ? KTablet.sheetMaxWidth : size.width,
+        ),
         builder: (sheetContext) => KDetailInfoSheet(
           title: metadata.displayTitle,
           subtitle: metadata.genres?.isNotEmpty == true ? metadata.genres!.first : null,

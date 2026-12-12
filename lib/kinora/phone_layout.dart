@@ -50,6 +50,10 @@ class KTablet {
   /// circle beside it are centred as a pair.
   static const double tabBarMaxWidth = 520;
 
+  /// Widest bottom sheet (the same cap every Kinora sheet gets on a wide
+  /// viewport).
+  static const double sheetMaxWidth = 700;
+
   /// Widest row of action buttons (Play, Add…) on the detail page.
   static const double actionRowMaxWidth = 520;
 

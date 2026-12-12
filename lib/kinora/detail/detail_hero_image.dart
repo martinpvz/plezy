@@ -13,11 +13,19 @@ import '../../media/media_server_client.dart';
 import '../../services/device_performance.dart';
 import '../../utils/app_logger.dart';
 import '../../widgets/cycling_media_backdrop.dart';
+import '../phone_layout.dart';
 import '../tokens.dart';
 
 /// Hero height of the phone detail page: 640 on a normal phone (the mockup),
 /// scaled down on short screens but never below what the hero content needs.
-double kinoraDetailHeroHeight(Size viewport) => math.min(640.0, math.max(viewport.height * 0.76, 500.0));
+///
+/// On a landscape [tablet] the hero is a lower band (about 60% of the
+/// viewport, never below what its content needs) so the first rows of the page
+/// show without scrolling; a portrait tablet keeps the phone's height.
+double kinoraDetailHeroHeight(Size viewport, {bool tablet = false}) {
+  if (tablet && viewport.width > viewport.height) return math.min(640.0, math.max(viewport.height * 0.6, 500.0));
+  return math.min(640.0, math.max(viewport.height * 0.76, 500.0));
+}
 
 /// The one artwork a phone detail page shows in its hero, and how to have it
 /// decoded before the page is on screen.
@@ -39,7 +47,11 @@ class KDetailHeroImage {
   KDetailHeroImage._();
 
   /// The hero's box for a [viewport].
-  static Size boxFor(Size viewport) => Size(viewport.width, kinoraDetailHeroHeight(viewport));
+  ///
+  /// [tablet] is `kinoraTablet(context)`: the page and everything that warms
+  /// its artwork must pass the same value to build the same provider.
+  static Size boxFor(Size viewport, {bool tablet = false}) =>
+      Size(viewport.width, kinoraDetailHeroHeight(viewport, tablet: tablet));
 
   /// Artwork paths the hero may show, best first: the backdrops, then the
   /// poster (the show's for an episode) for items without any.
@@ -73,7 +85,7 @@ class KDetailHeroImage {
   static void warm(BuildContext context, MediaItem item, MediaServerClient? client) {
     final id = item.globalKey;
     if (_warming.containsKey(id)) return;
-    final box = boxFor(MediaQuery.sizeOf(context));
+    final box = boxFor(MediaQuery.sizeOf(context), tablet: kinoraTablet(context));
     final path = candidatesFor(item, box).firstOrNull;
     if (path == null) return;
     final provider = providerFor(context, client: client, path: path, box: box);
@@ -190,7 +202,7 @@ class KDetailHeroImage {
   /// Queues [item]'s hero artwork for download to the disk cache. Returns a
   /// token for [cancelPrefetch], or null when there is nothing to fetch.
   static Object? prefetch(BuildContext context, MediaItem item, MediaServerClient? client) {
-    final box = boxFor(MediaQuery.sizeOf(context));
+    final box = boxFor(MediaQuery.sizeOf(context), tablet: kinoraTablet(context));
     final path = candidatesFor(item, box).firstOrNull;
     if (path == null) return null;
     final provider = providerFor(context, client: client, path: path, box: box);

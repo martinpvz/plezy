@@ -13,6 +13,15 @@ import '../test_helpers/media_items.dart';
 void main() {
   tearDown(KDetailHeroImage.debugReset);
 
+  test('the hero box: phones keep 0.76 of the height, landscape tablets a lower band, width is the viewport', () {
+    expect(KDetailHeroImage.boxFor(const Size(412, 915)), const Size(412, 640));
+    expect(KDetailHeroImage.boxFor(const Size(412, 915), tablet: true), const Size(412, 640));
+    expect(KDetailHeroImage.boxFor(const Size(1366, 1024), tablet: true).height, closeTo(614.4, 0.01));
+    expect(KDetailHeroImage.boxFor(const Size(1180, 820), tablet: true), const Size(1180, 500));
+    expect(KDetailHeroImage.boxFor(const Size(820, 1180), tablet: true), const Size(820, 640));
+    expect(kinoraDetailHeroHeight(const Size(1180, 820)), 623.2, reason: 'not a tablet: the phone rule');
+  });
+
   test('a tap with nothing warming does not wait', () async {
     expect(KDetailHeroImage.isReady('nobody'), isFalse);
     var done = false;

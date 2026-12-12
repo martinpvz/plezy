@@ -3505,6 +3505,95 @@ void main() {
       );
       expect(season2Chip.isSelected, isTrue);
     });
+
+    group('tablet sizes', () {
+      const summary =
+          'A deliberately long synopsis that keeps going well past two lines on a tablet so the hero has to clamp it '
+          'and fade its last line into the glass capsule, which then opens the complete sheet with every detail. '
+          'It runs on a little longer so that no tablet width could show it on a single line.';
+      MediaItem movie() => testMediaItem(
+        id: 'tablet_movie',
+        backend: MediaBackend.jellyfin,
+        kind: MediaKind.movie,
+        title: 'Glacier',
+        summary: summary,
+        year: 2024,
+        durationMs: 7560000,
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+
+      Future<void> resizeTo(WidgetTester tester, Size size) async {
+        tester.view.physicalSize = size;
+        debugKinoraPhoneLayoutOverride = true;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      Future<void> open(WidgetTester tester, Size size) async {
+        final item = movie();
+        await pumpPhoneDetail(tester, _FakeMediaServerClient(show: item, childrenByParent: const {}), item);
+        await resizeTo(tester, size);
+      }
+
+      double heroHeight(WidgetTester tester) => tester.getSize(find.byType(KDetailHero)).height;
+
+      testWidgets('the hero is a lower band on a landscape tablet, tall on a portrait one, unchanged on a phone', (
+        tester,
+      ) async {
+        await open(tester, const Size(1180, 820));
+        expect(heroHeight(tester), 500, reason: '60% of 820 is below what the content needs');
+        await resizeTo(tester, const Size(1366, 1024));
+        expect(heroHeight(tester), closeTo(614.4, 0.01));
+        await resizeTo(tester, const Size(820, 1180));
+        expect(heroHeight(tester), 640);
+        await resizeTo(tester, const Size(412, 915));
+        expect(heroHeight(tester), 640);
+        await resizeTo(tester, const Size(412, 700));
+        expect(heroHeight(tester), 532, reason: 'phones keep 0.76 of the height');
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('landscape tablets left-align the hero content, portrait ones centre it', (tester) async {
+        await open(tester, const Size(1180, 820));
+        expect(tester.getTopLeft(find.byType(KHeroCapsule)).dx, lessThan(60));
+        expect(tester.getTopLeft(find.byType(KPlayPill)).dx, lessThan(60));
+        await resizeTo(tester, const Size(820, 1180));
+        expect(tester.getCenter(find.byType(KHeroCapsule)).dx, closeTo(410, 1));
+      });
+
+      testWidgets('the play row and the synopsis are capped on tablets, full width on a phone', (tester) async {
+        await open(tester, const Size(1280, 800));
+        final pill = find.byType(KPlayPill);
+        final lastButton = find.byTooltip(t.common.options);
+        final rowRight = tester.getTopRight(lastButton).dx;
+        expect(rowRight - tester.getTopLeft(pill).dx, lessThanOrEqualTo(KTablet.actionRowMaxWidth));
+        expect(tester.getSize(find.byType(KClampedSynopsis)).width, lessThanOrEqualTo(KTablet.contentMaxWidth));
+        await resizeTo(tester, const Size(412, 915));
+        expect(tester.getSize(find.byType(KClampedSynopsis)).width, 412 - 40);
+        expect(tester.getTopRight(lastButton).dx - tester.getTopLeft(pill).dx, 412 - 40);
+      });
+
+      testWidgets('the information sheet is a capped sheet on a tablet', (tester) async {
+        await open(tester, const Size(1180, 820));
+        await tester.tap(find.text(t.kinoraDetail.more).first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(find.byType(KDetailInfoSheet), findsOneWidget);
+        expect(tester.getSize(find.byType(KDetailInfoSheet)).width, lessThanOrEqualTo(KTablet.sheetMaxWidth));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('rotating the device on the page does not throw and re-lays the hero', (tester) async {
+        await open(tester, const Size(1180, 820));
+        for (final size in const [Size(820, 1180), Size(1180, 820), Size(412, 915), Size(1180, 820)]) {
+          await resizeTo(tester, size);
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(tester.takeException(), isNull, reason: '$size');
+        }
+        expect(heroHeight(tester), 500);
+      });
+    });
   });
 
   group('deletion leaves via the detail route', () {
