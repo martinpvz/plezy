@@ -29,7 +29,7 @@ double kinoraHeroHeight(Size viewport) => math.min(600.0, viewport.height * 0.74
 /// Left inset and widest content column of the hero's text block on tablets
 /// held landscape (the block is left-aligned there instead of centred).
 const double kKinoraTabletHeroInset = 56;
-const double kKinoraTabletHeroContentWidth = 440;
+const double kKinoraTabletHeroContentWidth = 550;
 
 /// Hero height for the current window. Phones: [kinoraHeroHeight], untouched.
 /// Tablets: landscape shows about 54 % of the screen (the artwork is a wide
@@ -340,11 +340,13 @@ class KinoraHeroPage extends StatelessWidget {
     final rating = item.contentRating == null ? '' : formatContentRating(item.contentRating!);
     final label = item.isEpisode ? '${item.grandparentTitle}, ${item.title}' : item.title;
     final leftAligned = !tv && kinoraTabletLandscape(context);
+    // Tablets: the text block is the phone's, scaled like the detail page.
+    final k = !tv && kinoraTablet(context) ? KTablet.cardScale : 1.0;
     final titleStyle = TextStyle(
       fontFamily: 'Inter',
-      fontSize: tv ? 88 : 40,
+      fontSize: tv ? 88 : 40 * k,
       fontWeight: FontWeight.w800,
-      letterSpacing: tv ? -3 : -0.8,
+      letterSpacing: tv ? -3 : -0.8 * k,
       height: 1.0,
       color: KColors.text,
       shadows: const [Shadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4))],
@@ -376,8 +378,8 @@ class KinoraHeroPage extends StatelessWidget {
                       ClearLogoImage(
                         client: client,
                         logoPath: item.clearLogoPath,
-                        width: math.min(tv ? 640 : 290, constraints.maxWidth),
-                        height: tv ? 190 : 104,
+                        width: math.min(tv ? 640 : 290 * k, constraints.maxWidth),
+                        height: tv ? 190 : 104 * k,
                         fallbackWidth: constraints.maxWidth,
                         alignment: leftAligned ? Alignment.bottomLeft : Alignment.bottomCenter,
                         fallbackBuilder: (context) => FittingTitleText(
@@ -387,7 +389,7 @@ class KinoraHeroPage extends StatelessWidget {
                           alignment: leftAligned ? Alignment.bottomLeft : Alignment.bottomCenter,
                         ),
                       ),
-                      SizedBox(height: tv ? 18 : 12),
+                      SizedBox(height: tv ? 18 : 12 * k),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -396,13 +398,16 @@ class KinoraHeroPage extends StatelessWidget {
                               _metaParts().join(' · '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: KText.callout.copyWith(fontSize: tv ? 24 : 15, color: const Color(0xE6FFFFFF)),
+                              style: KText.callout.copyWith(fontSize: tv ? 24 : 15 * k, color: const Color(0xE6FFFFFF)),
                             ),
                           ),
-                          if (rating.isNotEmpty) ...[SizedBox(width: tv ? 12 : 7), _RatingChip(rating, tv: tv)],
+                          if (rating.isNotEmpty) ...[
+                            SizedBox(width: tv ? 12 : 7 * k),
+                            _RatingChip(rating, tv: tv, scale: k),
+                          ],
                         ],
                       ),
-                      SizedBox(height: tv ? 18 : 16),
+                      SizedBox(height: tv ? 18 : 16 * k),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -410,10 +415,10 @@ class KinoraHeroPage extends StatelessWidget {
                             onTap: onPlay,
                             child: _TvFocusFrame(
                               focused: tv && tvFocused && tvFocusedAction == 0,
-                              child: _PlayPill(resume: item.hasResumeProgress, tv: tv),
+                              child: _PlayPill(resume: item.hasResumeProgress, tv: tv, scale: k),
                             ),
                           ),
-                          SizedBox(width: tv ? 18 : 12),
+                          SizedBox(width: tv ? 18 : 12 * k),
                           Semantics(
                             button: true,
                             // Null on phones: no focus semantics there.
@@ -426,8 +431,8 @@ class KinoraHeroPage extends StatelessWidget {
                                       focused: tvFocused && tvFocusedAction == 1,
                                       child: const _TvInfoCircle(),
                                     )
-                                  : const GlassCircle(
-                                      size: 46,
+                                  : GlassCircle(
+                                      size: 46 * k,
                                       child: AppIcon(
                                         Symbols.info_rounded,
                                         fill: 0,
@@ -528,27 +533,28 @@ class _TvInfoCircle extends StatelessWidget {
 }
 
 class _PlayPill extends StatelessWidget {
-  const _PlayPill({required this.resume, this.tv = false});
+  const _PlayPill({required this.resume, this.tv = false, this.scale = 1.0});
   final bool resume;
   final bool tv;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: tv ? 64 : 46,
-      padding: EdgeInsets.symmetric(horizontal: tv ? 48 : 32),
+      height: tv ? 64 : 46 * scale,
+      padding: EdgeInsets.symmetric(horizontal: tv ? 48 : 32 * scale),
       decoration: BoxDecoration(
         color: const Color(0xF5FFFFFF),
-        borderRadius: BorderRadius.all(Radius.circular(tv ? 32 : 23)),
+        borderRadius: BorderRadius.all(Radius.circular(tv ? 32 : 23 * scale)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppIcon(Symbols.play_arrow_rounded, fill: 1, size: tv ? 32 : 22, color: const Color(0xFF000000)),
-          SizedBox(width: tv ? 12 : 6),
+          AppIcon(Symbols.play_arrow_rounded, fill: 1, size: tv ? 32 : 22 * scale, color: const Color(0xFF000000)),
+          SizedBox(width: tv ? 12 : 6 * scale),
           Text(
             resume ? t.common.resume : t.common.play,
-            style: KText.button.copyWith(fontSize: tv ? 24 : 17, color: const Color(0xFF000000)),
+            style: KText.button.copyWith(fontSize: tv ? 24 : 17 * scale, color: const Color(0xFF000000)),
           ),
         ],
       ),
@@ -557,24 +563,25 @@ class _PlayPill extends StatelessWidget {
 }
 
 class _RatingChip extends StatelessWidget {
-  const _RatingChip(this.label, {this.tv = false});
+  const _RatingChip(this.label, {this.tv = false, this.scale = 1.0});
   final String label;
   final bool tv;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.all(Radius.circular(tv ? 6 : 4)),
-        border: Border.fromBorderSide(BorderSide(color: const Color(0xCCFFFFFF), width: tv ? 2 : 1.2)),
+        borderRadius: BorderRadius.all(Radius.circular(tv ? 6 : 4 * scale)),
+        border: Border.fromBorderSide(BorderSide(color: const Color(0xCCFFFFFF), width: tv ? 2 : 1.2 * scale)),
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: tv ? 7 : 3, vertical: tv ? 2 : 1),
+        padding: EdgeInsets.symmetric(horizontal: tv ? 7 : 3 * scale, vertical: tv ? 2 : 1 * scale),
         child: Text(
           label,
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: tv ? 17 : 10,
+            fontSize: tv ? 17 : 10 * scale,
             fontWeight: FontWeight.w700,
             color: KColors.text,
             height: 1.2,

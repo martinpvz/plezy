@@ -72,6 +72,25 @@ void main() {
       );
     }
 
+    testWidgets('the Resume/Play pill is scaled by cardScale on tablets only', (tester) async {
+      double pillHeight() => tester
+          .getSize(
+            find
+                .ancestor(
+                  of: find.text('Play').evaluate().isEmpty ? find.text('Resume') : find.text('Play'),
+                  matching: find.byType(Container),
+                )
+                .first,
+          )
+          .height;
+      await pumpPage(tester, const Size(412, 915));
+      expect(pillHeight(), 46);
+      await pumpPage(tester, const Size(1180, 820));
+      expect(pillHeight(), closeTo(46 * KTablet.cardScale, 0.01));
+      await pumpPage(tester, const Size(820, 1180));
+      expect(pillHeight(), closeTo(46 * KTablet.cardScale, 0.01));
+    });
+
     testWidgets('tablet landscape is left-aligned, others centred', (tester) async {
       await pumpPage(tester, const Size(1180, 820));
       final left = tester.getTopLeft(find.text('Play').evaluate().isEmpty ? find.text('Resume') : find.text('Play')).dx;
