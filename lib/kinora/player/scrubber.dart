@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
@@ -61,6 +62,7 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
   static const double _knob = 7;
   static const double _knobActive = 11;
   static const double _previewWidth = 176;
+  static const double _maxTextScale = 1.3;
   static final SpringDescription _follow = SpringDescription.withDurationAndBounce(
     duration: const Duration(milliseconds: 240),
     bounce: 0.08,
@@ -173,14 +175,19 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
     final remaining = widget.duration - displayPosition;
     final fraction = max > 0 ? displayValue / max : 0.0;
 
-    return Row(
-      children: [
-        Text(formatDurationTimestamp(displayPosition), style: _timeStyle),
-        const SizedBox(width: 12),
-        Expanded(child: _buildTrack(fraction, displayValue, displayPosition, max)),
-        const SizedBox(width: 12),
-        Text('−${formatDurationTimestamp(remaining.isNegative ? Duration.zero : remaining)}', style: _timeStyle),
-      ],
+    // The time labels sit beside the track: cap their scale so a huge system
+    // font cannot eat the whole row (and with it the preview's room).
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _maxTextScale,
+      child: Row(
+        children: [
+          Text(formatDurationTimestamp(displayPosition), style: _timeStyle),
+          const SizedBox(width: 12),
+          Expanded(child: _buildTrack(fraction, displayValue, displayPosition, max)),
+          const SizedBox(width: 12),
+          Text('−${formatDurationTimestamp(remaining.isNegative ? Duration.zero : remaining)}', style: _timeStyle),
+        ],
+      ),
     );
   }
 
@@ -269,9 +276,12 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
         final frame = _previewFrame;
         final time = _previewTime;
         final hasFrame = frame != null;
-        final previewWidth = hasFrame ? _previewWidth : 72.0;
+        // Never wider than the track plus its 24 px overhang each side: a
+        // narrow track (small screen, large text) would otherwise invert the
+        // clamp range below and throw.
+        final previewWidth = math.min(hasFrame ? _previewWidth : 72.0, math.max(0.0, width) + 48);
         final x = _previewX.value;
-        final left = (x - previewWidth / 2).clamp(-24.0, width - previewWidth + 24.0);
+        final left = (x - previewWidth / 2).clamp(-24.0, math.max(-24.0, width - previewWidth + 24.0)).toDouble();
 
         final label = Text(
           formatDurationTimestamp(time),
