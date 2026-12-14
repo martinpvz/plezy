@@ -432,9 +432,17 @@ class _Chip extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600, color: fg),
-            child: IconTheme.merge(
-              data: IconThemeData(size: 16, color: fg),
-              child: label,
+            // Fixed 36 pt chip: shrink the label (scale capped) instead of
+            // ellipsizing it away on narrow rows or large text.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: IconTheme.merge(
+                  data: IconThemeData(size: 16, color: fg),
+                  child: label,
+                ),
+              ),
             ),
           ),
         ),

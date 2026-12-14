@@ -51,13 +51,16 @@ class KWelcomeView extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const KinoraLogo(height: 44),
-                    const SizedBox(width: 12),
-                    Text('Kinora', style: KText.largeTitle.copyWith(fontSize: 40, letterSpacing: -1, height: 1)),
-                  ],
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const KinoraLogo(height: 44),
+                      const SizedBox(width: 12),
+                      Text('Kinora', style: KText.largeTitle.copyWith(fontSize: 40, letterSpacing: -1, height: 1)),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 28),
                 Text(
@@ -113,7 +116,16 @@ class KPrimaryButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(height / 2),
               boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 18, offset: Offset(0, 6))],
             ),
-            child: Text(label, style: KText.button.copyWith(fontSize: 17, color: const Color(0xFF000000))),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5),
+                style: KText.button.copyWith(fontSize: 17, color: const Color(0xFF000000)),
+              ),
+            ),
           ),
         ),
       ),
@@ -129,20 +141,23 @@ class KWorksWith extends StatelessWidget {
   Widget build(BuildContext context) {
     const mark = ColorFilter.mode(Color(0xD9FFFFFF), BlendMode.srcIn);
     final label = KText.caption.copyWith(fontSize: 13, color: KColors.textTertiary);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(t.welcome.worksWith, style: label),
-        const SizedBox(width: 12),
-        SvgPicture.asset('assets/kinora/brands/plex.svg', height: 20, colorFilter: mark, semanticsLabel: 'Plex'),
-        const SizedBox(width: 12),
-        SvgPicture.asset('assets/kinora/brands/jellyfin.svg', height: 14, colorFilter: mark),
-        const SizedBox(width: 5),
-        Text(
-          'Jellyfin',
-          style: label.copyWith(color: const Color(0xD9FFFFFF), fontWeight: FontWeight.w600),
-        ),
-      ],
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(t.welcome.worksWith, style: label),
+          const SizedBox(width: 12),
+          SvgPicture.asset('assets/kinora/brands/plex.svg', height: 20, colorFilter: mark, semanticsLabel: 'Plex'),
+          const SizedBox(width: 12),
+          SvgPicture.asset('assets/kinora/brands/jellyfin.svg', height: 14, colorFilter: mark),
+          const SizedBox(width: 5),
+          Text(
+            'Jellyfin',
+            style: label.copyWith(color: const Color(0xD9FFFFFF), fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
     );
   }
 }

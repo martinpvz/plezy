@@ -84,10 +84,16 @@ class KWhiteButton extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: height * 0.55),
                 child: Center(
                   widthFactor: 1,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: KText.button.copyWith(fontSize: fontSize, color: const Color(0xFF000000), height: 1.1),
+                  // Fixed-height capsule: the label scale is capped and it shrinks
+                  // rather than overflowing a narrow slot.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
+                      style: KText.button.copyWith(fontSize: fontSize, color: const Color(0xFF000000), height: 1.1),
+                    ),
                   ),
                 ),
               ),
@@ -118,9 +124,14 @@ class KTextButton extends StatelessWidget {
         pressedScale: 0.94,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-          child: Text(
-            label,
-            style: KText.body.copyWith(fontSize: 16, color: color, fontWeight: FontWeight.w500),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5),
+              style: KText.body.copyWith(fontSize: 16, color: color, fontWeight: FontWeight.w500),
+            ),
           ),
         ),
       ),
