@@ -214,6 +214,10 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
 
   FeaturedCollectionChoice? _choice;
   List<MediaItem> _items = const [];
+
+  /// The items as the last listing gave them (before the details of
+  /// [KFeaturedRowCache.enriched] were merged into [_items]).
+  List<MediaItem> _listing = const [];
   int _loadToken = 0;
   DateTime? _loadedAt;
   Object? _seenRefreshToken;
@@ -390,8 +394,14 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     _loadedAt = DateTime.now();
     final capped = items.take(KFeaturedTrailerRow.maxItems).toList(growable: false);
     KFeaturedRowCache.write(choice, capped);
-    if (_sameItems(capped, _items)) return;
-    _setItems(capped, notify: true);
+    if (!_sameItems(capped, _listing)) {
+      _setItems(capped, notify: true);
+    } else if (!_sameContent(capped, _listing)) {
+      // Same titles in the same order, but one of them changed (its title,
+      // artwork, scores...): the cards take the new data where they stand,
+      // without resetting the row's scroll or its playing trailer.
+      _updateItems(capped);
+    }
   }
 
   Future<List<MediaItem>> _loadFromServer(FeaturedCollectionChoice choice) async {
@@ -410,6 +420,16 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     ];
   }
 
+  /// Whether [a] and [b] hold equal items (every field), pairwise.
+  static bool _sameContent(List<MediaItem> a, List<MediaItem> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Whether [a] and [b] are the same titles in the same order.
   static bool _sameItems(List<MediaItem> a, List<MediaItem> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -418,8 +438,28 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     return true;
   }
 
+  /// Gives the cards new data for the titles they already show (same keys, same
+  /// order): nothing moves, the card notifiers and the row rebuild.
+  void _updateItems(List<MediaItem> items) {
+    _listing = items;
+    _items = [
+      for (final item in items)
+        if (KFeaturedRowCache.enriched[item.globalKey] case final full?) _withDetails(item, full) else item,
+    ];
+    for (final item in _items) {
+      final card = _cards[item.globalKey];
+      if (card == null) continue;
+      card.value = (
+        item: item,
+        resolved: item.clearLogoPath != null || KFeaturedRowCache.enriched.containsKey(item.globalKey),
+      );
+    }
+    if (mounted) setState(() {});
+  }
+
   void _setItems(List<MediaItem> items, {required bool notify}) {
     _enrichToken++;
+    _listing = items;
     final old = _cards;
     _cards = {};
     _items = [

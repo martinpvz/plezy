@@ -91,6 +91,8 @@ class _Harness {
   Future<List<MediaItem>> Function(FeaturedCollectionChoice choice)? loader;
   Future<MediaItem?> Function(MediaItem item)? enricher;
 
+  final ValueNotifier<int> refresh = ValueNotifier<int>(0);
+
   _FakePlayer get player => players.last;
   int get alive => players.where((p) => !p.disposed).length;
 
@@ -105,6 +107,9 @@ class _Harness {
             child: KFeaturedTrailerRow(
               scrollController: scroll,
               onOpenItem: (item) => opened.add(item.id),
+              refreshListenable: refresh,
+              refreshToken: () => refresh.value,
+              minRefreshGap: Duration.zero,
               itemsLoader:
                   loader ??
                   (choice) async {
@@ -596,6 +601,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(_video, findsOneWidget);
     expect(find.ancestor(of: _video, matching: find.byType(Opacity)), findsNothing);
+  });
+
+  testWidgets('a refresh with the same ids in the same order still shows changed titles', (tester) async {
+    await h.pump(tester);
+    expect(find.text('Movie 0'), findsOneWidget);
+    expect(h.loads, 1);
+
+    h.items = [for (final item in h.items) item.copyWith(title: '${item.title} (remastered)')];
+    h.refresh.value++;
+    await tester.pump();
+    await tester.pump();
+
+    expect(h.loads, 2);
+    expect(find.text('Movie 0 (remastered)'), findsOneWidget);
+    expect(find.text('Movie 0'), findsNothing);
   });
 
   testWidgets('a cached collection is shown at once and not fetched again until Home refreshes', (tester) async {
