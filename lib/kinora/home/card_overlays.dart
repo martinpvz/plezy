@@ -185,7 +185,10 @@ class KContinueCardOverlay extends StatelessWidget {
                 SizedBox(height: 4 * scale),
                 Row(
                   children: [
-                    if (nextEpisode) ...[_NextEpisodeCapsule(scale: scale), SizedBox(width: 7 * scale)],
+                    if (nextEpisode) ...[
+                      Flexible(child: _NextEpisodeCapsule(scale: scale)),
+                      SizedBox(width: 7 * scale),
+                    ],
                     if (!nextEpisode && progress != null) ...[
                       SizedBox(
                         width: 30 * scale,
@@ -238,6 +241,9 @@ class _NextEpisodeCapsule extends StatelessWidget {
             child: Text(
               t.kinoraHome.nextEpisode,
               maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              // Fixed 20 pt capsule: its label does not grow past 1.3x.
+              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 11 * scale,
