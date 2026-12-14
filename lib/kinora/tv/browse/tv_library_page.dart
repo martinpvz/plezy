@@ -288,7 +288,9 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
       setState(() {
         paged.loading = false;
         paged.failed = true;
-        paged.loaded = true;
+        // A failed first page is not "loaded": Retry (and re-opening the view)
+        // must be able to ask again; hasMore is false for an empty, loaded list.
+        paged.loaded = paged.items.isNotEmpty;
       });
     }
   }

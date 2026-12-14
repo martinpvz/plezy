@@ -76,5 +76,34 @@ void main() {
       }
       expect(calls, 2, reason: 'no retry loop after the failure');
     });
+
+    for (final view in [KTvLibraryView.explore, KTvLibraryView.collections]) {
+      testWidgets('Retry after a failed first load of $view issues a new request', (tester) async {
+        var calls = 0;
+        var fail = true;
+        Future<LibraryPage<MediaItem>> load() async {
+          calls++;
+          if (fail) throw Exception('boom');
+          return LibraryPage(items: _items('Grid', 6), totalCount: 6, offset: 0);
+        }
+
+        final source = KTvLibrarySource(
+          clientFor: (_) => null,
+          loadHubs: () async => [],
+          loadPage: (start, size, sort) => load(),
+          loadCollections: (start, size) => load(),
+        );
+        await pump(tester, source, view);
+        expect(calls, 1);
+        expect(find.text(t.common.retry), findsOneWidget);
+
+        fail = false;
+        await tester.tap(find.text(t.common.retry));
+        await tester.pumpAndSettle();
+        expect(calls, 2, reason: 'Retry must issue a request');
+        expect(find.text(t.common.retry), findsNothing);
+        expect(find.text('Grid 0'), findsOneWidget);
+      });
+    }
   });
 }
