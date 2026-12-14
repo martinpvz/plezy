@@ -433,6 +433,8 @@ class KChannelsRepository {
   ValueListenable<List<KChannelSummary>?> get channels => _channels;
   final ValueNotifier<List<KChannelSummary>?> _channels = ValueNotifier(null);
 
+  String? _profileId;
+  bool _profileAdopted = false;
   String? _signature;
   String? _stamp;
   DateTime? _loadedAt;
@@ -443,6 +445,40 @@ class KChannelsRepository {
   Future<KAvailabilityCache>? _availability;
   final Map<String, (String, List<MediaItem>)> _extraSamples = {};
   final Map<(String, KChannelShelfKind), (DateTime, KChannelShelf)> _shelves = {};
+
+  /// Binds the repository to the active profile. Everything it holds (the
+  /// list, its saved copy, the shelves with their watch progress, the
+  /// libraries' title indexes) is what *that* profile's token was shown: a
+  /// kids or managed profile on the same server sees other titles and other
+  /// progress. Another profile than the one adopted last empties the
+  /// in-memory state, and the saved list and indexes are keyed by profile, so
+  /// the next profile never reads them. Call before [load]; [fromBuild] when
+  /// that is inside a widget's build.
+  void adoptProfile(String? profileId, {bool fromBuild = false}) {
+    if (_profileAdopted && profileId == _profileId) return;
+    _profileAdopted = true;
+    _profileId = profileId;
+    if (_signature == null) return;
+    _signature = null;
+    _stamp = null;
+    _loadedAt = null;
+    _origin = null;
+    _extraSamples.clear();
+    _shelves.clear();
+    _storeRead = false;
+    if (_channels.value == null) return;
+    // From a build, listeners are told right after it.
+    if (fromBuild) {
+      scheduleMicrotask(() {
+        if (_signature == null && _channels.value != null) _channels.value = null;
+      });
+    } else {
+      _channels.value = null;
+    }
+  }
+
+  /// Key of [library]'s title index in the availability cache.
+  String _indexKey(MediaLibrary library) => '${_profileId ?? ''}#${library.globalKey}';
 
   static bool _eligible(MediaLibrary library) =>
       (library.kind == MediaKind.movie || library.kind == MediaKind.show) && !library.hidden && !library.isShared;
@@ -465,7 +501,7 @@ class KChannelsRepository {
       for (final library in libraries)
         if (_eligible(library) && clientFor(library.serverId) != null) library,
     ]..sort((a, b) => a.globalKey.compareTo(b.globalKey));
-    final signature = eligible.map((l) => l.globalKey).join('|');
+    final signature = '${_profileId ?? ''}#${eligible.map((l) => l.globalKey).join('|')}';
     final stamp = eligible.map((l) => l.updatedAt ?? 0).join(',');
 
     if (signature != _signature) {
@@ -654,7 +690,7 @@ class KChannelsRepository {
     // files their network apart from their studio.
     final byNetwork = <(MediaLibrary, KChannelLeg, String), List<KChannelExtra>>{};
     for (final library in libraries) {
-      final index = cache.libraries[library.globalKey];
+      final index = cache.libraries[_indexKey(library)];
       if (index == null) continue;
       for (final title in index.titles) {
         final channels = cache.titles[title.discoverId]?.channels;
@@ -855,9 +891,14 @@ class KChannelsRepository {
     final now = _now().millisecondsSinceEpoch;
     var dirty = false;
     var changed = false;
+    // Indexes saved before they were keyed by profile: nobody may read them.
+    if (cache.libraries.keys.any((key) => !key.contains('#'))) {
+      cache.libraries.removeWhere((key, _) => !key.contains('#'));
+      dirty = true;
+    }
 
     for (final library in libraries) {
-      final known = cache.libraries[library.globalKey];
+      final known = cache.libraries[_indexKey(library)];
       final libraryStamp = library.updatedAt ?? 0;
       if (known != null && known.stamp == libraryStamp && now - known.listedAt < indexTtl.inMilliseconds) continue;
       final client = clientFor(library.serverId);
@@ -889,7 +930,7 @@ class KChannelsRepository {
           appLogger.d('Channels: $unmatched of ${titles.length} titles of ${library.globalKey} have no plex:// guid');
         }
         if (known == null || !_sameTitles(known.titles, titles)) changed = true;
-        cache.libraries[library.globalKey] = KLibraryIndex(stamp: libraryStamp, listedAt: now, titles: titles);
+        cache.libraries[_indexKey(library)] = KLibraryIndex(stamp: libraryStamp, listedAt: now, titles: titles);
         dirty = true;
       } catch (e) {
         appLogger.d('Channels: index unavailable for ${library.globalKey}', error: e);
@@ -901,7 +942,7 @@ class KChannelsRepository {
     final unknown = <String, int>{};
     final expired = <String, int>{};
     for (final library in libraries) {
-      for (final title in cache.libraries[library.globalKey]?.titles ?? const <KIndexedTitle>[]) {
+      for (final title in cache.libraries[_indexKey(library)]?.titles ?? const <KIndexedTitle>[]) {
         final id = title.discoverId;
         if (id == null) continue;
         final entry = cache.titles[id];

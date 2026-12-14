@@ -430,7 +430,11 @@ class _KChannelsHomeSliverState extends State<KChannelsHomeSliver> {
         for (final library in context.read<LibrariesProvider>().libraries)
           if (!hiddenKeys.contains(library.globalKey)) library,
       ];
-      _ensure(libraries, '$signature#$hidden');
+      // The repository's state is the active profile's alone (kids profiles see other titles and
+      // other progress): it is emptied before the new profile's libraries are asked.
+      final profileId = _activeProfile?.activeId;
+      _repository.adoptProfile(profileId, fromBuild: true);
+      _ensure(libraries, '${profileId ?? ''}#$signature#$hidden');
     }
     // Halfway down Home: like the library rows, the tiles (and their
     // artwork requests) wait until the row is near the viewport.

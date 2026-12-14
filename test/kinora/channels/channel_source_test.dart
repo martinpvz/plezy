@@ -278,6 +278,33 @@ void main() {
       expect(lister.calls, 3);
     });
 
+    test('another profile never sees the previous profile\'s list, saved list or shelves', () async {
+      server.add('1', MediaKind.movie, studio: 'Netflix', title: 'Half watched', viewOffsetMs: 1200000);
+      final repo = repository()..adoptProfile('adult');
+      await repo.load(libraries: libraries, clientFor: clientFor);
+      final netflix = repo.channels.value!.firstWhere((c) => c.channel.id == 'netflix');
+      final watching = await repo.shelf(netflix, KChannelShelfKind.continueWatching, clientFor);
+      expect(watching.items, isNotEmpty);
+
+      // Same server, same libraries, other profile: nothing carries over.
+      repo.adoptProfile('kid');
+      expect(repo.channels.value, isNull);
+      server.queries.clear();
+      await repo.shelf(netflix, KChannelShelfKind.continueWatching, clientFor);
+      expect(server.queries, isNotEmpty, reason: 'the shelf is asked again, not served from the adult\'s cache');
+
+      // A relaunch as the kid does not restore the adult's saved list either:
+      // with the servers down, nothing is shown.
+      lister.fail = true;
+      final relaunched = repository()..adoptProfile('kid');
+      await relaunched.load(libraries: libraries, clientFor: clientFor);
+      expect(relaunched.channels.value, isEmpty);
+      // ...while the adult's own relaunch still gets it from disk.
+      final adult = repository()..adoptProfile('adult');
+      await adult.load(libraries: libraries, clientFor: clientFor);
+      expect(adult.channels.value, isNotEmpty);
+    });
+
     test('a server that fails does not wipe a list that is known, nor get saved', () async {
       final repo = repository();
       await repo.load(libraries: libraries, clientFor: clientFor);
