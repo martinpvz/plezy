@@ -577,7 +577,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
       crossSpacing: gap,
       mainSpacing: 36,
       onTopBoundary: _focusChips,
-      onNearEnd: paged.hasMore ? () => unawaited(_loadMore(paged)) : null,
+      onNearEnd: paged.hasMore && !paged.failed ? () => unawaited(_loadMore(paged)) : null,
       footer: _footer(paged),
       itemBuilder: (context, index, node) {
         final item = paged.items[index];
@@ -625,7 +625,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
       crossSpacing: gap,
       mainSpacing: gap,
       onTopBoundary: _focusChips,
-      onNearEnd: paged.hasMore ? () => unawaited(_loadMore(paged)) : null,
+      onNearEnd: paged.hasMore && !paged.failed ? () => unawaited(_loadMore(paged)) : null,
       footer: _footer(paged),
       itemBuilder: (context, index, node) {
         final item = paged.items[index];
