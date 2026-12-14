@@ -94,6 +94,11 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
   _Category _category = _Category.all;
   String? _sourceKey;
 
+  /// Which program airs on each channel in the last build: when the clock
+  /// moves it past a boundary the hero, the live cards and the category
+  /// filters are rebuilt (they read the clock only while building).
+  int _airing = 0;
+
   static int _epochNow() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   @override
@@ -145,8 +150,12 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
     if (mounted) setState(() {});
   }
 
+  int _airingAt(int nowEpoch) =>
+      Object.hashAll([for (final c in widget.allChannels) identityHashCode(_schedule.currentFor(c, nowEpoch))]);
+
   void _tick() {
     _now.value = _epochNow();
+    if (mounted && _airingAt(_now.value) != _airing) setState(() {});
     if (!_schedule.loading && _schedule.needsReanchor(DateTime.now()) && widget.allChannels.isNotEmpty) {
       unawaited(_schedule.load(_multiServer, widget.allChannels, reanchor: true));
     }
@@ -342,6 +351,7 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
   List<Widget> _buildSlivers(BuildContext context) {
     final media = MediaQuery.of(context);
     final nowEpoch = _now.value;
+    _airing = _airingAt(nowEpoch);
     final visible = _visibleChannels();
     final live = <(LiveTvChannel, LiveTvProgram)>[];
     for (final channel in visible) {

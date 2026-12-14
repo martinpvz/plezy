@@ -9,7 +9,7 @@ import 'package:plezy/exceptions/media_server_exceptions.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/livetv/live_tv_phone_view.dart';
-import 'package:plezy/kinora/livetv/live_widgets.dart' show KLiveNowCard;
+import 'package:plezy/kinora/livetv/live_widgets.dart' show KLiveHero, KLiveNowCard;
 import 'package:plezy/kinora/livetv/phone_guide.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/live_tv_support.dart';
@@ -449,6 +449,48 @@ void main() {
       await tester.scrollUntilVisible(find.byType(KGuideChannelRow).first, 300, scrollable: _pageScrollable());
       expect(find.byType(KGuideChannelRow), findsOneWidget);
       expect(tester.widget<KGuideChannelRow>(find.byType(KGuideChannelRow)).channel.key, 'channel-b');
+    });
+
+    testWidgets('the hero moves to the next program when the current one ends', (tester) async {
+      usePhoneViewport(tester);
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final harness = await _pumpLiveTvScreen(
+        tester,
+        channelKeys: const ['channel-a'],
+        schedule: [
+          LiveTvProgram(
+            title: 'Ends soon',
+            type: 'movie',
+            beginsAt: now - 600,
+            endsAt: now + 2,
+            channelIdentifier: 'channel-a',
+            serverId: 'server-a',
+          ),
+          LiveTvProgram(
+            title: 'Comes next',
+            type: 'movie',
+            beginsAt: now + 2,
+            endsAt: now + 3600,
+            channelIdentifier: 'channel-a',
+            serverId: 'server-a',
+          ),
+        ],
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        harness.dispose();
+      });
+      harness.liveTv.favorites.complete(const []);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.liveTv.showAllChannels));
+      await tester.pumpAndSettle();
+      expect(tester.widget<KLiveHero>(find.byType(KLiveHero)).program.title, 'Ends soon');
+
+      // The wall clock passes the boundary, then the page's periodic refresh ticks.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 3200)));
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(tester.widget<KLiveHero>(find.byType(KLiveHero)).program.title, 'Comes next');
     });
   });
 }

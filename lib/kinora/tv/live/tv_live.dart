@@ -134,6 +134,11 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
   final Map<(int, int), FocusNode> _cells = {};
   (int, int) _lastCell = (0, 0);
 
+  /// Whether the preview shows a program the D-pad focused. Until then it
+  /// follows the first channel's current program as the clock moves and the
+  /// data loads.
+  bool _focusDriven = false;
+
   FocusNode _chipNode(int i) {
     while (_chipNodes.length <= i) {
       _chipNodes.add(FocusNode(debugLabel: 'ktv-live-chip-${_chipNodes.length}'));
@@ -148,6 +153,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
   void initState() {
     super.initState();
     widget.schedule.addListener(_onSchedule);
+    widget.now.addListener(_onNow);
     _ensureSelection();
   }
 
@@ -158,6 +164,10 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
       oldWidget.schedule.removeListener(_onSchedule);
       widget.schedule.addListener(_onSchedule);
     }
+    if (!identical(oldWidget.now, widget.now)) {
+      oldWidget.now.removeListener(_onNow);
+      widget.now.addListener(_onNow);
+    }
     _ensureSelection();
     _schedulePrune();
   }
@@ -165,6 +175,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
   @override
   void dispose() {
     widget.schedule.removeListener(_onSchedule);
+    widget.now.removeListener(_onNow);
     for (final node in [..._cells.values, ..._chipNodes, _watchNode, _recordNode, _retryNode]) {
       node.dispose();
     }
@@ -205,8 +216,17 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     _schedulePrune();
   }
 
+  /// The preview follows the clock: a time boundary moves it to the next
+  /// program (unless the D-pad picked one).
+  void _onNow() {
+    if (mounted) _ensureSelection();
+  }
+
   /// Without a focus yet the preview shows the first channel's current
-  /// program; a selection whose channel left the list falls back to it.
+  /// program; a selection whose channel left the list falls back to it. As
+  /// the clock moves and the data arrives or changes, the preview is brought
+  /// up to date: an unfocused preview follows the current program, a focused
+  /// one keeps its airing (re-resolved in the new data).
   void _ensureSelection() {
     final channels = widget.channels;
     if (channels.isEmpty) {
@@ -214,12 +234,26 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
       return;
     }
     final current = _selection.value;
-    final still = current != null && channels.any((c) => c.key == current.channel.key);
-    if (still) return;
-    final first = channels.first;
-    final programs = widget.schedule.programsFor(first);
-    _selection.value = _Selection(first, widget.schedule.currentFor(first, widget.now.value) ?? programs.firstOrNull);
+    final live = current == null ? null : channels.where((c) => c.key == current.channel.key).firstOrNull;
+    final channel = live ?? channels.first;
+    if (live == null) _focusDriven = false;
+    final programs = widget.schedule.programsFor(channel);
+    final focused = current?.program;
+    LiveTvProgram? program;
+    if (live != null && _focusDriven && focused != null) {
+      program = programs.where((p) => p.beginsAt == focused.beginsAt && p.title == focused.title).firstOrNull;
+      if (program == null) _focusDriven = false;
+    }
+    if (!_focusDriven) {
+      program = widget.schedule.currentFor(channel, widget.now.value) ?? programs.where(_hasTimes).firstOrNull;
+    }
+    if (current != null && live != null && identical(current.program, program) && current.channel.key == channel.key) {
+      return;
+    }
+    _selection.value = _Selection(channel, program);
   }
+
+  static bool _hasTimes(LiveTvProgram p) => p.beginsAt != null && p.endsAt != null;
 
   // ----------------------------------------------------------------- focus ---
 
@@ -346,6 +380,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     final cells = _programsOf(row);
     if (row >= widget.channels.length || col >= cells.length) return;
     _lastCell = (row, col);
+    _focusDriven = true;
     final next = _Selection(widget.channels[row], cells[col]);
     final current = _selection.value;
     if (current?.program != next.program || current?.channel.key != next.channel.key) _selection.value = next;

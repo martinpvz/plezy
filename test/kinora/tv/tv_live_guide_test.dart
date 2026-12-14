@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/livetv/live_schedule.dart';
+import 'package:plezy/kinora/tv/live/tv_live.dart';
+import 'package:plezy/kinora/tv/tv_layout.dart';
+import 'package:plezy/kinora/tv/tv_tokens.dart';
+import 'package:plezy/models/livetv_channel.dart';
+import 'package:plezy/models/livetv_program.dart';
+import 'package:plezy/services/settings_service.dart';
+import 'package:plezy/utils/platform_detector.dart';
+
+import '../../test_helpers/prefs.dart';
+
+class _FakeSchedule extends KLiveSchedule {
+  Map<String, List<LiveTvProgram>> data = {};
+
+  void changed() => notifyListeners();
+
+  @override
+  List<LiveTvProgram> programsFor(LiveTvChannel channel) => data[channel.key] ?? const [];
+}
+
+void main() {
+  late _FakeSchedule schedule;
+  late ValueNotifier<int> now;
+
+  setUp(() async {
+    resetSharedPreferencesForTest();
+    await SettingsService.getInstance();
+    await initializeDateFormatting('en');
+    LocaleSettings.setLocaleSync(AppLocale.en);
+    debugKinoraTvLookOverride = true;
+    TvDetectionService.debugSetAppleTVOverride(true);
+    schedule = _FakeSchedule();
+    now = ValueNotifier(schedule.startEpoch + 42 * 60);
+  });
+
+  tearDown(() {
+    now.dispose();
+    debugKinoraTvLookOverride = null;
+    TvDetectionService.debugReset();
+  });
+
+  LiveTvChannel channel(String key) => LiveTvChannel(key: key, identifier: key, title: 'Ch $key', number: '4');
+
+  LiveTvProgram program(String channelKey, String title, int fromMin, int toMin) => LiveTvProgram(
+    key: '$channelKey-$title',
+    title: title,
+    type: 'movie',
+    beginsAt: schedule.startEpoch + fromMin * 60,
+    endsAt: schedule.startEpoch + toMin * 60,
+    channelIdentifier: channelKey,
+  );
+
+  Future<void> pumpLive(WidgetTester tester, List<LiveTvChannel> channels) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          backgroundColor: Colors.black,
+          body: KTvCanvas(
+            child: KinoraTvLive(
+              schedule: schedule,
+              channels: channels,
+              now: now,
+              categories: [KTvLiveCategory(label: 'Todos', selected: true, onSelect: () {})],
+              clientFor: (_) => null,
+              isRecording: (_) => false,
+              onWatch: (_) {},
+              onProgram: (_, _) {},
+              onRecord: (_, _) {},
+              onFocusTopBar: () {},
+              onSearchGuide: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  // The preview and the guide cell both draw a title.
+  int titles(String title) => find.text(title).evaluate().length;
+
+  group('KinoraTvLive preview follows the data', () {
+    testWidgets('moves to the next program when the clock crosses a boundary', (tester) async {
+      schedule.data = {
+        'c1': [program('c1', 'First', 0, 60), program('c1', 'Second', 60, 120)],
+      };
+      await pumpLive(tester, [channel('c1')]);
+      expect(titles('First'), 2, reason: 'cell + preview');
+      expect(titles('Second'), 1);
+
+      now.value = schedule.startEpoch + 70 * 60;
+      await tester.pumpAndSettle();
+      expect(titles('First'), 1, reason: 'the preview left the finished program');
+      expect(titles('Second'), 2);
+    });
+
+    testWidgets('fills in the program when the data arrives after the first frame', (tester) async {
+      await pumpLive(tester, [channel('c1')]);
+      expect(find.text('Late show'), findsNothing);
+
+      schedule.data = {
+        'c1': [program('c1', 'Late show', 0, 120)],
+      };
+      schedule.changed();
+      await tester.pumpAndSettle();
+      expect(titles('Late show'), 2, reason: 'cell + preview, not only the channel name');
+    });
+
+    testWidgets('a focused program stays on screen across a clock tick', (tester) async {
+      schedule.data = {
+        'c1': [program('c1', 'First', 0, 60), program('c1', 'Second', 60, 120)],
+      };
+      await pumpLive(tester, [channel('c1')]);
+      tester
+          .state<KinoraTvLiveState>(find.byType(KinoraTvLive))
+          .jumpTo(channel('c1'), program: schedule.data['c1']![1]);
+      await tester.pumpAndSettle();
+      expect(titles('Second'), 2);
+
+      now.value = schedule.startEpoch + 43 * 60;
+      await tester.pumpAndSettle();
+      expect(titles('Second'), 2);
+      expect(titles('First'), 1);
+    });
+  });
+}

@@ -67,6 +67,10 @@ class KLiveTvTvViewState extends State<KLiveTvTvView>
 
   _Category _category = _Category.all;
 
+  /// Which program airs on each channel in the last build: past a boundary
+  /// the Películas / Series chips and the filter are rebuilt.
+  int _airing = 0;
+
   static int _epochNow() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   @override
@@ -117,8 +121,12 @@ class KLiveTvTvViewState extends State<KLiveTvTvView>
     if (mounted) setState(() {});
   }
 
+  int _airingAt(int nowEpoch) =>
+      Object.hashAll([for (final c in widget.allChannels) identityHashCode(_schedule.currentFor(c, nowEpoch))]);
+
   void _tick() {
     _now.value = _epochNow();
+    if (mounted && _airingAt(_now.value) != _airing) setState(() {});
     if (!_schedule.loading && _schedule.needsReanchor(DateTime.now()) && widget.allChannels.isNotEmpty) {
       unawaited(_schedule.load(_multiServer, widget.allChannels, reanchor: true));
     }
@@ -210,6 +218,7 @@ class KLiveTvTvViewState extends State<KLiveTvTvView>
   @override
   Widget build(BuildContext context) {
     final now = _now.value;
+    _airing = _airingAt(now);
     final base = widget.channels;
     final hasMovies = base.any((c) => _isMovie(_schedule.currentFor(c, now)));
     final hasSeries = base.any((c) => _isSeries(_schedule.currentFor(c, now)));

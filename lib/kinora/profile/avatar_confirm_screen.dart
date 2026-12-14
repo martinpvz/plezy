@@ -152,12 +152,7 @@ class _AvatarConfirmScreenState extends State<AvatarConfirmScreen> {
     }
   }
 
-  Widget _buildTv(
-    BuildContext context,
-    String? derivedUrl,
-    String newName,
-    List<JellyfinConnection> servers,
-  ) {
+  Widget _buildTv(BuildContext context, String? derivedUrl, String newName, List<JellyfinConnection> servers) {
     return Scaffold(
       backgroundColor: KColors.bg,
       body: FlatGlassScope(
@@ -222,10 +217,7 @@ class _AvatarConfirmScreenState extends State<AvatarConfirmScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 18),
-                                Text(
-                                  newName,
-                                  style: KText.title.copyWith(fontSize: 26, fontWeight: FontWeight.w600),
-                                ),
+                                Text(newName, style: KText.title.copyWith(fontSize: 26, fontWeight: FontWeight.w600)),
                               ],
                             ),
                           ],

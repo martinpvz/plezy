@@ -539,56 +539,57 @@ void main() {
       expect(opened, ['Feat1']);
     });
 
-    testWidgets('renders KTvChannelsRow via channelsBuilder and KTvFeaturedCollection with trailing Explorar todo tile', (
-      tester,
-    ) async {
-      final repo = _FakeChannelsRepository([
-        KChannelSummary(channel: KChannelCatalog.channels.first, count: 12, legs: const [], art: const []),
-      ]);
-      final explored = <String>[];
-      final seasonalHub = MediaHub(
-        id: 'xmas',
-        title: 'Especial de Navidad',
-        type: 'movie',
-        items: _items('Xmas', 2),
-        size: 12,
-      );
-      await pumpHome(
-        tester,
-        onDeck: _items('Hero', 1),
-        hubs: [seasonalHub],
-        withTop10: false,
-        channels: (_, _) => KTvChannelsRow(repository: repo),
-        onExploreHub: (hub) => explored.add(hub.id),
-      );
+    testWidgets(
+      'renders KTvChannelsRow via channelsBuilder and KTvFeaturedCollection with trailing Explorar todo tile',
+      (tester) async {
+        final repo = _FakeChannelsRepository([
+          KChannelSummary(channel: KChannelCatalog.channels.first, count: 12, legs: const [], art: const []),
+        ]);
+        final explored = <String>[];
+        final seasonalHub = MediaHub(
+          id: 'xmas',
+          title: 'Especial de Navidad',
+          type: 'movie',
+          items: _items('Xmas', 2),
+          size: 12,
+        );
+        await pumpHome(
+          tester,
+          onDeck: _items('Hero', 1),
+          hubs: [seasonalHub],
+          withTop10: false,
+          channels: (_, _) => KTvChannelsRow(repository: repo),
+          onExploreHub: (hub) => explored.add(hub.id),
+        );
 
-      home(tester).focusInitial();
-      await tester.pump();
-      // Step 1: Continue Watching; Step 2: seasonal KTvFeaturedCollection.
-      for (var i = 0; i < 2; i++) {
+        home(tester).focusInitial();
+        await tester.pump();
+        // Step 1: Continue Watching; Step 2: seasonal KTvFeaturedCollection.
+        for (var i = 0; i < 2; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+
+        expect(find.byType(KTvFeaturedCollection), findsOneWidget);
+        expect(find.text(t.kinoraHome.featuredCollection.toUpperCase()), findsOneWidget);
+        expect(find.text(t.kinoraHome.exploreAll), findsOneWidget);
+
+        // Navigate across the 2 Xmas posters to the trailing Explorar todo tile and select it.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        expect(explored, ['xmas']);
+
+        // Step 3: KTvChannelsRow sits right after the single hub.
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pumpAndSettle();
-      }
-
-      expect(find.byType(KTvFeaturedCollection), findsOneWidget);
-      expect(find.text(t.kinoraHome.featuredCollection.toUpperCase()), findsOneWidget);
-      expect(find.text(t.kinoraHome.exploreAll), findsOneWidget);
-
-      // Navigate across the 2 Xmas posters to the trailing Explorar todo tile and select it.
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      expect(explored, ['xmas']);
-
-      // Step 3: KTvChannelsRow sits right after the single hub.
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pumpAndSettle();
-      expect(find.byType(KTvChannelsRow), findsOneWidget);
-      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
-      expect(find.byType(ImageFiltered, skipOffstage: false), findsNothing);
-    });
+        expect(find.byType(KTvChannelsRow), findsOneWidget);
+        expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+        expect(find.byType(ImageFiltered, skipOffstage: false), findsNothing);
+      },
+    );
   });
 }
 
