@@ -259,7 +259,9 @@ class KTop10 {
 /// a stale resume or a server push refresh it together with the hubs. It never
 /// blocks the Home: the hubs are already on screen when this starts.
 class KTop10Controller extends ChangeNotifier {
-  KTop10Controller({required this.fetch});
+  // A private field cannot be a named initializing formal.
+  // ignore: prefer_initializing_formals
+  KTop10Controller({required this.fetch, bool enabled = true}) : _enabled = enabled;
 
   /// Reads the candidate titles (see [KTop10.fetch]).
   final Future<KTop10Ranking> Function() fetch;
@@ -268,6 +270,20 @@ class KTop10Controller extends ChangeNotifier {
   bool _recent = false;
   int _generation = 0;
   bool _disposed = false;
+  bool _enabled;
+
+  /// A refresh was asked for while the row was not wanted.
+  bool _owed = false;
+
+  /// Whether this platform shows the row. Where it does not (desktop, car head
+  /// units) nothing is fetched at all; a refresh asked for meanwhile is done
+  /// when the row is first wanted.
+  bool get enabled => _enabled;
+  set enabled(bool value) {
+    if (value == _enabled) return;
+    _enabled = value;
+    if (value && _owed) unawaited(refresh());
+  }
 
   /// The ranked titles, empty until the first load lands.
   List<MediaItem> get items => _items;
@@ -282,6 +298,11 @@ class KTop10Controller extends ChangeNotifier {
   /// on a first load that is nothing, so the row stays hidden. Calls overlap
   /// safely: only the newest one lands.
   Future<void> refresh() async {
+    if (!_enabled) {
+      _owed = true;
+      return;
+    }
+    _owed = false;
     final generation = ++_generation;
     try {
       final next = await fetch();

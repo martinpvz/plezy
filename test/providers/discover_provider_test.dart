@@ -10,6 +10,7 @@ import 'package:plezy/media/media_library.dart';
 import 'package:plezy/media/media_server_client.dart';
 import 'package:plezy/media/server_capabilities.dart';
 import 'package:plezy/media/library_change_event.dart';
+import 'package:plezy/kinora/home/top10.dart';
 import 'package:plezy/providers/discover_provider.dart';
 import 'package:plezy/providers/hidden_libraries_provider.dart';
 import 'package:plezy/providers/libraries_provider.dart';
@@ -76,6 +77,7 @@ class _FakeAggregationService extends DataAggregationService {
   Set<String> hubCancelledServerIds = const {};
   Set<String> onDeckFailedServerIds = const {};
   Set<String> hubFailedServerIds = const {};
+  int libraryListCalls = 0;
   List<MediaItem> Function() onDeckResult = () => const [];
   Map<String, List<MediaItem>> onDeckCopies = const {};
   List<MediaHub> Function() hubsResult = () => const [];
@@ -83,6 +85,25 @@ class _FakeAggregationService extends DataAggregationService {
   Future<void>? hubGate;
   Completer<void>? onDeckStarted;
   Completer<void>? hubStarted;
+
+  @override
+  Future<LibraryAggregationResult> getMediaLibrariesFromAllServers({Set<String>? serverIds}) async {
+    libraryListCalls++;
+    return (
+      libraries: [
+        MediaLibrary(
+          id: 'movies',
+          backend: MediaBackend.plex,
+          title: 'Movies',
+          kind: MediaKind.movie,
+          serverId: 'server_1',
+        ),
+      ],
+      succeededServerIds: const {'server_1'},
+      cancelledServerIds: const <String>{},
+      failedServerIds: const <String>{},
+    );
+  }
 
   @override
   Future<OnDeckAggregationResult> getOnDeckFromAllServers({
@@ -242,6 +263,64 @@ void main() {
 
   setUp(initializeFixture);
   tearDown(disposeFixture);
+
+  group('Top 10', () {
+    test('is not fetched at all until a layout that shows it asks for it', () async {
+      aggregation.onDeckResult = () => [_item('a')];
+      aggregation.hubsResult = () => [_hub('hub-1')];
+      var fetches = 0;
+      // The provider's own controller is off by default (desktop, car).
+      expect(provider.top10.enabled, isFalse);
+      await provider.load();
+      await Future<void>.delayed(Duration.zero);
+      expect(aggregation.libraryListCalls, 0, reason: 'no library list is read for a row nobody sees');
+
+      final controller = KTop10Controller(
+        enabled: false,
+        fetch: () async {
+          fetches++;
+          return (items: const <MediaItem>[], recent: false);
+        },
+      );
+      await controller.refresh();
+      expect(fetches, 0);
+      controller.enabled = true;
+      await Future<void>.delayed(Duration.zero);
+      expect(fetches, 1, reason: 'the refresh that was owed runs when the row is first wanted');
+      controller.dispose();
+    });
+
+    test('reuses the library list the app already holds instead of asking every server again', () async {
+      aggregation.onDeckResult = () => [_item('a')];
+      aggregation.hubsResult = () => [_hub('hub-1')];
+      final held = LibrariesProvider(multiServer: multiServer)..initialize(aggregation);
+      addTearDown(held.dispose);
+      await held.loadLibraries();
+      expect(held.libraries, isNotEmpty);
+      final scoped = DiscoverProvider(
+        multiServer,
+        hiddenLibraries,
+        held,
+        profileId: 'profile-a',
+        isProfileBinding: () => false,
+        syncSystemShelf: (owner, items) async {},
+      );
+      addTearDown(scoped.dispose);
+      scoped.top10.enabled = true;
+      aggregation.libraryListCalls = 0;
+
+      await scoped.top10.refresh();
+      await scoped.top10.refresh();
+      expect(aggregation.libraryListCalls, 0);
+    });
+
+    test('falls back to asking the servers when no library list is held yet', () async {
+      provider.top10.enabled = true;
+      aggregation.libraryListCalls = 0;
+      await provider.top10.refresh();
+      expect(aggregation.libraryListCalls, 1);
+    });
+  });
 
   test('load publishes on-deck and hubs; concurrent calls coalesce', () async {
     aggregation.onDeckResult = () => [_item('a')];

@@ -1329,6 +1329,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
     final kinoraTv = kinoraTvLayout(context);
     if (kinoraTv != _kinoraTv) _kinoraTv = kinoraTv;
+    // Only the phone and the Kinora TV layouts show the Top 10 row; on any
+    // other layout it is not fetched at all.
+    _discover.top10.enabled = kinoraTv || useKinoraPhoneLayout(context);
     if (kinoraTv) return _buildKinoraTvContent(context);
 
     if (PlatformDetector.isTV()) {

@@ -273,13 +273,21 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
 
   /// The phone Home's "Top 10 en tu servidor" row: loaded after each
   /// committed full pass, never blocking it.
-  late final KTop10Controller top10 = KTop10Controller(fetch: _fetchTop10);
+  ///
+  /// Off until the screen says this platform shows the row (phone and Kinora
+  /// TV layouts, see [KTop10Controller.enabled]): desktop never fetches it.
+  late final KTop10Controller top10 = KTop10Controller(fetch: _fetchTop10, enabled: false);
 
   Future<KTop10Ranking> _fetchTop10() async {
     await _hiddenLibraries.ensureInitialized();
-    final fetched = await _multiServer.aggregationService.getMediaLibrariesFromAllServers();
+    // The library list the other Home rows and the tabs already hold; asking
+    // every server for it again is only the fallback for when it is not there.
+    final known = _libraries.libraries;
+    final libraries = !_libraries.isLoading && known.isNotEmpty
+        ? known
+        : (await _multiServer.aggregationService.getMediaLibrariesFromAllServers()).libraries;
     return KTop10.fetch(
-      libraries: fetched.libraries,
+      libraries: libraries,
       hiddenLibraryKeys: _hiddenLibraries.hiddenLibraryKeys,
       clientFor: (serverId) => _multiServer.getClientForServer(ServerId(serverId)),
     );
