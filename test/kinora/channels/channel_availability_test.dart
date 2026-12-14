@@ -768,7 +768,7 @@ void main() {
       expect(source.asked, isEmpty);
     });
 
-    test('answers are kept for three days and asked per title, never the whole library again', () async {
+    test('answers are kept for a week and asked per title, never the whole library again', () async {
       server.add('1', MediaKind.movie, studio: 'Charades', title: 'Aftersun', count: 4);
       available('1', 'Aftersun', {'mubi'});
       final repo = repository();
@@ -793,8 +793,8 @@ void main() {
       await next.load(libraries: [movies], clientFor: clientFor, availability: factory);
       expect(source.asked, ids('1', 'Decision to Leave'));
 
-      // Past three days the first four are asked again; the new one is not.
-      now = now.add(const Duration(days: 1, hours: 1));
+      // Past a week the first four are asked again; the new one is not.
+      now = now.add(KChannelsRepository.availabilityTtl - const Duration(days: 1));
       source.asked.clear();
       source.available.clear();
       final later = repository();
@@ -804,16 +804,10 @@ void main() {
     });
 
     test('lookups are capped per refresh, newest titles first, three at a time', () async {
-      server.add(
-        '1',
-        MediaKind.movie,
-        studio: 'Toho',
-        title: 'Film',
-        count: KChannelsRepository.maxLookupsPerRefresh + 40,
-      );
+      server.add('1', MediaKind.movie, studio: 'Toho', title: 'Film', count: KChannelsRepository.maxNewLookups + 40);
       final repo = repository();
       await repo.load(libraries: [movies], clientFor: clientFor, availability: factory);
-      expect(source.asked, hasLength(KChannelsRepository.maxLookupsPerRefresh));
+      expect(source.asked, hasLength(KChannelsRepository.maxNewLookups));
       expect(source.maxInFlight, 3);
       expect(source.asked.first, server.libraries['1']!.last.item.id);
       expect(source.asked, isNot(contains('item-0')));
@@ -822,6 +816,31 @@ void main() {
       source.asked.clear();
       await repository().load(libraries: [movies], clientFor: clientFor, availability: factory);
       expect(source.asked, hasLength(40));
+    });
+
+    test('request volume: a first pass is bounded, and a library\'s answers are renewed a slice at a time', () async {
+      server.add('1', MediaKind.movie, studio: 'Toho', title: 'Film', count: 1200);
+      var now0 = now;
+      final repo = repository();
+      await repo.load(libraries: [movies], clientFor: clientFor, availability: factory);
+      expect(source.asked, hasLength(KChannelsRepository.maxNewLookups));
+      expect(source.asked.length, lessThan(1000), reason: 'the first pass asked 1000 before');
+
+      // The rest of the library, over the next launches.
+      for (var launch = 0; launch < 2; launch++) {
+        source.asked.clear();
+        await repository().load(libraries: [movies], clientFor: clientFor, availability: factory);
+        expect(source.asked, hasLength(KChannelsRepository.maxNewLookups));
+      }
+      source.asked.clear();
+      await repository().load(libraries: [movies], clientFor: clientFor, availability: factory);
+      expect(source.asked, hasLength(0), reason: 'every title is known: nothing is asked');
+
+      // Past the TTL all 1200 answers are expired (1000 re-asks before): a slice is renewed.
+      now = now0.add(KChannelsRepository.availabilityTtl + const Duration(hours: 1));
+      source.asked.clear();
+      await repository().load(libraries: [movies], clientFor: clientFor, availability: factory);
+      expect(source.asked, hasLength(KChannelsRepository.maxRenewLookups));
     });
 
     test('a refusal stops the pass at once; failures leave origin-only channels', () async {

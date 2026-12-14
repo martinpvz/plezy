@@ -363,7 +363,7 @@ class _Origin {
 ///
 /// Availability is asked per title and kept for [availabilityTtl] in its own
 /// cache file; each launch asks only for the titles it does not know or
-/// whose answer expired, at most [maxLookupsPerRefresh] of them.
+/// whose answer expired, at most [maxNewLookups] + [maxRenewLookups] of them.
 class KChannelsRepository {
   KChannelsRepository({
     this._studioLister = listLibraryStudioValues,
@@ -380,15 +380,24 @@ class KChannelsRepository {
   static const Duration listTtl = Duration(hours: 6);
   static const Duration shelfTtl = Duration(minutes: 5);
 
-  /// How long Discover's answer for a title is trusted.
-  static const Duration availabilityTtl = Duration(days: 3);
+  /// How long Discover's answer for a title is trusted. Where a title is
+  /// streaming changes over weeks, and every answer costs one request.
+  static const Duration availabilityTtl = Duration(days: 7);
 
   /// A library is listed again when its update stamp moved, or this old.
   static const Duration indexTtl = Duration(days: 1);
 
-  /// Discover lookups per [load], newest titles first; the rest wait for
-  /// the next launch.
-  static const int maxLookupsPerRefresh = 1000;
+  /// Discover lookups per [load] for titles never asked about, newest
+  /// first; the rest wait for the next launch.
+  static const int maxNewLookups = 400;
+
+  /// Discover lookups per [load] to renew expired answers, oldest first.
+  /// An expired answer stays in use until replaced, so renewals trickle in
+  /// over several launches instead of re-asking a whole library at once.
+  static const int maxRenewLookups = 150;
+
+  /// Most Discover requests one [load] issues.
+  static const int maxLookupsPerRefresh = maxNewLookups + maxRenewLookups;
 
   /// Lookups between two saves of the cache (and updates of the row).
   static const int _lookupChunk = 250;
@@ -954,10 +963,9 @@ class KChannelsRepository {
       }
     }
     final pending = [
-      ...unknown.keys.toList()..sort((a, b) => unknown[b]!.compareTo(unknown[a]!)),
-      ...expired.keys.toList()..sort((a, b) => expired[a]!.compareTo(expired[b]!)),
+      ...(unknown.keys.toList()..sort((a, b) => unknown[b]!.compareTo(unknown[a]!))).take(maxNewLookups),
+      ...(expired.keys.toList()..sort((a, b) => expired[a]!.compareTo(expired[b]!))).take(maxRenewLookups),
     ];
-    if (pending.length > maxLookupsPerRefresh) pending.length = maxLookupsPerRefresh;
 
     Future<bool> checkpoint() async {
       // Writing the cache out and composing the list are the heavy part.
