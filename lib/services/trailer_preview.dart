@@ -67,27 +67,38 @@ class TrailerPreview {
     required MediaItem trailer,
     bool? applePlayer,
   }) async {
-    final apple = applePlayer ?? (Platform.isIOS || Platform.isMacOS);
     try {
-      var result = await client.getPlaybackInitialization(_options(trailer));
-      if (!result.isTranscoding && !directPlayable(result.selectedVersion, applePlayer: apple)) {
-        // Only Plex can be told to transcode a file it would hand over as is.
-        if (client.backend != MediaBackend.plex) return null;
-        result = await client.getPlaybackInitialization(_options(trailer, forceTranscode: true));
-        if (!result.isTranscoding) return null;
-      }
-      final url = result.videoUrl;
-      final uri = url == null || url.isEmpty ? null : Uri.tryParse(url);
-      if (uri == null || !uri.hasScheme) return null;
-      return KTrailerSource(
-        uri: uri,
-        headers: Map<String, String>.of(client.streamHeaders),
-        isHls: result.isTranscoding && uri.path.toLowerCase().endsWith('.m3u8'),
-      );
+      return await resolveOrThrow(client: client, trailer: trailer, applePlayer: applePlayer);
     } catch (e) {
       appLogger.d('Trailer preview unavailable', error: e);
       return null;
     }
+  }
+
+  /// [resolve] that lets a failed request throw, so a caller can tell "the
+  /// server could not be asked" from "there is nothing this player could
+  /// show" (null).
+  static Future<KTrailerSource?> resolveOrThrow({
+    required MediaServerClient client,
+    required MediaItem trailer,
+    bool? applePlayer,
+  }) async {
+    final apple = applePlayer ?? (Platform.isIOS || Platform.isMacOS);
+    var result = await client.getPlaybackInitialization(_options(trailer));
+    if (!result.isTranscoding && !directPlayable(result.selectedVersion, applePlayer: apple)) {
+      // Only Plex can be told to transcode a file it would hand over as is.
+      if (client.backend != MediaBackend.plex) return null;
+      result = await client.getPlaybackInitialization(_options(trailer, forceTranscode: true));
+      if (!result.isTranscoding) return null;
+    }
+    final url = result.videoUrl;
+    final uri = url == null || url.isEmpty ? null : Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme) return null;
+    return KTrailerSource(
+      uri: uri,
+      headers: Map<String, String>.of(client.streamHeaders),
+      isHls: result.isTranscoding && uri.path.toLowerCase().endsWith('.m3u8'),
+    );
   }
 
   static PlaybackInitializationOptions _options(MediaItem trailer, {bool forceTranscode = false}) =>

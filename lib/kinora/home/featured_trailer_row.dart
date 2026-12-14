@@ -39,6 +39,7 @@ import '../tv/tv_focus.dart';
 import '../tv/tv_tokens.dart';
 import 'featured_trailer_controller.dart';
 import 'image_slot.dart';
+import 'trailer_source_cache.dart';
 
 /// Loads the (at most [KFeaturedTrailerRow.maxItems]) items of [choice]'s
 /// collection. Throws when the server cannot be reached.
@@ -225,10 +226,9 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   int _enrichToken = 0;
 
   /// Trailer sources resolved ahead of time, by item key (see [_prefetch]).
-  final Map<String, ({Future<KTrailerSource?> source, DateTime at})> _sources = {};
-
-  /// A resolved transcode URL is not kept longer than this.
-  static const Duration _sourceLife = Duration(minutes: 4);
+  /// Whether a trailer may start (the "Wi-Fi only" setting) is asked at every
+  /// use, not once when the URL was fetched.
+  final KTrailerSourceCache _sources = KTrailerSourceCache(allowed: TrailerPreview.allowedNow);
 
   /// Tablet: the phone card scaled by [KTablet.cardScale]. Set by `build`
   /// (the scroll maths read the last built value).
@@ -509,34 +509,27 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
 
   Future<KTrailerSource?> _sourceOf(int index) {
     final item = _items[index];
-    final known = _sources[item.globalKey];
-    if (known != null && DateTime.now().difference(known.at) < _sourceLife) return known.source;
-    final source = _lookUp(item);
-    _sources[item.globalKey] = (source: source, at: DateTime.now());
-    return source;
+    return _sources.get(item.globalKey, () => _lookUp(item));
   }
 
-  Future<KTrailerSource?> _lookUp(MediaItem item) async {
+  Future<KTrailerLookup> _lookUp(MediaItem item) async {
     final custom = widget.resolveTrailer;
-    if (custom != null) return custom(item);
-    try {
-      final serverId = serverIdOrNull(item.serverId);
-      final client = context.tryGetMediaClientForServer(serverId);
-      if (client == null) return null;
-      final extras = await client.fetchExtras(item.id);
-      final trailer = TrailerPreview.pick(item, extras);
-      if (trailer == null) return null;
-      if (!await TrailerPreview.allowedNow()) return null;
-      return await TrailerPreview.resolve(
-        client: client,
-        trailer: trailer.copyWith(
-          serverId: item.serverId ?? trailer.serverId,
-          serverName: item.serverName ?? trailer.serverName,
-        ),
-      );
-    } catch (_) {
-      return null;
-    }
+    if (custom != null) return (source: await custom(item), definitive: true);
+    final serverId = serverIdOrNull(item.serverId);
+    final client = context.tryGetMediaClientForServer(serverId);
+    // No connection to the server (yet) says nothing about the title.
+    if (client == null) return (source: null, definitive: false);
+    final extras = await client.fetchExtras(item.id);
+    final trailer = TrailerPreview.pick(item, extras);
+    if (trailer == null) return (source: null, definitive: true);
+    final source = await TrailerPreview.resolveOrThrow(
+      client: client,
+      trailer: trailer.copyWith(
+        serverId: item.serverId ?? trailer.serverId,
+        serverName: item.serverName ?? trailer.serverName,
+      ),
+    );
+    return (source: source, definitive: true);
   }
 
   void _onTrailer() {
