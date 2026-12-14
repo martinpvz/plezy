@@ -66,4 +66,25 @@ void main() {
     expect(captured.where((u) => u.queryParameters['ParentId'] == 'lib-kids'), isEmpty);
     expect(captured.where((u) => u.queryParameters['ParentId'] == 'lib-music'), isEmpty);
   });
+
+  test('each title carries its PlayCount, so the ranking can use more than the last play', () async {
+    final client = testJellyfinClient(
+      httpClient: MockClient((request) async {
+        if (request.url.path == '/Items') {
+          return jsonResponse({
+            'Items': [
+              _played('m1', 'Movie', '2026-12-03T10:00:00Z'),
+              _played('m2', 'Movie', '2026-12-02T10:00:00Z', plays: 6),
+            ],
+          });
+        }
+        fail('Unexpected request: ${request.url}');
+      }),
+    );
+    addTearDown(client.close);
+
+    final events = await client.fetchPlaysSince(since);
+
+    expect({for (final e in events) e.itemId: e.plays}, {'m1': 1, 'm2': 6});
+  });
 }

@@ -132,7 +132,10 @@ class KTop10 {
     var failures = 0;
     var attempts = 0;
     // (serverId, title id) -> plays in the window and the latest of them.
-    final plays = <(String, String), ({Set<(String, String)> viewings, int last, MediaKind kind})>{};
+    // [extra] counts plays beyond the distinct viewings: an entry that stands
+    // for several plays (a Jellyfin title's PlayCount, see
+    // [MediaPlayEvent.plays]) cannot say when each happened.
+    final plays = <(String, String), ({Set<(String, String)> viewings, int extra, int last, MediaKind kind})>{};
 
     await Future.wait([
       for (final serverId in serverIds)
@@ -158,6 +161,7 @@ class KTop10 {
               final viewing = (event.accountId ?? '', '${d.year}-${d.month}-${d.day}');
               plays[key] = (
                 viewings: (seen?.viewings ?? <(String, String)>{})..add(viewing),
+                extra: (seen?.extra ?? 0) + (event.plays > 1 ? event.plays - 1 : 0),
                 last: seen == null || event.playedAt > seen.last ? event.playedAt : seen.last,
                 kind: isEpisode ? MediaKind.show : MediaKind.movie,
               );
@@ -173,7 +177,7 @@ class KTop10 {
     // A few more than the row holds: some will be gone, hidden or duplicated.
     final ranked = plays.entries.toList()
       ..sort((a, b) {
-        final byPlays = b.value.viewings.length.compareTo(a.value.viewings.length);
+        final byPlays = (b.value.viewings.length + b.value.extra).compareTo(a.value.viewings.length + a.value.extra);
         return byPlays != 0 ? byPlays : b.value.last.compareTo(a.value.last);
       });
     final candidates = ranked.take(size + 6).toList();

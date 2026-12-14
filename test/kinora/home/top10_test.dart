@@ -185,6 +185,7 @@ void main() {
       playedAt: at(daysAgo),
       libraryId: 'movies',
       accountId: null,
+      plays: 1,
     );
     MediaPlayEvent episode(String id, String series, int daysAgo) => (
       itemId: id,
@@ -193,6 +194,7 @@ void main() {
       playedAt: at(daysAgo),
       libraryId: 'shows',
       accountId: null,
+      plays: 1,
     );
     final libraries = [_library('movies', MediaKind.movie), _library('shows', MediaKind.show)];
 
@@ -243,10 +245,53 @@ void main() {
         movie('m1', 4),
         movie('m2', 3),
         movie('m3', 5),
-        (itemId: 'm3', seriesId: null, kind: MediaKind.movie, playedAt: at(5), libraryId: 'movies', accountId: '7'),
+        (
+          itemId: 'm3',
+          seriesId: null,
+          kind: MediaKind.movie,
+          playedAt: at(5),
+          libraryId: 'movies',
+          accountId: '7',
+          plays: 1,
+        ),
       ]);
       final ranking = await run(client);
       expect([for (final item in ranking.items) item.id], ['m1', 'm3', 'show1', 'm2']);
+    });
+
+    test('an entry that stands for several plays (Jellyfin PlayCount) outranks a more recent single play', () async {
+      final client = clientWith([
+        // Jellyfin: one entry per title, its latest play, with the title's count.
+        (
+          itemId: 'm1',
+          seriesId: null,
+          kind: MediaKind.movie,
+          playedAt: at(20),
+          libraryId: 'movies',
+          accountId: null,
+          plays: 5,
+        ),
+        (
+          itemId: 'm2',
+          seriesId: null,
+          kind: MediaKind.movie,
+          playedAt: at(1),
+          libraryId: 'movies',
+          accountId: null,
+          plays: 1,
+        ),
+        (
+          itemId: 'm3',
+          seriesId: null,
+          kind: MediaKind.movie,
+          playedAt: at(3),
+          libraryId: 'movies',
+          accountId: null,
+          plays: 2,
+        ),
+      ]);
+      final ranking = await run(client);
+      expect([for (final item in ranking.items) item.id], ['m1', 'm3', 'm2'], reason: 'by play count, not recency');
     });
 
     test('a tie goes to the most recently played title', () async {

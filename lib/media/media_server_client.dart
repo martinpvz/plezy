@@ -409,8 +409,9 @@ abstract class MediaServerClient {
   /// history (`/status/sessions/history/all`, one row per play; with an
   /// owner token that is every account's plays, with a managed user's token
   /// only theirs). Jellyfin and Emby have no history without plugins, so this
-  /// is the user's played movies and episodes by `LastPlayedDate`: one play
-  /// per title, its latest. Plays in [excludedLibraryIds] are left out where
+  /// is the user's played movies and episodes by `LastPlayedDate`: one entry
+  /// per title, its latest play, whose [MediaPlayEvent.plays] is the title's
+  /// `PlayCount`. Plays in [excludedLibraryIds] are left out where
   /// the backend can attribute them.
   Future<List<MediaPlayEvent>> fetchPlaysSince(
     DateTime since, {
@@ -1183,6 +1184,9 @@ mixin MediaServerCacheMixin implements MediaServerClient {
 /// One play of a movie or episode ([itemId]; [seriesId] is the episode's
 /// show, [playedAt] epoch seconds, [accountId] who played it when the server
 /// says, null on Jellyfin), see [MediaServerClient.fetchPlaysSince].
+/// [plays] is how many plays the entry stands for: 1 for a history row, the
+/// title's own play count for a backend that only knows each title's latest
+/// play (Jellyfin).
 typedef MediaPlayEvent = ({
   String itemId,
   String? seriesId,
@@ -1190,4 +1194,5 @@ typedef MediaPlayEvent = ({
   int playedAt,
   String? libraryId,
   String? accountId,
+  int plays,
 });

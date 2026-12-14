@@ -4855,6 +4855,7 @@ class PlexClient
           playedAt: playedAt,
           libraryId: libraryId,
           accountId: accountId == null || accountId.isEmpty ? null : accountId,
+          plays: 1,
         ));
       }
       if (reachedOlder || rows.length < pageSize) break;

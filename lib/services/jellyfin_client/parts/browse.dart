@@ -957,8 +957,8 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
   }
 
   /// Played movies and episodes by `LastPlayedDate`, newest first (see
-  /// [MediaServerClient.fetchPlaysSince]): one play per title, its
-  /// latest.
+  /// [MediaServerClient.fetchPlaysSince]): one entry per title,
+  /// its latest play, standing for the title's `PlayCount` plays.
   /// Episodes carry their series as [MediaPlayEvent.seriesId].
   ///
   /// The rows name no library, so a hidden one can only be left out as in
@@ -1031,6 +1031,7 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
           playedAt: playedAt,
           libraryId: library?.id ?? item.libraryId,
           accountId: null,
+          plays: item.viewCount ?? 1,
         ));
       }
       if (reachedOlder || rows.length < pageSize) break;
