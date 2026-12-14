@@ -1040,17 +1040,33 @@ class _Preview extends StatelessWidget {
                     style: KText.callout.copyWith(fontSize: 24),
                   ),
                 ),
-              if (program?.summary != null && program!.summary!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(
-                    program.summary!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: KText.callout.copyWith(fontSize: 22, color: KColors.textTertiary, height: 1.3),
-                  ),
-                ),
-              const Spacer(),
+              // The summary takes whatever room the title block leaves above the
+              // buttons: two lines when they fit, fewer (down to none) when a long
+              // title leaves less, so the column never overflows the 315 pt preview.
+              Expanded(
+                child: program?.summary == null || program!.summary!.isEmpty
+                    ? const SizedBox.shrink()
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          const topGap = 10.0;
+                          final lineHeight = MediaQuery.textScalerOf(context).scale(22) * 1.3;
+                          final lines = ((constraints.maxHeight - topGap) / lineHeight).floor().clamp(0, 2);
+                          if (lines == 0) return const SizedBox.shrink();
+                          return Align(
+                            alignment: AlignmentDirectional.topStart,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: topGap),
+                              child: Text(
+                                program.summary!,
+                                maxLines: lines,
+                                overflow: TextOverflow.ellipsis,
+                                style: KText.callout.copyWith(fontSize: 22, color: KColors.textTertiary, height: 1.3),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
               Row(
                 children: [
                   KTvFocusable(
