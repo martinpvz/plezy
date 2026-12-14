@@ -27,7 +27,7 @@
 			<string>com.edde746.plezy</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>plezy</string>
+				<string>kinora</string>
 			</array>
 		</dict>
 	</array>
