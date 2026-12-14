@@ -394,6 +394,18 @@ void main() {
         expect(shelf.items.map((i) => i.kind).toSet(), hasLength(1));
       });
 
+      test('continue watching finds started titles that finished ones crowd out of the first page', () async {
+        // 60 films watched to the end since: the started ones are not in the
+        // 24 most recently viewed.
+        server.add('1', MediaKind.movie, studio: 'Netflix', title: 'Finished', count: 60, watched: true);
+        final shelf = await repo.shelf(netflix, KChannelShelfKind.continueWatching, clientFor);
+        expect(
+          shelf.items.map((i) => i.title),
+          unorderedEquals([startsWith('Half watched'), startsWith('Mid season')]),
+        );
+        expect(shelf.items.any((i) => i.title!.startsWith('Finished')), isFalse);
+      });
+
       test('see all pages through every title', () async {
         final pager = repo.pager(disney, KChannelShelfKind.movies, clientFor);
         final all = <MediaItem>[];

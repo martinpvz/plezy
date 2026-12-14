@@ -43,6 +43,7 @@ class FakeChannelServer implements MediaServerClient {
     String? title,
     int? viewOffsetMs,
     int? viewedLeafCount,
+    bool watched = false,
   }) {
     for (var i = 0; i < count; i++) {
       final n = _nextId++;
@@ -58,7 +59,7 @@ class FakeChannelServer implements MediaServerClient {
                 studio: studio,
                 year: 1990 + n % 30,
                 addedAt: 1000 + n,
-                lastViewedAt: viewOffsetMs != null || viewedLeafCount != null ? 5000 + n : null,
+                lastViewedAt: viewOffsetMs != null || viewedLeafCount != null || watched ? 5000 + n : null,
                 durationMs: 6000000,
                 viewOffsetMs: viewOffsetMs,
                 leafCount: kind == MediaKind.show ? 10 : null,

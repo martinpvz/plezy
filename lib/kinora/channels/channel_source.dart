@@ -417,8 +417,12 @@ class KChannelsRepository {
   /// Ids per `/library/metadata/{ids}` request.
   static const int _idBatch = 50;
 
-  /// Availability titles looked at for the "in progress" row.
-  static const int _progressScan = 100;
+  /// Most titles of one selection read, newest watched first, to find the
+  /// ones still in progress: pages of [shelfSize]*4, up to [_progressMaxPages].
+  static const int _progressMaxPages = 10;
+
+  /// Most availability titles looked at for the "in progress" row.
+  static const int _progressExtrasScan = 600;
 
   final KStudioLister _studioLister;
   final KChannelsStore _store;
@@ -1095,8 +1099,13 @@ class KChannelsRepository {
     final legs = _legsFor(summary, kind).toList();
     final extras = _extrasOf(summary, kind);
     if (legs.isEmpty && extras.isEmpty) return KChannelShelf.empty;
+    if (kind == KChannelShelfKind.continueWatching) {
+      final result = await _continueWatching(summary, legs, extras, clientFor);
+      _shelves[key] = (_now(), result);
+      return result;
+    }
     // The row's first titles are among the first of each source.
-    final reach = kind == KChannelShelfKind.continueWatching ? _progressScan : shelfSize;
+    const reach = shelfSize;
     final pagesFuture = Future.wait([
       for (final leg in legs)
         _fetch(leg, clientFor, sort: _sortFor(kind), limit: shelfSize).catchError((Object e) {
@@ -1114,20 +1123,78 @@ class KChannelsRepository {
       for (final item in extraItems)
         if (seen.add(item.globalKey)) item,
     ];
-    var more =
+    final more =
         pages.any((page) => page.totalCount > page.items.length) ||
         extras.length > extraItems.length ||
         merged.length > shelfSize;
-    if (kind == KChannelShelfKind.continueWatching) {
-      merged = merged.where(_inProgress).toList();
-      more = false;
-    }
     // Titles asked by id come back in the server's order, not the row's.
     if (legs.length > 1 || extraItems.isNotEmpty) merged.sort(_orderFor(kind));
     if (merged.length > shelfSize) merged = merged.sublist(0, shelfSize);
     final result = KChannelShelf(items: List.unmodifiable(merged), more: more);
     _shelves[key] = (_now(), result);
     return result;
+  }
+
+  /// The "in progress" row: the titles of [legs] and [extras] that were
+  /// started and not finished.
+  ///
+  /// A fixed first page per selection is not enough: sorted by last viewed,
+  /// finished titles crowd the started ones out of it. Each selection is read
+  /// newest-watched first, a page at a time, until [shelfSize] started titles
+  /// are found, the selection has no more watched titles (the sort puts the
+  /// never-watched last) or [_progressMaxPages] pages were read. The
+  /// availability titles are checked by id in batches, up to
+  /// [_progressExtrasScan] of them.
+  Future<KChannelShelf> _continueWatching(
+    KChannelSummary summary,
+    List<KChannelLeg> legs,
+    List<KChannelExtra> extras,
+    KChannelClientFor clientFor,
+  ) async {
+    const pageSize = shelfSize * 4;
+    Future<List<MediaItem>> fromLeg(KChannelLeg leg) async {
+      final found = <MediaItem>[];
+      try {
+        for (var page = 0; page < _progressMaxPages; page++) {
+          final result = await _fetch(
+            leg,
+            clientFor,
+            sort: _sortFor(KChannelShelfKind.continueWatching),
+            limit: pageSize,
+            offset: page * pageSize,
+          );
+          found.addAll(result.items.where(_inProgress));
+          if (found.length >= shelfSize ||
+              result.items.length < pageSize ||
+              (page + 1) * pageSize >= result.totalCount ||
+              result.items.any((item) => item.lastViewedAt == null)) {
+            break;
+          }
+        }
+      } catch (e) {
+        appLogger.d('Channels: continue watching unavailable for ${summary.channel.id}', error: e);
+      }
+      return found;
+    }
+
+    Future<List<MediaItem>> fromExtras() async {
+      final found = <MediaItem>[];
+      final scan = extras.take(_progressExtrasScan).toList();
+      for (var start = 0; start < scan.length && found.length < shelfSize; start += _idBatch) {
+        final batch = await _fetchExtras(scan.sublist(start, math.min(start + _idBatch, scan.length)), clientFor);
+        found.addAll(batch.where(_inProgress));
+      }
+      return found;
+    }
+
+    final lists = await Future.wait([for (final leg in legs) fromLeg(leg), if (extras.isNotEmpty) fromExtras()]);
+    final seen = <String>{};
+    final merged = [
+      for (final list in lists)
+        for (final item in list)
+          if (seen.add(item.globalKey)) item,
+    ]..sort(_orderFor(KChannelShelfKind.continueWatching));
+    return KChannelShelf(items: List.unmodifiable(merged.take(shelfSize)), more: false);
   }
 
   /// The titles of one row, for its "see all" grid: the selections and the

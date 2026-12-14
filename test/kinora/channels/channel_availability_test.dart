@@ -776,6 +776,19 @@ void main() {
       expect(idRequests.every((request) => request.length <= 50), isTrue);
     });
 
+    test('continue watching looks past the first 100 availability titles for ones in progress', () async {
+      // The in-progress film is the oldest of 130 that stream on Netflix.
+      server.add('1', MediaKind.movie, studio: 'Toho', title: 'Started', viewOffsetMs: 1200000);
+      server.add('1', MediaKind.movie, studio: 'Toho', title: 'Film', count: 130);
+      available('1', 'Started', {'netflix'});
+      available('1', 'Film', {'netflix'});
+      final repo = repository();
+      await repo.load(libraries: [movies], clientFor: clientFor, availability: factory);
+      final netflix = channel(repo, 'netflix')!;
+      final shelf = await repo.shelf(netflix, KChannelShelfKind.continueWatching, clientFor);
+      expect(shelf.items.map((item) => item.title), [startsWith('Started')]);
+    });
+
     test('without a plex.tv session, or on a server with no index, channels are origin-only', () async {
       server.add('1', MediaKind.movie, studio: 'Apple Studios', count: 3);
       server.add('1', MediaKind.movie, studio: 'Imagine Documentaries', title: 'Tenzing');
