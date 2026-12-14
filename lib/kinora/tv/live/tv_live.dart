@@ -287,8 +287,18 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
   }
 
   void _focusGuide() {
-    if (widget.channels.isEmpty) return;
-    _focusCell(_lastCell.$1.clamp(0, widget.channels.length - 1), _lastCell.$2);
+    final count = widget.channels.length;
+    if (count == 0) return;
+    // The remembered row, else the nearest row that has programs: a channel
+    // without any must not trap the D-pad above the guide.
+    final from = _lastCell.$1.clamp(0, count - 1);
+    for (var distance = 0; distance < count; distance++) {
+      for (final row in distance == 0 ? [from] : [from + distance, from - distance]) {
+        if (row < 0 || row >= count || _programsOf(row).isEmpty) continue;
+        _focusCell(row, row == _lastCell.$1 ? _lastCell.$2 : _colAt(row, widget.now.value));
+        return;
+      }
+    }
   }
 
   /// Programs of a row, those that overlap the window.

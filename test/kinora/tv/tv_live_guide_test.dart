@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:plezy/i18n/strings.g.dart';
@@ -21,6 +22,8 @@ class _FakeSchedule extends KLiveSchedule {
   @override
   List<LiveTvProgram> programsFor(LiveTvChannel channel) => data[channel.key] ?? const [];
 }
+
+String? _focusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
 
 void main() {
   late _FakeSchedule schedule;
@@ -128,6 +131,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(titles('Second'), 2);
       expect(titles('First'), 1);
+    });
+  });
+
+  group('KinoraTvLive D-pad into the guide', () {
+    testWidgets('Down from the chips enters the guide when the first channel has no programs', (tester) async {
+      schedule.data = {
+        'c2': [program('c2', 'Only here', 0, 120)],
+      };
+      await pumpLive(tester, [channel('c1'), channel('c2')]);
+      tester.state<KinoraTvLiveState>(find.byType(KinoraTvLive)).focusInitial();
+      await tester.pump();
+      // Watch button -> Down -> chips -> Down -> guide.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), startsWith('ktv-live-chip'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), 'ktv-live-cell-1-0');
     });
   });
 }
