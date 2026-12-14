@@ -890,8 +890,12 @@ class _Preview extends StatelessWidget {
             child: ValueListenableBuilder<int>(
               valueListenable: now,
               builder: (context, nowEpoch, _) {
-                final live = program != null && program.beginsAt! <= nowEpoch && nowEpoch < program.endsAt!;
-                final progress = live ? (nowEpoch - program.beginsAt!) / (program.endsAt! - program.beginsAt!) : 0.0;
+                // A program without times is neither live nor has a progress bar.
+                final begins = program?.beginsAt, ends = program?.endsAt;
+                final live = begins != null && ends != null && begins <= nowEpoch && nowEpoch < ends;
+                final progress = begins != null && ends != null && live && ends > begins
+                    ? (nowEpoch - begins) / (ends - begins)
+                    : 0.0;
                 return Stack(
                   fit: StackFit.expand,
                   children: [

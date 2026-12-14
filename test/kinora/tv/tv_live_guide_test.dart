@@ -151,4 +151,35 @@ void main() {
       expect(_focusLabel(), 'ktv-live-cell-1-0');
     });
   });
+
+  group('programs without times', () {
+    testWidgets('the TV preview draws a channel whose programs lack start and end', (tester) async {
+      schedule.data = {
+        'c1': [LiveTvProgram(key: 'x', title: 'Untimed', type: 'movie', channelIdentifier: 'c1')],
+        'c2': [program('c2', 'Timed', 0, 120)],
+      };
+      await pumpLive(tester, [channel('c1'), channel('c2')]);
+      expect(tester.takeException(), isNull);
+      expect(find.text(t.liveTv.live), findsNothing, reason: 'no EN VIVO badge without times');
+      now.value = schedule.startEpoch + 50 * 60;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a program with only an end time shows no progress in the preview', (tester) async {
+      schedule.data = {
+        'c1': [
+          LiveTvProgram(
+            key: 'x',
+            title: 'No start',
+            type: 'movie',
+            endsAt: schedule.startEpoch + 3600,
+            channelIdentifier: 'c1',
+          ),
+        ],
+      };
+      await pumpLive(tester, [channel('c1')]);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

@@ -610,8 +610,10 @@ class KLiveNowCard extends StatelessWidget {
                           }
                           return Row(
                             children: [
-                              KProgressBar(value: _progressAt(program, nowEpoch), width: 40),
-                              const SizedBox(width: 8),
+                              if (begins != null && ends != null) ...[
+                                KProgressBar(value: _progressAt(program, nowEpoch), width: 40),
+                                const SizedBox(width: 8),
+                              ],
                               Expanded(
                                 child: Text(
                                   left,
