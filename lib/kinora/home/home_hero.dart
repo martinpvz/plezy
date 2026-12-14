@@ -417,11 +417,16 @@ class KinoraHeroPage extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Pressable(
-                            onTap: onPlay,
-                            child: _TvFocusFrame(
-                              focused: tv && tvFocused && tvFocusedAction == 0,
-                              child: _PlayPill(resume: item.hasResumeProgress, tv: tv, scale: k),
+                          // Flexible: the info circle keeps its size and the pill
+                          // gives way (tighter padding, then an ellipsis) on narrow
+                          // screens with large text.
+                          Flexible(
+                            child: Pressable(
+                              onTap: onPlay,
+                              child: _TvFocusFrame(
+                                focused: tv && tvFocused && tvFocusedAction == 0,
+                                child: _PlayPill(resume: item.hasResumeProgress, tv: tv, scale: k),
+                              ),
                             ),
                           ),
                           SizedBox(width: tv ? 18 : 12 * k),
@@ -546,24 +551,53 @@ class _PlayPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: tv ? 64 : 46 * scale,
-      padding: EdgeInsets.symmetric(horizontal: tv ? 48 : 32 * scale),
-      decoration: BoxDecoration(
-        color: const Color(0xF5FFFFFF),
-        borderRadius: BorderRadius.all(Radius.circular(tv ? 32 : 23 * scale)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppIcon(Symbols.play_arrow_rounded, fill: 1, size: tv ? 32 : 22 * scale, color: const Color(0xFF000000)),
-          SizedBox(width: tv ? 12 : 6 * scale),
-          Text(
-            resume ? t.common.resume : t.common.play,
-            style: KText.button.copyWith(fontSize: tv ? 24 : 17 * scale, color: const Color(0xFF000000)),
+    final label = resume ? t.common.resume : t.common.play;
+    final labelStyle = KText.button.copyWith(fontSize: tv ? 24 : 17 * scale, color: const Color(0xFF000000));
+    final iconSize = tv ? 32.0 : 22 * scale;
+    final gap = tv ? 12.0 : 6 * scale;
+    var padH = tv ? 48.0 : 32 * scale;
+    // The pill is a fixed 46 pt tall: past 1.5x the label would outgrow it.
+    final textScaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Tighten the side padding when the label (at the ambient text scale)
+        // would not fit with the default one; the label itself ellipsizes last.
+        if (constraints.hasBoundedWidth) {
+          final painter = TextPainter(
+            text: TextSpan(text: label, style: labelStyle),
+            textDirection: Directionality.of(context),
+            textScaler: textScaler,
+            maxLines: 1,
+          )..layout();
+          final room = constraints.maxWidth - iconSize - gap - painter.width;
+          painter.dispose();
+          padH = padH.clamp(0.0, (room / 2).clamp(12.0, padH));
+        }
+        return Container(
+          height: tv ? 64 : 46 * scale,
+          padding: EdgeInsets.symmetric(horizontal: padH),
+          decoration: BoxDecoration(
+            color: const Color(0xF5FFFFFF),
+            borderRadius: BorderRadius.all(Radius.circular(tv ? 32 : 23 * scale)),
           ),
-        ],
-      ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppIcon(Symbols.play_arrow_rounded, fill: 1, size: iconSize, color: const Color(0xFF000000)),
+              SizedBox(width: gap),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textScaler: textScaler,
+                  style: labelStyle,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
