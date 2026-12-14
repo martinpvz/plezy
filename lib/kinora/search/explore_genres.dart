@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../media/library_genre.dart';
+import '../../media/library_query.dart';
+import '../../media/media_filter.dart';
+import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
@@ -11,22 +15,84 @@ import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../kinora.dart';
 
-/// One genre tile of the Search empty state, with the library it browses.
-class KExploreGenre {
-  const KExploreGenre({required this.library, required this.genre, required this.client});
+/// One library's own entry of a genre: the library it browses, the genre as
+/// that library names it (Plex uses an opaque tag id) and its client.
+class KExploreGenreSource {
+  const KExploreGenreSource({required this.library, required this.genre, required this.client});
   final MediaLibrary library;
   final LibraryGenre genre;
   final MediaServerClient client;
 }
 
-/// Genres of the user's first movie and first show library (the Genres tab
-/// data), interleaved and de-duplicated by name. Libraries without a client
-/// or that fail to answer are skipped; an empty list means "no data".
+/// One genre tile of the Search empty state. Libraries (of any server) that
+/// list a genre with the same name share one tile; browsing it shows the
+/// titles of all of them.
+class KExploreGenre {
+  KExploreGenre({required List<KExploreGenreSource> sources}) : sources = List.unmodifiable(sources) {
+    assert(sources.isNotEmpty);
+  }
+
+  /// A tile of a single library.
+  KExploreGenre.single({required MediaLibrary library, required LibraryGenre genre, required MediaServerClient client})
+    : this(
+        sources: [KExploreGenreSource(library: library, genre: genre, client: client)],
+      );
+
+  final List<KExploreGenreSource> sources;
+
+  /// The genre as shown on the tile (the first library's, with artwork taken
+  /// from the first library that has some).
+  LibraryGenre get genre {
+    final first = sources.first.genre;
+    if (first.artPath != null) return first;
+    final withArt = sources.where((s) => s.genre.artPath != null).firstOrNull;
+    if (withArt == null) return first;
+    return LibraryGenre(
+      title: first.title,
+      filterValue: first.filterValue,
+      artPath: withArt.genre.artPath,
+      accentRgb: first.accentRgb ?? withArt.genre.accentRgb,
+    );
+  }
+
+  /// Library and client of the tile's artwork (the first source's).
+  MediaLibrary get library => sources.first.library;
+  MediaServerClient get client => artSource.client;
+
+  /// The source whose artwork the tile draws.
+  KExploreGenreSource get artSource => sources.where((s) => s.genre.artPath != null).firstOrNull ?? sources.first;
+
+  /// Stable identity of the tile (which libraries and genre values it covers).
+  String get key => sources.map((s) => '${s.library.globalKey}/${s.genre.filterValue}').join('+');
+
+  /// The libraries the tile covers, for the page subtitle.
+  String get librariesTitle {
+    final titles = <String>[];
+    for (final source in sources) {
+      if (!titles.contains(source.library.title)) titles.add(source.library.title);
+    }
+    return titles.join(' · ');
+  }
+
+  /// The client that serves [serverId]'s titles.
+  MediaServerClient clientForServer(String? serverId) {
+    for (final source in sources) {
+      if (source.client.serverId.value == serverId) return source.client;
+    }
+    return sources.first.client;
+  }
+}
+
+/// Genres of every movie and show library the user can see (all servers, not
+/// hidden or shared), interleaved and merged by name. Libraries without a
+/// client or that fail to answer are skipped; an empty list means "no data".
+/// At most [concurrency] libraries are asked at once.
 Future<List<KExploreGenre>> loadExploreGenres({
   required List<MediaLibrary> libraries,
   required Set<String> hiddenLibraryKeys,
   required MediaServerClient? Function(MediaLibrary library) clientFor,
   int limit = 15,
+  int concurrency = 4,
 }) async {
   final picked = <MediaLibrary>[];
   for (final kind in const [MediaKind.movie, MediaKind.show]) {
@@ -35,36 +101,117 @@ Future<List<KExploreGenre>> loadExploreGenres({
       if (hiddenLibraryKeys.contains(library.globalKey)) continue;
       if (clientFor(library) == null) continue;
       picked.add(library);
-      break;
     }
   }
   if (picked.isEmpty) return const [];
 
-  final perLibrary = await Future.wait([
-    for (final library in picked)
-      () async {
-        final client = clientFor(library)!;
-        try {
-          final genres = await client.fetchLibraryGenres(library.id, libraryKind: library.kind);
-          return [for (final genre in genres) KExploreGenre(library: library, genre: genre, client: client)];
-        } catch (e) {
-          appLogger.d('Search explore: genres unavailable for ${library.globalKey}', error: e);
-          return const <KExploreGenre>[];
-        }
-      }(),
-  ]);
-
-  final seen = <String>{};
-  final merged = <KExploreGenre>[];
-  final longest = perLibrary.fold<int>(0, (max, list) => list.length > max ? list.length : max);
-  for (var i = 0; i < longest && merged.length < limit; i++) {
-    for (final list in perLibrary) {
-      if (i >= list.length || merged.length >= limit) continue;
-      final entry = list[i];
-      if (seen.add(entry.genre.title.trim().toLowerCase())) merged.add(entry);
+  final perLibrary = List<List<KExploreGenreSource>>.filled(picked.length, const []);
+  var next = 0;
+  Future<void> worker() async {
+    while (next < picked.length) {
+      final index = next++;
+      final library = picked[index];
+      final client = clientFor(library)!;
+      try {
+        final genres = await client.fetchLibraryGenres(library.id, libraryKind: library.kind);
+        perLibrary[index] = [
+          for (final genre in genres) KExploreGenreSource(library: library, genre: genre, client: client),
+        ];
+      } catch (e) {
+        appLogger.d('Search explore: genres unavailable for ${library.globalKey}', error: e);
+      }
     }
   }
-  return merged;
+
+  await Future.wait([for (var i = 0; i < math.min(concurrency, picked.length); i++) worker()]);
+
+  // One tile per genre name, in the order the libraries list them (one
+  // library after another at each position, so movies and shows mix), holding
+  // every library that has it.
+  final byName = <String, List<KExploreGenreSource>>{};
+  final order = <String>[];
+  final longest = perLibrary.fold<int>(0, (max, list) => list.length > max ? list.length : max);
+  for (var i = 0; i < longest; i++) {
+    for (final list in perLibrary) {
+      if (i >= list.length) continue;
+      final source = list[i];
+      final name = source.genre.title.trim().toLowerCase();
+      final sources = byName.putIfAbsent(name, () {
+        order.add(name);
+        return [];
+      });
+      sources.add(source);
+    }
+  }
+  // Libraries that list a genre further down still join its tile.
+  return [for (final name in order.take(limit)) KExploreGenre(sources: byName[name]!)];
+}
+
+/// Pages the titles of a genre tile: the genre's libraries one after the
+/// other (all of the first, then the next), each asked only when the list
+/// reaches it, so a tile of one library costs one request per page.
+class KGenrePager {
+  KGenrePager(this.entry);
+
+  final KExploreGenre entry;
+  late final List<int?> _totals = List.filled(entry.sources.length, null);
+
+  LibraryQuery _query(KExploreGenreSource source, int offset, int limit) {
+    final library = source.library;
+    final kind = library.kind == MediaKind.unknown ? null : library.kind;
+    return LibraryQuery(
+      kind: kind,
+      includeKinds: kind == null ? library.defaultBrowseKinds : const [],
+      offset: offset,
+      limit: limit,
+      filters: [
+        LibraryFilter(field: MediaFilterField.genre, values: [source.genre.filterValue]),
+      ],
+    );
+  }
+
+  /// The titles from position [start] of the merged list, at most [size].
+  Future<LibraryPage<MediaItem>> loadPage(int start, int size) async {
+    final items = <MediaItem>[];
+    // Titles still to skip before the page begins.
+    var remaining = start;
+    for (var i = 0; i < entry.sources.length && items.length < size; i++) {
+      final source = entry.sources[i];
+      final known = _totals[i];
+      if (known != null && remaining >= known) {
+        remaining -= known;
+        continue;
+      }
+      var offset = remaining;
+      remaining = 0;
+      final library = source.library;
+      while (items.length < size) {
+        final page = await source.client.fetchLibraryPagedContent(
+          library.id,
+          query: _query(source, offset, size - items.length),
+          libraryKind: library.kind,
+        );
+        _totals[i] = page.totalCount;
+        if (page.items.isEmpty) {
+          // The start lay beyond this library's end: the rest of it is skipped here.
+          if (offset >= page.totalCount) remaining = offset - page.totalCount;
+          break;
+        }
+        items.addAll(page.items);
+        offset += page.items.length;
+        if (offset >= page.totalCount) break;
+      }
+    }
+    final known = _totals.fold<int>(0, (sum, t) => sum + (t ?? 0));
+    // While a library is still unasked, claim one more title so the list asks
+    // again; an empty page then ends it.
+    final complete = _totals.every((t) => t != null);
+    return LibraryPage(
+      items: items,
+      totalCount: complete ? known : math.max(known, start + items.length + 1),
+      offset: start,
+    );
+  }
 }
 
 /// Tile palette from the Buscar canvas (light → dark), assigned by position

@@ -339,7 +339,9 @@ void main() {
       ),
     );
 
-    final image = tester.widget<StillImage>(find.descendant(of: find.byType(MediaCard), matching: find.byType(StillImage)));
+    final image = tester.widget<StillImage>(
+      find.descendant(of: find.byType(MediaCard), matching: find.byType(StillImage)),
+    );
     final fetched = (image.image as ResizeImage).imageProvider as CachedNetworkImageProvider;
     expect(fetched.url, proxied);
   });

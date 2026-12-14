@@ -201,7 +201,9 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
                   isLaunchCurrent: () => _canUseDetail,
                 ),
               ),
-              cast: [for (final actor in roles) KTvCastEntry(name: actor.tag, role: actor.role, imagePath: actor.thumbPath)],
+              cast: [
+                for (final actor in roles) KTvCastEntry(name: actor.tag, role: actor.role, imagePath: actor.thumbPath),
+              ],
               onCast: (index) => _navigateToActorMedia(roles[index]),
               related: _relatedHubs,
               infoCards: infoCards,
@@ -296,7 +298,9 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
       cards.add(
         KInfoCardData(
           title: t.kinoraDetail.languages,
-          caption: traits.audioTracks.isNotEmpty ? '${t.kinoraDetail.audio}: ${traits.audioTracks.take(3).join(', ')}' : null,
+          caption: traits.audioTracks.isNotEmpty
+              ? '${t.kinoraDetail.audio}: ${traits.audioTracks.take(3).join(', ')}'
+              : null,
           body: traits.subtitleTracks.isNotEmpty
               ? '${t.kinoraDetail.subtitles}: ${traits.subtitleTracks.take(4).join(', ')}'
               : null,

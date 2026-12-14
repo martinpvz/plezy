@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:plezy/kinora/search/explore_genres.dart';
 import 'package:plezy/kinora/search/genre_browse_screen.dart';
+import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/library_genre.dart';
 import 'package:plezy/media/library_query.dart';
 import 'package:plezy/media/media_backend.dart';
@@ -20,6 +21,9 @@ import '../../test_helpers/prefs.dart';
 
 class _Client implements MediaServerClient {
   final starts = <int>[];
+
+  @override
+  ServerId get serverId => ServerId('s1');
 
   @override
   Future<LibraryPage<MediaItem>> fetchLibraryPagedContent(
@@ -59,7 +63,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final client = _Client();
-    final entry = KExploreGenre(
+    final entry = KExploreGenre.single(
       library: const MediaLibrary(
         id: '1',
         backend: MediaBackend.plex,

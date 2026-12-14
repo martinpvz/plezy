@@ -915,7 +915,7 @@ class _SearchScreenState extends State<SearchScreen>
             itemBuilder: (context, index) {
               final entry = genres[index];
               return KGenreTile(
-                key: ValueKey('${entry.library.globalKey}/${entry.genre.filterValue}'),
+                key: ValueKey(entry.key),
                 title: entry.genre.title,
                 colors: kGenreTilePalette[index % kGenreTilePalette.length],
                 client: entry.client,

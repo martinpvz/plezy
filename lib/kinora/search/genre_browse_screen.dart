@@ -5,10 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../i18n/strings.g.dart';
-import '../../media/library_query.dart';
-import '../../media/media_filter.dart';
 import '../../media/media_item.dart';
-import '../../media/media_kind.dart';
 import '../../services/settings_service.dart';
 import '../../utils/app_logger.dart';
 import '../../widgets/media_card.dart';
@@ -39,8 +36,8 @@ int kinoraGenreBrowseColumns(BuildContext context, double extent, double spacing
   return ((extent + spacing) / (target + spacing)).round().clamp(phoneColumns, 12);
 }
 
-/// Phone page listing a library's titles in one genre (the same selection
-/// the library's Genres tab hands to Browse), as a 3-column poster grid.
+/// Phone page listing the titles of one genre (the same selection the
+/// library's Genres tab hands to Browse, merged over every library that has it), as a 3-column poster grid.
 class KGenreBrowseScreen extends StatefulWidget {
   const KGenreBrowseScreen({super.key, required this.entry});
   final KExploreGenre entry;
@@ -78,19 +75,7 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
 
   bool get _hasMore => _items.length < _total;
 
-  LibraryQuery _query(int offset) {
-    final library = widget.entry.library;
-    final kind = library.kind == MediaKind.unknown ? null : library.kind;
-    return LibraryQuery(
-      kind: kind,
-      includeKinds: kind == null ? library.defaultBrowseKinds : const [],
-      offset: offset,
-      limit: _pageSize,
-      filters: [
-        LibraryFilter(field: MediaFilterField.genre, values: [widget.entry.genre.filterValue]),
-      ],
-    );
-  }
+  late final KGenrePager _pager = KGenrePager(widget.entry);
 
   Future<void> _loadMore() async {
     if (_loading) return;
@@ -100,12 +85,7 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
       _failed = false;
     });
     try {
-      final library = widget.entry.library;
-      final page = await widget.entry.client.fetchLibraryPagedContent(
-        library.id,
-        query: _query(_items.length),
-        libraryKind: library.kind,
-      );
+      final page = await _pager.loadPage(_items.length, _pageSize);
       if (!mounted || generation != _generation) return;
       setState(() {
         _items.addAll(page.items);
@@ -136,17 +116,15 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
   /// TV: the same genre selection as a D-pad poster grid.
   Widget _buildTv() {
     final entry = widget.entry;
-    final library = entry.library;
     return Scaffold(
       backgroundColor: KColors.bg,
       body: FlatGlassScope(
         child: KTvCanvas(
           child: KTvGenreBrowse(
             title: entry.genre.title,
-            subtitle: library.title,
-            loadPage: (start, _) =>
-                entry.client.fetchLibraryPagedContent(library.id, query: _query(start), libraryKind: library.kind),
-            clientFor: (_) => entry.client,
+            subtitle: entry.librariesTitle,
+            loadPage: _pager.loadPage,
+            clientFor: (item) => entry.clientForServer(item.serverId),
             onOpen: (item) => unawaited(navigateToMediaItem(context, item)),
           ),
         ),
@@ -179,7 +157,7 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(KSpace.screenH, 0, KSpace.screenH, 16),
-                        child: Text(widget.entry.library.title, style: KText.callout),
+                        child: Text(widget.entry.librariesTitle, style: KText.callout),
                       ),
                     ),
                     _buildGrid(),

@@ -120,8 +120,10 @@ void main() {
   testWidgets('keeps the frame in hand while another image is on its way', (tester) async {
     final first = _Completer()..frame(pixels);
     final second = _Completer();
-    Widget image(_Provider provider) =>
-        Directionality(textDirection: TextDirection.ltr, child: StillImage(image: provider));
+    Widget image(_Provider provider) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: StillImage(image: provider),
+    );
     await tester.pumpWidget(image(_Provider(first)));
     final shown = raw(tester).image;
     expect(shown, isNotNull);
@@ -142,10 +144,7 @@ void main() {
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
-        child: StillImage(
-          image: _Provider(completer),
-          errorBuilder: (context, error, stack) => const Text('broken'),
-        ),
+        child: StillImage(image: _Provider(completer), errorBuilder: (context, error, stack) => const Text('broken')),
       ),
     );
     completer.fail();

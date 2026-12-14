@@ -1059,6 +1059,7 @@ class SettingsService extends BaseSharedPreferencesService {
 
   /// Whether the TV detail hero auto-plays the title's trailer (opt-in on TV).
   static const tvDetailTrailerAutoplay = BoolPref('tv_detail_trailer_autoplay', defaultValue: false);
+
   /// Whether a show's or season's detail page plays the series' theme tune
   /// (the audio the user's server stores for it) softly in the background.
   static const seriesThemeMusic = BoolPref('series_theme_music', defaultValue: true);

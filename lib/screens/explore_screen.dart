@@ -299,7 +299,9 @@ class ExploreScreenState extends State<ExploreScreen>
             sources: [for (final s in sources.connectedSources) (id: s.id.name, label: s.displayName)],
             activeSourceId: active?.id.name,
             loading: explore.isLoading,
-            errorMessage: explore.state == ExploreLoadState.error ? (explore.errorMessage ?? t.explore.emptyTitle) : null,
+            errorMessage: explore.state == ExploreLoadState.error
+                ? (explore.errorMessage ?? t.explore.emptyTitle)
+                : null,
             emptyMessage: t.explore.emptyMessage(source: active?.displayName ?? ''),
             clientFor: (item) => context.tryGetMediaClientForServer(serverIdOrNull(item.serverId)),
             onOpenItem: (item) => unawaited(navigateToMediaItem(context, item)),
