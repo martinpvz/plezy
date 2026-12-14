@@ -212,7 +212,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   final ScrollController _scrollController = ScrollController();
   final ValueNotifier<int> _heroIndex = ValueNotifier<int>(0);
   Timer? _autoScrollTimer;
-  Timer? _indicatorTimer;
   final ValueNotifier<double> _indicatorProgress = ValueNotifier(0.0);
   bool _isAutoScrollPaused = false;
   bool _heroFocusPausedAutoScroll = false;
@@ -732,7 +731,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     CardInflationBudget.background.setHeld(this, false);
     WidgetsBinding.instance.removeObserver(this);
     _autoScrollTimer?.cancel();
-    _indicatorTimer?.cancel();
     _spotlight.dispose();
     _indicatorProgress.dispose();
     _heroIndex.dispose();
@@ -816,11 +814,35 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     // Kinora: reduced motion / the reduced device tier get a still hero.
     if (_phoneLayout && mounted && KMotion.reduced(context)) return;
 
-    _startIndicatorProgress();
-    _autoScrollTimer = Timer.periodic(_heroAutoScrollDuration, (timer) {
+    _startHeroClock();
+  }
+
+  /// The hero carousel's one clock: it fills the indicator and, when the fill
+  /// is complete, turns the page, so the two cannot drift apart. While nobody
+  /// can see the hero (another route, another tab, scrolled past it) it stands
+  /// still as a whole: the fill holds and the page does not turn, and both
+  /// pick up where they were.
+  void _startHeroClock() {
+    if (!mounted) return;
+    _autoScrollTimer?.cancel();
+    _indicatorProgress.value = 0.0;
+    final totalSteps = _heroAutoScrollDuration.inMilliseconds ~/ _indicatorUpdateInterval.inMilliseconds;
+    var step = 0;
+    _autoScrollTimer = Timer.periodic(_indicatorUpdateInterval, (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       if (_onDeck.isEmpty || !_heroController.hasClients || _isAutoScrollPaused || _heroOutOfSight) {
         return;
       }
+      step++;
+      _indicatorProgress.value = (step / totalSteps).clamp(0.0, 1.0);
+      if (step < totalSteps) return;
+      // The fill is complete: turn the page. A page change restarts the clock
+      // ([_resetAutoScrollTimer]); with a single page nothing changes and the
+      // fill simply starts over.
+      step = 0;
 
       // Validate current index is within bounds before calculating next page
       if (_heroIndex.value >= _onDeck.length) _heroIndex.value = 0;
@@ -831,12 +853,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       } else {
         _heroController.animateToPage(nextPage, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
       }
-      // Wait for page transition to complete before resetting progress
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (mounted && _isTabVisible && _tickersEnabled && !_isAutoScrollPaused && !_heroTouching) {
-          _startIndicatorProgress();
-        }
-      });
     });
   }
 
@@ -855,30 +871,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     return position.pixels > heroExtent;
   }
 
-  void _startIndicatorProgress() {
-    if (!mounted) return;
-    _indicatorTimer?.cancel();
-    _indicatorProgress.value = 0.0;
-    final totalSteps = _heroAutoScrollDuration.inMilliseconds ~/ _indicatorUpdateInterval.inMilliseconds;
-    int step = 0;
-    _indicatorTimer = Timer.periodic(_indicatorUpdateInterval, (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      // Nobody can see the hero: hold the progress so the app stops
-      // producing frames (the fill animates on every tick).
-      if (_heroOutOfSight) return;
-      step++;
-      _indicatorProgress.value = (step / totalSteps).clamp(0.0, 1.0);
-      if (step >= totalSteps) {
-        timer.cancel();
-      }
-    });
-  }
-
   void _stopIndicatorProgress() {
-    _indicatorTimer?.cancel();
+    _autoScrollTimer?.cancel();
   }
 
   void _resetAutoScrollTimer() {

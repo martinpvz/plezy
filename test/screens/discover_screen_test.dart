@@ -1726,6 +1726,57 @@ void main() {
       reason: 'hidden Home tab does not advance hero progress or request frames',
     );
   });
+
+  testWidgets('Kinora phone hero: scrolling away and back holds the page timer with the indicator fill', (
+    tester,
+  ) async {
+    MediaItem movie(String id) => testMediaItem(
+      id: id,
+      backend: MediaBackend.plex,
+      kind: MediaKind.movie,
+      title: 'Title $id',
+      serverId: 'server_1',
+      serverName: 'Server',
+    );
+    await _pumpDiscoverShell(
+      tester,
+      isTv: false,
+      size: const Size(390, 844),
+      continueWatching: [movie('a'), movie('b')],
+      hubs: () => [
+        for (var i = 0; i < 8; i++)
+          MediaHub(id: 'hub_$i', title: 'Row $i', type: 'movie', serverId: 'server_1', items: [movie('h$i')], size: 1),
+      ],
+    );
+    // Let the load settle and the clock start from zero.
+    await tester.pump(const Duration(milliseconds: 100));
+    final hero = tester.widget<KinoraHomeHero>(find.byType(KinoraHomeHero));
+    final scroll = hero.scrollController;
+
+    await tester.pump(const Duration(seconds: 3));
+    final filled = hero.indicatorProgress.value;
+    expect(filled, inInclusiveRange(0.3, 0.6));
+
+    // Scrolled past the hero: both stand still.
+    scroll.jumpTo(2000);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(seconds: 3));
+    final held = hero.indicatorProgress.value;
+
+    // Back in sight a little before the page timer's own seven seconds are up:
+    // the page must not change until the indicator has filled again.
+    scroll.jumpTo(0);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(seconds: 2));
+    expect(hero.pageIndex.value, 0, reason: 'the indicator is at ${hero.indicatorProgress.value}, not full');
+    expect(hero.indicatorProgress.value, greaterThan(held));
+
+    // Once it fills, the page turns.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
+    expect(hero.pageIndex.value, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 class _GatedDiscover {
