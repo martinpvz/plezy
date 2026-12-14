@@ -6,7 +6,9 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../focus/locked_hub_controller.dart';
 import '../../i18n/strings.g.dart';
+import '../../media/library_query.dart';
 import '../../media/media_hub.dart';
+import '../../media/media_item.dart';
 import '../../screens/hub_detail_screen.dart';
 import '../../utils/media_image_helper.dart';
 import '../../utils/media_navigation_helper.dart';
@@ -90,7 +92,7 @@ class _KChannelScreenState extends State<KChannelScreen> {
                 MaterialPageRoute<void>(
                   builder: (_) => HubDetailScreen(
                     hub: hub,
-                    loadItems: () => widget.repository.everything(widget.summary, kind, widget.clientFor),
+                    loadPage: widget.repository.pager(widget.summary, kind, widget.clientFor).page,
                   ),
                 ),
               ),
@@ -373,6 +375,11 @@ class _ChannelShelf extends StatefulWidget {
 class _ChannelShelfState extends State<_ChannelShelf> with AutomaticKeepAliveClientMixin {
   MediaHub? _hub;
   bool _loaded = false;
+  KChannelPager? _pager;
+
+  /// "See all" reads the row a page at a time as the grid is scrolled.
+  Future<LibraryPage<MediaItem>> _page(int start, int size) =>
+      (_pager ??= widget.repository.pager(widget.summary, widget.kind, widget.clientFor)).page(start, size);
 
   @override
   bool get wantKeepAlive => _loaded;
@@ -439,9 +446,7 @@ class _ChannelShelfState extends State<_ChannelShelf> with AutomaticKeepAliveCli
           hub: hub,
           focusMemory: widget.focusMemory,
           icon: Symbols.movie_rounded,
-          loadMoreItems: hub.more
-              ? () => widget.repository.everything(widget.summary, widget.kind, widget.clientFor)
-              : null,
+          loadMorePage: hub.more ? _page : null,
           onVerticalNavigation: widget.onVerticalNavigation,
         ),
       ),

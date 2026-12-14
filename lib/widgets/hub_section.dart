@@ -19,6 +19,7 @@ import '../utils/platform_detector.dart';
 import '../theme/mono_tokens.dart';
 import '../focus/locked_hub_controller.dart';
 import '../media/media_hub.dart';
+import '../media/library_query.dart';
 import '../media/media_item.dart';
 import '../mixins/mounted_set_state_mixin.dart';
 import '../screens/hub_detail_screen.dart';
@@ -66,6 +67,9 @@ class HubSection extends StatefulWidget {
   final bool usesContinueWatchingAction;
   final bool showServerName;
   final Future<List<MediaItem>> Function()? loadMoreItems;
+
+  /// Pages the "see all" grid as it is scrolled (see [HubDetailScreen.loadPage]).
+  final Future<LibraryPage<MediaItem>> Function(int start, int size)? loadMorePage;
 
   /// Provider-reported result count shown alongside the existing hub title.
   final int? totalResults;
@@ -118,6 +122,7 @@ class HubSection extends StatefulWidget {
     bool? usesContinueWatchingAction,
     this.showServerName = false,
     this.loadMoreItems,
+    this.loadMorePage,
     this.totalResults,
     this.onFocusedItemChanged,
     this.onItemTap,
@@ -669,6 +674,7 @@ class HubSectionState extends State<HubSection>
         builder: (context) => HubDetailScreen(
           hub: widget.hub,
           loadItems: widget.loadMoreItems,
+          loadPage: widget.loadMorePage,
           isInContinueWatching: widget.isInContinueWatching,
           usesContinueWatchingAction: widget.usesContinueWatchingAction,
           onRemoveFromContinueWatching: widget.onRemoveFromContinueWatching,

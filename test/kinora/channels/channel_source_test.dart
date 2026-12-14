@@ -7,6 +7,7 @@ import 'package:plezy/database/app_database.dart';
 import 'package:plezy/kinora/channels/channel_source.dart';
 import 'package:plezy/media/library_query.dart';
 import 'package:plezy/media/media_backend.dart';
+import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_library.dart';
 import 'package:plezy/media/media_server_client.dart';
@@ -394,10 +395,37 @@ void main() {
       });
 
       test('see all pages through every title', () async {
-        final all = await repo.everything(disney, KChannelShelfKind.movies, clientFor);
+        final pager = repo.pager(disney, KChannelShelfKind.movies, clientFor);
+        final all = <MediaItem>[];
+        while (true) {
+          final page = await pager.page(all.length, 20);
+          if (page.items.isEmpty) break;
+          all.addAll(page.items);
+        }
         expect(all, hasLength(50));
         expect(all.map((i) => i.globalKey).toSet(), hasLength(50));
         expect(server.queries.map((q) => (q.$2.offset, q.$2.limit)), [(0, 100)]);
+      });
+
+      test('see all fetches only as far as the user scrolled', () async {
+        server.add('1', MediaKind.movie, studio: 'Pixar', count: 450);
+        final pager = repo.pager(disney, KChannelShelfKind.movies, clientFor);
+        final first = await pager.page(0, 60);
+        expect(first.items, hasLength(60));
+        expect(first.totalCount, 500);
+        // One server page of 100, not the 500 titles.
+        expect(server.queries.map((q) => (q.$2.offset, q.$2.limit)), [(0, 100)]);
+
+        await pager.page(60, 60);
+        expect(server.queries.map((q) => q.$2.offset), [0, 100]);
+        // Titles already read are served from memory.
+        final again = await pager.page(0, 60);
+        expect(again.items.map((i) => i.id), first.items.map((i) => i.id));
+        expect(server.queries, hasLength(2));
+        final years = [
+          for (final item in [...first.items]) item.year!,
+        ];
+        expect(years, [...years]..sort((a, b) => b.compareTo(a)));
       });
     });
   });

@@ -80,6 +80,16 @@ String _discoverId(String itemId) => (0xabc00000 + int.parse(itemId.split('-').l
 String _itemId(String discoverId) => 'item-${int.parse(discoverId, radix: 16) - 0xabc00000}';
 
 /// Discover, as a table of item id to channels. Counts what it is asked.
+/// Reads a pager to its end, [pageSize] titles at a time.
+Future<List<MediaItem>> _readAll(KChannelPager pager, {int pageSize = 100}) async {
+  final all = <MediaItem>[];
+  while (true) {
+    final page = await pager.page(all.length, pageSize);
+    if (page.items.isEmpty) return all;
+    all.addAll(page.items);
+  }
+}
+
 class _FakeSource implements KAvailabilitySource {
   final Map<String, Set<String>> available = {};
   final List<String> asked = [];
@@ -680,7 +690,7 @@ void main() {
       expect(films.items.map((item) => item.id).toSet(), hasLength(4));
       expect((await repo.shelf(apple, KChannelShelfKind.shows, clientFor)).items, isEmpty);
       expect(
-        (await repo.everything(apple, KChannelShelfKind.movies, clientFor)).map((i) => i.id).toSet(),
+        (await _readAll(repo.pager(apple, KChannelShelfKind.movies, clientFor))).map((i) => i.id).toSet(),
         hasLength(4),
       );
     });
@@ -757,8 +767,11 @@ void main() {
       final watching = await repo.shelf(netflix, KChannelShelfKind.continueWatching, clientFor);
       expect(watching.items.map((item) => item.title), ['Anime 34']);
 
-      final all = await repo.everything(netflix, KChannelShelfKind.movies, clientFor);
+      final all = await _readAll(repo.pager(netflix, KChannelShelfKind.movies, clientFor), pageSize: 7);
       expect(all, hasLength(32));
+      expect(all.map((i) => i.globalKey).toSet(), hasLength(32));
+      final allYears = [for (final item in all) item.year!];
+      expect(allYears, [...allYears]..sort((a, b) => b.compareTo(a)), reason: 'both halves merged in the row order');
       // Availability titles are asked by id, at most 50 per request.
       expect(idRequests.every((request) => request.length <= 50), isTrue);
     });
@@ -844,7 +857,7 @@ void main() {
 
     test('request volume: a first pass is bounded, and a library\'s answers are renewed a slice at a time', () async {
       server.add('1', MediaKind.movie, studio: 'Toho', title: 'Film', count: 1200);
-      var now0 = now;
+      final now0 = now;
       final repo = repository();
       await repo.load(libraries: [movies], clientFor: clientFor, availability: factory);
       expect(source.asked, hasLength(KChannelsRepository.maxNewLookups));

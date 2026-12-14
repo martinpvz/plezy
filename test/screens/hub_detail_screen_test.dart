@@ -150,6 +150,46 @@ void main() {
     expect(harness.client.requestedSizes, [200, 200, 50]);
   });
 
+  testWidgets('a hub with its own page loader (Kinora channels) pages as the user scrolls', (tester) async {
+    final items = List.generate(450, (index) => _item(index, backend: MediaBackend.jellyfin));
+    final harness = await _createHarness(items, backend: MediaBackend.jellyfin);
+    final starts = <int>[];
+
+    await tester.pumpWidget(
+      harness.wrap(
+        HubDetailScreen(
+          hub: MediaHub(
+            id: 'kinora.channel.netflix.recentlyAdded',
+            title: 'Recently Added',
+            type: 'mixed',
+            items: items.take(20).toList(),
+            size: 20,
+            more: true,
+          ),
+          loadPage: (start, size) async {
+            starts.add(start);
+            return LibraryPage<MediaItem>(
+              items: items.skip(start).take(size).toList(),
+              totalCount: items.length,
+              offset: start,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Only the first page: nothing else is downloaded until the user scrolls.
+    expect(starts, [0]);
+    expect(harness.client.requestedStarts, isEmpty);
+
+    for (var i = 0; i < 3; i++) {
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -50000));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Item 449'), findsOneWidget);
+    expect(starts, [0, 200, 400]);
+  });
+
   testWidgets('Jellyfin Recently Added does not fetch past a page that has not been laid out yet', (tester) async {
     final items = List.generate(450, (index) => _item(index, backend: MediaBackend.jellyfin));
     final harness = await _createHarness(items, backend: MediaBackend.jellyfin);

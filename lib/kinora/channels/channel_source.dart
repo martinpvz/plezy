@@ -413,7 +413,6 @@ class KChannelsRepository {
   /// the page header's wall.
   static const int _probeSize = 12;
   static const int shelfSize = 24;
-  static const int _maxDrained = 3000;
 
   /// Ids per `/library/metadata/{ids}` request.
   static const int _idBatch = 50;
@@ -1131,32 +1130,137 @@ class KChannelsRepository {
     return result;
   }
 
-  /// Every title of one row, for its "see all" grid. Paged server-side.
-  Future<List<MediaItem>> everything(
-    KChannelSummary summary,
-    KChannelShelfKind kind,
-    KChannelClientFor clientFor,
-  ) async {
-    final legs = _legsFor(summary, kind).toList();
-    final seen = <String>{};
-    final all = <MediaItem>[];
-    for (final leg in legs) {
-      if (all.length >= _maxDrained) break;
-      final items = await drainPages<MediaItem>(
-        (start, size) => _fetch(leg, clientFor, sort: _sortFor(kind), limit: size, offset: start),
-        pageSize: 100,
-      );
-      for (final item in items) {
-        if (seen.add(item.globalKey)) all.add(item);
+  /// The titles of one row, for its "see all" grid: the selections and the
+  /// availability titles merged in the row's order, fetched a page at a time
+  /// as [KChannelPager.page] is asked for them (the grid asks as the user
+  /// scrolls), so nothing is downloaded that was not scrolled to.
+  KChannelPager pager(KChannelSummary summary, KChannelShelfKind kind, KChannelClientFor clientFor) {
+    final sources = <_PagerSource>[
+      for (final leg in _legsFor(summary, kind))
+        _LegSource((offset, size) => _fetch(leg, clientFor, sort: _sortFor(kind), limit: size, offset: offset)),
+      if (_extrasOf(summary, kind).isNotEmpty)
+        _ExtrasSource(_extrasOf(summary, kind), clientFor, _fetchExtras, _orderFor(kind)),
+    ];
+    return KChannelPager._(sources, _orderFor(kind));
+  }
+}
+
+/// One ordered source of a [KChannelPager]: a selection on a server, or the
+/// availability titles.
+abstract class _PagerSource {
+  final List<MediaItem> buffer = [];
+  bool exhausted = false;
+
+  /// Titles taken out of [buffer] so far.
+  int taken = 0;
+
+  /// Titles the source holds that were not taken yet, as far as it knows.
+  int get remaining;
+
+  /// Appends the next chunk to [buffer] (and sets [exhausted] at the end).
+  Future<void> fill();
+}
+
+class _LegSource extends _PagerSource {
+  _LegSource(this._fetch);
+  static const int chunk = 100;
+  final Future<LibraryPage<MediaItem>> Function(int offset, int size) _fetch;
+  int _offset = 0;
+  int _total = 0;
+
+  @override
+  int get remaining => math.max(0, _total - taken);
+
+  @override
+  Future<void> fill() async {
+    final page = await _fetch(_offset, chunk);
+    _total = page.totalCount;
+    _offset += page.items.length;
+    buffer.addAll(page.items);
+    if (page.items.isEmpty || _offset >= _total) exhausted = true;
+  }
+}
+
+class _ExtrasSource extends _PagerSource {
+  _ExtrasSource(this._extras, this._clientFor, this._fetchItems, this._order);
+  static const int chunk = KChannelsRepository._idBatch;
+  final List<KChannelExtra> _extras;
+  final KChannelClientFor _clientFor;
+  final Future<List<MediaItem>> Function(List<KChannelExtra>, KChannelClientFor) _fetchItems;
+  final Comparator<MediaItem> _order;
+  int _next = 0;
+
+  @override
+  int get remaining => math.max(0, _extras.length - taken);
+
+  @override
+  Future<void> fill() async {
+    final ids = _extras.sublist(_next, math.min(_next + chunk, _extras.length));
+    _next += ids.length;
+    if (_next >= _extras.length) exhausted = true;
+    // Asked by id, they come back in the server's order, not the row's.
+    buffer.addAll(List.of(await _fetchItems(ids, _clientFor))..sort(_order));
+  }
+}
+
+/// A row's titles in order, merged from several sources and fetched only as
+/// far as the caller reads. Reads are serialised; each source is asked for a
+/// chunk when its buffer runs dry.
+class KChannelPager {
+  KChannelPager._(this._sources, this._order);
+
+  final List<_PagerSource> _sources;
+  final Comparator<MediaItem> _order;
+  final List<MediaItem> _out = [];
+  final Set<String> _seen = {};
+  Future<void> _tail = Future.value();
+
+  /// Titles [start] .. [start] + [size] of the row. [LibraryPage.totalCount]
+  /// is the exact count once every source has been read to its end, and an
+  /// upper bound (a title in two selections is counted twice) before that.
+  Future<LibraryPage<MediaItem>> page(int start, int size) {
+    final result = _tail.then((_) => _read(start, size));
+    _tail = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<LibraryPage<MediaItem>> _read(int start, int size) async {
+    final want = start + size;
+    while (_out.length < want) {
+      final empty = [
+        for (final source in _sources)
+          if (source.buffer.isEmpty && !source.exhausted) source,
+      ];
+      // A failing source fails the page: the grid retries it.
+      await Future.wait([for (final source in empty) source.fill()]);
+      final live = [
+        for (final source in _sources)
+          if (source.buffer.isNotEmpty) source,
+      ];
+      if (live.isEmpty) break;
+      // Take heads while every source that has more still has a title here.
+      while (_out.length < want && _sources.every((source) => source.buffer.isNotEmpty || source.exhausted)) {
+        _PagerSource? best;
+        for (final source in _sources) {
+          if (source.buffer.isEmpty) continue;
+          if (best == null || _order(source.buffer.first, best.buffer.first) < 0) best = source;
+        }
+        if (best == null) break;
+        final item = best.buffer.removeAt(0);
+        best.taken++;
+        if (_seen.add(item.globalKey)) _out.add(item);
       }
     }
-    final extras = _extrasOf(summary, kind);
-    final room = math.max(0, _maxDrained - all.length);
-    final extraItems = await _fetchExtras(extras.take(room).toList(), clientFor);
-    for (final item in extraItems) {
-      if (seen.add(item.globalKey)) all.add(item);
-    }
-    if (legs.length > 1 || extraItems.isNotEmpty) all.sort(_orderFor(kind));
-    return all;
+    final done = _sources.every((source) => source.buffer.isEmpty && source.exhausted);
+    final pending = _sources.fold<int>(
+      0,
+      (sum, source) => sum + (source.exhausted && source.buffer.isEmpty ? 0 : source.remaining),
+    );
+    final total = done ? _out.length : math.max(_out.length + (pending > 0 ? 1 : 0), _out.length + pending);
+    return LibraryPage<MediaItem>(
+      items: start >= _out.length ? const [] : _out.sublist(start, math.min(want, _out.length)),
+      totalCount: total,
+      offset: start,
+    );
   }
 }

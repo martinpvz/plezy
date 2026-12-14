@@ -45,6 +45,11 @@ import 'focusable_detail_screen_mixin.dart';
 class HubDetailScreen extends StatefulWidget {
   final MediaHub hub;
   final Future<List<MediaItem>> Function()? loadItems;
+
+  /// Reads the hub's titles a page at a time, as the grid is scrolled, for hubs
+  /// that are not a server hub (the server's own paging cannot be asked for
+  /// them). Wins over [loadItems].
+  final Future<LibraryPage<MediaItem>> Function(int start, int size)? loadPage;
   final bool isInContinueWatching;
   final bool usesContinueWatchingAction;
   final VoidCallback? onRemoveFromContinueWatching;
@@ -53,6 +58,7 @@ class HubDetailScreen extends StatefulWidget {
     super.key,
     required this.hub,
     this.loadItems,
+    this.loadPage,
     this.isInContinueWatching = false,
     bool? usesContinueWatchingAction,
     this.onRemoveFromContinueWatching,
@@ -267,6 +273,8 @@ class _HubDetailScreenState extends State<HubDetailScreen>
 
   @override
   Future<LibraryPage<MediaItem>> fetchPage(int start, int size, AbortController? abort) async {
+    final loadPage = widget.loadPage;
+    if (loadPage != null) return loadPage(start, size);
     final serverId = widget.hub.serverId;
     final client = serverId == null ? null : context.tryGetMediaClientForServer(ServerId(serverId));
     if (client == null) throw StateError('No media client available for paginated hub');
@@ -290,14 +298,15 @@ class _HubDetailScreenState extends State<HubDetailScreen>
 
     final serverId = widget.hub.serverId;
     final loader = widget.loadItems;
-    if (loader == null && serverId == null) {
+    if (loader == null && widget.loadPage == null && serverId == null) {
       appLogger.w('Hub has no serverId; cannot load more items for ${widget.hub.id}');
       return;
     }
 
     final client = serverId == null ? null : context.tryGetMediaClientForServer(ServerId(serverId));
-    final usesCustomLoader = loader != null;
-    _usesPaginatedLoader = !usesCustomLoader && client != null && _shouldUsePaginatedLoader(client);
+    final usesCustomLoader = loader != null && widget.loadPage == null;
+    _usesPaginatedLoader =
+        widget.loadPage != null || (!usesCustomLoader && client != null && _shouldUsePaginatedLoader(client));
 
     setState(() {
       _isLoading = true;
