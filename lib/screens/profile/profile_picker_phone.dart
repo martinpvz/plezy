@@ -475,13 +475,13 @@ class _AvatarTileState extends State<_AvatarTile> with SingleTickerProviderState
                           ),
                         ),
                         if (widget.editing)
-                          const Positioned.fill(
+                          Positioned.fill(
                             child: Padding(
-                              padding: EdgeInsets.all(9),
+                              padding: EdgeInsets.all(9 * k),
                               child: DecoratedBox(
-                                decoration: BoxDecoration(color: Color(0x80000000), shape: BoxShape.circle),
+                                decoration: const BoxDecoration(color: Color(0x80000000), shape: BoxShape.circle),
                                 child: Center(
-                                  child: AppIcon(Symbols.edit_rounded, size: 26, fill: 1, color: KColors.text),
+                                  child: AppIcon(Symbols.edit_rounded, size: 26 * k, fill: 1, color: KColors.text),
                                 ),
                               ),
                             ),

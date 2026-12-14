@@ -1001,7 +1001,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
   Widget _infoColumns(BuildContext context, {required List<Widget> firstColumn, required List<Widget> secondColumn}) {
     Widget stack(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
     if (!kinoraTablet(context)) return stack([...firstColumn, ...secondColumn]);
-    if (kinoraTabletLandscape(context)) {
+    if (kinoraTabletLandscape(context) && firstColumn.isNotEmpty && secondColumn.isNotEmpty) {
       return Align(
         alignment: AlignmentDirectional.centerStart,
         child: ConstrainedBox(
