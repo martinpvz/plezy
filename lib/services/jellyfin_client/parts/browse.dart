@@ -957,14 +957,43 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
   }
 
   /// Played movies and episodes by `LastPlayedDate`, newest first (see
-  /// [MediaServerClient.fetchPlaysSince]): one play per title, its latest.
+  /// [MediaServerClient.fetchPlaysSince]): one play per title, its
+  /// latest.
   /// Episodes carry their series as [MediaPlayEvent.seriesId].
+  ///
+  /// The rows name no library, so a hidden one can only be left out as in
+  /// [searchItems] (#1970): one request per visible library, each row stamped
+  /// with the library it came from.
   @override
   Future<List<MediaPlayEvent>> fetchPlaysSince(
     DateTime since, {
     int maxRows = 1000,
     Set<String> excludedLibraryIds = const {},
   }) async {
+    if (excludedLibraryIds.isEmpty) return _playsSince(since, maxRows: maxRows);
+    final visible = [
+      for (final library in await _searchLibraryViews())
+        if (!excludedLibraryIds.contains(library.id) &&
+            library.kind != MediaKind.artist &&
+            library.kind != MediaKind.photo)
+          library,
+    ];
+    const concurrency = 3;
+    final events = <MediaPlayEvent>[];
+    for (var start = 0; start < visible.length; start += concurrency) {
+      final batch = await Future.wait([
+        for (final library in visible.skip(start).take(concurrency))
+          _playsSince(since, maxRows: maxRows, library: library),
+      ]);
+      for (final legs in batch) {
+        events.addAll(legs);
+      }
+    }
+    events.sort((a, b) => b.playedAt.compareTo(a.playedAt));
+    return events.length > maxRows ? events.sublist(0, maxRows) : events;
+  }
+
+  Future<List<MediaPlayEvent>> _playsSince(DateTime since, {required int maxRows, MediaLibrary? library}) async {
     const pageSize = 200;
     final sinceSeconds = since.millisecondsSinceEpoch ~/ 1000;
     final events = <MediaPlayEvent>[];
@@ -973,6 +1002,7 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
         '/Items',
         queryParameters: {
           'userId': connection.userId,
+          'ParentId': ?library?.id,
           'IncludeItemTypes': 'Episode,Movie',
           'Recursive': 'true',
           'Filters': 'IsPlayed',
@@ -994,13 +1024,12 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
           reachedOlder = true;
           break;
         }
-        if (item.libraryId != null && excludedLibraryIds.contains(item.libraryId)) continue;
         events.add((
           itemId: item.id,
           seriesId: item.kind == MediaKind.episode ? item.grandparentId : null,
           kind: item.kind,
           playedAt: playedAt,
-          libraryId: item.libraryId,
+          libraryId: library?.id ?? item.libraryId,
           accountId: null,
         ));
       }

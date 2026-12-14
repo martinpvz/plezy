@@ -7,6 +7,8 @@ import 'package:plezy/kinora/detail/detail_trailer.dart';
 import 'package:plezy/kinora/home/featured_trailer_row.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/models/featured_collection_choice.dart';
+import 'package:plezy/providers/hidden_libraries_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/widgets/overlay_sheet.dart';
 import 'package:plezy/widgets/optimized_media_image.dart' show ClearLogoImage;
@@ -96,44 +98,51 @@ class _Harness {
   _FakePlayer get player => players.last;
   int get alive => players.where((p) => !p.disposed).length;
 
-  Widget app() => MaterialApp(
-    navigatorKey: navigator,
-    home: Scaffold(
-      body: CustomScrollView(
-        controller: scroll,
-        slivers: [
-          SliverToBoxAdapter(child: SizedBox(height: topGap)),
-          SliverToBoxAdapter(
-            child: KFeaturedTrailerRow(
-              scrollController: scroll,
-              onOpenItem: (item) => opened.add(item.id),
-              refreshListenable: refresh,
-              refreshToken: () => refresh.value,
-              minRefreshGap: Duration.zero,
-              itemsLoader:
-                  loader ??
-                  (choice) async {
-                    loads++;
-                    return items;
-                  },
-              itemEnricher: enricher ?? (item) async => null,
-              resolveTrailer: (item) async {
-                resolves++;
-                return hasTrailer ? KTrailerSource(uri: Uri.parse('https://server.test/${item.id}.mp4')) : null;
-              },
-              playerFactory: (source) {
-                aliveWhenCreated.add(alive);
-                final player = _FakePlayer(source);
-                players.add(player);
-                return player;
-              },
+  HiddenLibrariesProvider? hidden;
+
+  Widget app() => _withHidden(
+    MaterialApp(
+      navigatorKey: navigator,
+      home: Scaffold(
+        body: CustomScrollView(
+          controller: scroll,
+          slivers: [
+            SliverToBoxAdapter(child: SizedBox(height: topGap)),
+            SliverToBoxAdapter(
+              child: KFeaturedTrailerRow(
+                scrollController: scroll,
+                onOpenItem: (item) => opened.add(item.id),
+                refreshListenable: refresh,
+                refreshToken: () => refresh.value,
+                minRefreshGap: Duration.zero,
+                itemsLoader:
+                    loader ??
+                    (choice) async {
+                      loads++;
+                      return items;
+                    },
+                itemEnricher: enricher ?? (item) async => null,
+                resolveTrailer: (item) async {
+                  resolves++;
+                  return hasTrailer ? KTrailerSource(uri: Uri.parse('https://server.test/${item.id}.mp4')) : null;
+                },
+                playerFactory: (source) {
+                  aliveWhenCreated.add(alive);
+                  final player = _FakePlayer(source);
+                  players.add(player);
+                  return player;
+                },
+              ),
             ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 3000)),
-        ],
+            const SliverToBoxAdapter(child: SizedBox(height: 3000)),
+          ],
+        ),
       ),
     ),
   );
+
+  Widget _withHidden(Widget child) =>
+      hidden == null ? child : ChangeNotifierProvider<HiddenLibrariesProvider?>.value(value: hidden, child: child);
 
   Future<void> pump(WidgetTester tester) async {
     await tester.pumpWidget(app());
@@ -616,6 +625,48 @@ void main() {
     expect(h.loads, 2);
     expect(find.text('Movie 0 (remastered)'), findsOneWidget);
     expect(find.text('Movie 0'), findsNothing);
+  });
+
+  testWidgets('titles of a library the user hid are left out, and come back when it is shown again', (tester) async {
+    h.items = [
+      testMediaItem(id: 'a', title: 'Visible', serverId: 's1', libraryId: 'L1'),
+      testMediaItem(id: 'b', title: 'Hidden one', serverId: 's1', libraryId: 'L2'),
+      testMediaItem(id: 'c', title: 'Unattributed', serverId: 's1'),
+    ];
+    final hidden = (await tester.runAsync(() async {
+      final provider = HiddenLibrariesProvider();
+      await provider.hideLibrary('s1:L2');
+      return provider;
+    }))!;
+    h.hidden = hidden;
+    await h.pump(tester);
+    await tester.pump();
+
+    expect(find.text('Visible'), findsOneWidget);
+    expect(find.text('Hidden one'), findsNothing);
+    expect(find.text('Unattributed'), findsOneWidget);
+    expect(tester.widget<ListView>(_list).childrenDelegate.estimatedChildCount, 2);
+
+    await tester.runAsync(() => hidden.unhideLibrary('s1:L2'));
+    await tester.pump();
+    expect(tester.widget<ListView>(_list).childrenDelegate.estimatedChildCount, 3);
+  });
+
+  testWidgets('a collection that lives in a hidden library shows no row', (tester) async {
+    final settings = await SettingsService.getInstance();
+    await settings.write(
+      SettingsService.featuredCollection,
+      const FeaturedCollectionChoice(serverId: 's1', collectionId: 'c1', title: 'Tendencias', libraryId: 'L9'),
+    );
+    final hidden = (await tester.runAsync(() async {
+      final provider = HiddenLibrariesProvider();
+      await provider.hideLibrary('s1:L9');
+      return provider;
+    }))!;
+    h.hidden = hidden;
+    await h.pump(tester);
+    await tester.pump();
+    expect(_list, findsNothing);
   });
 
   testWidgets('a cached collection is shown at once and not fetched again until Home refreshes', (tester) async {

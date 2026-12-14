@@ -14,9 +14,11 @@ import '../../media/media_item_types.dart';
 import '../../media/media_server_client.dart';
 import '../../models/featured_collection_choice.dart';
 import '../../profiles/active_profile_provider.dart';
+import '../../providers/hidden_libraries_provider.dart';
 import '../../services/settings_service.dart';
 import '../../services/trailer_preview.dart';
 import '../../utils/content_utils.dart';
+import '../../utils/global_key_utils.dart';
 import '../../utils/media_image_helper.dart';
 import '../../utils/media_navigation_helper.dart' show mediaDetailHeroItemFor;
 import '../../utils/provider_extensions.dart';
@@ -207,6 +209,8 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   final GlobalKey _listKey = GlobalKey(debugLabel: 'KFeaturedTrailerRow.list');
 
   ActiveProfileProvider? _profiles;
+  HiddenLibrariesProvider? _hiddenLibraries;
+  Set<String> _hiddenKeys = const {};
   ValueNotifier<FeaturedCollectionChoice?>? _setting;
   ValueNotifier<TrailerAutoplay>? _autoplay;
   ValueListenable<TickerModeData>? _tickerMode;
@@ -260,6 +264,9 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     _profiles = Provider.of<ActiveProfileProvider?>(context, listen: false);
     KFeaturedRowCache.adoptProfile(_profiles?.activeId);
     _profiles?.addListener(_onProfile);
+    _hiddenLibraries = Provider.of<HiddenLibrariesProvider?>(context, listen: false);
+    _hiddenKeys = _hiddenLibraries?.hiddenLibraryKeys ?? const {};
+    _hiddenLibraries?.addListener(_onHiddenLibraries);
     _seenRefreshToken = widget.refreshToken?.call();
     widget.refreshListenable?.addListener(_onHomeData);
     widget.scrollController.addListener(_onPageScroll);
@@ -309,6 +316,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _profiles?.removeListener(_onProfile);
+    _hiddenLibraries?.removeListener(_onHiddenLibraries);
     _setting?.removeListener(_onSetting);
     _autoplay?.removeListener(_onAutoplay);
     _tickerMode?.removeListener(_onTickerMode);
@@ -338,6 +346,35 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
 
   void _onAutoplay() => _applyAutoplay();
 
+  /// The user hid or showed a library: titles of a hidden one leave the row.
+  void _onHiddenLibraries() {
+    final keys = _hiddenLibraries!.hiddenLibraryKeys;
+    if (setEquals(keys, _hiddenKeys)) return;
+    _hiddenKeys = keys;
+    final choice = _choice;
+    if (choice == null) return;
+    final visible = _visible(choice, KFeaturedRowCache.read(choice) ?? const []);
+    // Showing a library again needs the listing the filter had cut.
+    if (visible.length == _listing.length && _sameItems(visible, _listing)) return;
+    _setItems(visible, notify: true);
+    unawaited(_load(choice));
+  }
+
+  /// [items] without the titles of libraries the user has hidden (the same
+  /// local setting the other Home rows follow), and none at all when the
+  /// collection itself lives in a hidden library. A title whose backend could
+  /// not name its library (Jellyfin collections span libraries) stays.
+  List<MediaItem> _visible(FeaturedCollectionChoice choice, List<MediaItem> items) {
+    final hidden = _hiddenKeys;
+    if (hidden.isEmpty) return items;
+    final libraryId = choice.libraryId;
+    if (libraryId != null && hidden.contains(buildGlobalKey(ServerId(choice.serverId), libraryId))) return const [];
+    return [
+      for (final item in items)
+        if (item.libraryGlobalKey == null || !hidden.contains(item.libraryGlobalKey)) item,
+    ];
+  }
+
   /// Another profile became active: what was cached belonged to the last one.
   void _onProfile() {
     if (KFeaturedRowCache.adoptProfile(_profiles?.activeId)) _adoptChoice();
@@ -363,7 +400,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
       return;
     }
     final cached = KFeaturedRowCache.read(choice);
-    _setItems(cached ?? const [], notify: !first);
+    _setItems(cached == null ? const [] : _visible(choice, cached), notify: !first);
     // A cached list is what Home showed already: only a Home refresh fetches
     // it again. Without one there is nothing to wait for.
     if (cached == null) unawaited(_load(choice));
@@ -392,8 +429,9 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     }
     if (!mounted || token != _loadToken) return;
     _loadedAt = DateTime.now();
-    final capped = items.take(KFeaturedTrailerRow.maxItems).toList(growable: false);
-    KFeaturedRowCache.write(choice, capped);
+    final listed = items.take(KFeaturedTrailerRow.maxItems).toList(growable: false);
+    KFeaturedRowCache.write(choice, listed);
+    final capped = _visible(choice, listed);
     if (!_sameItems(capped, _listing)) {
       _setItems(capped, notify: true);
     } else if (!_sameContent(capped, _listing)) {
