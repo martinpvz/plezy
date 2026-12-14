@@ -315,7 +315,11 @@ typedef KLibraryIndexer =
 typedef KItemsByIds = Future<List<MediaItem>> Function(MediaServerClient client, List<String> ids);
 
 const int _indexPageSize = 500;
-const int _indexMaxPages = 20;
+
+/// Safety bound on a listing: 100 pages (50,000 titles, a few MB as index
+/// entries). Pages come newest first, so a library past it loses only its
+/// oldest titles' availability, and says so in the log.
+const int _indexMaxPages = 100;
 
 /// Plex: `/library/sections/{id}/all` in pages of 500 light rows.
 Future<List<PlexLibraryIndexRow>?> listLibraryIndex(
@@ -337,8 +341,9 @@ Future<List<PlexLibraryIndexRow>?> listLibraryIndex(
       size: _indexPageSize,
     );
     rows.addAll(result.rows);
-    if (result.rows.isEmpty || rows.length >= result.totalSize) break;
+    if (result.rows.isEmpty || rows.length >= result.totalSize) return rows;
   }
+  appLogger.w('Channels: ${library.globalKey} has more than ${rows.length} titles; the oldest are not indexed');
   return rows;
 }
 

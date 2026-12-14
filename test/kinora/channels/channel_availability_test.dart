@@ -379,6 +379,30 @@ void main() {
       expect(requests.last.queryParameters, containsPair('X-Plex-Container-Start', '2'));
     });
 
+    test('a library past 10,000 titles is indexed whole, one page of 500 at a time', () async {
+      const total = 12345;
+      final starts = <int>[];
+      final client = testPlexClient(
+        handler: (request) async {
+          final start = int.parse(request.url.queryParameters['X-Plex-Container-Start']!);
+          final size = int.parse(request.url.queryParameters['X-Plex-Container-Size']!);
+          starts.add(start);
+          return _json({
+            'MediaContainer': {
+              'totalSize': total,
+              'Metadata': [
+                for (var i = start; i < start + size && i < total; i++) {'ratingKey': '$i'},
+              ],
+            },
+          });
+        },
+      );
+      addTearDown(client.close);
+      final rows = await listLibraryIndex(client, fakeLibrary('1', MediaKind.movie));
+      expect(rows, hasLength(total));
+      expect(starts, hasLength(25));
+    });
+
     test('titles are fetched by id in one request; ids that are gone are not an error', () async {
       final requests = <Uri>[];
       var status = 200;

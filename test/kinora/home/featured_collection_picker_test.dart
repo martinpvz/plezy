@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/kinora/home/featured_collection_picker.dart';
+import 'package:plezy/media/library_query.dart';
+import 'package:plezy/media/media_item.dart';
+import 'package:plezy/media/media_backend.dart';
+import 'package:plezy/media/media_kind.dart';
+import 'package:plezy/media/media_library.dart';
+import 'package:plezy/media/media_server_client.dart';
 import 'package:plezy/models/featured_collection_choice.dart';
+import 'package:plezy/utils/media_server_http_client.dart' show AbortController;
+
+import '../../test_helpers/media_items.dart';
 import 'package:plezy/widgets/app_icon.dart';
 
 void main() {
@@ -89,4 +98,44 @@ void main() {
     expect(KFeaturedOptionsCache.keyFor(profileId: null, serverId: 's', libraryId: 'l'), isNot(adult));
     KFeaturedOptionsCache.clear();
   });
+
+  test('a library with more than 500 collections is listed whole', () async {
+    KFeaturedOptionsCache.clear();
+    final client = _CollectionsClient(1234);
+    final options = await debugCollectionsOf(
+      client,
+      const MediaLibrary(id: '1', backend: MediaBackend.plex, title: 'Movies', kind: MediaKind.movie, serverId: 's'),
+    );
+    expect(options, hasLength(1234));
+    expect(client.requests, 13);
+    KFeaturedOptionsCache.clear();
+  });
+}
+
+class _CollectionsClient implements MediaServerClient {
+  _CollectionsClient(this.total);
+  final int total;
+  int requests = 0;
+
+  @override
+  Future<LibraryPage<MediaItem>> fetchCollectionsPage(
+    String libraryId, {
+    int? start,
+    int? size,
+    AbortController? abort,
+  }) async {
+    requests++;
+    final from = start ?? 0;
+    return LibraryPage<MediaItem>(
+      items: [
+        for (var i = from; i < from + (size ?? 100) && i < total; i++)
+          testMediaItem(id: 'c$i', kind: MediaKind.collection, title: 'Collection $i'),
+      ],
+      totalCount: total,
+      offset: from,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

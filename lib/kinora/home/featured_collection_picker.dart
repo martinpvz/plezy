@@ -127,13 +127,22 @@ Future<List<KFeaturedCollectionOption>> loadFeaturedCollectionOptions(BuildConte
   return _merge(await Future.wait(legs));
 }
 
+/// Safety bound on one leg's listing (pages of 100): the rows are text only
+/// and the list is lazy, so this is far past any real collection count and
+/// only stops a server that never ends its pages.
+const int kFeaturedPickerMaxPages = 200;
+
+@visibleForTesting
+Future<List<KFeaturedCollectionOption>> debugCollectionsOf(MediaServerClient client, MediaLibrary library) =>
+    _collectionsOf(client, library, cacheKey: 'debug|${library.globalKey}');
+
 Future<List<KFeaturedCollectionOption>> _collectionsOf(
   MediaServerClient client,
   MediaLibrary library, {
   required String cacheKey,
 }) async {
   const pageSize = 100;
-  const maxPages = 5;
+  const maxPages = kFeaturedPickerMaxPages;
   final isPlex = library.backend == MediaBackend.plex;
   final options = <KFeaturedCollectionOption>[];
   try {
