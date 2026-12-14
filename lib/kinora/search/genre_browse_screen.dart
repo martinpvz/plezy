@@ -58,10 +58,16 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
   bool _failed = false;
   int _generation = 0;
 
+  bool _started = false;
+
   @override
-  void initState() {
-    super.initState();
-    unawaited(_loadMore());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    // TV pages its own grid (KTvGenreBrowse); loading here too would request
+    // the first page twice.
+    if (!kinoraTvLayout(context)) unawaited(_loadMore());
   }
 
   @override
