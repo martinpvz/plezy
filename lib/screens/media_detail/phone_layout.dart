@@ -487,12 +487,11 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     }
     final showVersionSplit = _showsVersionSplit(context, metadata);
 
-    final buttons = <Widget>[];
-    void add(Widget w) {
-      buttons
-        ..add(const SizedBox(width: 12))
-        ..add(w);
-    }
+    // Secondary buttons, in the order they give way when the row is tight.
+    // Everything dropped stays one tap away in the ⋯ menu.
+    final Widget watchButton;
+    final Widget? downloadButton;
+    final Widget? moreButton;
 
     // Watchlist (when a catalog source knows the item), else watched toggle.
     final watchlistStates = [
@@ -504,88 +503,107 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
           : watchlistStates.contains(false)
           ? false
           : null;
-      add(
-        KeyedSubtree(
-          key: _watchlistButtonKey,
-          child: KGlassIconButton(
-            icon: (onWatchlist ?? false) ? Symbols.check_rounded : Symbols.add_rounded,
-            tooltip: (onWatchlist ?? false) ? t.explore.removeFromWatchlist : t.explore.addToWatchlist,
-            onTap: onWatchlist == null ? null : () => unawaited(_handleWatchlistTogglePressed(metadata)),
-          ),
+      watchButton = KeyedSubtree(
+        key: _watchlistButtonKey,
+        child: KGlassIconButton(
+          icon: (onWatchlist ?? false) ? Symbols.check_rounded : Symbols.add_rounded,
+          tooltip: (onWatchlist ?? false) ? t.explore.removeFromWatchlist : t.explore.addToWatchlist,
+          onTap: onWatchlist == null ? null : () => unawaited(_handleWatchlistTogglePressed(metadata)),
         ),
       );
     } else {
-      add(
-        KGlassIconButton(
-          icon: Symbols.check_circle_rounded,
-          fill: metadata.isWatched ? 1 : 0,
-          tooltip: metadata.isWatched ? t.tooltips.markAsUnwatched : t.tooltips.markAsWatched,
-          onTap: () => unawaited(_handleWatchedTogglePressed(metadata)),
-        ),
+      watchButton = KGlassIconButton(
+        icon: Symbols.check_circle_rounded,
+        fill: metadata.isWatched ? 1 : 0,
+        tooltip: metadata.isWatched ? t.tooltips.markAsUnwatched : t.tooltips.markAsWatched,
+        onTap: () => unawaited(_handleWatchedTogglePressed(metadata)),
       );
     }
 
     if (!widget.isOffline && !PlatformDetector.isAppleTV()) {
-      add(
-        Consumer<DownloadProvider>(
-          builder: (context, downloadProvider, _) {
-            final spec = _downloadButtonSpec(context, downloadProvider, metadata, iconSize: 22);
-            return KGlassIconButton(
-              icon: Symbols.download_rounded,
-              tooltip: spec.tooltip,
-              onTap: spec.interactive ? () => unawaited(_handleDownloadButtonPressed(context, metadata)) : null,
-              child: IconTheme(
-                data: IconThemeData(color: Colors.white.faded(KRevealAlpha.of(context)), size: 22),
-                child: spec.icon,
-              ),
-            );
-          },
-        ),
+      downloadButton = Consumer<DownloadProvider>(
+        builder: (context, downloadProvider, _) {
+          final spec = _downloadButtonSpec(context, downloadProvider, metadata, iconSize: 22);
+          return KGlassIconButton(
+            icon: Symbols.download_rounded,
+            tooltip: spec.tooltip,
+            onTap: spec.interactive ? () => unawaited(_handleDownloadButtonPressed(context, metadata)) : null,
+            child: IconTheme(
+              data: IconThemeData(color: Colors.white.faded(KRevealAlpha.of(context)), size: 22),
+              child: spec.icon,
+            ),
+          );
+        },
       );
+    } else {
+      downloadButton = null;
     }
 
     if (!widget.isOffline) {
       final trailer = _getPrimaryTrailer();
-      add(
-        MediaContextMenu(
-          key: _contextMenuKey,
-          item: metadata,
-          onRefresh: (source) => unawaited(_refreshItemInPlace(source)),
-          onPlayTrailer: trailer == null
-              ? null
-              : () =>
-                    unawaited(navigateToVideoPlayer(context, metadata: trailer, isLaunchCurrent: () => _canUseDetail)),
-          child: Builder(
-            builder: (buttonContext) => KGlassIconButton(
-              icon: Symbols.more_horiz_rounded,
-              tooltip: t.common.options,
-              onTap: () {
-                if (!_canUseDetail) return;
-                final box = buttonContext.findRenderObject() as RenderBox?;
-                final position = box?.localToGlobal(box.size.center(Offset.zero));
-                _contextMenuKey.currentState?.showContextMenu(buttonContext, position: position);
-              },
-            ),
+      moreButton = MediaContextMenu(
+        key: _contextMenuKey,
+        item: metadata,
+        onRefresh: (source) => unawaited(_refreshItemInPlace(source)),
+        onPlayTrailer: trailer == null
+            ? null
+            : () => unawaited(navigateToVideoPlayer(context, metadata: trailer, isLaunchCurrent: () => _canUseDetail)),
+        child: Builder(
+          builder: (buttonContext) => KGlassIconButton(
+            icon: Symbols.more_horiz_rounded,
+            tooltip: t.common.options,
+            onTap: () {
+              if (!_canUseDetail) return;
+              final box = buttonContext.findRenderObject() as RenderBox?;
+              final position = box?.localToGlobal(box.size.center(Offset.zero));
+              _contextMenuKey.currentState?.showContextMenu(buttonContext, position: position);
+            },
           ),
         ),
       );
+    } else {
+      moreButton = null;
     }
 
-    return Row(
-      children: [
-        Expanded(
-          child: KPlayPill(
-            label: label,
-            progress: progress,
-            focusNode: _playButtonFocusNode,
-            onTap: () => unawaited(_playPrimary(context, metadata)),
-            onTrailingTap: showVersionSplit ? () => unawaited(_playVersionPicker(context, metadata)) : null,
-            trailingTooltip: t.mediaMenu.playVersion,
-            onNavigateDown: _focusBelowActionRow,
-          ),
-        ),
-        ...buttons,
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Each side button costs its 48 px circle plus the 12 px gap. Play keeps
+        // its full label: when it would not fit, shed the resume bar, then the
+        // version segment, then the download and watch buttons (all of which the
+        // ⋯ menu also offers; without it nothing is shed).
+        const slot = 60.0;
+        var showProgress = progress != null && progress > 0;
+        var showSplit = showVersionSplit;
+        var showDownload = downloadButton != null;
+        var showWatch = true;
+        double sideWidth() => ((showDownload ? 1 : 0) + (showWatch ? 1 : 0) + (moreButton != null ? 1 : 0)) * slot;
+        double need() => KPlayPill.preferredWidth(context, label, progress: showProgress, trailing: showSplit);
+        bool fits() => need() + sideWidth() <= constraints.maxWidth;
+        if (moreButton != null && constraints.hasBoundedWidth) {
+          if (!fits() && showProgress) showProgress = false;
+          if (!fits() && showSplit) showSplit = false;
+          if (!fits() && showDownload) showDownload = false;
+          if (!fits() && showWatch) showWatch = false;
+        }
+        return Row(
+          children: [
+            Expanded(
+              child: KPlayPill(
+                label: label,
+                progress: showProgress ? progress : null,
+                focusNode: _playButtonFocusNode,
+                onTap: () => unawaited(_playPrimary(context, metadata)),
+                onTrailingTap: showSplit ? () => unawaited(_playVersionPicker(context, metadata)) : null,
+                trailingTooltip: t.mediaMenu.playVersion,
+                onNavigateDown: _focusBelowActionRow,
+              ),
+            ),
+            if (showWatch) ...[const SizedBox(width: 12), watchButton],
+            if (showDownload) ...[const SizedBox(width: 12), downloadButton!],
+            if (moreButton != null) ...[const SizedBox(width: 12), moreButton],
+          ],
+        );
+      },
     );
   }
 

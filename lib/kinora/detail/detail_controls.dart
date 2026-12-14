@@ -44,6 +44,36 @@ class KPlayPill extends StatelessWidget {
   final VoidCallback? onNavigateDown;
   final double height;
 
+  static const double _padH = 16;
+  static const double _iconSlot = 22 + 6;
+  static const double _progressSlot = 10 + 34;
+  static const double _trailingSlot = 1 + 44;
+
+  static const TextStyle _labelStyle = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 17,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.2,
+  );
+
+  /// The pill is a fixed 48 pt tall: past 1.5x the label would outgrow it.
+  static TextScaler _labelScaler(BuildContext context) => MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5);
+
+  /// Width the pill needs to show [label] in full (at the ambient text scale),
+  /// with the resume bar ([progress]) and the version segment ([trailing]).
+  /// Rows use it to decide which secondary pieces to drop first.
+  static double preferredWidth(BuildContext context, String label, {bool progress = false, bool trailing = false}) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: _labelStyle),
+      textDirection: Directionality.of(context),
+      textScaler: _labelScaler(context),
+      maxLines: 1,
+    )..layout();
+    final labelWidth = painter.width;
+    painter.dispose();
+    return _padH * 2 + _iconSlot + labelWidth + (progress ? _progressSlot : 0) + (trailing ? _trailingSlot : 0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = progress;
@@ -60,13 +90,8 @@ class KPlayPill extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.2,
-              color: black,
-            ),
+            textScaler: _labelScaler(context),
+            style: _labelStyle.copyWith(color: black),
           ),
         ),
         if (p != null && p > 0) ...[
