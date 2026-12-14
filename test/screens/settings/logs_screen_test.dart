@@ -1,3 +1,4 @@
+import 'package:plezy/kinora/plezy_services.dart';
 import 'dart:convert';
 
 import 'package:device_info_plus/device_info_plus.dart';
@@ -22,6 +23,10 @@ import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/widgets/app_bar_back_button.dart';
 
 void main() {
+  // These flows talk to the Plezy relay, which Kinora builds switch off.
+  setUpAll(() => KinoraPlezyServices.debugEnabled = true);
+  tearDownAll(() => KinoraPlezyServices.debugEnabled = false);
+
   setUpAll(() {
     LocaleSettings.setLocaleSync(AppLocale.en);
   });

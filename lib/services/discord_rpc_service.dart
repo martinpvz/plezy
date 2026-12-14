@@ -12,6 +12,7 @@ import '../utils/media_image_helper.dart';
 import '../utils/platform_detector.dart';
 import '../utils/media_server_http_client.dart';
 import 'plezy_server.dart';
+import '../kinora/plezy_services.dart';
 import 'settings_service.dart';
 
 const Duration _defaultPosterCacheTtl = Duration(hours: 3);
@@ -102,6 +103,8 @@ class DiscordRPCService {
   final DiscordRPC Function() _rpcFactory;
 
   static bool get isAvailable {
+    // Plezy's Discord application and poster relay.
+    if (!KinoraPlezyServices.enabled) return false;
     if (!PlatformDetector.isDesktopOS()) {
       return false;
     }

@@ -1,3 +1,4 @@
+import 'package:plezy/kinora/plezy_services.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -62,6 +63,10 @@ final class _OpenTrackingInterceptor extends QueryInterceptor {
 }
 
 void main() {
+  // These flows talk to the Plezy relay, which Kinora builds switch off.
+  setUpAll(() => KinoraPlezyServices.debugEnabled = true);
+  tearDownAll(() => KinoraPlezyServices.debugEnabled = false);
+
   testWidgets('renders a Flutter frame before starting the initialization gate', (tester) async {
     final completion = Completer<int>();
     var bootstrapWasMounted = false;

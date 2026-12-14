@@ -1,3 +1,4 @@
+import 'package:plezy/kinora/plezy_services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/i18n/strings.g.dart';
@@ -51,6 +52,10 @@ bool _hasFocus(WidgetTester tester, Key key) =>
     false;
 
 void main() {
+  // These flows talk to the Plezy relay, which Kinora builds switch off.
+  setUpAll(() => KinoraPlezyServices.debugEnabled = true);
+  tearDownAll(() => KinoraPlezyServices.debugEnabled = false);
+
   setUpAll(() => LocaleSettings.setLocaleSync(AppLocale.en));
 
   tearDown(() => PlatformDetector.debugSetIsDesktopOSOverride(null));

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../models/catalog/catalog_item.dart';
+import '../../kinora/plezy_services.dart';
 import '../../providers/trackers_provider.dart';
 import '../../services/trackers/anilist/anilist_tracker.dart';
 import '../../services/trackers/mal/mal_tracker.dart';
@@ -60,7 +61,9 @@ class TrackerServiceInfo {
 
   /// Display order shared by every list. Built per call because [displayName]
   /// reads the active locale.
-  static List<TrackerServiceInfo> get all => [
+  static List<TrackerServiceInfo> get all => !KinoraPlezyServices.enabled ? const [] : _all;
+
+  static List<TrackerServiceInfo> get _all => [
     TrackerServiceInfo(
       service: TrackerService.trakt,
       displayName: t.trakt.title,

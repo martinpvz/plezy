@@ -1,3 +1,4 @@
+import 'package:plezy/kinora/plezy_services.dart';
 import 'dart:async';
 
 import 'package:dart_discord_presence/dart_discord_presence.dart';
@@ -14,6 +15,10 @@ import '../test_helpers/discord_rpc_fakes.dart';
 import '../test_helpers/media_items.dart';
 
 void main() {
+  // These flows talk to the Plezy relay, which Kinora builds switch off.
+  setUpAll(() => KinoraPlezyServices.debugEnabled = true);
+  tearDownAll(() => KinoraPlezyServices.debugEnabled = false);
+
   group('posterCacheExpiryFromResponse', () {
     final receivedAt = DateTime.utc(2026, 7, 12, 12);
 

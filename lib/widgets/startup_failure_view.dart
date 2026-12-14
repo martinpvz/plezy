@@ -6,6 +6,7 @@ import '../focus/focusable_button.dart';
 import '../i18n/strings.g.dart';
 import '../services/app_exit_service.dart';
 import '../services/log_upload_service.dart';
+import '../kinora/plezy_services.dart';
 import '../services/startup_diagnostics.dart';
 import '../utils/app_logger.dart';
 import '../utils/dialogs.dart';
@@ -242,14 +243,15 @@ class _StartupFailureViewState extends State<StartupFailureView> {
                       child: Text(t.startup.copyDetails),
                     ),
                   ),
-                  FocusableButton(
-                    onPressed: enabled ? () => _uploadDetails() : null,
-                    child: OutlinedButton(
-                      key: startupFailureUploadKey,
+                  if (KinoraPlezyServices.enabled)
+                    FocusableButton(
                       onPressed: enabled ? () => _uploadDetails() : null,
-                      child: Text(t.startup.uploadDetails),
+                      child: OutlinedButton(
+                        key: startupFailureUploadKey,
+                        onPressed: enabled ? () => _uploadDetails() : null,
+                        child: Text(t.startup.uploadDetails),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ],
