@@ -12,6 +12,7 @@ import '../../profiles/active_profile_binder.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../profiles/plex_home_service.dart';
 import '../../profiles/profile.dart';
+import '../../profiles/profile_avatar_store.dart';
 import '../../profiles/profile_connection_cleanup.dart';
 import '../../profiles/profile_connection_registry.dart';
 import '../../profiles/profile_registry.dart';
@@ -208,9 +209,23 @@ Future<void> deleteProfile(BuildContext context, Profile profile) async {
     await scope.profileRegistry.remove(profile.id);
     await scope.storage.clearProfileLastUsed(profile.id);
     await scope.storage.clearUserScopedPreferencesForProfile(profile.id);
+    await _deleteImportedAvatars(scope, profile.id);
 
     await settleSessionAfterRemoval(scope, endedShelfOwner: endedOwner);
   });
+}
+
+/// Remove the photos [profileId] imported in the avatar picker, plus the
+/// per-device avatar override of a virtual Plex Home profile. Best effort: the
+/// profile is already gone, so a failure is logged rather than surfaced.
+Future<void> _deleteImportedAvatars(SessionTeardownScope scope, String profileId) async {
+  try {
+    // The directory is resolved at startup; unknown means nothing was ever imported.
+    if (ProfileAvatarStore.cachedDirectoryPath != null) await ProfileAvatarStore().deleteAllFor(profileId);
+    await scope.storage.setProfileAvatarKey(profileId, null);
+  } catch (e, st) {
+    appLogger.w('Could not remove the imported avatars of $profileId', error: e, stackTrace: st);
+  }
 }
 
 /// Ends [endedOwner]'s system-shelf session (when non-null), runs [body], and
@@ -314,6 +329,7 @@ Future<bool> confirmAndSignOutPlexAccount(BuildContext context, {required String
         await scope.database.deleteDownloadCollectionsForProfile(profileId);
         await scope.database.deleteWatchActionsForProfile(profileId);
         await scope.database.deleteMusicSessionForProfile(profileId);
+        await _deleteImportedAvatars(scope, profileId);
       }
 
       return settleSessionAfterRemoval(scope, rebindIfActiveKept: true, endedShelfOwner: endedOwner);

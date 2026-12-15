@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
@@ -12,8 +14,13 @@ import 'avatar_catalog.dart';
 /// Custom (user-imported) profile avatars, stored as square 512 px PNGs in
 /// `<app support dir>/profile_avatars/`.
 ///
-/// Files are never deleted implicitly (deleting a profile leaves them, since
-/// another profile may share one); only [delete] removes a file.
+/// Every photo belongs to the profile that imported it. The owner is encoded
+/// in the file name, `<owner>_<uuid>.png`, where `<owner>` is [ownerPrefix] of
+/// the profile id, so no database column is needed and the existing
+/// `file:<name>` avatar keys keep working. A profile only lists its own files
+/// ([listCustom]) and [deleteAllFor] removes them when the profile is deleted.
+/// Files without an owner prefix are pre-ownership imports; see
+/// `migrateLegacyProfileAvatars`.
 class ProfileAvatarStore {
   ProfileAvatarStore({Directory? directory}) : _override = directory;
 
@@ -48,16 +55,32 @@ class ProfileAvatarStore {
     return Directory(path);
   }
 
-  /// Decode [bytes], crop to a square, resize to 512 and save as PNG.
-  /// Returns the `file:<name>` avatar key.
+  static const String _ownerSeparator = '_';
+
+  /// File-name prefix identifying [profileId] as owner: a fixed-length hash,
+  /// so any id (Plex Home ids included) is safe in a file name.
+  static String ownerPrefix(String profileId) =>
+      crypto.sha256.convert(utf8.encode(profileId)).toString().substring(0, 16);
+
+  /// Owner prefix of an imported file name, or null for a legacy ownerless one.
+  static String? ownerOfFileName(String fileName) {
+    final i = fileName.indexOf(_ownerSeparator);
+    return i <= 0 ? null : fileName.substring(0, i);
+  }
+
+  /// Whether [fileName] is owned by [profileId].
+  static bool isOwnedBy(String fileName, String profileId) => ownerOfFileName(fileName) == ownerPrefix(profileId);
+
+  /// Decode [bytes], crop to a square, resize to 512 and save as PNG, owned by
+  /// [profileId]. Returns the `file:<name>` avatar key.
   ///
   /// [crop] is the square to keep, as fractions (0..1) of the picture's width
   /// and height; null centre-crops.
-  Future<String> importCustom(Uint8List bytes, {ui.Rect? crop}) async {
+  Future<String> importCustom(Uint8List bytes, {required String profileId, ui.Rect? crop}) async {
     final png = await encodeSquarePng(bytes, crop: crop);
     final dir = await _dir();
     await dir.create(recursive: true);
-    final name = '${const Uuid().v4()}.png';
+    final name = '${ownerPrefix(profileId)}$_ownerSeparator${const Uuid().v4()}.png';
     await File(p.join(dir.path, name)).writeAsBytes(png, flush: true);
     return ProfileAvatarKey.file(name);
   }
@@ -128,13 +151,45 @@ class ProfileAvatarStore {
     if (await file.exists()) await file.delete();
   }
 
-  /// Imported avatars as `file:<name>` keys, newest first.
-  Future<List<String>> listCustom() async {
+  /// Remove every file [profileId] imported (profile deletion). Never touches
+  /// another profile's files.
+  Future<void> deleteAllFor(String profileId) async {
+    final dir = await _dir();
+    if (!await dir.exists()) return;
+    await for (final entity in dir.list(followLinks: false)) {
+      if (entity is File && isOwnedBy(p.basename(entity.path), profileId)) await entity.delete();
+    }
+  }
+
+  /// Names of the pre-ownership files (no owner prefix) still in the store.
+  Future<List<String>> legacyFileNames() async {
+    final dir = await _dir();
+    if (!await dir.exists()) return const [];
+    return [
+      await for (final entity in dir.list(followLinks: false))
+        if (entity is File &&
+            p.extension(entity.path).toLowerCase() == '.png' &&
+            ownerOfFileName(p.basename(entity.path)) == null)
+          p.basename(entity.path),
+    ];
+  }
+
+  /// Copy [fileName] to a file owned by [profileId]; returns the new `file:` key.
+  Future<String> copyForOwner(String fileName, String profileId) async {
+    final dir = await _dir();
+    final name = '${ownerPrefix(profileId)}$_ownerSeparator${const Uuid().v4()}.png';
+    await File(p.join(dir.path, fileName)).copy(p.join(dir.path, name));
+    return ProfileAvatarKey.file(name);
+  }
+
+  /// [profileId]'s imported avatars as `file:<name>` keys, newest first.
+  Future<List<String>> listCustom({required String profileId}) async {
     final dir = await _dir();
     if (!await dir.exists()) return const [];
     final entries = <(String, DateTime)>[];
     await for (final entity in dir.list(followLinks: false)) {
       if (entity is! File || p.extension(entity.path).toLowerCase() != '.png') continue;
+      if (!isOwnedBy(p.basename(entity.path), profileId)) continue;
       entries.add((p.basename(entity.path), (await entity.stat()).modified));
     }
     entries.sort((a, b) {

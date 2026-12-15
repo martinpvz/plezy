@@ -552,6 +552,17 @@ class StorageService extends BaseSharedPreferencesService {
     }
   }
 
+  /// Every stored per-device avatar override, by profile id.
+  Map<String, String> getAllProfileAvatarKeys() {
+    final out = <String, String>{};
+    for (final key in prefs.keys) {
+      if (!key.startsWith(_prefixProfileAvatarKey)) continue;
+      final value = readNullableString(key);
+      if (value != null) out[key.substring(_prefixProfileAvatarKey.length)] = value;
+    }
+    return out;
+  }
+
   String? getProfileAvatarKey(String profileId) => readNullableString('$_prefixProfileAvatarKey$profileId');
 
   Future<void> clearAllProfileLastUsed() async {

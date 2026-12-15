@@ -59,7 +59,7 @@ class _FakeStore extends ProfileAvatarStore {
   final List<String> deleted = [];
 
   @override
-  Future<String> importCustom(Uint8List bytes, {ui.Rect? crop}) async {
+  Future<String> importCustom(Uint8List bytes, {required String profileId, ui.Rect? crop}) async {
     imports.add((bytes, crop));
     final key = 'file:new${imports.length}.png';
     keys.insert(0, key);
@@ -67,7 +67,7 @@ class _FakeStore extends ProfileAvatarStore {
   }
 
   @override
-  Future<List<String>> listCustom() async => List.of(keys);
+  Future<List<String>> listCustom({required String profileId}) async => List.of(keys);
 
   @override
   Future<void> delete(String fileName) async {
@@ -250,6 +250,56 @@ void main() {
       final newest = tester.getTopLeft(find.byKey(const ValueKey('avatar-tile-file:new1.png'))).dx;
       final older = tester.getTopLeft(find.byKey(const ValueKey('avatar-tile-file:old.png'))).dx;
       expect(newest, lessThan(older));
+    });
+
+    testWidgets('an import that is then abandoned without saving is deleted', (tester) async {
+      final owner = _profile('p1', 'Owner');
+      final store = _FakeStore(['file:old.png']);
+      await _pumpHost(
+        tester,
+        _FakeProvider([owner]),
+        AvatarPickerScreen(
+          profile: owner,
+          store: store,
+          pickImage: () async => Uint8List.fromList([1]),
+          crop: (_, _) async => const Rect.fromLTRB(0, 0, 1, 1),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('avatar-add-photo')));
+      await _bounded(tester);
+      expect(store.keys, contains('file:new1.png'));
+
+      await tester.binding.handlePopRoute();
+      await _bounded(tester);
+
+      expect(find.byType(AvatarPickerScreen), findsNothing);
+      expect(store.deleted, ['new1.png'], reason: 'only this visit\'s import goes');
+      expect(store.keys, ['file:old.png']);
+    });
+
+    testWidgets('an import that is saved is kept', (tester) async {
+      final owner = _profile('p1', 'Owner');
+      final store = _FakeStore([]);
+      await _pumpHost(
+        tester,
+        _FakeProvider([owner]),
+        AvatarPickerScreen(
+          profile: owner,
+          store: store,
+          pickImage: () async => Uint8List.fromList([1]),
+          crop: (_, _) async => const Rect.fromLTRB(0, 0, 1, 1),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('avatar-add-photo')));
+      await _bounded(tester);
+      await tester.tap(find.byKey(const ValueKey('avatar-picker-save')));
+      await _bounded(tester);
+      await tester.tap(find.byKey(const ValueKey('avatar-confirm-apply')));
+      await _bounded(tester);
+
+      expect(find.byType(AvatarPickerScreen), findsNothing);
+      expect(store.deleted, isEmpty);
+      expect(store.keys, ['file:new1.png']);
     });
 
     testWidgets('cancelling the crop (or the picker) imports nothing', (tester) async {

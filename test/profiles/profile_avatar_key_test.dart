@@ -238,9 +238,9 @@ void main() {
 
     test('import crops to a centred square, resizes to 512, lists newest first and deletes', () async {
       await TestWidgetsFlutterBinding.ensureInitialized().runAsync(() async {
-        final first = await store.importCustom(await makePng(60, 20));
+        final first = await store.importCustom(await makePng(60, 20), profileId: 'p1');
         await Future<void>.delayed(const Duration(milliseconds: 20));
-        final second = await store.importCustom(await makePng(20, 40));
+        final second = await store.importCustom(await makePng(20, 40), profileId: 'p1');
 
         expect(first, startsWith('file:'));
         final name = first.substring('file:'.length);
@@ -257,17 +257,21 @@ void main() {
         expect(channel(400, 256, 2), greaterThan(200));
         image.dispose();
 
-        expect(await store.listCustom(), [second, first]);
+        expect(await store.listCustom(profileId: 'p1'), [second, first]);
 
         await store.delete(first.substring('file:'.length));
-        expect(await store.listCustom(), [second]);
+        expect(await store.listCustom(profileId: 'p1'), [second]);
       });
     });
 
     test('import keeps the given normalized crop square instead of the centre', () async {
       await TestWidgetsFlutterBinding.ensureInitialized().runAsync(() async {
         // 60x20, left half red | right half blue. Crop: the rightmost 20x20 (all blue).
-        final key = await store.importCustom(await makePng(60, 20), crop: const ui.Rect.fromLTRB(2 / 3, 0, 1, 1));
+        final key = await store.importCustom(
+          await makePng(60, 20),
+          profileId: 'p1',
+          crop: const ui.Rect.fromLTRB(2 / 3, 0, 1, 1),
+        );
         final bytes = await File('${dir.path}/profile_avatars/${key.substring('file:'.length)}').readAsBytes();
         final image = (await (await ui.instantiateImageCodec(bytes)).getNextFrame()).image;
         expect((image.width, image.height), (512, 512));
@@ -293,7 +297,7 @@ void main() {
     test('huge pictures are decoded at a bounded size', () async {
       await TestWidgetsFlutterBinding.ensureInitialized().runAsync(() async {
         // 8192 x 64: far past maxDecodeSide on the long edge.
-        final key = await store.importCustom(await makePng(8192, 64));
+        final key = await store.importCustom(await makePng(8192, 64), profileId: 'p1');
         final bytes = await File('${dir.path}/profile_avatars/${key.substring('file:'.length)}').readAsBytes();
         final image = (await (await ui.instantiateImageCodec(bytes)).getNextFrame()).image;
         expect((image.width, image.height), (512, 512));
@@ -302,7 +306,7 @@ void main() {
     });
 
     test('listCustom is empty when nothing was imported, delete ignores bad names', () async {
-      expect(await store.listCustom(), isEmpty);
+      expect(await store.listCustom(profileId: 'p1'), isEmpty);
       await store.delete('../escape.png');
     });
   });

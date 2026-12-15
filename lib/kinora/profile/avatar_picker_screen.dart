@@ -110,6 +110,11 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
   List<String> _custom = const [];
   bool _precached = false;
 
+  /// Photos imported in this visit that no saved avatar owns yet. Leaving the
+  /// picker without saving deletes them; saving keeps them.
+  final Set<String> _pendingImports = {};
+  bool _saved = false;
+
   final FocusNode _tvBackNode = FocusNode(debugLabel: 'ktv-avatar-back');
   final FocusNode _tvSaveNode = FocusNode(debugLabel: 'ktv-avatar-save');
   final ScrollController _tvScroll = ScrollController();
@@ -131,6 +136,7 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
 
   @override
   void dispose() {
+    if (!_saved) _discardPendingImports();
     _tvBackNode.dispose();
     _tvSaveNode.dispose();
     _tvScroll.dispose();
@@ -138,6 +144,24 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
       row.dispose();
     }
     super.dispose();
+  }
+
+  /// Delete the files imported in this visit (cancelled or abandoned).
+  void _discardPendingImports() {
+    final keys = _pendingImports.toList();
+    _pendingImports.clear();
+    for (final key in keys) {
+      final parsed = ProfileAvatarKey.parse(key);
+      if (parsed is! FileAvatarKey) continue;
+      for (final size in kProfileAvatarCacheWidths) {
+        unawaited(avatarKeyImageProvider(key, cacheSize: size)?.evict());
+      }
+      unawaited(
+        _store.delete(parsed.fileName).catchError((Object e) {
+          appLogger.w('AvatarPicker: could not discard an unsaved import ($e)');
+        }),
+      );
+    }
   }
 
   void _tvNudge(int dir) {
@@ -177,7 +201,7 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
 
   Future<void> _loadCustom() async {
     try {
-      final keys = await _store.listCustom();
+      final keys = await _store.listCustom(profileId: widget.profile.id);
       if (!mounted) return;
       setState(() => _custom = keys);
       keys.take(6).forEach(_precache);
@@ -217,8 +241,13 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
     final crop = await widget.crop(context, bytes);
     if (crop == null || !mounted) return;
     try {
-      final key = await _store.importCustom(bytes, crop: crop);
-      if (!mounted) return;
+      final key = await _store.importCustom(bytes, profileId: widget.profile.id, crop: crop);
+      if (!mounted) {
+        // Left the picker while the file was being written: nothing owns it.
+        unawaited(_store.delete(key.substring(ProfileAvatarKey.filePrefix.length)).catchError((Object _) {}));
+        return;
+      }
+      _pendingImports.add(key);
       setState(() {
         _custom = [key, ..._custom];
         _draft = key;
@@ -284,6 +313,7 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
       unawaited(avatarKeyImageProvider(key, cacheSize: size)?.evict());
     }
     if (!mounted) return;
+    _pendingImports.remove(key);
     setState(() {
       _custom = [
         for (final k in _custom)
@@ -301,7 +331,11 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
             AvatarConfirmScreen(profile: widget.profile, fromKey: _current, toKey: _draft, uploader: widget.uploader),
       ),
     );
-    if (applied == true && mounted) Navigator.of(context).pop(true);
+    if (applied == true) {
+      // The avatar is saved: this visit's imports are kept.
+      _saved = true;
+      if (mounted) Navigator.of(context).pop(true);
+    }
   }
 
   Widget _buildTv(BuildContext context, String? derivedUrl, String accountLabel, String draftName) {

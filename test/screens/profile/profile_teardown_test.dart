@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:plezy/profiles/active_profile_binder.dart';
 import 'package:plezy/profiles/active_profile_provider.dart';
 import 'package:plezy/profiles/plex_home_service.dart';
 import 'package:plezy/profiles/profile.dart';
+import 'package:plezy/profiles/profile_avatar_store.dart';
 import 'package:plezy/profiles/profile_connection.dart';
 import 'package:plezy/profiles/profile_connection_registry.dart';
 import 'package:plezy/profiles/profile_registry.dart';
@@ -127,6 +129,43 @@ void main() {
 
     expect(events.take(2), ['clear:${target.id}', 'delete-downloads:${target.id}']);
     expect(events, contains('rebind:${target.id}'));
+  });
+
+  testWidgets('deleting a profile removes the photos it imported and no one else\'s', (tester) async {
+    final avatarDir = Directory.systemTemp.createTempSync('plezy_teardown_avatars_');
+    addTearDown(() => avatarDir.deleteSync(recursive: true));
+    ProfileAvatarStore.debugSetDirectoryPath(avatarDir.path);
+    addTearDown(() => ProfileAvatarStore.debugSetDirectoryPath(null));
+    final mine = '${ProfileAvatarStore.ownerPrefix('inactive')}_a.png';
+    final other = '${ProfileAvatarStore.ownerPrefix('active')}_b.png';
+    File('${avatarDir.path}/$mine').writeAsBytesSync([1]);
+    File('${avatarDir.path}/$other').writeAsBytesSync([2]);
+
+    final events = <String>[];
+    final harness = await _pumpHarness(tester, events: events, channel: channel);
+    addTearDown(harness.dispose);
+    final inactive = Profile.local(id: 'inactive', displayName: 'Inactive', createdAt: DateTime(2026, 1, 2));
+    await harness.profileRegistry.upsert(inactive);
+
+    // The first attempt fails in the downloads step (injected), before anything is removed.
+    await expectLater(deleteProfile(harness.context, inactive), throwsStateError);
+    expect(File('${avatarDir.path}/$mine').existsSync(), isTrue);
+    // The retry deletes the profile; real file IO needs the real async zone.
+    Object? outcome;
+    var finished = false;
+    unawaited(
+      deleteProfile(harness.context, inactive).then<void>((_) {}, onError: (Object e) => outcome = e).whenComplete(() {
+        finished = true;
+      }),
+    );
+    for (var i = 0; i < 100 && !finished; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    expect(finished, isTrue);
+    expect(outcome, isNull, reason: 'the retry deletes the profile');
+    expect(File('${avatarDir.path}/$mine').existsSync(), isFalse);
+    expect(File('${avatarDir.path}/$other').existsSync(), isTrue);
   });
 
   testWidgets('inactive deletion does not clear the active owner', (tester) async {

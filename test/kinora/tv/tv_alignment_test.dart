@@ -126,7 +126,7 @@ class _FakePlexHomeService implements PlexHomeService {
 
 class _FakeAvatarStore extends ProfileAvatarStore {
   @override
-  Future<List<String>> listCustom() async => const [];
+  Future<List<String>> listCustom({required String profileId}) async => const [];
 }
 
 Profile _profile(String id, String name, {String? avatarKey}) =>

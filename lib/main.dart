@@ -28,6 +28,7 @@ import 'navigation/profile_session_screen.dart';
 import 'profiles/active_profile_binder.dart';
 import 'profiles/active_profile_provider.dart';
 import 'profiles/profile.dart';
+import 'profiles/profile_avatar_migration.dart';
 import 'profiles/profile_avatar_store.dart';
 import 'profiles/profile_connection_cleanup.dart';
 import 'profiles/profile_connection_registry.dart';
@@ -2307,6 +2308,11 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
         ).pruneUnreferencedJellyfinConnections();
         if (pruned > 0) {
           appLogger.i('Setup: pruned $pruned unreferenced MediaBrowser connection${pruned == 1 ? '' : 's'}');
+        }
+        try {
+          await adoptLegacyAvatarPhotos(registry: profileRegistry, storage: storage);
+        } catch (e, st) {
+          appLogger.w('Avatar photo ownership migration failed', error: e, stackTrace: st);
         }
         // Provider initialization starts before this screen runs the legacy
         // migration. Reload after bootstrap so copied Plex Home users and the
