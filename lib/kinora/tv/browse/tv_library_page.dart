@@ -2,10 +2,12 @@ import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:provider/provider.dart';
 
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_item.dart';
 import '../../../media/media_server_client.dart';
+import '../../../profiles/active_profile_provider.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/placeholder_container.dart';
 import '../../data/k_library_browse_controller.dart';
@@ -103,6 +105,8 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   late KTvLibraryView _view = widget.initialView;
   String? _libraryKey;
   String? _sourceKey;
+  bool _profileSeen = false;
+  String? _profileId;
 
   /// Everything the page shows is loaded, paged and retried by this.
   late final KLibraryBrowseController _controller = KLibraryBrowseController(
@@ -136,6 +140,21 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
 
   void _onDataChanged() {
     if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The profile too: a switch that replaces the libraries directly, with the
+    // same keys, still loads the new profile's titles.
+    final id = Provider.of<ActiveProfileProvider?>(context)?.activeId;
+    final changed = _profileSeen && id != _profileId;
+    _profileSeen = true;
+    _profileId = id;
+    if (changed) {
+      _sourceKey = null;
+      _syncLibrary();
+    }
   }
 
   @override

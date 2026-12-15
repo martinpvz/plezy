@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:provider/provider.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/tv/browse/tv_library_page.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/media/library_query.dart';
 import 'package:plezy/media/media_item.dart';
+import 'package:plezy/profiles/active_profile_provider.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/utils/platform_detector.dart';
 
@@ -54,6 +56,46 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a profile switch reloads even when the library keeps its key', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var loads = 0;
+    final source = KTvLibrarySource(
+      clientFor: (_) => null,
+      loadHubs: () async {
+        loads++;
+        return [];
+      },
+      loadPage: (start, size, sort) async => const LibraryPage(items: [], totalCount: 0),
+      loadCollections: (start, size) async => const LibraryPage(items: [], totalCount: 0),
+    );
+    final profile = _ActiveProfile();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<ActiveProfileProvider>.value(
+        value: profile,
+        child: MaterialApp(
+          home: Scaffold(
+            body: KTvCanvas(
+              child: KTvLibraryPage(
+                title: 'Películas',
+                libraries: const [KTvLibraryOption(key: 's1:1', title: 'Cine')],
+                sourceFor: (_) => source,
+                onOpen: (_) {},
+                onFocusTopBar: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(loads, 1);
+    profile.switchTo('kid');
+    await tester.pumpAndSettle();
+    expect(loads, 2);
+  });
 
   group('KTvLibraryPage paging failures', () {
     testWidgets('a failing next page is not requested again on every frame', (tester) async {
@@ -105,4 +147,19 @@ void main() {
       });
     }
   });
+}
+
+class _ActiveProfile extends ChangeNotifier implements ActiveProfileProvider {
+  String? id = 'adult';
+
+  @override
+  String? get activeId => id;
+
+  void switchTo(String next) {
+    id = next;
+    notifyListeners();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
