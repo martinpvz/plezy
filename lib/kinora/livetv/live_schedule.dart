@@ -20,14 +20,41 @@ class KScheduledGrab {
   final MediaGrabOperation op;
 }
 
-/// EPG data for the phone Live TV page: one schedule window (now → +6 h)
-/// indexed per channel, plus the DVR's scheduled grabs (the record badges
-/// and "your recordings" shelf). Mirrors the classic guide's loading rules
-/// (same endpoints, same recording-key matching) without its focus state.
-class KLiveSchedule extends ChangeNotifier {
-  KLiveSchedule() {
-    _anchor(kLiveNow());
+/// The programme of [programs] (ordered by start) on air at [nowEpoch]; null
+/// when none is, or when the ones around it have no start or end time (a
+/// programme of unknown length is never "on air"). The one rule the phone and
+/// the TV share for "what is airing on this channel".
+LiveTvProgram? liveTvAiringAt(List<LiveTvProgram> programs, int nowEpoch) {
+  for (final program in programs) {
+    final begins = program.beginsAt, ends = program.endsAt;
+    if (begins == null || ends == null) continue;
+    if (begins <= nowEpoch && nowEpoch < ends) return program;
+    if (begins > nowEpoch) break;
   }
+  return null;
+}
+
+/// The first programme of [programs] (ordered by start) that begins after
+/// [nowEpoch].
+LiveTvProgram? liveTvNextAfter(List<LiveTvProgram> programs, int nowEpoch) {
+  for (final program in programs) {
+    final begins = program.beginsAt;
+    if (begins != null && begins > nowEpoch) return program;
+  }
+  return null;
+}
+
+/// EPG data for the Live TV page: one schedule window (now → +6 h) indexed
+/// per channel, plus the DVR's scheduled grabs (the record badges and "your
+/// recordings" shelf). Mirrors the classic guide's loading rules (same
+/// endpoints, same recording-key matching) without its focus state. The phone
+/// and the TV pages read it through one `KLiveGuideController`.
+class KLiveSchedule extends ChangeNotifier {
+  KLiveSchedule({DateTime Function()? clock}) : _clock = clock ?? kLiveNow {
+    _anchor(_clock());
+  }
+
+  final DateTime Function() _clock;
 
   static const Duration windowLength = Duration(hours: 6);
   static const int minutesPerSlot = 30;
@@ -40,13 +67,19 @@ class KLiveSchedule extends ChangeNotifier {
   Set<String> _recordingKeys = const {};
   Map<String, bool> _overrides = const {};
   List<KScheduledGrab> _grabs = const [];
+  List<LiveTvChannel> _channels = const [];
   bool _loading = false;
   bool _loadedOnce = false;
+  bool _failed = false;
   bool _disposed = false;
   int _generation = 0;
 
   bool get loading => _loading;
   bool get loadedOnce => _loadedOnce;
+
+  /// The last load found every server down: the programmes shown are the ones
+  /// of the load before (none, if it was the first).
+  bool get failed => _failed;
   List<KScheduledGrab> get grabs => _grabs;
   int get startEpoch => start.millisecondsSinceEpoch ~/ 1000;
   int get endEpoch => end.millisecondsSinceEpoch ~/ 1000;
@@ -59,10 +92,31 @@ class KLiveSchedule extends ChangeNotifier {
 
   /// Whether the window should move forward (the live line drifted past the
   /// first 90 minutes).
-  bool needsReanchor(DateTime now) => now.difference(start) >= const Duration(minutes: 90) || now.isBefore(start);
+  bool needsReanchor([DateTime? now]) {
+    final at = now ?? _clock();
+    return at.difference(start) >= const Duration(minutes: 90) || at.isBefore(start);
+  }
+
+  /// Forgets everything loaded (the profile switched): nothing of the old
+  /// profile shows, and an answer that was on its way is dropped.
+  void reset() {
+    _generation++;
+    _programs = const [];
+    _byChannel = const {};
+    _recordingKeys = const {};
+    _overrides = const {};
+    _grabs = const [];
+    _channels = const [];
+    _loading = false;
+    _loadedOnce = false;
+    _failed = false;
+    _anchor(_clock());
+    notifyListeners();
+  }
 
   Future<void> load(MultiServerProvider multiServer, List<LiveTvChannel> channels, {bool reanchor = false}) async {
-    if (reanchor) _anchor(kLiveNow());
+    if (reanchor) _anchor(_clock());
+    _channels = channels;
     final generation = ++_generation;
     bool isCurrent() => !_disposed && generation == _generation;
     _loading = true;
@@ -73,31 +127,44 @@ class KLiveSchedule extends ChangeNotifier {
     final programs = <LiveTvProgram>[];
     final keys = <String>{};
     final grabs = <KScheduledGrab>[];
+    var tried = 0, down = 0;
 
     await forEachLiveTvServer(
       multiServer,
       resolveClient: multiServer.getClientForServer,
       isCurrent: isCurrent,
       body: (client, serverInfo) async {
+        tried++;
         final schedule = await client.liveTv.fetchSchedule(from: from, to: to);
         if (!isCurrent()) return;
         programs.addAll(schedule);
         await _collectGrabs(client, serverInfo.serverId, keys, grabs, isCurrent);
       },
       onError: (client, serverInfo, error, stackTrace) {
-        appLogger.e('Live TV (phone): failed to load programs from ${serverInfo.serverId}', error: error);
+        down++;
+        appLogger.e('Live TV: failed to load programs from ${serverInfo.serverId}', error: error);
       },
     );
     if (!isCurrent()) return;
 
+    _loading = false;
+    _loadedOnce = true;
+    if (tried > 0 && down == tried) {
+      // Every server is down: what was loaded stays (a failed refresh must not
+      // blank a good guide) and the page can say it failed. Nothing asks again
+      // by itself: the window was already moved, so no tick sees a drift.
+      _failed = true;
+      notifyListeners();
+      return;
+    }
+    _failed = false;
     grabs.sort((a, b) => (a.op.program?.beginsAt ?? 0).compareTo(b.op.program?.beginsAt ?? 0));
     _programs = programs;
-    _byChannel = _index(programs, channels);
+    // The channels as they are now, not as they were when this was asked.
+    _byChannel = _index(programs, _channels);
     _recordingKeys = keys;
     _overrides = const {};
     _grabs = grabs;
-    _loading = false;
-    _loadedOnce = true;
     notifyListeners();
   }
 
@@ -139,7 +206,7 @@ class KLiveSchedule extends ChangeNotifier {
         _addKeys(grab, serverId, keys);
       }
     } catch (e) {
-      appLogger.d('Live TV (phone): scheduled recordings unavailable for $serverId', error: e);
+      appLogger.d('Live TV: scheduled recordings unavailable for $serverId', error: e);
     }
     try {
       final rules = await dvr.fetchRecordingRules(includeGrabs: true, includeStorage: false);
@@ -152,7 +219,7 @@ class KLiveSchedule extends ChangeNotifier {
         }
       }
     } catch (e) {
-      appLogger.d('Live TV (phone): recording grabs unavailable for $serverId', error: e);
+      appLogger.d('Live TV: recording grabs unavailable for $serverId', error: e);
     }
   }
 
@@ -204,28 +271,15 @@ class KLiveSchedule extends ChangeNotifier {
   /// Re-index the loaded programs for a new channel list (favorites filter,
   /// refresh) without refetching.
   void reindex(List<LiveTvChannel> channels) {
+    _channels = channels;
     _byChannel = _index(_programs, channels);
   }
 
   List<LiveTvProgram> programsFor(LiveTvChannel channel) => _byChannel[liveTvChannelScopeKey(channel)] ?? const [];
 
-  LiveTvProgram? currentFor(LiveTvChannel channel, int nowEpoch) {
-    for (final program in programsFor(channel)) {
-      final begins = program.beginsAt, ends = program.endsAt;
-      if (begins == null || ends == null) continue;
-      if (begins <= nowEpoch && nowEpoch < ends) return program;
-      if (begins > nowEpoch) break;
-    }
-    return null;
-  }
+  LiveTvProgram? currentFor(LiveTvChannel channel, int nowEpoch) => liveTvAiringAt(programsFor(channel), nowEpoch);
 
-  LiveTvProgram? nextFor(LiveTvChannel channel, int nowEpoch) {
-    for (final program in programsFor(channel)) {
-      final begins = program.beginsAt;
-      if (begins != null && begins > nowEpoch) return program;
-    }
-    return null;
-  }
+  LiveTvProgram? nextFor(LiveTvChannel channel, int nowEpoch) => liveTvNextAfter(programsFor(channel), nowEpoch);
 
   static Map<String, List<LiveTvProgram>> _index(List<LiveTvProgram> programs, List<LiveTvChannel> channels) {
     final byIdentifier = <String, List<LiveTvProgram>>{};

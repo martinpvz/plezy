@@ -33,6 +33,11 @@ mixin LiveTvRefreshMixin<T extends StatefulWidget> on State<T>, WidgetsBindingOb
   /// Interval between [onRefreshTick] calls while all gates hold.
   Duration get refreshInterval;
 
+  /// Whether this mixin runs the periodic timer. A page whose clock lives
+  /// elsewhere (Kinora's Live TV views, behind one controller with the one
+  /// timer) turns it off and only uses the gating edges below.
+  bool get runsRefreshTimer => true;
+
   /// Periodic refresh work.
   void onRefreshTick();
 
@@ -105,7 +110,7 @@ mixin LiveTvRefreshMixin<T extends StatefulWidget> on State<T>, WidgetsBindingOb
   void _syncRefreshTimer() {
     _refreshTimer?.cancel();
     _refreshTimer = null;
-    if (!_gatesOpen) return;
+    if (!_gatesOpen || !runsRefreshTimer) return;
     _refreshTimer = Timer.periodic(refreshInterval, (_) => onRefreshTick());
   }
 

@@ -1,24 +1,22 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:provider/provider.dart';
 
 import '../../i18n/strings.g.dart';
-import '../../media/ids.dart';
 import '../../media/media_server_client.dart';
 import '../../models/livetv_channel.dart';
 import '../../models/livetv_program.dart';
-import '../../providers/multi_server_provider.dart';
 import '../../screens/livetv/live_tv_actions_mixin.dart';
 import '../../screens/livetv/live_tv_refresh_mixin.dart';
-import '../../screens/livetv/livetv_recording_actions.dart';
 import '../../utils/formatters.dart';
 import '../../utils/live_tv_grouping.dart';
+import '../data/k_live_guide_controller.dart';
 import '../kinora.dart';
 import '../search/kinora_phone.dart';
 import 'guide_scroll.dart';
-import 'live_clock.dart';
+import 'live_guide_host.dart';
 import 'live_pages.dart';
 import 'live_schedule.dart';
 import 'live_widgets.dart';
@@ -29,7 +27,8 @@ import '../loader.dart';
 /// now" cards, the EPG guide and the DVR shelf in one bouncing scroll.
 ///
 /// Channel loading, favorites and DVR broadcasts stay in `LiveTvScreen`;
-/// this widget renders them and owns only the schedule window it shows.
+/// the schedule, the clock and the filters are `KLiveGuideController`'s (the
+/// same one the TV page renders): this widget only renders them.
 class KLiveTvPhoneView extends StatefulWidget {
   const KLiveTvPhoneView({
     super.key,
@@ -77,174 +76,58 @@ class KLiveTvPhoneView extends StatefulWidget {
   State<KLiveTvPhoneView> createState() => KLiveTvPhoneViewState();
 }
 
-enum _Category { all, favorites, movies, series, source }
-
 class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
     with
         TickerProviderStateMixin,
         WidgetsBindingObserver,
         LiveTvRefreshMixin<KLiveTvPhoneView>,
-        LiveTvActionsMixin<KLiveTvPhoneView> {
+        LiveTvActionsMixin<KLiveTvPhoneView>,
+        KLiveGuideHost<KLiveTvPhoneView> {
   static const int _guidePreviewRows = 8;
   static const int _maxNowCards = 24;
 
-  final KLiveSchedule _schedule = KLiveSchedule();
-  final ValueNotifier<int> _now = ValueNotifier(_epochNow());
   late final KGuideScrollController _guideScroll = KGuideScrollController(vsync: this);
 
-  _Category _category = _Category.all;
-  String? _sourceKey;
-
-  /// Which program airs on each channel in the last build: when the clock
-  /// moves it past a boundary the hero, the live cards and the category
-  /// filters are rebuilt (they read the clock only while building).
-  int _airing = 0;
-
-  static int _epochNow() => kLiveNow().millisecondsSinceEpoch ~/ 1000;
+  /// The schedule, the clock and the filters this page renders.
+  KLiveSchedule get _schedule => guide.schedule;
+  ValueListenable<int> get _now => guide.now;
 
   @override
   List<LiveTvChannel> get liveTvChannels => widget.allChannels;
 
   @override
-  Duration get refreshInterval => const Duration(seconds: 30);
-
-  @override
-  void onRefreshTick() => _tick();
-
-  @override
-  void onRefreshResumed(LiveTvRefreshResumeReason reason) {
-    _tick();
-    if (reason != LiveTvRefreshResumeReason.tabSelected) unawaited(_schedule.refreshGrabs(_multiServer));
-  }
-
-  MultiServerProvider get _multiServer => context.read<MultiServerProvider>();
-
-  @override
-  void initState() {
-    super.initState();
-    _schedule.addListener(_onSchedule);
-    if (widget.allChannels.isNotEmpty) unawaited(_schedule.load(_multiServer, widget.allChannels));
-  }
-
-  @override
-  void didUpdateWidget(KLiveTvPhoneView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.allChannels, widget.allChannels)) {
-      if (!_schedule.loadedOnce && !_schedule.loading && widget.allChannels.isNotEmpty) {
-        unawaited(_schedule.load(_multiServer, widget.allChannels));
-      } else {
-        _schedule.reindex(widget.allChannels);
-      }
-    }
-  }
-
-  @override
   void dispose() {
-    _schedule.removeListener(_onSchedule);
-    _schedule.dispose();
-    _now.dispose();
     _guideScroll.dispose();
     super.dispose();
-  }
-
-  void _onSchedule() {
-    if (mounted) setState(() {});
-  }
-
-  int _airingAt(int nowEpoch) =>
-      Object.hashAll([for (final c in widget.allChannels) identityHashCode(_schedule.currentFor(c, nowEpoch))]);
-
-  void _tick() {
-    _now.value = _epochNow();
-    if (mounted && _airingAt(_now.value) != _airing) setState(() {});
-    if (!_schedule.loading && _schedule.needsReanchor(kLiveNow()) && widget.allChannels.isNotEmpty) {
-      unawaited(_schedule.load(_multiServer, widget.allChannels, reanchor: true));
-    }
   }
 
   Future<void> _refresh() async {
     await widget.onRefresh();
     if (!mounted) return;
-    await _schedule.load(_multiServer, widget.allChannels, reanchor: true);
-    _now.value = _epochNow();
+    await guide.retry();
   }
 
-  MediaServerClient? _clientFor(String? serverId) {
-    final id = serverIdOrNull(serverId);
-    return id == null ? null : _multiServer.getClientForServer(id);
-  }
+  List<LiveTvChannel> _visibleChannels() =>
+      guide.visibleChannels(widget.channels, favoritesOnly: widget.showFavoritesOnly);
 
-  // ---------------------------------------------------------------------------
-  // Filtering
-  // ---------------------------------------------------------------------------
-
-  bool _isMovie(LiveTvProgram? p) => p != null && p.type == 'movie';
-  bool _isSeries(LiveTvProgram? p) =>
-      p != null && (p.grandparentTitle != null || p.type == 'episode' || p.type == 'show');
-
-  List<LiveTvChannel> _visibleChannels() {
-    final base = widget.channels;
-    final now = _now.value;
-    return switch (widget.showFavoritesOnly ? _Category.favorites : _category) {
-      _Category.all || _Category.favorites => base,
-      _Category.movies => [
-        for (final c in base)
-          if (_isMovie(_schedule.currentFor(c, now))) c,
-      ],
-      _Category.series => [
-        for (final c in base)
-          if (_isSeries(_schedule.currentFor(c, now))) c,
-      ],
-      _Category.source => [
-        for (final c in base)
-          if (liveTvChannelSourceKey(c) == _sourceKey) c,
-      ],
-    };
-  }
-
-  void _select(_Category category, {String? sourceKey}) {
-    if (category == _Category.favorites) {
+  void _select(KLiveCategory category, {String? sourceKey}) {
+    if (category == KLiveCategory.favorites) {
       if (!widget.showFavoritesOnly) widget.onFavoritesOnlyChanged(true);
       return;
     }
     if (widget.showFavoritesOnly) widget.onFavoritesOnlyChanged(false);
-    setState(() {
-      _category = category;
-      _sourceKey = sourceKey;
-    });
+    guide.select(category, sourceKey: sourceKey);
   }
 
   // ---------------------------------------------------------------------------
   // Actions
   // ---------------------------------------------------------------------------
 
-  void _openProgram(LiveTvChannel? channel, LiveTvProgram program) {
-    showProgramDetails(
-      program: program,
-      channel: channel ?? findChannelForProgram(program),
-      posterThumb: program.thumb,
-      posterServerId: channel?.serverId ?? program.serverId,
-      onRecordingStateChanged: (scheduled) {
-        _schedule.setRecordingOverride(program, scheduled);
-        unawaited(_schedule.refreshGrabs(_multiServer));
-      },
-    );
-  }
+  void _openProgram(LiveTvChannel? channel, LiveTvProgram program) => openProgram(channel, program);
 
-  Future<void> _record(LiveTvChannel channel, LiveTvProgram program) async {
-    if (_schedule.isRecordingScheduled(program)) {
-      _openProgram(channel, program);
-      return;
-    }
-    final client = _clientFor(channel.serverId);
-    if (client == null) return;
-    final outcome = await recordProgram(context, client, program);
-    if (!mounted) return;
-    if (outcome == RecordOutcome.scheduled || outcome == RecordOutcome.alreadyScheduled) {
-      _schedule.setRecordingOverride(program, true);
-      unawaited(_schedule.refreshGrabs(_multiServer));
-    }
-  }
+  Future<void> _record(LiveTvChannel channel, LiveTvProgram program) => recordOn(channel, program);
+
+  MediaServerClient? _clientFor(String? serverId) => clientFor(serverId);
 
   KGuideRowContext _rowContext(KGuideScrollController scroll) => KGuideRowContext(
     scroll: scroll,
@@ -286,7 +169,7 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
 
   /// Guide search result: open the full guide on that channel (and program).
   void jumpToChannel(LiveTvChannel channel, {LiveTvProgram? program}) {
-    if (_category != _Category.all && !widget.showFavoritesOnly) setState(() => _category = _Category.all);
+    if (guide.category != KLiveCategory.all && !widget.showFavoritesOnly) guide.showAll();
     _openFullGuide(channel: channel, program: program);
   }
 
@@ -351,14 +234,8 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
 
   List<Widget> _buildSlivers(BuildContext context) {
     final media = MediaQuery.of(context);
-    final nowEpoch = _now.value;
-    _airing = _airingAt(nowEpoch);
     final visible = _visibleChannels();
-    final live = <(LiveTvChannel, LiveTvProgram)>[];
-    for (final channel in visible) {
-      final program = _schedule.currentFor(channel, nowEpoch);
-      if (program != null) live.add((channel, program));
-    }
+    final live = [for (final a in guide.airingNow(visible)) (a.channel, a.program)];
 
     // Featured: the first live program with artwork, else the first live one.
     (LiveTvChannel, LiveTvProgram)? featured;
@@ -453,26 +330,25 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
   }
 
   Widget _buildChips() {
-    final now = _now.value;
     final base = widget.channels;
-    final hasMovies = base.any((c) => _isMovie(_schedule.currentFor(c, now)));
-    final hasSeries = base.any((c) => _isSeries(_schedule.currentFor(c, now)));
+    final hasMovies = guide.anyAiringMovie(base);
+    final hasSeries = guide.anyAiringSeries(base);
     final sources = groupLiveTvChannelsBySource(widget.allChannels);
-    final selected = widget.showFavoritesOnly ? _Category.favorites : _category;
+    final selected = guide.effectiveCategory(favoritesOnly: widget.showFavoritesOnly);
 
     final chips = <Widget>[
       KCategoryChip(
         label: t.libraries.groupings.all,
-        selected: selected == _Category.all,
-        onTap: () => _select(_Category.all),
+        selected: selected == KLiveCategory.all,
+        onTap: () => _select(KLiveCategory.all),
       ),
       KCategoryChip(
         label: t.liveTv.favorites,
         icon: Symbols.star_rounded,
-        selected: selected == _Category.favorites,
-        onTap: () => _select(_Category.favorites),
+        selected: selected == KLiveCategory.favorites,
+        onTap: () => _select(KLiveCategory.favorites),
       ),
-      if (selected == _Category.favorites && widget.canReorderFavorites)
+      if (selected == KLiveCategory.favorites && widget.canReorderFavorites)
         Semantics(
           button: true,
           label: t.liveTv.reorderFavorites,
@@ -484,24 +360,24 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
             ),
           ),
         ),
-      if (hasMovies || selected == _Category.movies)
+      if (hasMovies || selected == KLiveCategory.movies)
         KCategoryChip(
           label: t.libraries.groupings.movies,
-          selected: selected == _Category.movies,
-          onTap: () => _select(_Category.movies),
+          selected: selected == KLiveCategory.movies,
+          onTap: () => _select(KLiveCategory.movies),
         ),
-      if (hasSeries || selected == _Category.series)
+      if (hasSeries || selected == KLiveCategory.series)
         KCategoryChip(
           label: t.libraries.groupings.shows,
-          selected: selected == _Category.series,
-          onTap: () => _select(_Category.series),
+          selected: selected == KLiveCategory.series,
+          onTap: () => _select(KLiveCategory.series),
         ),
       if (sources.length > 1)
         for (final group in sources)
           KCategoryChip(
             label: group.label,
-            selected: selected == _Category.source && _sourceKey == group.key,
-            onTap: () => _select(_Category.source, sourceKey: group.key),
+            selected: selected == KLiveCategory.source && guide.sourceKey == group.key,
+            onTap: () => _select(KLiveCategory.source, sourceKey: group.key),
           ),
     ];
 
@@ -665,7 +541,7 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
                 canProcessRules: widget.canProcessRules,
                 onProcessRules: widget.onProcessRules,
               ).then((_) {
-                if (mounted) unawaited(_schedule.refreshGrabs(_multiServer));
+                if (mounted) unawaited(guide.refreshGrabs());
               }),
             ),
           ),
