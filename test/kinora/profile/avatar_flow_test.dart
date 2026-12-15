@@ -9,6 +9,7 @@ import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/profile/avatar_confirm_screen.dart';
 import 'package:plezy/kinora/profile/avatar_picker_screen.dart';
 import 'package:plezy/kinora/profile/profile_style.dart';
+import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/media/media_browser_dialect.dart';
 import 'package:plezy/profiles/active_profile_provider.dart';
 import 'package:plezy/profiles/avatar_catalog.dart';
@@ -321,7 +322,44 @@ void main() {
       },
     );
 
-    testWidgets('on by default: the avatar is saved, then uploaded to the profile\'s Jellyfin server', (tester) async {
+    testWidgets('off by default: the switch starts off and saving uploads nothing', (tester) async {
+      final owner = _profile('p1', 'Owner');
+      final provider = withJellyfin(owner);
+      var uploads = 0;
+      await _pumpHost(
+        tester,
+        provider,
+        AvatarConfirmScreen(
+          profile: owner,
+          fromKey: null,
+          toKey: 'kinora:zorro',
+          bytesFor: (key) async => Uint8List.fromList([1]),
+          uploader: (c, png) async => uploads++,
+        ),
+      );
+      expect(tester.widget<KSettingsSwitch>(find.byType(KSettingsSwitch)).value, isFalse);
+      await tester.tap(find.byKey(const ValueKey('avatar-confirm-apply')));
+      await _bounded(tester);
+      expect(provider.calls, [('p1', 'kinora:zorro')]);
+      expect(uploads, 0);
+    });
+
+    testWidgets('the switch is off again each time the screen opens, even after being turned on', (tester) async {
+      final owner = _profile('p1', 'Owner');
+      final provider = withJellyfin(owner);
+      Widget screen() => AvatarConfirmScreen(profile: owner, fromKey: null, toKey: 'kinora:zorro');
+      await _pumpHost(tester, provider, screen());
+      await tester.tap(find.text(t.profiles.avatarPicker.alsoJellyfin));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.widget<KSettingsSwitch>(find.byType(KSettingsSwitch)).value, isTrue);
+      await tester.tap(find.text(t.profiles.avatarPicker.notNow));
+      await _bounded(tester);
+      await tester.tap(find.text('open'));
+      await _bounded(tester);
+      expect(tester.widget<KSettingsSwitch>(find.byType(KSettingsSwitch)).value, isFalse);
+    });
+
+    testWidgets('switched on: the avatar is saved, then uploaded to the profile\'s Jellyfin server', (tester) async {
       final owner = _profile('p1', 'Owner');
       final provider = withJellyfin(owner);
       final uploads = <(String, Uint8List)>[];
@@ -339,6 +377,8 @@ void main() {
         result: (r) => popped = r,
       );
       expect(find.text(t.profiles.avatarPicker.alsoJellyfin), findsOneWidget);
+      await tester.tap(find.text(t.profiles.avatarPicker.alsoJellyfin));
+      await tester.pump(const Duration(milliseconds: 400));
 
       await tester.tap(find.byKey(const ValueKey('avatar-confirm-apply')));
       await _bounded(tester);
@@ -347,29 +387,6 @@ void main() {
       expect(uploads.single.$1, 'jf');
       expect(uploads.single.$2, orderedEquals([9, 9, 9]));
       expect(popped, true);
-    });
-
-    testWidgets('switched off: nothing is uploaded', (tester) async {
-      final owner = _profile('p1', 'Owner');
-      final provider = withJellyfin(owner);
-      var uploads = 0;
-      await _pumpHost(
-        tester,
-        provider,
-        AvatarConfirmScreen(
-          profile: owner,
-          fromKey: null,
-          toKey: 'kinora:zorro',
-          bytesFor: (key) async => Uint8List.fromList([1]),
-          uploader: (c, png) async => uploads++,
-        ),
-      );
-      await tester.tap(find.text(t.profiles.avatarPicker.alsoJellyfin));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(const ValueKey('avatar-confirm-apply')));
-      await _bounded(tester);
-      expect(provider.calls, [('p1', 'kinora:zorro')]);
-      expect(uploads, 0);
     });
 
     testWidgets('no Jellyfin connection: no switch and no upload', (tester) async {
@@ -403,6 +420,8 @@ void main() {
         ),
         result: (r) => popped = r,
       );
+      await tester.tap(find.text(t.profiles.avatarPicker.alsoJellyfin));
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byKey(const ValueKey('avatar-confirm-apply')));
       await _bounded(tester);
 

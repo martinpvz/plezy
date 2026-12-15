@@ -73,7 +73,10 @@ class AvatarConfirmScreen extends StatefulWidget {
 class _AvatarConfirmScreenState extends State<AvatarConfirmScreen> {
   final FocusNode _tvCancelNode = FocusNode(debugLabel: 'ktv-avatar-confirm-cancel');
   final FocusNode _tvApplyNode = FocusNode(debugLabel: 'ktv-avatar-confirm-apply');
-  bool _alsoJellyfin = true;
+
+  /// Off every time the screen opens and never persisted: changing the avatar
+  /// must not touch a Jellyfin server unless the user turns this on.
+  bool _alsoJellyfin = false;
   bool _applying = false;
 
   @override
