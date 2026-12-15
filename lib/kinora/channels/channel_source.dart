@@ -327,9 +327,14 @@ enum KChannelShelfKind { recentlyAdded, continueWatching, movies, shows }
 
 @immutable
 class KChannelShelf {
-  const KChannelShelf({required this.items, required this.more});
+  const KChannelShelf({required this.items, required this.more, this.failed = false});
   static const KChannelShelf empty = KChannelShelf(items: [], more: false);
   final List<MediaItem> items;
+
+  /// A selection (or a batch of availability titles) did not answer: the row
+  /// holds what the others returned. Such a shelf is not cached, so asking
+  /// again reaches the server.
+  final bool failed;
 
   /// Whether the channel holds more titles of this row than [items].
   final bool more;
@@ -445,6 +450,12 @@ class KChannelsRepository {
   ValueListenable<List<KChannelSummary>?> get channels => _channels;
   final ValueNotifier<List<KChannelSummary>?> _channels = ValueNotifier(null);
 
+  /// Counts the profile switches (and the clearing of what a profile saw):
+  /// an answer that was asked before a change is the previous profile's and
+  /// is never kept or shown.
+  ValueListenable<int> get profileEpoch => _profileEpoch;
+  final ValueNotifier<int> _profileEpoch = ValueNotifier(0);
+
   String? _profileId;
   bool _profileAdopted = false;
   String? _signature;
@@ -468,8 +479,10 @@ class KChannelsRepository {
   /// that is inside a widget's build.
   void adoptProfile(String? profileId, {bool fromBuild = false}) {
     if (_profileAdopted && profileId == _profileId) return;
+    final switched = _profileAdopted;
     _profileAdopted = true;
     _profileId = profileId;
+    if (switched || _signature != null) _profileEpoch.value++;
     if (_signature == null) return;
     _signature = null;
     _stamp = null;
@@ -756,7 +769,11 @@ class KChannelsRepository {
 
   /// The items behind [extras], asked by id in batches. Titles a server no
   /// longer has, and batches that fail, are left out.
-  Future<List<MediaItem>> _fetchExtras(List<KChannelExtra> extras, KChannelClientFor clientFor) async {
+  Future<List<MediaItem>> _fetchExtras(
+    List<KChannelExtra> extras,
+    KChannelClientFor clientFor, {
+    void Function()? onFailure,
+  }) async {
     if (extras.isEmpty) return const [];
     final byServer = <String?, List<String>>{};
     for (final extra in extras) {
@@ -773,6 +790,7 @@ class KChannelsRepository {
               items.addAll(await _itemsByIds(client, ids.sublist(start, math.min(start + _idBatch, ids.length))));
             } catch (e) {
               appLogger.d('Channels: availability titles unavailable', error: e);
+              onFailure?.call();
             }
           }
           return items;
@@ -1091,29 +1109,41 @@ class KChannelsRepository {
   /// The first titles of one row of [summary]'s page: its origin selections
   /// and its availability titles, merged. Cached; a selection that fails is
   /// left out (the row shows what the others returned).
-  Future<KChannelShelf> shelf(KChannelSummary summary, KChannelShelfKind kind, KChannelClientFor clientFor) async {
+  Future<KChannelShelf> shelf(
+    KChannelSummary summary,
+    KChannelShelfKind kind,
+    KChannelClientFor clientFor, {
+    bool force = false,
+  }) async {
     final key = (summary.channel.id, kind);
     final cached = _shelves[key];
-    if (cached != null && _now().difference(cached.$1) < shelfTtl) return cached.$2;
+    if (!force && cached != null && _now().difference(cached.$1) < shelfTtl) return cached.$2;
+    final epoch = _profileEpoch.value;
+    // Kept only when it is whole and still the active profile's.
+    void keep(KChannelShelf result) {
+      if (!result.failed && epoch == _profileEpoch.value) _shelves[key] = (_now(), result);
+    }
 
     final legs = _legsFor(summary, kind).toList();
     final extras = _extrasOf(summary, kind);
     if (legs.isEmpty && extras.isEmpty) return KChannelShelf.empty;
     if (kind == KChannelShelfKind.continueWatching) {
       final result = await _continueWatching(summary, legs, extras, clientFor);
-      _shelves[key] = (_now(), result);
+      keep(result);
       return result;
     }
     // The row's first titles are among the first of each source.
     const reach = shelfSize;
+    var failed = false;
     final pagesFuture = Future.wait([
       for (final leg in legs)
         _fetch(leg, clientFor, sort: _sortFor(kind), limit: shelfSize).catchError((Object e) {
           appLogger.d('Channels: ${kind.name} unavailable for ${summary.channel.id}', error: e);
+          failed = true;
           return const LibraryPage<MediaItem>(items: [], totalCount: 0);
         }),
     ]);
-    final extraItems = await _fetchExtras(extras.take(reach).toList(), clientFor);
+    final extraItems = await _fetchExtras(extras.take(reach).toList(), clientFor, onFailure: () => failed = true);
     final pages = await pagesFuture;
     final seen = <String>{};
     var merged = <MediaItem>[
@@ -1130,8 +1160,8 @@ class KChannelsRepository {
     // Titles asked by id come back in the server's order, not the row's.
     if (legs.length > 1 || extraItems.isNotEmpty) merged.sort(_orderFor(kind));
     if (merged.length > shelfSize) merged = merged.sublist(0, shelfSize);
-    final result = KChannelShelf(items: List.unmodifiable(merged), more: more);
-    _shelves[key] = (_now(), result);
+    final result = KChannelShelf(items: List.unmodifiable(merged), more: more, failed: failed);
+    keep(result);
     return result;
   }
 
@@ -1152,6 +1182,7 @@ class KChannelsRepository {
     KChannelClientFor clientFor,
   ) async {
     const pageSize = shelfSize * 4;
+    var failed = false;
     Future<List<MediaItem>> fromLeg(KChannelLeg leg) async {
       final found = <MediaItem>[];
       try {
@@ -1173,6 +1204,7 @@ class KChannelsRepository {
         }
       } catch (e) {
         appLogger.d('Channels: continue watching unavailable for ${summary.channel.id}', error: e);
+        failed = true;
       }
       return found;
     }
@@ -1181,7 +1213,11 @@ class KChannelsRepository {
       final found = <MediaItem>[];
       final scan = extras.take(_progressExtrasScan).toList();
       for (var start = 0; start < scan.length && found.length < shelfSize; start += _idBatch) {
-        final batch = await _fetchExtras(scan.sublist(start, math.min(start + _idBatch, scan.length)), clientFor);
+        final batch = await _fetchExtras(
+          scan.sublist(start, math.min(start + _idBatch, scan.length)),
+          clientFor,
+          onFailure: () => failed = true,
+        );
         found.addAll(batch.where(_inProgress));
       }
       return found;
@@ -1194,7 +1230,7 @@ class KChannelsRepository {
         for (final item in list)
           if (seen.add(item.globalKey)) item,
     ]..sort(_orderFor(KChannelShelfKind.continueWatching));
-    return KChannelShelf(items: List.unmodifiable(merged.take(shelfSize)), more: false);
+    return KChannelShelf(items: List.unmodifiable(merged.take(shelfSize)), more: false, failed: failed);
   }
 
   /// The titles of one row, for its "see all" grid: the selections and the

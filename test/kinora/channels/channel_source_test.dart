@@ -394,6 +394,31 @@ void main() {
         expect(shelf.items.map((i) => i.kind).toSet(), hasLength(1));
       });
 
+      test('a shelf that came back short is not cached: asking again reaches the server', () async {
+        server.failures = 1;
+        final short = await repo.shelf(netflix, KChannelShelfKind.recentlyAdded, clientFor);
+        server.queries.clear();
+        final whole = await repo.shelf(netflix, KChannelShelfKind.recentlyAdded, clientFor);
+        expect(server.queries, hasLength(2), reason: 'both selections asked again, not the short answer served');
+        expect(whole.items.length, greaterThan(short.items.length));
+        // The whole one is cached as before.
+        expect(await repo.shelf(netflix, KChannelShelfKind.recentlyAdded, clientFor), same(whole));
+        // And `force` goes past even a whole one.
+        server.queries.clear();
+        await repo.shelf(netflix, KChannelShelfKind.recentlyAdded, clientFor, force: true);
+        expect(server.queries, hasLength(2));
+      });
+
+      test('a shelf answered for the previous profile is not kept for the next one', () async {
+        repo.adoptProfile('adult');
+        final inFlight = repo.shelf(netflix, KChannelShelfKind.movies, clientFor);
+        repo.adoptProfile('kid');
+        await inFlight;
+        server.queries.clear();
+        await repo.shelf(netflix, KChannelShelfKind.movies, clientFor);
+        expect(server.queries, isNotEmpty, reason: 'the adult\'s late answer must not serve the kid');
+      });
+
       test('continue watching finds started titles that finished ones crowd out of the first page', () async {
         // 60 films watched to the end since: the started ones are not in the
         // 24 most recently viewed.
