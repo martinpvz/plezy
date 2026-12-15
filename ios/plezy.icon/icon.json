@@ -1,6 +1,6 @@
 {
   "fill" : {
-    "solid" : "gray:0.94630,1.00000"
+    "solid" : "srgb:0.94118,0.92157,0.89804,1.00000"
   },
   "groups" : [
     {
@@ -24,10 +24,10 @@
           ],
           "glass" : true,
           "hidden" : false,
-          "image-name" : "plezy-cropped.svg",
-          "name" : "plezy-cropped",
+          "image-name" : "kinora-mark.svg",
+          "name" : "kinora-mark",
           "position" : {
-            "scale" : 2,
+            "scale" : 0.57,
             "translation-in-points" : [
               0,
               0
