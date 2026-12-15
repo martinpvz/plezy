@@ -2561,12 +2561,12 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
     );
   }
 
-  Widget _buildServerStatusList(BuildContext context, {bool mono = false}) {
+  Widget _buildServerStatusList(BuildContext context) {
     if (_serverStatus.isEmpty) return const SizedBox.shrink();
     final textTheme = Theme.of(context).textTheme;
-    final dimColor = mono ? KColors.textTertiary : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5);
-    final successColor = mono ? KColors.text : const Color(0xFF4CAF50);
-    final failColor = mono ? KColors.textTertiary : const Color(0xFFEF5350);
+    final dimColor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5);
+    const successColor = Color(0xFF4CAF50);
+    const failColor = Color(0xFFEF5350);
 
     return Column(
       mainAxisSize: .min,
@@ -2598,7 +2598,8 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
 
   /// Phones: the native splash continues untouched (black, the K centred
   /// exactly where Android drew it) until [KinoraLaunchReveal] opens the app
-  /// through the logo. Status only fades in when the start is slow.
+  /// through the logo. Only the loader fades in when the start is slow: no
+  /// status text and no per-server check marks.
   Widget _buildPhoneSplash(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
     return ColoredBox(
@@ -2611,23 +2612,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
             right: 24,
             top: height / 2 + kLaunchLogoHeight / 2 + 56,
             child: LaunchDelayedFadeIn(
-              child: DefaultTextStyle.merge(
-                style: KText.caption,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedSwitcher(
-                      duration: KMotion.fast,
-                      child: Text(_statusMessage, key: ValueKey(_statusMessage), textAlign: TextAlign.center),
-                    ),
-                    const SizedBox(height: 14),
-                    if (_serverStatus.isEmpty)
-                      const KLoader(size: 20, color: KColors.textSecondary)
-                    else
-                      _buildServerStatusList(context, mono: true),
-                  ],
-                ),
-              ),
+              child: const Center(child: KLoader(size: 20, color: KColors.textSecondary)),
             ),
           ),
         ],
