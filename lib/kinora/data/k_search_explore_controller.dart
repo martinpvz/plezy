@@ -82,19 +82,20 @@ class KSearchExploreController extends ChangeNotifier {
 
   /// Loads the genre tiles when the library set ([libraries]) or the hidden
   /// keys differ from what was last loaded; otherwise a no-op. The clients
-  /// are looked up now ([clientFor]) and kept, so a later [reload] asks the
-  /// same servers.
+  /// clients are looked up through [clientFor] at query time, and which
+  /// libraries have one is part of the signature: a server that was still
+  /// reconnecting loads its genres once it is online.
   void ensureGenres({
     required List<MediaLibrary> libraries,
     required Set<String> hiddenLibraryKeys,
     required MediaServerClient? Function(MediaLibrary library) clientFor,
   }) {
     final signature =
-        '${libraries.map((l) => l.globalKey).join('|')}#${(hiddenLibraryKeys.toList()..sort()).join('|')}';
+        '${libraries.map((l) => l.globalKey).join('|')}#${(hiddenLibraryKeys.toList()..sort()).join('|')}'
+        '#${libraries.map((l) => clientFor(l) == null ? 0 : 1).join()}';
     if (signature == _signature) return;
     _signature = signature;
-    final clients = {for (final library in libraries) library.globalKey: clientFor(library)};
-    _last = (libraries: libraries, hidden: Set.of(hiddenLibraryKeys), clientFor: (l) => clients[l.globalKey]);
+    _last = (libraries: libraries, hidden: Set.of(hiddenLibraryKeys), clientFor: clientFor);
     unawaited(_load());
   }
 

@@ -103,6 +103,21 @@ void main() {
       expect(a.genreLibraries, hasLength(4), reason: 'one reload, one more ask per library');
     });
 
+    test('a server that comes online after the libraries loads its genres', () async {
+      var bOnline = false;
+      MediaServerClient? lazy(MediaLibrary l) => l.serverId == 'a' ? a : (bOnline ? b : null);
+      final c = KSearchExploreController();
+      addTearDown(c.dispose);
+      c.ensureGenres(libraries: libraries, hiddenLibraryKeys: const {}, clientFor: lazy);
+      await pumpEventQueue();
+      expect(c.genres!.first.sources, hasLength(2));
+      bOnline = true;
+      c.ensureGenres(libraries: libraries, hiddenLibraryKeys: const {}, clientFor: lazy);
+      await pumpEventQueue();
+      expect(c.genres!.first.sources, hasLength(3));
+      expect(b.genreLibraries, ['1']);
+    });
+
     test('reset drops a load still in flight and forgets genres and recents', () async {
       a.genresGate = Completer<void>();
       final c = KSearchExploreController();
