@@ -1,13 +1,16 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../kinora/data/k_paged_items.dart';
 import '../media/library_query.dart';
 import '../utils/media_server_http_client.dart';
-import '../exceptions/media_server_exceptions.dart';
 
 /// Sparse-loading state + fetch orchestration for paginated item grids/lists.
+///
+/// A thin State adapter over [KPagedItems], the one paging engine the phone
+/// and TV views share (the engine owns dedupe, retry, abort and generation
+/// logic; this mixin only wires it to `setState`).
 ///
 /// State lives in [loadedItems] (index → item) and [totalSize]. Subclasses
 /// provide [fetchPage] to hit an endpoint; the mixin handles dedupe, retry
@@ -21,34 +24,31 @@ import '../exceptions/media_server_exceptions.dart';
 ///    range. Eager prefetch ahead of the viewport via [prefetchAhead].
 /// 3. On dispose, subclass calls [disposePagination].
 mixin PaginatedItemLoader<T, W extends StatefulWidget> on State<W> {
+  late final KPagedItems<T> _engine = _createEngine();
+
+  KPagedItems<T> _createEngine() {
+    final engine = KPagedItems<T>(
+      fetch: (start, size, abort) => fetchPage(start, size, abort),
+      autoRetry: true,
+      onPageLoaded: (start, items) => onPageLoaded(start, items),
+      onPaginationStateChanged: () => onPaginationStateChanged(),
+      canApply: () => mounted,
+    );
+    engine.addListener(() {
+      if (mounted) setState(() {});
+    });
+    return engine;
+  }
+
   /// Sparse map of loaded items, keyed by position.
-  final Map<int, T> loadedItems = {};
+  Map<int, T> get loadedItems => _engine.loadedItems;
 
   /// Total items on the server. 0 until the first page completes.
-  int totalSize = 0;
+  int get totalSize => _engine.totalSize;
+  set totalSize(int value) => _engine.totalSize = value;
 
-  final Set<int> _loadingRanges = {};
-  AbortController? _cancelToken;
-  Object? _paginationError;
-
-  /// Monotonic generation — bumped on reset/dispose so stale fetches are
-  /// discarded instead of mutating state from a prior load.
-  int _requestId = 0;
-
-  int _retryCount = 0;
-  Timer? _retryTimer;
-  bool _visibleRangeLoading = false;
-  DateTime? _lastEagerPrefetch;
-  Object? get paginationError => _paginationError;
-  bool get isPaginationLoading => _loadingRanges.isNotEmpty;
-
-  /// Re-invoked by the retry timer. Most recent range-load args.
-  VoidCallback? _scheduledRetry;
-
-  /// Size of the page whose response set [totalSize] to a [fallbackPageTotal]
-  /// sentinel (a full page, total claimed one past it), or null when the total
-  /// looks authoritative. Such a total is no bound on the next request.
-  int? _openEndedPageSize;
+  Object? get paginationError => _engine.paginationError;
+  bool get isPaginationLoading => _engine.isPaginationLoading;
 
   /// Fetch a page of items. Subclass implements this — typically delegating
   /// to a paginated client method that returns a [LibraryPage].
@@ -65,29 +65,7 @@ mixin PaginatedItemLoader<T, W extends StatefulWidget> on State<W> {
   /// Synchronously clear pagination state and bump the generation counter.
   /// Call from inside the subclass's `setState` before awaiting
   /// [loadInitialPage]. Aborts any in-flight fetches from the previous load.
-  void resetPaginationState() {
-    _requestId++;
-    _cancelToken?.abort();
-    _cancelToken = AbortController();
-    _retryTimer?.cancel();
-    _retryCount = 0;
-    _visibleRangeLoading = false;
-    _lastEagerPrefetch = null;
-    _scheduledRetry = null;
-    _paginationError = null;
-    _openEndedPageSize = null;
-    loadedItems.clear();
-    _loadingRanges.clear();
-    totalSize = 0;
-  }
-
-  /// Record whether [page], fetched from [start] with [requestedSize], carries
-  /// a [fallbackPageTotal] sentinel rather than the server's own count.
-  void _trackOpenEndedTotal(int start, int requestedSize, LibraryPage<T> page) {
-    final count = page.items.length;
-    final sentinel = requestedSize > 0 && count >= requestedSize && page.totalCount == start + count + 1;
-    _openEndedPageSize = sentinel ? requestedSize : null;
-  }
+  void resetPaginationState() => _engine.reset();
 
   /// Fetch the first page. Await from outside `setState`. Mutates
   /// [loadedItems] and [totalSize] on success; throws on failure.
@@ -98,129 +76,30 @@ mixin PaginatedItemLoader<T, W extends StatefulWidget> on State<W> {
 
   /// Like [loadInitialPage], but reports whether the fetched page was still
   /// current and actually merged into [loadedItems].
-  Future<({LibraryPage<T> page, bool applied})> loadInitialPageWithStatus(int pageSize) async {
-    final generation = _requestId;
-    late final LibraryPage<T> result;
-    try {
-      result = await fetchPage(0, pageSize, _cancelToken);
-    } catch (_) {
-      if (generation != _requestId || !mounted) {
-        return (page: LibraryPage<T>(items: const [], totalCount: 0), applied: false);
-      }
-      rethrow;
-    }
-    if (generation != _requestId || !mounted) return (page: result, applied: false);
-
-    for (var i = 0; i < result.items.length; i++) {
-      loadedItems[i] = result.items[i];
-    }
-    totalSize = result.totalCount;
-    _trackOpenEndedTotal(0, pageSize, result);
-    onPageLoaded(0, result.items);
-    return (page: result, applied: true);
-  }
+  Future<({LibraryPage<T> page, bool applied})> loadInitialPageWithStatus(int pageSize) =>
+      _engine.loadInitialPageWithStatus(pageSize);
 
   /// Fetch any unloaded items inside [firstIndex, firstIndex + visibleCount)
   /// with [buffer] extra indices on each side. Serialized — only one
   /// range-fetch runs at a time — and re-checks after each success so a
   /// single call can backfill multiple gaps.
-  Future<void> ensureRangeLoaded(int firstIndex, int visibleCount, {int buffer = 100}) async {
-    if (_visibleRangeLoading || totalSize == 0) return;
-
-    final rangeStart = (firstIndex - buffer).clamp(0, totalSize);
-    final rangeEnd = (firstIndex + visibleCount + buffer).clamp(0, totalSize);
-
-    int? fetchStart;
-    int? fetchEnd;
-    for (var i = rangeStart; i < rangeEnd; i++) {
-      if (!loadedItems.containsKey(i) && !_loadingRanges.contains(i)) {
-        fetchStart ??= i;
-        fetchEnd = i + 1;
-      }
-    }
-    if (fetchStart == null || fetchEnd == null) return;
-
-    _retryTimer?.cancel();
-    _scheduledRetry = () => ensureRangeLoaded(firstIndex, visibleCount, buffer: buffer);
-    _visibleRangeLoading = true;
-    try {
-      final success = await _fetchRange(fetchStart, fetchEnd - fetchStart);
-      if (success && mounted) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) ensureRangeLoaded(firstIndex, visibleCount, buffer: buffer);
-        });
-      }
-    } finally {
-      _visibleRangeLoading = false;
-    }
-  }
+  Future<void> ensureRangeLoaded(int firstIndex, int visibleCount, {int buffer = 100}) =>
+      _engine.ensureRangeLoaded(firstIndex, visibleCount, buffer: buffer);
 
   /// Throttled eager prefetch: if anything immediately outside the viewport
   /// is unloaded, fetch a page. Runs at most once per 100ms.
-  void prefetchAhead(int firstIndex, int visibleCount, {int pageSize = 200}) {
-    if (totalSize == 0) return;
-
-    final now = DateTime.now();
-    if (_lastEagerPrefetch != null && now.difference(_lastEagerPrefetch!) < const Duration(milliseconds: 100)) {
-      return;
-    }
-
-    final lookAheadStart = (firstIndex + visibleCount).clamp(0, totalSize);
-    final lookAheadEnd = (lookAheadStart + visibleCount).clamp(0, totalSize);
-    for (var i = lookAheadStart; i < lookAheadEnd; i++) {
-      if (!loadedItems.containsKey(i) && !_loadingRanges.contains(i)) {
-        _lastEagerPrefetch = now;
-        _fetchRange(i, pageSize);
-        return;
-      }
-    }
-
-    final lookBehindStart = (firstIndex - visibleCount).clamp(0, totalSize);
-    for (var i = firstIndex - 1; i >= lookBehindStart; i--) {
-      if (!loadedItems.containsKey(i) && !_loadingRanges.contains(i)) {
-        _lastEagerPrefetch = now;
-        // Scanning upward finds the gap's last index: fetch the page that ends
-        // there, not one starting there (that would refetch the viewport).
-        final start = (i - pageSize + 1).clamp(0, i);
-        _fetchRange(start, i - start + 1);
-        return;
-      }
-    }
-  }
+  void prefetchAhead(int firstIndex, int visibleCount, {int pageSize = 200}) =>
+      _engine.prefetchAhead(firstIndex, visibleCount, pageSize: pageSize);
 
   /// Evict entries far from [centerIndex] once [loadedItems] exceeds
   /// [threshold], keeping [maxKeep] entries centered on [centerIndex].
-  void evictDistantItems(int centerIndex, {int maxKeep = 500, int threshold = 600}) {
-    if (loadedItems.length <= threshold) return;
-    final halfKeep = maxKeep ~/ 2;
-    loadedItems.removeWhere((index, _) => index < centerIndex - halfKeep || index > centerIndex + halfKeep);
-  }
+  void evictDistantItems(int centerIndex, {int maxKeep = 500, int threshold = 600}) =>
+      _engine.evictDistantItems(centerIndex, maxKeep: maxKeep, threshold: threshold);
 
   /// Remove the item at [index] and shift higher indices down by one.
   /// Mirrors the "one item deleted on the server" invariant: decrements
   /// [totalSize] even if [index] wasn't in the sparse map (evicted).
-  void removeLoadedItemAndShift(int index) {
-    _requestId++;
-    _cancelToken?.abort();
-    _cancelToken = AbortController();
-    _retryTimer?.cancel();
-    _retryTimer = null;
-    _loadingRanges.clear();
-    _scheduledRetry = null;
-    loadedItems.remove(index);
-    final shifted = <int, T>{};
-    for (final entry in loadedItems.entries) {
-      if (entry.key > index) {
-        shifted[entry.key - 1] = entry.value;
-      } else {
-        shifted[entry.key] = entry.value;
-      }
-    }
-    loadedItems
-      ..clear()
-      ..addAll(shifted);
-    totalSize = (totalSize - 1).clamp(0, totalSize);
-  }
+  void removeLoadedItemAndShift(int index) => _engine.removeLoadedItemAndShift(index);
 
   /// Refetch the loaded span in place — the sparse-grid equivalent of Plex
   /// Web's `repopulateRange`. The old items stay rendered while the fetch
@@ -246,164 +125,21 @@ mixin PaginatedItemLoader<T, W extends StatefulWidget> on State<W> {
     String? anchorId,
     int? maxSpan,
     int? windowCenter,
-  }) async {
-    if (!mounted || loadedItems.isEmpty || totalSize == 0) return null;
-    var indices = loadedItems.keys.toList()..sort();
-    if (maxSpan != null && indices.last - indices.first + 1 > maxSpan) {
-      final center = (windowCenter ?? indices.first).clamp(indices.first, indices.last);
-      final lo = center - maxSpan ~/ 2;
-      loadedItems.removeWhere((index, _) => index < lo || index >= lo + maxSpan);
-      if (loadedItems.isEmpty) return null;
-      indices = loadedItems.keys.toList()..sort();
-    }
-    final start = indices.first;
-    final size = indices.last - start + 1;
-    int? anchorOldIndex;
-    if (anchorId != null) {
-      for (final entry in loadedItems.entries) {
-        if (idOf(entry.value) == anchorId) {
-          anchorOldIndex = entry.key;
-          break;
-        }
-      }
-    }
-    // Supersede in-flight fetches: their merges would interleave stale pages
-    // into the repopulated span.
-    _requestId++;
-    _cancelToken?.abort();
-    _cancelToken = AbortController();
-    _retryTimer?.cancel();
-    _loadingRanges.clear();
-    _scheduledRetry = null;
-    final generation = _requestId;
-    final LibraryPage<T> page;
-    try {
-      page = await fetchPage(start, size, _cancelToken);
-    } catch (_) {
-      return null;
-    }
-    if (generation != _requestId || !mounted) return null;
-    int? anchorNewIndex;
-    if (anchorId != null) {
-      for (var i = 0; i < page.items.length; i++) {
-        if (idOf(page.items[i]) == anchorId) {
-          anchorNewIndex = start + i;
-          break;
-        }
-      }
-    }
-    setState(() {
-      loadedItems.removeWhere((index, _) => index >= start && index < start + size);
-      for (var i = 0; i < page.items.length; i++) {
-        loadedItems[start + i] = page.items[i];
-      }
-      totalSize = page.totalCount;
-      loadedItems.removeWhere((index, _) => index >= totalSize);
-    });
-    _trackOpenEndedTotal(start, size, page);
-    onPageLoaded(start, page.items);
-    return (anchorOldIndex: anchorOldIndex, anchorNewIndex: anchorNewIndex);
-  }
+  }) => _engine.repopulateLoadedRange(idOf: idOf, anchorId: anchorId, maxSpan: maxSpan, windowCenter: windowCenter);
 
   /// Discard the "fetch in flight" markers. In-flight network requests keep
   /// running but are no longer considered for dedupe — the next
   /// [ensureRangeLoaded] / [prefetchAhead] will re-scan the visible range.
   /// Used by scroll-idle handlers after a fast scroll where earlier eager
   /// prefetches are aimed at a now-irrelevant region.
-  void clearPendingRanges() {
-    _loadingRanges.clear();
-  }
+  void clearPendingRanges() => _engine.clearPendingRanges();
 
   /// Ensure the page containing [index] is fetched (or already fetched).
   /// For callers that don't track viewport geometry — trigger this when a
   /// skeleton for [index] is built, and the containing page will backfill.
   /// Dedupes so multiple skeletons in the same page share one fetch.
-  void ensureIndexLoaded(int index, {int pageSize = 200}) {
-    if (totalSize == 0 || index >= totalSize || index < 0) return;
-    if (loadedItems.containsKey(index) || _loadingRanges.contains(index)) return;
-    final pageStart = (index ~/ pageSize) * pageSize;
-    // Start past the page's loaded prefix: a page that came back short of
-    // [index] would come back short again, and the skeleton that asked would
-    // ask again on every rebuild.
-    var start = pageStart;
-    while (start < index && loadedItems.containsKey(start)) {
-      start++;
-    }
-    // Wire up the backoff retry: if this fetch fails, the retry timer in
-    // _fetchRange needs something to call. Without this, a failed fetch on a
-    // skeleton-only screen leaves the skeleton stuck until something else
-    // triggers a rebuild.
-    _scheduledRetry = () => ensureIndexLoaded(index, pageSize: pageSize);
-    _fetchRange(start, pageStart + pageSize - start);
-  }
+  void ensureIndexLoaded(int index, {int pageSize = 200}) => _engine.ensureIndexLoaded(index, pageSize: pageSize);
 
   /// Aborts in-flight requests and cancels timers. Call from `dispose()`.
-  void disposePagination() {
-    _requestId++;
-    _cancelToken?.abort();
-    _cancelToken = null;
-    _retryTimer?.cancel();
-    _retryTimer = null;
-    _loadingRanges.clear();
-    _paginationError = null;
-    _scheduledRetry = null;
-  }
-
-  Future<bool> _fetchRange(int start, int size) async {
-    if (start >= totalSize) return false;
-    final clampedSize = size.clamp(0, totalSize - start);
-    if (clampedSize == 0) return false;
-
-    final indices = List.generate(clampedSize, (i) => start + i);
-    if (indices.every((i) => _loadingRanges.contains(i) || loadedItems.containsKey(i))) return true;
-    _loadingRanges.addAll(indices);
-    _paginationError = null;
-    onPaginationStateChanged();
-
-    // A sentinel total ends one past the last full page, so clamping to it
-    // would ask for a one-item tail page (and page one item at a time from
-    // there). Past the known items, request a page as big as the one that
-    // came back full; the server returns only what exists.
-    final openEndedPageSize = _openEndedPageSize;
-    final requestSize = openEndedPageSize != null && start + clampedSize >= totalSize
-        ? math.max(size, openEndedPageSize)
-        : clampedSize;
-
-    final generation = _requestId;
-
-    try {
-      final result = await fetchPage(start, requestSize, _cancelToken);
-      if (generation != _requestId || !mounted) return false;
-
-      // An empty page means nothing exists from [start] on, whatever count
-      // came with it. Trusting a count that runs ahead of what the server
-      // serves (a library mid-scan) would request this range forever.
-      final total = result.items.isEmpty ? math.min(start, result.totalCount) : result.totalCount;
-      setState(() {
-        for (var i = 0; i < result.items.length; i++) {
-          loadedItems[start + i] = result.items[i];
-        }
-        if (total != totalSize) totalSize = total;
-        if (result.items.isEmpty) loadedItems.removeWhere((index, _) => index >= totalSize);
-      });
-      _trackOpenEndedTotal(start, requestSize, result);
-
-      _retryCount = 0;
-      onPageLoaded(start, result.items);
-      return true;
-    } catch (e) {
-      if (e is MediaServerHttpException && e.type == MediaServerHttpErrorType.cancelled) return false;
-      _paginationError = e;
-      _retryCount++;
-      final delay = Duration(milliseconds: 500 * (1 << _retryCount.clamp(0, 4)));
-      _retryTimer?.cancel();
-      _retryTimer = Timer(delay, () {
-        if (mounted && generation == _requestId) _scheduledRetry?.call();
-      });
-      return false;
-    } finally {
-      _loadingRanges.removeAll(indices);
-      onPaginationStateChanged();
-    }
-  }
+  void disposePagination() => _engine.cancel();
 }
