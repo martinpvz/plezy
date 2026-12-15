@@ -364,4 +364,36 @@ void main() {
       }
     });
   });
+
+  group('server offline', () {
+    testWidgets('an unreachable server shows the failure with Retry, not an empty library', (tester) async {
+      final seen = await both(tester, (view) async {
+        final run = await _start(tester, view, registerClient: false);
+        await run.openBrowse();
+        return (
+          retry: find.text(t.common.retry).evaluate().isNotEmpty,
+          empty: find.text(t.libraries.thisLibraryIsEmpty).evaluate().isNotEmpty,
+        );
+      });
+      for (final view in _View.values) {
+        expect(seen[view]!.empty, isFalse, reason: '$view says the library is empty while the server is offline');
+        expect(seen[view]!.retry, isTrue, reason: '$view offers Retry');
+      }
+    });
+
+    testWidgets('Retry loads the library once the server is back', (tester) async {
+      final seen = await both(tester, (view) async {
+        final client = FakeLibraryClient();
+        final run = await _start(tester, view, client: client, registerClient: false);
+        await run.openBrowse();
+        run.harness.manager.debugRegisterClientForTesting(client);
+        await run.tapRetry();
+        return (asked: client.of('browse').length, shows: run.titles('Movie').isNotEmpty);
+      });
+      for (final view in _View.values) {
+        expect(seen[view]!.shows, isTrue, reason: '$view did not recover after the server came back');
+        expect(seen[view]!.asked, 1, reason: '$view: Retry asked once');
+      }
+    });
+  });
 }

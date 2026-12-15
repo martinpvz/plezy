@@ -8,6 +8,7 @@ import 'package:plezy/media/media_hub.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_library.dart';
+import 'package:plezy/media/media_server_client.dart';
 
 import '../../test_helpers/library_fake_client.dart';
 import '../../test_helpers/media_items.dart';
@@ -284,7 +285,7 @@ void main() {
     test('forLibrary asks the client for the library: browse sort, collections, hubs', () async {
       final client = FakeLibraryClient();
       final library = lib('1', MediaKind.movie);
-      final source = KLibrarySource.forLibrary(library: library, client: client, clientOf: (_) => client);
+      final source = KLibrarySource.forLibrary(library: library, clientOf: (_) => client);
       final page = await source.loadPage(0, 20, KLibrarySort.title);
       expect(page.items, hasLength(20));
       await source.loadCollections(20, 10);
@@ -292,12 +293,25 @@ void main() {
       expect(client.requests, [(kind: 'browse', start: 0, size: 20), (kind: 'collections', start: 20, size: 10)]);
     });
 
-    test('with no client (server offline) every request answers empty, none throws', () async {
+    test('with no client (server offline) every request fails, so the view can offer Retry', () async {
       final library = lib('1', MediaKind.movie);
-      final source = KLibrarySource.forLibrary(library: library, client: null, clientOf: (_) => null);
-      expect((await source.loadPage(0, 20, KLibrarySort.added)).items, isEmpty);
-      expect((await source.loadCollections(0, 20)).items, isEmpty);
+      final source = KLibrarySource.forLibrary(library: library, clientOf: (_) => null);
+      await expectLater(source.loadPage(0, 20, KLibrarySort.added), throwsStateError);
+      await expectLater(source.loadCollections(0, 20), throwsStateError);
+    });
+
+    test('with no client the hubs are simply empty, as on the phone', () async {
+      final source = KLibrarySource.forLibrary(library: lib('1', MediaKind.movie), clientOf: (_) => null);
       expect(await source.loadHubs(), isEmpty);
+    });
+
+    test('the client is looked up at each request: a server that connects later is reached', () async {
+      final client = FakeLibraryClient();
+      MediaServerClient? current;
+      final source = KLibrarySource.forLibrary(library: lib('1', MediaKind.movie), clientOf: (_) => current);
+      await expectLater(source.loadPage(0, 20, KLibrarySort.added), throwsStateError);
+      current = client;
+      expect((await source.loadPage(0, 20, KLibrarySort.added)).items, hasLength(20));
     });
   });
 }

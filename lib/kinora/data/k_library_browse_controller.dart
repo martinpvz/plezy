@@ -16,9 +16,14 @@ import 'k_paged_items.dart';
 enum KLibrarySort { added, title }
 
 /// The requests a library page makes, the same for the phone and the TV view.
-/// Each takes the library's [client] (null while the server is offline or not
-/// yet bound: the answer is then an empty page, never an error).
+/// A page request ([browsePage], [collectionsPage]) with no [client] (the
+/// server is offline or not yet bound) fails, it does not answer an empty
+/// library, so the view offers Retry. The hubs, a nicety above the grids, are
+/// simply empty without a server.
 abstract final class KLibraryRequests {
+  static MediaServerClient _need(MediaServerClient? client) => client ?? (throw StateError('No client available'));
+
+  /// The raw Recomendado hubs of [library]; none without a server.
   static Future<List<MediaHub>> hubs(MediaServerClient? client, MediaLibrary library) async => client == null
       ? const []
       : client.fetchLibraryHubs(
@@ -28,6 +33,18 @@ abstract final class KLibraryRequests {
           libraryKind: library.kind,
         );
 
+  /// What a Recomendado page shows of [hubs]: the ones with items, Continue
+  /// Watching first.
+  static List<MediaHub> presentHubs(Iterable<MediaHub> hubs) {
+    final shown = [
+      for (final hub in hubs)
+        if (hub.items.isNotEmpty) hub,
+    ];
+    final cw = shown.indexWhere((hub) => hub.isContinueWatchingHub);
+    if (cw > 0) shown.insert(0, shown.removeAt(cw));
+    return shown;
+  }
+
   static Future<LibraryPage<MediaItem>> browsePage(
     MediaServerClient? client,
     MediaLibrary library,
@@ -36,9 +53,8 @@ abstract final class KLibraryRequests {
     KLibrarySort sort, {
     AbortController? abort,
   }) async {
-    if (client == null) return const LibraryPage<MediaItem>(items: [], totalCount: 0);
     final kind = library.kind == MediaKind.unknown ? null : library.kind;
-    return client.fetchLibraryPagedContent(
+    return _need(client).fetchLibraryPagedContent(
       library.id,
       libraryKind: library.kind,
       abort: abort,
@@ -60,9 +76,7 @@ abstract final class KLibraryRequests {
     int start,
     int size, {
     AbortController? abort,
-  }) async => client == null
-      ? const LibraryPage<MediaItem>(items: [], totalCount: 0)
-      : client.fetchCollectionsPage(library.id, start: start, size: size, abort: abort);
+  }) async => _need(client).fetchCollectionsPage(library.id, start: start, size: size, abort: abort);
 }
 
 /// The libraries a Películas / Series / Biblioteca page offers: [all] minus
@@ -83,15 +97,19 @@ class KLibrarySource {
     required this.clientFor,
   });
 
+  /// The client is looked up ([clientOf]) at each request, not once: the
+  /// server may connect, or reconnect for another profile, after the source
+  /// was built, and Retry must then reach it.
   KLibrarySource.forLibrary({
     required MediaLibrary library,
-    required MediaServerClient? client,
     required MediaServerClient? Function(String? serverId) clientOf,
   }) : this(
          clientFor: (item) => clientOf(item.serverId ?? library.serverId),
-         loadHubs: () => KLibraryRequests.hubs(client, library),
-         loadPage: (start, size, sort) => KLibraryRequests.browsePage(client, library, start, size, sort),
-         loadCollections: (start, size) => KLibraryRequests.collectionsPage(client, library, start, size),
+         loadHubs: () => KLibraryRequests.hubs(clientOf(library.serverId), library),
+         loadPage: (start, size, sort) =>
+             KLibraryRequests.browsePage(clientOf(library.serverId), library, start, size, sort),
+         loadCollections: (start, size) =>
+             KLibraryRequests.collectionsPage(clientOf(library.serverId), library, start, size),
        );
 
   /// A source of nothing, for a page that has no library on screen yet.
@@ -196,13 +214,7 @@ class KLibraryBrowseController extends ChangeNotifier {
     try {
       final hubs = await source.loadHubs();
       if (_disposed || generation != _hubsGeneration) return;
-      final shown = [
-        for (final hub in hubs)
-          if (hub.items.isNotEmpty) hub,
-      ];
-      final cw = shown.indexWhere((hub) => hub.isContinueWatchingHub);
-      if (cw > 0) shown.insert(0, shown.removeAt(cw));
-      _hubs = shown;
+      _hubs = KLibraryRequests.presentHubs(hubs);
       _hubsLoading = false;
       notifyListeners();
     } catch (e) {

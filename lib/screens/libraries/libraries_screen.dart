@@ -818,7 +818,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
 
     KTvLibrarySource sourceFor(String key) {
       final library = byKey[key]!;
-      return KLibrarySource.forLibrary(library: library, client: clientOf(library.serverId), clientOf: clientOf);
+      return KLibrarySource.forLibrary(library: library, clientOf: clientOf);
     }
 
     return Material(

@@ -7,9 +7,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../focus/hub_vertical_navigation.dart';
 import '../../../focus/locked_hub_controller.dart';
 import '../../../i18n/strings.g.dart';
+import '../../../kinora/data/k_library_browse_controller.dart';
 import '../../../media/media_hub.dart';
 import '../../../media/media_item.dart';
-import '../../../media/media_server_client.dart';
 import '../../../mixins/deletion_aware.dart';
 import '../../../mixins/item_updatable.dart';
 import '../../../mixins/watch_state_aware.dart';
@@ -191,26 +191,7 @@ class _LibraryRecommendedTabState extends BaseLibraryTabState<MediaHub, LibraryR
     // Backend-aware fetch: Plex hits /hubs/sections, Jellyfin synthesises
     // Continue Watching + Next Up + Recently Added.
     final client = context.tryGetMediaClientForServer(serverIdOrNull(widget.library.serverId));
-    final hubs = client == null
-        ? <MediaHub>[]
-        : List.of(
-            await client.fetchLibraryHubs(
-              widget.library.id,
-              libraryName: widget.library.title,
-              limit: defaultHubPreviewLimit,
-              libraryKind: widget.library.kind,
-            ),
-          );
-    hubs.removeWhere((hub) => hub.items.isEmpty);
-
-    // Move Continue Watching hub to the front if present
-    final cwIndex = hubs.indexWhere(_isContinueWatchingHub);
-    if (cwIndex > 0) {
-      final cwHub = hubs.removeAt(cwIndex);
-      hubs.insert(0, cwHub);
-    }
-
-    return hubs;
+    return KLibraryRequests.presentHubs(await KLibraryRequests.hubs(client, widget.library));
   }
 
   List<GlobalKey<HubSectionState>> _keysForHubs(List<MediaHub> hubs) {
