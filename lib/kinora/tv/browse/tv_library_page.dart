@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/services.dart';
 
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
@@ -6,13 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../i18n/strings.g.dart';
-import '../../../media/library_query.dart';
-import '../../../media/media_hub.dart';
 import '../../../media/media_item.dart';
 import '../../../media/media_server_client.dart';
-import '../../../utils/app_logger.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/placeholder_container.dart';
+import '../../data/k_library_browse_controller.dart';
+import '../../data/k_paged_items.dart';
 import '../../tokens.dart';
 import '../home/tv_rows.dart';
 import '../tv_focus.dart';
@@ -24,7 +22,7 @@ import 'tv_browse_kit.dart';
 enum KTvLibraryView { recommended, explore, collections }
 
 /// Sort of the Explore grid.
-enum KTvSort { added, title }
+typedef KTvSort = KLibrarySort;
 
 /// One library the page can show.
 class KTvLibraryOption {
@@ -36,46 +34,9 @@ class KTvLibraryOption {
 }
 
 /// Where a TV library page gets its data; the screen builds one per library
-/// from the server client, tests pass fakes.
-class KTvLibrarySource {
-  const KTvLibrarySource({
-    required this.loadHubs,
-    required this.loadPage,
-    required this.loadCollections,
-    required this.clientFor,
-  });
-
-  /// The Recomendado hubs (Continue Watching first).
-  final Future<List<MediaHub>> Function() loadHubs;
-
-  /// A page of the Explore grid.
-  final Future<LibraryPage<MediaItem>> Function(int start, int size, KTvSort sort) loadPage;
-
-  /// A page of the Colecciones grid.
-  final Future<LibraryPage<MediaItem>> Function(int start, int size) loadCollections;
-
-  final MediaServerClient? Function(MediaItem item) clientFor;
-}
-
-class _Paged {
-  final List<MediaItem> items = [];
-  int total = 0;
-  bool loading = false;
-  bool failed = false;
-  bool loaded = false;
-  int generation = 0;
-
-  bool get hasMore => !loaded || items.length < total;
-
-  void reset() {
-    items.clear();
-    total = 0;
-    loading = false;
-    failed = false;
-    loaded = false;
-    generation++;
-  }
-}
+/// from the server client, tests pass fakes. The same source the controller
+/// loads from.
+typedef KTvLibrarySource = KLibrarySource;
 
 /// A Películas / Series / Biblioteca page of the Kinora TV design: a big
 /// title (or a compact one beside the chips on Biblioteca), the chips
@@ -140,17 +101,13 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   final FocusNode _retryNode = FocusNode(debugLabel: 'ktv-lib-retry');
 
   late KTvLibraryView _view = widget.initialView;
-  KTvSort _sort = KTvSort.added;
   String? _libraryKey;
-  KTvLibrarySource? _source;
   String? _sourceKey;
 
-  final _Paged _explore = _Paged();
-  final _Paged _collections = _Paged();
-  List<MediaHub>? _hubs;
-  bool _hubsLoading = false;
-  bool _hubsFailed = false;
-  int _hubsGeneration = 0;
+  /// Everything the page shows is loaded, paged and retried by this.
+  KLibraryBrowseController? _data;
+
+  KLibraryBrowseController get _controller => _data!;
 
   KTvLibraryOption? get _library {
     final key = _libraryKey ?? widget.initialLibraryKey;
@@ -176,6 +133,10 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     _syncLibrary();
   }
 
+  void _onDataChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void didUpdateWidget(KTvLibraryPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -192,6 +153,8 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     }
     _retryNode.dispose();
     _hubScroll.dispose();
+    _data?.removeListener(_onDataChanged);
+    _data?.dispose();
     super.dispose();
   }
 
@@ -203,13 +166,13 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     if (_sourceKey == library.key) return;
     _sourceKey = library.key;
     _libraryKey = library.key;
-    _source = widget.sourceFor(library.key);
-    _hubs = null;
-    _hubsLoading = false;
-    _hubsFailed = false;
-    _hubsGeneration++;
-    _explore.reset();
-    _collections.reset();
+    final source = widget.sourceFor(library.key);
+    final data = _data;
+    if (data == null) {
+      _data = KLibraryBrowseController(source: source, pageSize: _pageSize)..addListener(_onDataChanged);
+    } else {
+      data.rebind(source, notify: false);
+    }
     for (final row in _rows.values) {
       row.dispose();
     }
@@ -222,78 +185,16 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   void _loadView() {
     switch (_view) {
       case KTvLibraryView.recommended:
-        if (_hubs == null && !_hubsLoading) unawaited(_loadHubs());
+        _controller.ensureHubs();
       case KTvLibraryView.explore:
-        if (!_explore.loaded && !_explore.loading) unawaited(_loadMore(_explore));
+        _controller.ensureExplore();
       case KTvLibraryView.collections:
-        if (!_collections.loaded && !_collections.loading) unawaited(_loadMore(_collections));
+        _controller.ensureCollections();
     }
   }
 
-  Future<void> _loadHubs() async {
-    final source = _source;
-    if (source == null) return;
-    final generation = _hubsGeneration;
-    setState(() {
-      _hubsLoading = true;
-      _hubsFailed = false;
-    });
-    try {
-      final hubs = await source.loadHubs();
-      if (!mounted || generation != _hubsGeneration) return;
-      final shown = [
-        for (final hub in hubs)
-          if (hub.items.isNotEmpty) hub,
-      ];
-      final cw = shown.indexWhere((hub) => hub.isContinueWatchingHub);
-      if (cw > 0) shown.insert(0, shown.removeAt(cw));
-      setState(() {
-        _hubs = shown;
-        _hubsLoading = false;
-      });
-    } catch (e) {
-      appLogger.w('TV library hubs failed', error: e);
-      if (!mounted || generation != _hubsGeneration) return;
-      setState(() {
-        _hubsLoading = false;
-        _hubsFailed = true;
-      });
-    }
-  }
-
-  Future<void> _loadMore(_Paged paged) async {
-    final source = _source;
-    if (source == null || paged.loading || !paged.hasMore) return;
-    final generation = paged.generation;
-    final isExplore = identical(paged, _explore);
-    setState(() {
-      paged.loading = true;
-      paged.failed = false;
-    });
-    try {
-      final start = paged.items.length;
-      final page = isExplore
-          ? await source.loadPage(start, _pageSize, _sort)
-          : await source.loadCollections(start, _pageSize);
-      if (!mounted || generation != paged.generation) return;
-      setState(() {
-        paged.items.addAll(page.items);
-        paged.total = page.items.isEmpty ? paged.items.length : page.totalCount;
-        paged.loading = false;
-        paged.loaded = true;
-      });
-    } catch (e) {
-      appLogger.w('TV library page failed', error: e);
-      if (!mounted || generation != paged.generation) return;
-      setState(() {
-        paged.loading = false;
-        paged.failed = true;
-        // A failed first page is not "loaded": Retry (and re-opening the view)
-        // must be able to ask again; hasMore is false for an empty, loaded list.
-        paged.loaded = paged.items.isNotEmpty;
-      });
-    }
-  }
+  KPagedItems<MediaItem> get _openList =>
+      _view == KTvLibraryView.collections ? _controller.collections : _controller.explore;
 
   void _selectView(KTvLibraryView view) {
     if (view == _view) return;
@@ -302,10 +203,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   }
 
   void _toggleSort() {
-    setState(() {
-      _sort = _sort == KTvSort.added ? KTvSort.title : KTvSort.added;
-      _explore.reset();
-    });
+    _controller.toggleSort();
     if (_view == KTvLibraryView.explore) _loadView();
   }
 
@@ -373,27 +271,22 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   }
 
   bool get _contentFailed => switch (_view) {
-    KTvLibraryView.recommended => _hubsFailed,
-    KTvLibraryView.explore => _explore.failed && _explore.items.isEmpty,
-    KTvLibraryView.collections => _collections.failed && _collections.items.isEmpty,
+    KTvLibraryView.recommended => _controller.hubsFailed,
+    KTvLibraryView.explore || KTvLibraryView.collections => _openList.failed && _openList.loadedItems.isEmpty,
   };
 
   void _retry() {
     switch (_view) {
       case KTvLibraryView.recommended:
-        unawaited(_loadHubs());
-      case KTvLibraryView.explore:
-        _explore.failed = false;
-        unawaited(_loadMore(_explore));
-      case KTvLibraryView.collections:
-        _collections.failed = false;
-        unawaited(_loadMore(_collections));
+        _controller.retryHubs();
+      case KTvLibraryView.explore || KTvLibraryView.collections:
+        _controller.retry(_openList);
     }
   }
 
   // ----------------------------------------------------------------- build ---
 
-  String get _sortLabel => _sort == KTvSort.added ? t.discover.recentlyAdded : t.libraries.sortLabels.title;
+  String get _sortLabel => _controller.sort == KTvSort.added ? t.discover.recentlyAdded : t.libraries.sortLabels.title;
 
   Widget _header(BuildContext context) {
     final libraries = widget.libraries;
@@ -508,11 +401,11 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   }
 
   Widget _recommended(BuildContext context) {
-    final hubs = _hubs;
-    if (_hubsFailed) return _message(t.libraries.noRecommendations, retry: true);
+    final hubs = _controller.hubs;
+    if (_controller.hubsFailed) return _message(t.libraries.noRecommendations, retry: true);
     if (hubs == null) return _recommendedSkeleton();
     if (hubs.isEmpty) return _message(t.libraries.noRecommendations);
-    final source = _source!;
+    final source = _controller.source;
     _nav.targets = [for (final hub in hubs) _rowFocus(hub.id)];
     _nav.onTopBoundary = _focusChips;
     return ListView.builder(
@@ -553,7 +446,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     );
   }
 
-  Widget _footer(_Paged paged) => paged.loading && paged.items.isNotEmpty
+  Widget _footer(KPagedItems<MediaItem> paged) => paged.isLoading && paged.loadedItems.isNotEmpty
       ? const Padding(
           padding: EdgeInsets.symmetric(vertical: 32),
           child: Center(child: CupertinoActivityIndicator(color: KColors.text, radius: 12)),
@@ -561,28 +454,28 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
       : const SizedBox.shrink();
 
   Widget _explorer(BuildContext context) {
-    final paged = _explore;
-    if (paged.failed && paged.items.isEmpty) return _message(t.libraries.noItemsMatchFilters, retry: true);
-    final source = _source!;
+    final paged = _controller.explore;
+    if (paged.failed && paged.loadedItems.isEmpty) return _message(t.libraries.noItemsMatchFilters, retry: true);
+    final source = _controller.source;
     final columns = KTv.gridColumns;
     final gap = widget.compact ? 40.0 : KTv.cardGap;
-    if (paged.items.isEmpty) {
-      return paged.loaded ? _message(t.libraries.thisLibraryIsEmpty) : KTvGridSkeleton(crossSpacing: gap);
+    if (paged.loadedItems.isEmpty) {
+      return paged.hasLoaded ? _message(t.libraries.thisLibraryIsEmpty) : KTvGridSkeleton(crossSpacing: gap);
     }
     final cellW = (KTv.designWidth - 2 * KTv.padH - (columns - 1) * gap) / columns;
     final posterH = cellW * 1.5;
     return KTvFocusGrid(
       key: _gridKey,
-      itemCount: paged.items.length,
+      itemCount: paged.loadedItems.length,
       columns: columns,
       cellHeight: posterH + KTv.captionHeight,
       crossSpacing: gap,
       mainSpacing: 36,
       onTopBoundary: _focusChips,
-      onNearEnd: paged.hasMore && !paged.failed ? () => unawaited(_loadMore(paged)) : null,
+      onNearEnd: paged.hasMore && !paged.failed ? () => _controller.loadMore(paged) : null,
       footer: _footer(paged),
       itemBuilder: (context, index, node) {
-        final item = paged.items[index];
+        final item = paged.loadedItems[index]!;
         return Align(
           alignment: Alignment.topLeft,
           child: KTvMediaCard(
@@ -601,12 +494,12 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   }
 
   Widget _collectionsGrid(BuildContext context) {
-    final paged = _collections;
-    if (paged.failed && paged.items.isEmpty) return _message(t.libraries.noCollections, retry: true);
+    final paged = _controller.collections;
+    if (paged.failed && paged.loadedItems.isEmpty) return _message(t.libraries.noCollections, retry: true);
     const columns = 4;
     const gap = 32.0;
-    if (paged.items.isEmpty) {
-      return paged.loaded
+    if (paged.loadedItems.isEmpty) {
+      return paged.hasLoaded
           ? _message(t.libraries.noCollections)
           : const KTvGridSkeleton(
               columns: columns,
@@ -617,20 +510,20 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
               cardRadius: 20,
             );
     }
-    final source = _source!;
+    final source = _controller.source;
     const cellW = (KTv.designWidth - 2 * KTv.padH - (columns - 1) * gap) / columns;
     return KTvFocusGrid(
       key: _gridKey,
-      itemCount: paged.items.length,
+      itemCount: paged.loadedItems.length,
       columns: columns,
       cellHeight: 300,
       crossSpacing: gap,
       mainSpacing: gap,
       onTopBoundary: _focusChips,
-      onNearEnd: paged.hasMore && !paged.failed ? () => unawaited(_loadMore(paged)) : null,
+      onNearEnd: paged.hasMore && !paged.failed ? () => _controller.loadMore(paged) : null,
       footer: _footer(paged),
       itemBuilder: (context, index, node) {
-        final item = paged.items[index];
+        final item = paged.loadedItems[index]!;
         return Align(
           alignment: Alignment.topLeft,
           child: KTvCollectionCard(

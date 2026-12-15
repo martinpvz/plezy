@@ -35,11 +35,10 @@ import '../../kinora/large_title.dart';
 import '../../kinora/phone_layout.dart';
 import '../../kinora/glass.dart' show FlatGlassScope;
 import '../../kinora/tokens.dart';
+import '../../kinora/data/k_library_browse_controller.dart';
 import '../../kinora/tv/browse/tv_library_page.dart';
 import '../../kinora/tv/tv_layout.dart';
 import '../../kinora/tv/tv_tokens.dart';
-import '../../media/library_query.dart';
-import '../../media/media_item.dart';
 import '../../media/media_server_client.dart';
 import '../../utils/media_navigation_helper.dart';
 import '../../utils/provider_extensions.dart';
@@ -68,10 +67,8 @@ List<LibraryTabType> visibleLibraryTabs(MediaLibrary library) {
 
 /// The libraries a Kinora phone Movies / Shows tab offers: the visible
 /// (not hidden) libraries of [kind], in Plezy's library order.
-List<MediaLibrary> visibleLibrariesOfKind(List<MediaLibrary> libraries, Set<String> hiddenKeys, MediaKind kind) => [
-  for (final library in libraries)
-    if (library.kind == kind && !hiddenKeys.contains(library.globalKey)) library,
-];
+List<MediaLibrary> visibleLibrariesOfKind(List<MediaLibrary> libraries, Set<String> hiddenKeys, MediaKind kind) =>
+    withoutHiddenLibraries(libraries, hiddenKeys, kind: kind);
 
 /// Entries of the narrow-phone toolbar's ⋮ menu.
 enum _LibrariesToolbarAction { manageLibraries, refresh }
@@ -223,7 +220,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
       if (ofKind.isNotEmpty) unawaited(_loadLibraryContent(ofKind.first.globalKey));
       return;
     }
-    final visibleLibraries = allLibraries.where((lib) => !hiddenKeys.contains(lib.globalKey)).toList();
+    final visibleLibraries = withoutHiddenLibraries(allLibraries, hiddenKeys);
 
     final storage = await StorageService.getInstance();
     if (!mounted || _selectedLibraryGlobalKey != null) return;
@@ -709,9 +706,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
         final allLibraries = librariesProvider.libraries;
         final kind = widget.libraryKind;
         final hiddenKeys = hiddenLibrariesProvider.hiddenLibraryKeys;
-        final visibleLibraries = kind != null
-            ? visibleLibrariesOfKind(allLibraries, hiddenKeys, kind)
-            : allLibraries.where((lib) => !hiddenKeys.contains(lib.globalKey)).toList();
+        final visibleLibraries = withoutHiddenLibraries(allLibraries, hiddenKeys, kind: kind);
 
         if (visibleLibraries.isNotEmpty) {
           unawaited(_loadLibraryContent(visibleLibraries.first.globalKey));
@@ -823,37 +818,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
 
     KTvLibrarySource sourceFor(String key) {
       final library = byKey[key]!;
-      final client = clientOf(library.serverId);
-      final libraryKind = library.kind == MediaKind.unknown ? null : library.kind;
-      return KTvLibrarySource(
-        clientFor: (item) => clientOf(item.serverId ?? library.serverId),
-        loadHubs: () async => client == null
-            ? const []
-            : client.fetchLibraryHubs(
-                library.id,
-                libraryName: library.title,
-                limit: defaultHubPreviewLimit,
-                libraryKind: library.kind,
-              ),
-        loadPage: (start, size, sort) async => client == null
-            ? const LibraryPage<MediaItem>(items: [], totalCount: 0)
-            : client.fetchLibraryPagedContent(
-                library.id,
-                libraryKind: library.kind,
-                query: LibraryQuery(
-                  kind: libraryKind,
-                  includeKinds: libraryKind == null ? library.defaultBrowseKinds : const [],
-                  offset: start,
-                  limit: size,
-                  sort: sort == KTvSort.added
-                      ? const LibrarySort(field: 'addedAt')
-                      : const LibrarySort(field: 'title', direction: LibrarySortDirection.ascending),
-                ),
-              ),
-        loadCollections: (start, size) async => client == null
-            ? const LibraryPage<MediaItem>(items: [], totalCount: 0)
-            : client.fetchCollectionsPage(library.id, start: start, size: size),
-      );
+      return KLibrarySource.forLibrary(library: library, client: clientOf(library.serverId), clientOf: clientOf);
     }
 
     return Material(
@@ -1048,7 +1013,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     final hiddenKeys = hiddenLibrariesProvider.hiddenLibraryKeys;
 
     // Compute visible libraries (filtered from all libraries)
-    final visibleLibraries = allLibraries.where((lib) => !hiddenKeys.contains(lib.globalKey)).toList();
+    final visibleLibraries = withoutHiddenLibraries(allLibraries, hiddenKeys);
 
     // Resolve selected library defensively — may be null if server temporarily dropped during refresh
     final selectedLibrary = _selectedLibraryGlobalKey != null
