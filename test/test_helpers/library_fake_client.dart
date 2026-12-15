@@ -33,7 +33,14 @@ class FakeLibraryClient implements MediaServerClient {
 
   final int browseCount;
   final int collectionCount;
-  final String itemPrefix;
+
+  /// Titles items as `$itemPrefix N`; change it to stand for another
+  /// profile's data. [prefixByLibrary] overrides it per library id.
+  String itemPrefix;
+  final Map<String, String> prefixByLibrary = {};
+
+  /// The library ids every page request was for.
+  final List<String> libraryIds = [];
 
   /// Every page request in order: `browse` or `collections`, offset and size.
   final List<FakeLibraryRequest> requests = [];
@@ -47,7 +54,10 @@ class FakeLibraryClient implements MediaServerClient {
   /// Every page request throws while set (a server that is down).
   bool failAll = false;
 
-  List<FakeLibraryRequest> of(String kind) => [for (final r in requests) if (r.kind == kind) r];
+  List<FakeLibraryRequest> of(String kind) => [
+    for (final r in requests)
+      if (r.kind == kind) r,
+  ];
 
   @override
   Object get authenticationSessionId => this;
@@ -70,17 +80,29 @@ class FakeLibraryClient implements MediaServerClient {
     leafCount: kind == MediaKind.collection ? 10 : null,
   );
 
-  Future<LibraryPage<MediaItem>> _page(String kind, String prefix, int total, int start, int size) async {
+  Future<LibraryPage<MediaItem>> _page(
+    String kind,
+    String libraryId,
+    String? prefix,
+    int total,
+    int start,
+    int size,
+  ) async {
     requests.add((kind: kind, start: start, size: size));
-    final g = gate;
-    if (g != null) await g.future;
-    if (failAll || (failFromStart != null && start >= failFromStart!)) throw Exception('boom $kind $start');
+    libraryIds.add(libraryId);
+    // The answer is decided when asked, like a server's: a later change of
+    // [itemPrefix] does not rewrite a response already on its way.
+    final p = prefix ?? prefixByLibrary[libraryId] ?? itemPrefix;
     final end = (start + size).clamp(0, total);
-    return LibraryPage(
-      items: [for (var i = start.clamp(0, total); i < end; i++) item(prefix, i)],
+    final page = LibraryPage(
+      items: [for (var i = start.clamp(0, total); i < end; i++) item(p, i)],
       totalCount: total,
       offset: start,
     );
+    final g = gate;
+    if (g != null) await g.future;
+    if (failAll || (failFromStart != null && start >= failFromStart!)) throw Exception('boom $kind $start');
+    return page;
   }
 
   @override
@@ -89,7 +111,7 @@ class FakeLibraryClient implements MediaServerClient {
     required LibraryQuery query,
     MediaKind? libraryKind,
     AbortController? abort,
-  }) => _page('browse', itemPrefix, browseCount, query.offset, query.limit);
+  }) => _page('browse', libraryId, null, browseCount, query.offset, query.limit);
 
   @override
   Future<LibraryPage<MediaItem>> fetchCollectionsPage(
@@ -97,7 +119,7 @@ class FakeLibraryClient implements MediaServerClient {
     int? start,
     int? size,
     AbortController? abort,
-  }) => _page('collections', 'Collection', collectionCount, start ?? 0, size ?? 50);
+  }) => _page('collections', libraryId, 'Collection', collectionCount, start ?? 0, size ?? 50);
 
   @override
   Future<List<MediaHub>> fetchLibraryHubs(
