@@ -784,7 +784,11 @@ class KChannelsRepository {
         () async {
           final client = clientFor(serverId);
           final items = <MediaItem>[];
-          if (client == null) return items;
+          if (client == null) {
+            // An offline server is a failure, not an empty answer.
+            onFailure?.call();
+            return items;
+          }
           for (var start = 0; start < ids.length; start += _idBatch) {
             try {
               items.addAll(await _itemsByIds(client, ids.sublist(start, math.min(start + _idBatch, ids.length))));
@@ -822,7 +826,10 @@ class KChannelsRepository {
         final (id, newest) = wanted[next++];
         final key = [for (final extra in newest) '${extra.serverId}/${extra.id}'].join(',');
         if (_extraSamples[id]?.$1 == key) continue;
-        _extraSamples[id] = (key, await _fetchExtras(newest, clientFor));
+        var sampleFailed = false;
+        final sample = await _fetchExtras(newest, clientFor, onFailure: () => sampleFailed = true);
+        // A failed sample is not remembered, so it is asked again.
+        if (!sampleFailed) _extraSamples[id] = (key, sample);
       }
     }
 
@@ -1289,7 +1296,8 @@ class _ExtrasSource extends _PagerSource {
   static const int chunk = KChannelsRepository._idBatch;
   final List<KChannelExtra> _extras;
   final KChannelClientFor _clientFor;
-  final Future<List<MediaItem>> Function(List<KChannelExtra>, KChannelClientFor) _fetchItems;
+  final Future<List<MediaItem>> Function(List<KChannelExtra>, KChannelClientFor, {void Function()? onFailure})
+  _fetchItems;
   final Comparator<MediaItem> _order;
   int _next = 0;
 
@@ -1299,10 +1307,14 @@ class _ExtrasSource extends _PagerSource {
   @override
   Future<void> fill() async {
     final ids = _extras.sublist(_next, math.min(_next + chunk, _extras.length));
+    var failed = false;
+    final items = await _fetchItems(ids, _clientFor, onFailure: () => failed = true);
+    // A failed chunk fails the page (the grid retries it) and is not skipped.
+    if (failed) throw StateError('Channel availability titles unavailable');
     _next += ids.length;
     if (_next >= _extras.length) exhausted = true;
     // Asked by id, they come back in the server's order, not the row's.
-    buffer.addAll(List.of(await _fetchItems(ids, _clientFor))..sort(_order));
+    buffer.addAll(List.of(items)..sort(_order));
   }
 }
 

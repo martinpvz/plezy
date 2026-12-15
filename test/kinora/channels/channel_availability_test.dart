@@ -695,6 +695,26 @@ void main() {
       );
     });
 
+    test('an offline server fails the shelf and the pager instead of reading as empty', () async {
+      server.add('1', MediaKind.movie, studio: 'Apple Studios', count: 3);
+      server.add('1', MediaKind.movie, studio: 'Imagine Documentaries', title: 'Tenzing');
+      available('1', 'Tenzing', {'appletv'});
+      available('1', 'Apple Studios', {'appletv'});
+      final repo = repository();
+      await repo.load(libraries: [movies], clientFor: clientFor, availability: factory);
+      final apple = channel(repo, 'appletv')!;
+
+      MediaServerClient? offline(String? serverId) => null;
+      final shelf = await repo.shelf(apple, KChannelShelfKind.movies, offline);
+      expect(shelf.failed, isTrue);
+
+      final pager = repo.pager(apple, KChannelShelfKind.movies, offline);
+      await expectLater(pager.page(0, 10), throwsA(anything));
+      // Back online: the same pager retries the chunk it did not skip.
+      final online = repo.pager(apple, KChannelShelfKind.movies, clientFor);
+      expect((await online.page(0, 10)).items, hasLength(4));
+    });
+
     test('MUBI appears once three of the films stream there, with no origin at all', () async {
       server.add('1', MediaKind.movie, studio: 'Charades', title: 'Aftersun', count: 2);
       available('1', 'Aftersun', {'mubi'});
