@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/plezy_services.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_backend.dart';
@@ -35,6 +36,10 @@ import '../test_helpers/theme.dart';
 /// itself capped at 720 on a desktop OS). Every test drives the real host so
 /// the cap under test is the production one.
 void main() {
+  // Tracker rows exist only when the Plezy-registered services are enabled.
+  setUpAll(() => KinoraPlezyServices.debugEnabled = true);
+  tearDownAll(() => KinoraPlezyServices.debugEnabled = false);
+
   setUp(() {
     resetSharedPreferencesForTest();
     LocaleSettings.setLocaleSync(AppLocale.en);
