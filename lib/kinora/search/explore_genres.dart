@@ -193,6 +193,9 @@ class KGenrePager {
         );
         _totals[i] = page.totalCount;
         if (page.items.isEmpty) {
+          // The library ran out before the count it reported: what it really
+          // holds is where it ended, so the next library's offset is right.
+          if (offset < page.totalCount) _totals[i] = offset;
           // The start lay beyond this library's end: the rest of it is skipped here.
           if (offset >= page.totalCount) remaining = offset - page.totalCount;
           break;

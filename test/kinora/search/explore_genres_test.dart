@@ -33,6 +33,9 @@ class _Client implements MediaServerClient {
   final Map<String, List<MediaItem>> titles = {};
   final pageCalls = <String>[];
 
+  /// Per library id: a total count larger than what the library holds.
+  final Map<String, int> claimedTotal = {};
+
   @override
   Future<LibraryPage<MediaItem>> fetchLibraryPagedContent(
     String libraryId, {
@@ -44,7 +47,11 @@ class _Client implements MediaServerClient {
     final all = titles[libraryId] ?? const <MediaItem>[];
     final from = query.offset.clamp(0, all.length);
     final to = (from + query.limit).clamp(0, all.length);
-    return LibraryPage(items: all.sublist(from, to), totalCount: all.length, offset: query.offset);
+    return LibraryPage(
+      items: all.sublist(from, to),
+      totalCount: claimedTotal[libraryId] ?? all.length,
+      offset: query.offset,
+    );
   }
 
   @override
@@ -171,5 +178,33 @@ void main() {
     expect(third.totalCount, 9);
     expect((await pager.loadPage(9, 3)).items, isEmpty);
     expect(clientA.pageCalls.every((c) => c.endsWith(':1')), isTrue, reason: 'each library gets its own genre value');
+  });
+
+  test('the pager does not repeat titles when a library holds fewer than its count', () async {
+    final log = _Log();
+    final clientA = _Client('A', {}, log)
+      ..titles['m1'] = [for (var i = 0; i < 3; i++) testMediaItem(id: 'a$i', title: 'A $i', serverId: 'A')]
+      ..claimedTotal['m1'] = 5;
+    final clientB = _Client('B', {}, log)
+      ..titles['m2'] = [for (var i = 0; i < 4; i++) testMediaItem(id: 'b$i', title: 'B $i', serverId: 'B')];
+    final entry = KExploreGenre(
+      sources: [
+        KExploreGenreSource(
+          library: _lib('m1', MediaKind.movie, 'A'),
+          genre: const LibraryGenre(title: 'Action', filterValue: '1'),
+          client: clientA,
+        ),
+        KExploreGenreSource(
+          library: _lib('m2', MediaKind.movie, 'B'),
+          genre: const LibraryGenre(title: 'Action', filterValue: '7'),
+          client: clientB,
+        ),
+      ],
+    );
+    final pager = KGenrePager(entry);
+    final first = await pager.loadPage(0, 4);
+    expect([for (final i in first.items) i.id], ['a0', 'a1', 'a2', 'b0']);
+    final second = await pager.loadPage(4, 4);
+    expect([for (final i in second.items) i.id], ['b1', 'b2', 'b3']);
   });
 }
