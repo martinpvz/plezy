@@ -16,6 +16,7 @@ import '../../widgets/optimized_media_image.dart';
 import '../kinora.dart';
 import '../phone_layout.dart';
 import '../home/home_hero.dart' show kKinoraTabletHeroInset, kKinoraTabletHeroContentWidth;
+import 'live_clock.dart';
 import 'live_schedule.dart';
 import 'phone_guide.dart';
 
@@ -839,7 +840,7 @@ class KRecordingCard extends StatelessWidget {
   }
 
   static String _dayTime(DateTime start, bool is24h) {
-    final now = DateTime.now();
+    final now = kLiveNow();
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(start.year, start.month, start.day);
     final diff = day.difference(today).inDays;

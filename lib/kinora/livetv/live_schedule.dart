@@ -10,6 +10,7 @@ import '../../providers/multi_server_provider.dart';
 import '../../screens/livetv/live_tv_server_iteration.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/live_tv_matching.dart';
+import 'live_clock.dart';
 
 /// A scheduled or in-progress DVR grab, with the client that owns it.
 class KScheduledGrab {
@@ -25,7 +26,7 @@ class KScheduledGrab {
 /// (same endpoints, same recording-key matching) without its focus state.
 class KLiveSchedule extends ChangeNotifier {
   KLiveSchedule() {
-    _anchor(DateTime.now());
+    _anchor(kLiveNow());
   }
 
   static const Duration windowLength = Duration(hours: 6);
@@ -61,7 +62,7 @@ class KLiveSchedule extends ChangeNotifier {
   bool needsReanchor(DateTime now) => now.difference(start) >= const Duration(minutes: 90) || now.isBefore(start);
 
   Future<void> load(MultiServerProvider multiServer, List<LiveTvChannel> channels, {bool reanchor = false}) async {
-    if (reanchor) _anchor(DateTime.now());
+    if (reanchor) _anchor(kLiveNow());
     final generation = ++_generation;
     bool isCurrent() => !_disposed && generation == _generation;
     _loading = true;

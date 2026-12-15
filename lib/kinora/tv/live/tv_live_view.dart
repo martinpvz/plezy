@@ -15,6 +15,7 @@ import '../../../screens/livetv/live_tv_refresh_mixin.dart';
 import '../../../screens/livetv/livetv_recording_actions.dart';
 import '../../glass.dart' show FlatGlassScope;
 import '../../livetv/live_schedule.dart';
+import '../../livetv/live_clock.dart';
 import '../tv_tokens.dart';
 import '../../tokens.dart';
 import 'tv_live.dart';
@@ -71,7 +72,7 @@ class KLiveTvTvViewState extends State<KLiveTvTvView>
   /// the Películas / Series chips and the filter are rebuilt.
   int _airing = 0;
 
-  static int _epochNow() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  static int _epochNow() => kLiveNow().millisecondsSinceEpoch ~/ 1000;
 
   @override
   List<LiveTvChannel> get liveTvChannels => widget.allChannels;
@@ -127,7 +128,7 @@ class KLiveTvTvViewState extends State<KLiveTvTvView>
   void _tick() {
     _now.value = _epochNow();
     if (mounted && _airingAt(_now.value) != _airing) setState(() {});
-    if (!_schedule.loading && _schedule.needsReanchor(DateTime.now()) && widget.allChannels.isNotEmpty) {
+    if (!_schedule.loading && _schedule.needsReanchor(kLiveNow()) && widget.allChannels.isNotEmpty) {
       unawaited(_schedule.load(_multiServer, widget.allChannels, reanchor: true));
     }
   }

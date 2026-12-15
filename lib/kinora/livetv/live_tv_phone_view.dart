@@ -18,6 +18,7 @@ import '../../utils/live_tv_grouping.dart';
 import '../kinora.dart';
 import '../search/kinora_phone.dart';
 import 'guide_scroll.dart';
+import 'live_clock.dart';
 import 'live_pages.dart';
 import 'live_schedule.dart';
 import 'live_widgets.dart';
@@ -99,7 +100,7 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
   /// filters are rebuilt (they read the clock only while building).
   int _airing = 0;
 
-  static int _epochNow() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  static int _epochNow() => kLiveNow().millisecondsSinceEpoch ~/ 1000;
 
   @override
   List<LiveTvChannel> get liveTvChannels => widget.allChannels;
@@ -156,7 +157,7 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
   void _tick() {
     _now.value = _epochNow();
     if (mounted && _airingAt(_now.value) != _airing) setState(() {});
-    if (!_schedule.loading && _schedule.needsReanchor(DateTime.now()) && widget.allChannels.isNotEmpty) {
+    if (!_schedule.loading && _schedule.needsReanchor(kLiveNow()) && widget.allChannels.isNotEmpty) {
       unawaited(_schedule.load(_multiServer, widget.allChannels, reanchor: true));
     }
   }
