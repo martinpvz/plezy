@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/download_models.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/loader.dart';
 
 class DeletionProgressDialog extends StatelessWidget {
   final DeletionProgress progress;
@@ -17,7 +18,7 @@ class DeletionProgressDialog extends StatelessWidget {
         content: Column(
           mainAxisSize: .min,
           children: [
-            const SizedBox(width: 48, height: 48, child: CircularProgressIndicator()),
+            const SizedBox(width: 48, height: 48, child: KLoader()),
 
             const SizedBox(height: 24),
 

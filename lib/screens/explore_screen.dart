@@ -43,6 +43,7 @@ import '../widgets/tv_browse_rail.dart';
 import '../widgets/tv_spotlight_scaffold.dart';
 import 'catalog_search_screen.dart';
 import 'libraries/state_messages.dart';
+import '../kinora/loader.dart';
 
 /// The Explore tab: watchlist + discover rows from the active external
 /// catalog source (Trakt). Only mounted when a source is connected (the tab
@@ -397,7 +398,7 @@ class ExploreScreenState extends State<ExploreScreen>
     if (searchIsActive) {
       content = scroll([_buildSearchResults()]);
     } else if (rowHubs.isEmpty && explore.isLoading) {
-      content = scroll(const [SliverFillRemaining(child: Center(child: CircularProgressIndicator()))]);
+      content = scroll(const [SliverFillRemaining(child: Center(child: KLoader()))]);
     } else if (rowHubs.isEmpty && explore.state == ExploreLoadState.error) {
       content = scroll([
         SliverFillRemaining(
@@ -561,7 +562,7 @@ class ExploreScreenState extends State<ExploreScreen>
         clipBehavior: Clip.none,
         children: [
           if (tvHubs.isEmpty && _explore.isLoading)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: KLoader())
           else if (tvHubs.isEmpty && _explore.state == ExploreLoadState.error)
             Center(
               child: ErrorStateWidget(

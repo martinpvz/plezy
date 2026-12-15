@@ -49,6 +49,7 @@ import '../widgets/sleep_timer_content.dart';
 import '../../../i18n/strings.g.dart';
 import 'base_video_control_sheet.dart';
 import 'version_quality_sheet.dart';
+import '../../../kinora/loader.dart';
 
 enum _SettingsView {
   menu,
@@ -1637,7 +1638,7 @@ class _FileInfoPageState extends State<_FileInfoPage> {
         height: 160,
         child: Center(
           child: failure == null
-              ? const CircularProgressIndicator()
+              ? const KLoader()
               : Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(failure, textAlign: TextAlign.center),

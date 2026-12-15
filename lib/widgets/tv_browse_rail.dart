@@ -39,6 +39,7 @@ import 'optimized_media_image.dart';
 import 'rasterized_gradient.dart';
 import 'settings_builder.dart';
 import 'sliver_child_memo.dart';
+import '../kinora/loader.dart';
 
 const _inactiveArtworkDimAlpha = 0.3;
 
@@ -2188,13 +2189,7 @@ class TvBrowseRailState extends State<TvBrowseRail> with TickerProviderStateMixi
               : null,
         ),
         child: spinner
-            ? Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: foreground),
-                ),
-              )
+            ? Center(child: KLoader(size: 24, color: foreground))
             : Center(
                 child: Column(
                   mainAxisSize: .min,

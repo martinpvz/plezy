@@ -39,6 +39,7 @@ import 'pin_entry_dialog.dart';
 import 'pin_status_row.dart';
 import 'profile_teardown.dart';
 import 'profile_name_field.dart';
+import '../../kinora/loader.dart';
 
 /// Manage one [Profile] — rename, change PIN, list/add/remove
 /// connections, set the default connection.
@@ -515,7 +516,7 @@ class _ConnectionsListState extends State<_ConnectionsList> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(
             padding: .symmetric(vertical: 20),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: KLoader()),
           );
         }
         return StreamBuilder<Map<String, List<PlexHomeUser>>>(

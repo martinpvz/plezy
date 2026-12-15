@@ -19,6 +19,7 @@ import '../../utils/app_logger.dart';
 
 import '../loading_indicator_box.dart';
 import '../app_icon.dart';
+import '../../kinora/loader.dart';
 
 @visibleForTesting
 String companionRemotePairingErrorMessage(Object error) {
@@ -263,7 +264,7 @@ class _DiscoveryViewState extends State<DiscoveryView> with ControllerDisposerMi
           padding: const EdgeInsets.all(24.0),
           child: Column(
             children: [
-              const SizedBox(width: 32, height: 32, child: CircularProgressIndicator(strokeWidth: 3)),
+              const KLoader(size: 32),
               const SizedBox(height: 16),
               Text(t.companionRemote.pairing.searchingForDevices, style: Theme.of(context).textTheme.bodyMedium),
             ],
@@ -293,7 +294,7 @@ class _DiscoveryViewState extends State<DiscoveryView> with ControllerDisposerMi
           padding: const EdgeInsets.all(24.0),
           child: Column(
             children: [
-              const SizedBox(width: 32, height: 32, child: CircularProgressIndicator(strokeWidth: 3)),
+              const KLoader(size: 32),
               const SizedBox(height: 16),
               Text(t.companionRemote.pairing.searchingForDevices, style: Theme.of(context).textTheme.bodyMedium),
             ],

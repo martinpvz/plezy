@@ -19,6 +19,7 @@ import '../../widgets/companion_remote/discovery_view.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../widgets/pill_input_decoration.dart';
+import '../../kinora/loader.dart';
 
 class MobileRemoteScreen extends StatefulWidget {
   const MobileRemoteScreen({super.key});
@@ -78,7 +79,7 @@ class _MobileRemoteScreenState extends State<MobileRemoteScreen> {
                 child: Column(
                   mainAxisAlignment: .center,
                   children: [
-                    const CircularProgressIndicator(),
+                    const KLoader(),
                     const SizedBox(height: 24),
                     Text(t.companionRemote.remote.reconnecting, style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 8),

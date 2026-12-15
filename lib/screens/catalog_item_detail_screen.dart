@@ -60,6 +60,7 @@ import '../widgets/overlay_sheet.dart';
 import '../widgets/seerr_request_sheet.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/stat_chip.dart';
+import '../kinora/loader.dart';
 
 /// Detail screen for a catalog item (Explore tab). Renders from provider
 /// data — no media server required — and resolves library availability in
@@ -752,7 +753,7 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
     if (matches == null || (matches.isEmpty && _resolvingMatches)) {
       return Row(
         children: [
-          const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+          const KLoader(size: 20),
           const SizedBox(width: 10),
           Text(t.explore.checkingLibrary, style: mutedStyle),
         ],

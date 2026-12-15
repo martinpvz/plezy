@@ -4,6 +4,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../models/download_models.dart';
 import '../utils/platform_detector.dart';
 import '../widgets/app_icon.dart';
+import '../kinora/tokens.dart';
+import 'loading_indicator_box.dart';
 
 /// Visual weight preset.
 ///
@@ -129,10 +131,6 @@ class DownloadQueueingSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CircularProgressIndicator(strokeWidth: size * 0.125, color: color),
-    );
+    return LoadingIndicatorBox(size: size, color: color ?? KColors.text);
   }
 }

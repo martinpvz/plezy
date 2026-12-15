@@ -21,6 +21,7 @@ import '../../utils/dialogs.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/overlay_sheet.dart';
 import 'livetv_recording_actions.dart';
+import '../../kinora/loader.dart';
 
 /// Sub-page rendered inside the open program-details [OverlaySheetController].
 /// Displays editable [SubscriptionSetting]s for the chosen template entry and
@@ -372,7 +373,7 @@ class _RecordOptionsContentState extends State<_RecordOptionsContent> {
                 child: FilledButton.icon(
                   onPressed: _saving ? null : _save,
                   icon: _saving
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? const KLoader(size: 20)
                       : AppIcon(widget.isEdit ? Symbols.save_rounded : Symbols.fiber_manual_record_rounded),
                   label: Text(widget.isEdit ? t.common.save : t.liveTv.record),
                 ),

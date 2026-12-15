@@ -5,6 +5,7 @@ import '../i18n/strings.g.dart';
 import '../navigation/navigation_tabs.dart';
 import 'app_icon.dart';
 import 'navigation_label_fit.dart';
+import '../kinora/loader.dart';
 
 /// The mobile shell's navigation in landscape: the bottom [NavigationBar]'s
 /// destinations on a leading Material [NavigationRail], so a wide, short
@@ -134,7 +135,7 @@ class MobileNavigationRail extends StatelessWidget {
         tooltip: t.common.reconnect,
         onPressed: isReconnecting ? null : onReconnect,
         icon: isReconnecting
-            ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: primary))
+            ? KLoader(size: 20, color: primary)
             : AppIcon(Symbols.wifi_rounded, size: 18, color: primary),
       ),
     );

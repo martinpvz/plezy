@@ -33,6 +33,7 @@ import '../services/fullscreen_state_manager.dart';
 import '../theme/mono_tokens.dart';
 import '../widgets/backend_badge.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/loader.dart';
 
 enum _LibraryNavSection { visible, hidden }
 
@@ -1219,7 +1220,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
     return NavigationRailItem(
       icon: widget.isReconnecting ? Symbols.sync_rounded : Symbols.wifi_rounded,
       label: widget.isReconnecting
-          ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: t.text))
+          ? KLoader(size: 20, color: t.text)
           : Text(
               Translations.of(context).common.reconnect,
               style: const TextStyle(fontSize: 14, fontWeight: .w400),
@@ -1334,13 +1335,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                 if (isLoading)
                   Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Center(
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: t.textMuted),
-                      ),
-                    ),
+                    child: Center(child: KLoader(size: 20, color: t.textMuted)),
                   )
                 else if (allEmpty)
                   Padding(

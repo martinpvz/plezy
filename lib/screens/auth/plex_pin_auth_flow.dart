@@ -11,6 +11,7 @@ import '../../focus/focusable_button.dart';
 import '../../theme/mono_tokens.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/platform_detector.dart';
+import '../../kinora/loader.dart';
 
 /// Whether the Plex PIN hand-off must stay in-app as a QR code instead of
 /// opening the auth URL.
@@ -313,7 +314,7 @@ class _PlexPinAuthFlowState extends State<PlexPinAuthFlow> {
     return Column(
       mainAxisSize: .min,
       children: [
-        const Center(child: CircularProgressIndicator()),
+        const Center(child: KLoader()),
         const SizedBox(height: 16),
         Text(
           t.auth.waitingForAuth,

@@ -16,6 +16,7 @@ import 'dialog_action_button.dart';
 import 'focusable_list_tile.dart';
 import 'pill_input_decoration.dart';
 import 'scroll_ink_boundary.dart';
+import '../kinora/loader.dart';
 
 typedef _PickerPageLoader<T> = Future<LibraryPage<T>> Function(int start, int size, AbortController abort);
 
@@ -202,7 +203,7 @@ class _PickerDialogScaffoldState<T> extends State<_PickerDialogScaffold<T>> {
                         }
                         return const Padding(
                           padding: .all(16),
-                          child: Center(child: CircularProgressIndicator()),
+                          child: Center(child: KLoader()),
                         );
                       }
                       return Padding(

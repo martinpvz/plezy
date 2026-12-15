@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../media/ids.dart';
+import '../kinora/loader.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
@@ -1373,7 +1374,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
           // Same back-trapping spinner as [showLoadingDialog]: nothing the
           // user can do mid-fetch is better than backing into the screen
           // underneath while the pop is pending.
-          builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
+          builder: (_) => const PopScope(canPop: false, child: Center(child: KLoader())),
         );
       }
 
@@ -1419,7 +1420,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       if (context.mounted) {
         loadingDialog.show(
           context,
-          builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
+          builder: (_) => const PopScope(canPop: false, child: Center(child: KLoader())),
         );
       }
 
@@ -1468,7 +1469,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       if (context.mounted) {
         loadingDialog.show(
           context,
-          builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
+          builder: (_) => const PopScope(canPop: false, child: Center(child: KLoader())),
         );
       }
       final saved = await adapter.save(draft);

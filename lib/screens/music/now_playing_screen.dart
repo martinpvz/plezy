@@ -42,6 +42,7 @@ import '../../widgets/optimized_media_image.dart';
 import '../../widgets/overlay_sheet.dart';
 import 'queue_sheet.dart';
 import '../../utils/error_message_utils.dart';
+import '../../kinora/loader.dart';
 
 /// Full-screen music player. Pushed via [openNowPlaying]; popping never
 /// touches playback — audio continues under the mini-player.
@@ -985,11 +986,7 @@ class _PlayPauseButton extends StatelessWidget {
             onTap: onPressed,
             child: Center(
               child: isLoading
-                  ? SizedBox(
-                      width: 26,
-                      height: 26,
-                      child: CircularProgressIndicator(strokeWidth: 2.5, color: colorScheme.onInverseSurface),
-                    )
+                  ? KLoader(size: 24, color: colorScheme.onInverseSurface)
                   : AppIcon(
                       isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
                       fill: 1,

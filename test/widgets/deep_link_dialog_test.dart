@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/exceptions/media_server_exceptions.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
@@ -182,7 +183,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('kinora://play?server=plex-1&id=movie-1'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(KLoader), findsNothing);
     });
 
     testWidgets('keeps its size while the link resolves', (tester) async {
@@ -196,7 +197,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(KLoader), findsOneWidget);
       expect(find.byType(QrImageView), findsNothing);
       expect(tester.widget<TextButton>(find.widgetWithText(TextButton, t.deepLinks.copy)).onPressed, isNull);
       final resolvingSize = tester.getSize(find.byType(AlertDialog));

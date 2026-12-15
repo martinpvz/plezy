@@ -3,6 +3,7 @@ import '../test_helpers/layer_audit.dart';
 import 'package:drift/native.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/kinora/glass.dart';
 import 'package:plezy/kinora/home/home_header.dart';
@@ -1421,7 +1422,7 @@ void main() {
 
       // In flight: the provider says "loading", Home keeps what it shows.
       expect(tester.element(find.byType(DiscoverScreen)).read<DiscoverProvider>().isLoading, isTrue);
-      expect(find.byType(CircularProgressIndicator, skipOffstage: false), findsNothing);
+      expect(find.byType(KLoader, skipOffstage: false), findsNothing);
       expect(find.byType(SkeletonMediaCard, skipOffstage: false), findsNothing);
       expect(find.byType(HubSection, skipOffstage: false), findsNWidgets(rowCount + 1));
       expect(cardCount(), allCards);

@@ -22,6 +22,7 @@ import '../live_tv_refresh_mixin.dart';
 import '../live_tv_server_iteration.dart';
 import '../livetv_recording_actions.dart';
 import '../livetv_styles.dart';
+import '../../../kinora/loader.dart';
 
 class RecordingsTab extends StatefulWidget {
   final VoidCallback? onNavigateUp;
@@ -242,7 +243,7 @@ class RecordingsTabState extends State<RecordingsTab> with WidgetsBindingObserve
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: KLoader());
     }
     if (_serverRecordings.isEmpty && _adminBlocked) {
       return Center(child: _EmptyMessage(text: t.liveTv.dvrAdminRequired));

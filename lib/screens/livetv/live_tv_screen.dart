@@ -40,6 +40,7 @@ import 'reorder_favorites_sheet.dart';
 import 'tabs/guide_tab.dart';
 import 'tabs/recordings_tab.dart';
 import 'tabs/whats_on_tab.dart';
+import '../../kinora/loader.dart';
 
 typedef _FavoriteScope = ({String source, String storeKey, FavoriteChannelPersistenceMode mode});
 
@@ -901,7 +902,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
 
   Widget _buildLiveTvBody(bool useSideNav) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: KLoader());
     }
     if (_error != null) {
       return ErrorStateWidget(

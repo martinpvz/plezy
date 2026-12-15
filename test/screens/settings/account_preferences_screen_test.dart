@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/account_preferences.dart';
@@ -293,7 +294,7 @@ void main() {
     final repository = repositoryOf(sources);
     await pumpSection(tester, repository: repository, targets: const [plexTarget], settle: false);
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(KLoader), findsOneWidget);
     sources[plexRef] = _FakeAccountPreferencesSource(
       capabilities: AccountPreferencesCapabilities.plex,
       values: const {AccountPreferenceKey.preferredAudioLanguage: 'fra'},
@@ -301,7 +302,7 @@ void main() {
     repository.invalidate(plexRef);
     await tester.pumpAndSettle();
     expect(find.text('French'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(KLoader), findsNothing);
 
     gate.complete();
     await tester.pumpAndSettle();

@@ -121,6 +121,7 @@ import '../kinora/tv/tv_side_panel.dart';
 import '../kinora/tv/tv_tokens.dart';
 import '../services/deep_links/item_links.dart';
 import '../widgets/deep_link_dialog.dart';
+import '../kinora/loader.dart';
 
 part 'media_detail/action_buttons.dart';
 part 'media_detail/phone_layout.dart';
@@ -3096,7 +3097,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   }
 
   static const Widget _sectionLoading = Center(
-    child: Padding(padding: .all(32), child: CircularProgressIndicator()),
+    child: Padding(padding: .all(32), child: KLoader()),
   );
 
   Widget _sectionEmpty(BuildContext context, String message) {
@@ -3242,7 +3243,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     return Padding(
       key: _episodeTailKey,
       padding: const EdgeInsets.all(24),
-      child: const Center(child: CircularProgressIndicator()),
+      child: const Center(child: KLoader()),
     );
   }
 
@@ -3526,7 +3527,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     // feedback. The offline branch reads local state only and needs none.
     final loadingDialog = ScopedLoadingDialogController();
     if (!widget.isOffline && mounted) {
-      loadingDialog.show(context, builder: (_) => const Center(child: CircularProgressIndicator()));
+      loadingDialog.show(context, builder: (_) => const Center(child: KLoader()));
     }
     try {
       // If seasons aren't loaded yet, wait for them or load them
@@ -3707,7 +3708,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
               ),
               leadingWidth: DesktopAppBarHelper.calculateLeadingWidth(backButton, context: context),
             ),
-            body: const Center(child: CircularProgressIndicator()),
+            body: const Center(child: KLoader()),
           ),
         ),
       );

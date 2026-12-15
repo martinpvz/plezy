@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
@@ -179,7 +180,7 @@ void main() {
     // In-session reloads keep the guide mounted: the indicator is the
     // lightweight overlay rather than a full-screen spinner, and the guide
     // Focus + day chip stay in the tree so D-pad navigation survives.
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(KLoader), findsOneWidget);
     expect(
       find.byWidgetPredicate((widget) => widget is Focus && widget.focusNode?.debugLabel == 'guide_tab'),
       findsOneWidget,

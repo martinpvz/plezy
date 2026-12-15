@@ -24,6 +24,7 @@ import '../../widgets/optimized_media_image.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../widgets/pill_input_decoration.dart';
 import 'live_tv_server_iteration.dart';
+import '../../kinora/loader.dart';
 
 /// Search sheet for the Live TV guide: filters channels and the next 24 hours
 /// of programs in memory; selecting a result jumps to it in the guide grid.
@@ -263,7 +264,7 @@ class _GuideSearchSheetState extends State<GuideSearchSheet> with ControllerDisp
         if (_isLoadingPrograms)
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))),
+            child: Center(child: KLoader(size: 24)),
           )
         else
           for (var i = 0; i < _programResults.length; i++)

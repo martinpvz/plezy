@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
@@ -101,7 +102,7 @@ void main() {
       expect(find.text(t.errors.searchFailed(error: t.errors.reasonServerError)), findsOneWidget);
       expect(find.textContaining('HTTP 500'), findsNothing);
       expect(find.text(t.videoControls.noSubtitlesFound), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(KLoader), findsNothing);
     });
 
     testWidgets('a download that never appears says it may have failed, not that it downloaded', (tester) async {

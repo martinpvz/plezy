@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -18,6 +17,7 @@ import '../../tokens.dart';
 import '../home/tv_rows.dart';
 import '../tv_focus.dart';
 import '../tv_tokens.dart';
+import '../../loader.dart';
 
 /// The on-screen keys of the TV search, row by row: 36 keys in six columns
 /// (A to Z with the Ñ, then 1 to 9), then 0, space and delete.
@@ -616,10 +616,7 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
       case KTvSearchState.searching:
         return const Padding(
           padding: EdgeInsets.only(top: 160),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: CupertinoActivityIndicator(color: KColors.text, radius: 18),
-          ),
+          child: Align(alignment: Alignment.topCenter, child: KLoader(size: 40)),
         );
       case KTvSearchState.failed:
         return _message(t.explore.searchFailed);

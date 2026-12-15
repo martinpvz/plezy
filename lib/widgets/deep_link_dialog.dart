@@ -21,6 +21,7 @@ import '../utils/provider_extensions.dart';
 import '../utils/snackbar_helper.dart';
 import 'dialog_action_button.dart';
 import 'focusable_list_tile.dart';
+import '../kinora/loader.dart';
 
 /// Shows the link that plays [item], which [canLinkItem] must accept.
 Future<void> showItemLinkDialog(BuildContext context, MediaItem item) {
@@ -169,7 +170,7 @@ class _LinkDialog extends StatelessWidget {
         SizedBox.square(
           dimension: qrSize,
           child: link == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: KLoader())
               : ClipRRect(
                   borderRadius: const BorderRadius.all(Radius.circular(8)),
                   child: QrImageView(data: link, size: qrSize, version: QrVersions.auto, backgroundColor: Colors.white),

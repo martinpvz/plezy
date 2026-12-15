@@ -12,6 +12,7 @@ import '../widgets/dialog_action_button.dart';
 import '../widgets/focusable_list_tile.dart';
 import '../widgets/scroll_ink_boundary.dart';
 import 'focus_utils.dart';
+import '../kinora/loader.dart';
 
 const _buttonPadding = EdgeInsets.symmetric(horizontal: 18, vertical: 14);
 const _buttonShape = StadiumBorder();
@@ -151,7 +152,7 @@ void showLoadingDialog(BuildContext context) {
   showScopedDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
+    builder: (_) => const PopScope(canPop: false, child: Center(child: KLoader())),
   );
 }
 

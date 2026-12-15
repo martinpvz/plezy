@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/kinora/plezy_services.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
@@ -88,7 +89,7 @@ void main() {
 
     expect(find.text(t.errors.failedToRate), findsNWidgets(5));
     expect(
-      find.descendant(of: _sheetFinder, matching: find.byType(CircularProgressIndicator)),
+      find.descendant(of: _sheetFinder, matching: find.byType(KLoader)),
       findsNothing,
       reason: 'no row may keep loading',
     );

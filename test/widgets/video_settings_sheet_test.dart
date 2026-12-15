@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_backend.dart';
@@ -522,11 +523,11 @@ void main() {
       await tester.tap(find.text(t.mediaMenu.fileInfo));
       await tester.pump();
       expect(client.requested, [item]);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(KLoader), findsOneWidget);
 
       client.response.complete(const MediaFileInfo(versions: [MediaFileVersion(container: 'mkv')]));
       await tester.pumpAndSettle();
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(KLoader), findsNothing);
       expect(find.text('Inception'), findsOneWidget);
       expect(find.text('MKV'), findsWidgets);
 
@@ -545,7 +546,7 @@ void main() {
       client.response.complete(null);
       await tester.pumpAndSettle();
 
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(KLoader), findsNothing);
       expect(find.text(t.messages.fileInfoNotAvailable), findsOneWidget);
     });
 

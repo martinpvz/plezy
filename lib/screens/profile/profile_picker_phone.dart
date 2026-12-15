@@ -13,6 +13,7 @@ import '../../profiles/active_profile_provider.dart';
 import '../../profiles/profile.dart';
 import '../../profiles/profile_avatar.dart';
 import '../../widgets/app_icon.dart';
+import '../../kinora/loader.dart';
 
 /// A profile action offered by the phone picker's edit mode.
 class ProfilePickerAction {
@@ -174,11 +175,7 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTick
             ),
           ),
           if (profiles.isEmpty)
-            Positioned.fill(
-              child: widget.loading
-                  ? const Center(child: CircularProgressIndicator(color: KColors.text))
-                  : widget.emptyState,
-            )
+            Positioned.fill(child: widget.loading ? const Center(child: KLoader()) : widget.emptyState)
           else
             Positioned.fill(
               // Glass in the scrolling column stays flat (no backdrop reads).
@@ -272,12 +269,7 @@ class _PhoneProfilePickerState extends State<PhoneProfilePicker> with SingleTick
                               )
                             : const SizedBox(
                                 height: 38,
-                                child: Center(
-                                  child: SizedBox.square(
-                                    dimension: 20,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: KColors.textSecondary),
-                                  ),
-                                ),
+                                child: Center(child: KLoader(size: 20, color: KColors.textSecondary)),
                               ),
                       ),
                     ],

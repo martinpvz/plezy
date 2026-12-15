@@ -24,6 +24,7 @@ import 'backend_badge.dart';
 import 'bottom_sheet_page_scaffold.dart';
 import 'catalog_source_logo.dart';
 import 'clickable_cursor.dart';
+import '../kinora/loader.dart';
 
 class RatingBottomSheet extends StatefulWidget {
   final MediaItem item;
@@ -691,7 +692,7 @@ class _TrailingStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return const CircularProgressIndicator(strokeWidth: 2);
+    if (loading) return const KLoader(size: 20);
     final status = this.status;
     if (status == null) return const SizedBox.shrink();
     final color = status.isError ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.primary;

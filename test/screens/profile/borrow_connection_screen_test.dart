@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/connection/connection_registry.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
@@ -65,7 +66,7 @@ void main() {
     );
 
     expect(plexHome.hydrations, hasLength(1));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(KLoader), findsOneWidget);
 
     plexHome.hydrations.first.completeError(StateError('load failed'));
     await tester.pumpAndSettle();
@@ -78,7 +79,7 @@ void main() {
     await tester.pump();
 
     expect(plexHome.hydrations, hasLength(2));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(KLoader), findsOneWidget);
     expect(find.text(t.profiles.borrowLoadFailed), findsNothing);
 
     plexHome.hydrations.last.complete();

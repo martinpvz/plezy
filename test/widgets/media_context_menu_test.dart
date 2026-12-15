@@ -2,6 +2,7 @@ import '../test_helpers/paged_fakes.dart';
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/services/playback_launch_observer.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -800,7 +801,7 @@ void main() {
       await _openMenu(tester, menuKey);
       await _tapMenuEntry(tester, t.mediaMenu.deleteEpisodeFromServer);
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(KLoader), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       // Bounded pumps only: pumpAndSettle would run the fake clock past
@@ -809,14 +810,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget, reason: 'the spinner is non-dismissible');
+      expect(find.byType(KLoader), findsOneWidget, reason: 'the spinner is non-dismissible');
       expect(find.text('home screen'), findsNothing, reason: 'the screen under the spinner must survive back');
 
       gate.complete();
       await tester.pumpAndSettle();
 
       expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(KLoader), findsNothing);
       expect(find.text('home screen'), findsNothing);
       expect(
         find.descendant(of: find.byType(AlertDialog), matching: find.text(t.mediaMenu.deleteEpisodeConfirm)),
@@ -1437,20 +1438,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(t.mediaMenu.fileInfo));
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(KLoader), findsOneWidget);
 
       // Unmount the launching card while the fetch is pending — a list refresh
       // dropping the row. The captured card context going stale is exactly what
       // defeated the old `Navigator.pop(context)` cleanup.
       showCard.value = false;
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget, reason: 'the fetch is still pending');
+      expect(find.byType(KLoader), findsOneWidget, reason: 'the fetch is still pending');
 
       gate.complete();
       await tester.pumpAndSettle();
 
       expect(
-        find.byType(CircularProgressIndicator),
+        find.byType(KLoader),
         findsNothing,
         reason: 'the finally must dismiss the spinner through the dialog route, not the dead card context',
       );
@@ -1762,7 +1763,7 @@ void main() {
       expect(find.text(t.fileInfo.audio), findsOneWidget);
       expect(find.text(t.fileInfo.video), findsNothing);
       // The loading dialog must be gone and no error snackbar raised.
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(KLoader), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
       expect(tester.takeException(), isNull);
     });

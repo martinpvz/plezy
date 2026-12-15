@@ -121,6 +121,7 @@ import 'services/startup_diagnostics.dart';
 import 'utils/dialogs.dart';
 import 'widgets/dialog_action_button.dart';
 import 'widgets/startup_failure_view.dart';
+import 'kinora/loader.dart';
 
 const bool _enableSentry = sentryCompiledIn;
 const String _sentryDsn = 'https://6a1a6ef8c72140099b2798973c1bfb2f@bugs.plezy.app/1';
@@ -900,7 +901,7 @@ class _StartupBootstrapState<T> extends State<StartupBootstrap<T>> {
       // Phones continue the native splash: the same K, same place.
       body: PlatformDetector.isMobile(context)
           ? const KinoraLaunchLogo(key: startupBootstrapProgressKey)
-          : const Center(child: CircularProgressIndicator(key: startupBootstrapProgressKey)),
+          : const Center(child: KLoader(key: startupBootstrapProgressKey)),
     );
   }
 }
@@ -2621,10 +2622,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
                     ),
                     const SizedBox(height: 14),
                     if (_serverStatus.isEmpty)
-                      const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: KColors.textSecondary),
-                      )
+                      const KLoader(size: 20, color: KColors.textSecondary)
                     else
                       _buildServerStatusList(context, mono: true),
                   ],
@@ -2662,11 +2660,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
                   const SizedBox(height: 16),
                   Center(
                     child: _serverStatus.isEmpty
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: coralColor),
-                          )
+                        ? const KLoader(size: 20, color: coralColor)
                         : _buildServerStatusList(context),
                   ),
                 ],
@@ -2688,11 +2682,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
             top: height * 0.5 + 180,
             child: Center(
               child: _serverStatus.isEmpty
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: coralColor),
-                    )
+                  ? const KLoader(size: 20, color: coralColor)
                   : _buildServerStatusList(context),
             ),
           ),

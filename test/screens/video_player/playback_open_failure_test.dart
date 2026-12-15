@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
@@ -194,7 +195,7 @@ void main() {
           describe: () => 'loadfiles=$loadfileUrls, no failure view',
         );
 
-        expect(find.byType(CircularProgressIndicator), findsNothing, reason: 'the spinner must not cover the view');
+        expect(find.byType(KLoader), findsNothing, reason: 'the spinner must not cover the view');
         expect(find.byType(SnackBar), findsNothing);
         expect(find.text('Browse'), findsNothing, reason: 'the route must stay so the viewer can act on the failure');
         expect(key.currentState, isNotNull);

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -18,6 +17,7 @@ import '../tv/browse/tv_genre_browse.dart';
 import '../tv/tv_layout.dart';
 import '../tv/tv_tokens.dart';
 import 'explore_genres.dart';
+import '../loader.dart';
 
 /// Opens the titles of one genre tile from the Search empty state.
 Future<void> openGenreBrowse(BuildContext context, KExploreGenre entry) {
@@ -228,10 +228,7 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
 
   Widget _buildFooter() {
     if (_loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 32),
-        child: CupertinoActivityIndicator(color: KColors.text),
-      );
+      return const Padding(padding: EdgeInsets.symmetric(vertical: 32), child: KLoader(size: 24));
     }
     if (_failed) {
       return Padding(

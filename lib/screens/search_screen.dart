@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
@@ -49,6 +48,7 @@ import '../widgets/person_search_row.dart';
 import '../utils/focus_utils.dart';
 import 'libraries/state_messages.dart';
 import 'main_screen.dart';
+import '../kinora/loader.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -806,10 +806,7 @@ class _SearchScreenState extends State<SearchScreen>
     if (isSearching) {
       return const [
         SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.only(top: 80),
-            child: CupertinoActivityIndicator(color: KColors.text, radius: 12),
-          ),
+          child: Padding(padding: EdgeInsets.only(top: 80), child: KLoader()),
         ),
       ];
     }

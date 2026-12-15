@@ -7,6 +7,7 @@ import '../../i18n/strings.g.dart';
 import '../../utils/app_logger.dart';
 import '../tokens.dart';
 import 'profile_style.dart';
+import '../loader.dart';
 
 /// Diameter of the clear circle (and of the square it crops), in logical px.
 const double kAvatarCropDiameter = 280;
@@ -129,10 +130,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
                   ? Center(
                       child: _failed
                           ? Text(t.profiles.avatarPicker.importFailed, style: KText.callout)
-                          : const SizedBox.square(
-                              dimension: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: KColors.textSecondary),
-                            ),
+                          : const KLoader(size: 24, color: KColors.textSecondary),
                     )
                   : InteractiveViewer(
                       transformationController: _controller,

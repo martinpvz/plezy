@@ -44,6 +44,7 @@ import '../widgets/dialog_action_button.dart';
 import 'auth/plex_pin_auth_flow.dart';
 import 'profile/profile_switch_screen.dart';
 import 'settings/add_jellyfin_screen.dart';
+import '../kinora/loader.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({
@@ -307,10 +308,7 @@ class _AuthScreenState extends State<AuthScreen> {
         child: Column(
           mainAxisSize: .min,
           children: [
-            const SizedBox.square(
-              dimension: 28,
-              child: CircularProgressIndicator(strokeWidth: 2.4, color: KColors.text),
-            ),
+            const KLoader(size: 24, color: KColors.text),
             const SizedBox(height: 18),
             Text(t.auth.waitingForAuth, textAlign: TextAlign.center, style: KText.callout),
           ],
@@ -374,10 +372,7 @@ class _AuthScreenState extends State<AuthScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox.square(
-                  dimension: 56,
-                  child: CircularProgressIndicator(strokeWidth: 4, color: KColors.text),
-                ),
+                const KLoader(size: 40, color: KColors.text),
                 const SizedBox(height: 28),
                 Text(
                   t.auth.waitingForAuth,
@@ -494,7 +489,7 @@ class _AuthScreenState extends State<AuthScreen> {
       return Column(
         mainAxisSize: .min,
         children: [
-          const Center(child: CircularProgressIndicator()),
+          const Center(child: KLoader()),
           const SizedBox(height: 16),
           Text(
             t.auth.waitingForAuth,

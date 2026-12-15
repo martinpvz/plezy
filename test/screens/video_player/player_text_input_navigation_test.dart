@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/focus/dpad_navigator.dart';
 import 'package:plezy/focus/focusable_text_field.dart';
 import 'package:plezy/providers/playback_state_provider.dart';
@@ -291,7 +292,7 @@ void main() {
         expect(find.byType(VideoPlayerScreen), findsOneWidget);
 
         // A context below the screen's own OverlaySheetHost.
-        final sheetContext = tester.element(find.byType(CircularProgressIndicator));
+        final sheetContext = tester.element(find.byType(KLoader));
         unawaited(
           OverlaySheetController.of(sheetContext).show<void>(
             builder: (_) =>

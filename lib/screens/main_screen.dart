@@ -93,6 +93,7 @@ import 'profile/profile_switch_screen.dart';
 import 'video_player_screen.dart';
 import 'profile/profile_teardown.dart';
 import '../watch_together/watch_together.dart';
+import '../kinora/loader.dart';
 
 /// Provides access to the main screen's focus control.
 // MainScreenFocusScope and SideNavigationBleedBuilder live in
@@ -2632,11 +2633,7 @@ class _MainScreenState extends State<MainScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_isReconnecting)
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: KColors.text),
-              )
+              const KLoader(size: 20, color: KColors.text)
             else
               const AppIcon(Symbols.wifi_rounded, size: 18, color: KColors.text),
             const SizedBox(width: 8),

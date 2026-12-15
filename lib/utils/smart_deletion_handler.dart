@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../i18n/strings.g.dart';
 import '../providers/download_provider.dart';
 import '../widgets/deletion_progress_dialog.dart';
+import '../kinora/loader.dart';
 
 class SmartDeletionHandler {
   /// Execute deletion with smart progress dialog
@@ -52,7 +53,7 @@ class SmartDeletionHandler {
             return AlertDialog(
               content: Row(
                 mainAxisSize: .min,
-                children: [const CircularProgressIndicator(), const SizedBox(width: 20), Text(t.downloads.deleting)],
+                children: [const KLoader(), const SizedBox(width: 20), Text(t.downloads.deleting)],
               ),
             );
           }

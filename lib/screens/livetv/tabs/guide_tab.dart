@@ -36,6 +36,7 @@ import '../../../widgets/app_menu.dart';
 import '../../../widgets/clickable_cursor.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../livetv_styles.dart';
+import '../../../kinora/loader.dart';
 
 class GuideTab extends StatefulWidget {
   final List<LiveTvChannel> channels;
@@ -1134,7 +1135,7 @@ class GuideTabState extends State<GuideTab>
     // guide Focus stay alive for D-pad navigation) and show a lightweight
     // overlay instead — stale programs stay tappable while it settles.
     if (_isLoading && !_hasLoadedOnce) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: KLoader());
     }
 
     return Stack(
@@ -1151,7 +1152,7 @@ class GuideTabState extends State<GuideTab>
             child: IgnorePointer(
               child: ColoredBox(
                 color: Color(0x33000000),
-                child: Center(child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3))),
+                child: Center(child: KLoader(size: 24)),
               ),
             ),
           ),

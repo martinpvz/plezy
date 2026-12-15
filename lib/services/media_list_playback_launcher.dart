@@ -23,6 +23,7 @@ import 'play_queue_launcher.dart';
 import 'settings_service.dart';
 import '../widgets/dialog_action_button.dart';
 import '../utils/error_message_utils.dart';
+import '../kinora/loader.dart';
 
 /// Result type for play queue launches. Same shape as the previous
 /// [PlexPlayQueueLauncher] result so existing call sites can keep their
@@ -211,7 +212,7 @@ abstract class MediaListPlaybackLauncher {
         loadingDialog.show(
           context,
           builder: (_) => loadingOwner == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: KLoader())
               : _CancellableLoadingDialog(owner: loadingOwner, actionLabel: actionLabel),
           onDisposed: () => loadingOwner?.cancel(),
         );
@@ -390,7 +391,7 @@ class _CancellableLoadingDialogState extends State<_CancellableLoadingDialog> {
       },
       child: AlertDialog(
         title: Text(widget.actionLabel),
-        content: const Center(widthFactor: 1, heightFactor: 1, child: CircularProgressIndicator()),
+        content: const Center(widthFactor: 1, heightFactor: 1, child: KLoader()),
         actions: [DialogActionButton(onPressed: _cancelAndDismiss, label: t.common.cancel)],
       ),
     );

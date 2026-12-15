@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/onboarding/plex_link_code.dart';
 import 'package:plezy/services/plex_auth_service.dart';
@@ -144,7 +145,7 @@ void main() {
     expect(service.strongFlags.length, 4);
     expect(find.byKey(const ValueKey('ktv-plex-expired')), findsOneWidget);
     expect(find.text(t.addServer.pinExpired), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(KLoader), findsNothing);
     expect(find.text(t.welcome.waitingConfirmation), findsNothing);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'KPlexLinkCode.new');
 

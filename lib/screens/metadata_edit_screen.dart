@@ -28,6 +28,7 @@ import '../widgets/loading_indicator_box.dart';
 import '../widgets/optimized_media_image.dart';
 import '../widgets/tag_edit_dialog.dart';
 import 'settings/settings_utils.dart';
+import '../kinora/loader.dart';
 
 class MetadataEditScreen extends StatefulWidget {
   final MediaItem metadata;
@@ -545,7 +546,7 @@ class _ArtworkPickerDialogState extends State<ArtworkPickerDialog> {
         content: SizedBox(
           width: 500,
           height: 400,
-          child: _isLoading ? const Center(child: CircularProgressIndicator()) : _buildArtworkContent(),
+          child: _isLoading ? const Center(child: KLoader()) : _buildArtworkContent(),
         ),
         actions: [
           if (_isApplying) const Padding(padding: .all(8), child: LoadingIndicatorBox(size: 24)),

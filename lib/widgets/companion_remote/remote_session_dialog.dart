@@ -13,6 +13,7 @@ import '../../focus/focusable_button.dart';
 import '../../focus/key_event_utils.dart';
 import '../dialog_action_button.dart';
 import '../app_icon.dart';
+import '../../kinora/loader.dart';
 
 class RemoteSessionDialog extends StatefulWidget {
   const RemoteSessionDialog({super.key});
@@ -105,7 +106,7 @@ class _RemoteSessionDialogState extends State<RemoteSessionDialog> with MountedS
                 child: Column(
                   mainAxisSize: .min,
                   children: [
-                    const CircularProgressIndicator(),
+                    const KLoader(),
                     const SizedBox(height: 16),
                     Text(t.companionRemote.session.startingServer, style: Theme.of(context).textTheme.titleMedium),
                   ],

@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +18,7 @@ import '../../tokens.dart';
 import '../browse/tv_browse_kit.dart';
 import '../tv_focus.dart';
 import '../tv_tokens.dart';
+import '../../loader.dart';
 
 /// One category chip of the TV guide ("Todos", "Favoritos", ...).
 class KTvLiveCategory {
@@ -452,7 +452,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     if (widget.errorMessage != null && widget.channels.isEmpty) {
       body = _centered(widget.errorMessage!, retry: true);
     } else if (widget.loading && widget.channels.isEmpty) {
-      body = const Center(child: CupertinoActivityIndicator(color: KColors.text, radius: 18));
+      body = const Center(child: KLoader(size: 40));
     } else if (widget.channels.isEmpty && widget.categories.isEmpty) {
       body = _centered(widget.emptyMessage ?? t.liveTv.noChannels);
     } else {

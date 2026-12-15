@@ -22,6 +22,7 @@ import '../live_tv_actions_mixin.dart';
 import '../live_tv_show_schedule_screen.dart';
 import '../live_tv_refresh_mixin.dart';
 import '../live_tv_server_iteration.dart';
+import '../../../kinora/loader.dart';
 
 class WhatsOnTab extends StatefulWidget {
   final List<LiveTvChannel> channels;
@@ -148,7 +149,7 @@ class WhatsOnTabState extends State<WhatsOnTab>
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: KLoader());
     }
 
     if (_hubs.isEmpty) {

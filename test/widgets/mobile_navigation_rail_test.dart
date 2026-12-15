@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/navigation/navigation_tabs.dart';
 import 'package:plezy/utils/platform_detector.dart';
@@ -158,7 +159,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(KLoader), findsOneWidget);
     await tester.tap(find.byTooltip(t.common.reconnect), warnIfMissed: false);
     expect(reconnects, 1);
 

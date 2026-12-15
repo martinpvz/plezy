@@ -12,6 +12,7 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../providers/watch_together_provider.dart';
 import 'watch_session_sheet.dart';
+import '../../kinora/loader.dart';
 
 /// The player header's room pill: participant count and connection; it opens
 /// the session sheet.
@@ -61,13 +62,9 @@ class WatchTogetherSessionIndicator extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (!connected)
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: PlatformDetector.isTV()
-                        ? const AppIcon(Symbols.sync_rounded, size: 16, color: Colors.white)
-                        : const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
+                  PlatformDetector.isTV()
+                      ? const AppIcon(Symbols.sync_rounded, size: 16, color: Colors.white)
+                      : const KLoader(size: 20)
                 else
                   AppIcon(Symbols.group_rounded, size: 18, fill: 1, color: isHost ? Colors.amber : Colors.white),
                 const SizedBox(width: 6),

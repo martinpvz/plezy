@@ -35,6 +35,7 @@ import 'profile_picker_phone.dart';
 import 'pin_entry_dialog.dart';
 import 'profile_teardown.dart';
 import 'profile_detail_screen.dart';
+import '../../kinora/loader.dart';
 
 /// Flat picker showing every [Profile] in the system — Plex Home users
 /// auto-surfaced from connected accounts, plus user-created locals.
@@ -120,7 +121,7 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
               if (profiles.isEmpty)
                 SliverFillRemaining(
                   child: loading
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const Center(child: KLoader())
                       : EmptyStateWidget(
                           message: t.messages.noProfilesAvailable,
                           subtitle: t.messages.contactAdminForProfiles,

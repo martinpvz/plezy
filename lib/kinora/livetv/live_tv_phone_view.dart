@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
@@ -23,6 +22,7 @@ import 'live_pages.dart';
 import 'live_schedule.dart';
 import 'live_widgets.dart';
 import 'phone_guide.dart';
+import '../loader.dart';
 
 /// Kinora phone Live TV page (TV canvas): live hero, category chips, "live
 /// now" cards, the EPG guide and the DVR shelf in one bouncing scroll.
@@ -298,7 +298,7 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
     final media = MediaQuery.of(context);
     Widget body;
     if (widget.isLoading && widget.allChannels.isEmpty) {
-      body = const Center(child: CupertinoActivityIndicator(color: KColors.text, radius: 13));
+      body = const Center(child: KLoader());
     } else if (widget.error != null && widget.allChannels.isEmpty) {
       body = _message(
         widget.error!,
@@ -605,10 +605,7 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
       ),
       if (!_schedule.loadedOnce && _schedule.loading)
         const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: CupertinoActivityIndicator(color: KColors.text),
-          ),
+          child: Padding(padding: EdgeInsets.symmetric(vertical: 40), child: KLoader(size: 24)),
         )
       else ...[
         SliverToBoxAdapter(child: KGuideHeaderRow(ctx: ctx)),

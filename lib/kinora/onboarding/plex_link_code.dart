@@ -18,6 +18,7 @@ import '../pressable.dart';
 import '../tokens.dart';
 import '../tv/tv_focus.dart';
 import 'welcome_view.dart';
+import '../loader.dart';
 
 /// Plex sign-in for the phone onboarding (docs/design/Conectar.dc.html): a
 /// short plex.tv/link PIN shown as big glass code boxes while the existing
@@ -296,10 +297,7 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const SizedBox.square(
-                  dimension: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2.4, color: Color(0xB3FFFFFF)),
-                ),
+                const KLoader(size: 24, color: Color(0xB3FFFFFF)),
                 const SizedBox(width: 14),
                 Text(
                   t.welcome.waitingConfirmation,
@@ -413,10 +411,7 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const SizedBox.square(
-                      dimension: 14,
-                      child: CircularProgressIndicator(strokeWidth: 1.6, color: KColors.textTertiary),
-                    ),
+                    const KLoader(size: 20, color: KColors.textTertiary),
                     const SizedBox(width: 8),
                     Text(t.welcome.waitingConfirmation, style: KText.caption.copyWith(fontSize: 13)),
                   ],

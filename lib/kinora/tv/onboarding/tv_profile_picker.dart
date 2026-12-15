@@ -15,6 +15,7 @@ import '../../tokens.dart';
 import '../tv_focus.dart';
 import '../tv_menu.dart';
 import '../tv_tokens.dart';
+import '../../loader.dart';
 
 /// "Who's watching?" on TV (Perfiles mockup): big avatar tiles with a white
 /// ring and a 1.1x pop when focused, a lock badge on PIN-protected profiles,
@@ -142,11 +143,7 @@ class _KTvProfilePickerState extends State<KTvProfilePicker> {
               child: KinoraLogo(height: 44, semanticLabel: 'Kinora'),
             ),
             if (profiles.isEmpty)
-              Positioned.fill(
-                child: widget.loading
-                    ? const Center(child: CircularProgressIndicator(color: KColors.text))
-                    : widget.emptyState,
-              )
+              Positioned.fill(child: widget.loading ? const Center(child: KLoader(size: 40)) : widget.emptyState)
             else ...[
               Positioned(
                 top: 190,
@@ -245,12 +242,7 @@ class _KTvProfilePickerState extends State<KTvProfilePicker> {
                   child: switching
                       ? const SizedBox(
                           height: 72,
-                          child: Center(
-                            child: SizedBox.square(
-                              dimension: 32,
-                              child: CircularProgressIndicator(strokeWidth: 3, color: KColors.textSecondary),
-                            ),
-                          ),
+                          child: Center(child: KLoader(size: 32, color: KColors.textSecondary)),
                         )
                       : KTvFocusable(
                           focusNode: _manageNode,

@@ -27,6 +27,7 @@ import '../../../utils/app_version.dart';
 import '../../../utils/device_identity.dart';
 import '../../tokens.dart';
 import '../tv_focus.dart';
+import '../../loader.dart';
 
 /// Saves a freshly authenticated Jellyfin / Emby connection and binds it to a
 /// profile; true when it stuck. The same steps the classic add-server screen
@@ -625,10 +626,7 @@ class _Button extends StatelessWidget {
         child: Center(
           widthFactor: primary ? null : 1,
           child: busy
-              ? const SizedBox.square(
-                  dimension: 32,
-                  child: CircularProgressIndicator(strokeWidth: 3.5, color: Colors.black),
-                )
+              ? const KLoader(size: 32, color: Colors.black)
               : Text(
                   label,
                   style: TextStyle(

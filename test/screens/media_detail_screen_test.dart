@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:drift/native.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/kinora/settings/choice_sheets.dart';
 import 'package:plezy/widgets/media_progress_bar.dart';
@@ -724,7 +725,7 @@ void main() {
 
     // The item was published early and the metadata phase is over...
     expect(client.earlyPaints, hasLength(1));
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(KLoader), findsNothing);
     // ...yet TV shows nothing but the backdrop, because the reveal gate also
     // waits on extras, related hubs, seasons and the first episode page — none
     // of which have started, since they run after the on-deck lookup settles.
@@ -1982,7 +1983,7 @@ void main() {
 
       // On-deck is still in flight, but the item has landed.
       expect(client.earlyPaints, hasLength(1));
-      expect(find.byType(CircularProgressIndicator), findsNothing, reason: 'painted without waiting for on-deck');
+      expect(find.byType(KLoader), findsNothing, reason: 'painted without waiting for on-deck');
 
       // Settling with no on-deck must not drop the episode-derived fallback
       // that `_ensureFallbackOnDeckEpisode` supplies.
@@ -2033,11 +2034,7 @@ void main() {
       // scaffold here and unmounted the episode list.
       for (var i = 0; i < 8; i++) {
         await tester.pump();
-        expect(
-          find.byType(CircularProgressIndicator),
-          findsNothing,
-          reason: 'playback return must not raise the full-screen loader',
-        );
+        expect(find.byType(KLoader), findsNothing, reason: 'playback return must not raise the full-screen loader');
         expect(
           find.text('1. Episode S1E1'),
           findsOneWidget,
@@ -2562,7 +2559,7 @@ void main() {
       expect(inPage(find.byType(CyclingMediaBackdrop)), findsOneWidget);
       final backdropInFlight = tester.state(inPage(find.byType(CyclingMediaBackdrop)));
       expect(cardArtwork(), findsNothing, reason: 'the page never shows the card artwork: one picture, no swap');
-      expect(inPage(find.byType(CircularProgressIndicator)), findsNothing, reason: 'nothing flashes by in flight');
+      expect(inPage(find.byType(KLoader)), findsNothing, reason: 'nothing flashes by in flight');
       expect(inPage(find.byType(SliverList)), findsNothing);
       expect(
         find.ancestor(of: find.byType(MediaDetailScreen), matching: find.byType(Opacity)),
@@ -3015,7 +3012,7 @@ void main() {
       expect(find.byType(KSeasonHeader), findsOneWidget);
       expect(tester.widget<KRowSwapSlot>(slot).busy, isTrue);
       expect(find.text('Episode S1E2'), findsWidgets);
-      expect(find.descendant(of: slot, matching: find.byType(CircularProgressIndicator)), findsNothing);
+      expect(find.descendant(of: slot, matching: find.byType(KLoader)), findsNothing);
 
       season2Episodes.complete([buildEpisode(show, season2, 1)]);
       for (var i = 0; i < 30; i++) {
@@ -4005,7 +4002,7 @@ void main() {
             ..onDeckGate = Completer<void>()
             ..onDeckEpisode = episode;
       await pumpProfileNavigator(tester, (_) => mediaDetailRoute(metadata: show), client: client);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(KLoader), findsOneWidget);
 
       deleteExact(show.id);
       await settleDetail(tester);

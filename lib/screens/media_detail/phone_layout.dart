@@ -165,12 +165,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       // when it lands); a spinner only shows if the record is still loading
       // after that, so the common case has nothing flash by.
       content: loading
-          ? SizedBox(
-              height: 150,
-              child: _phoneRouteSettled
-                  ? const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4))
-                  : null,
-            )
+          ? SizedBox(height: 150, child: _phoneRouteSettled ? const Center(child: KLoader()) : null)
           : _KHeroContentReveal(
               animate: _phoneWaitedToRevealHero,
               child: _buildPhoneHeroContent(context, metadata, width - 40),
@@ -732,7 +727,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
 
   Widget _phoneLoadingRow({double height = 120}) => SizedBox(
     height: height,
-    child: const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4)),
+    child: const Center(child: KLoader()),
   );
 
   /// The selected season's episodes, in a slot that is always one episode row
@@ -750,7 +745,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       final held = _phoneHeldEpisodes;
       final heldKey = _phoneHeldSeasonId;
       if (held.isEmpty || heldKey == null) {
-        child = const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4));
+        child = const Center(child: KLoader());
       } else {
         busy = true;
         child = _buildPhoneEpisodeRow(context, rowKey: heldKey, held: held);
@@ -868,7 +863,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                               tooltip: t.common.retry,
                               onTap: () => unawaited(_loadMoreEpisodeList()),
                             )
-                          : const CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4),
+                          : const KLoader(),
                     ),
                   );
                 }

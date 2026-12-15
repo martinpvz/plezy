@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/focus/dpad_navigator.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/database/app_database.dart';
@@ -1101,7 +1102,7 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
 
-    final spinner = find.byType(CircularProgressIndicator);
+    final spinner = find.byType(KLoader);
     final pill = find.ancestor(of: spinner, matching: find.byType(AnimatedContainer));
     final decoration = tester.widget<AnimatedContainer>(pill).decoration as BoxDecoration;
 

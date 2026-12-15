@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
@@ -160,7 +161,7 @@ void main() {
         );
 
         expect(
-          find.byType(CircularProgressIndicator),
+          find.byType(KLoader),
           findsNothing,
           reason: 'the loading spinner must not survive behind the error dialog',
         );

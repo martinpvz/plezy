@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../i18n/strings.g.dart';
+import '../kinora/loader.dart';
 
 /// Modal Stack child shown while a profile activation is rebinding servers.
 class ProfileSwitchingOverlay extends StatelessWidget {
@@ -19,7 +20,7 @@ class ProfileSwitchingOverlay extends StatelessWidget {
                 child: Column(
                   mainAxisSize: .min,
                   children: [
-                    const SizedBox(width: 56, height: 56, child: CircularProgressIndicator()),
+                    const SizedBox(width: 56, height: 56, child: KLoader()),
                     const SizedBox(height: 16),
                     Text(t.profiles.switchingProfile),
                   ],

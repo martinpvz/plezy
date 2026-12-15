@@ -12,6 +12,7 @@ import '../../media/lyrics.dart';
 import '../../screens/libraries/state_messages.dart';
 import '../../services/music/music_playback_service.dart';
 import '../../theme/mono_tokens.dart';
+import '../../kinora/loader.dart';
 
 /// Lyrics pane for the now-playing screen (swapped in over the artwork).
 ///
@@ -243,7 +244,7 @@ class _LyricsViewState extends State<LyricsView> {
   Widget build(BuildContext context) {
     final tk = tokens(context);
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tk.textMuted));
+      return Center(child: KLoader(color: tk.textMuted));
     }
     final lyrics = _lyrics;
     if (lyrics == null || lyrics.isEmpty) {

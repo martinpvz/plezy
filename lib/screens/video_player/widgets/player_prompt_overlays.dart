@@ -28,6 +28,7 @@ import '../../../widgets/app_icon.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/settings_builder.dart';
 import '../../../widgets/video_controls/player_chrome_controller.dart';
+import '../../../kinora/loader.dart';
 
 class VideoPlayerMacPipPlaceholder extends StatelessWidget {
   const VideoPlayerMacPipPlaceholder({super.key});
@@ -63,23 +64,19 @@ class VideoPlayerMacPipPlaceholder extends StatelessWidget {
 
 /// The player's loading spinner.
 ///
-/// Labelled rather than silent: a bare [CircularProgressIndicator] contributes
+/// Labelled rather than silent: an unlabelled spinner contributes
 /// no semantics at all, so a screen reader announced nothing while the picture
 /// was still coming up. The label also makes "the first frame has not rendered
 /// yet" an observable state instead of something inferred from the chrome,
 /// which a television no longer raises on startup (#1765).
 class PlayerLoadingIndicator extends StatelessWidget {
-  final double strokeWidth;
+  final double size;
 
-  const PlayerLoadingIndicator({super.key, this.strokeWidth = 4});
+  const PlayerLoadingIndicator({super.key, this.size = 40});
 
   @override
   Widget build(BuildContext context) {
-    return CircularProgressIndicator(
-      color: Colors.white,
-      strokeWidth: strokeWidth,
-      semanticsLabel: t.videoControls.loadingVideo,
-    );
+    return KLoader(size: size, semanticsLabel: t.videoControls.loadingVideo);
   }
 }
 
@@ -114,7 +111,7 @@ class VideoPlayerBufferingOverlay extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), shape: BoxShape.circle),
-                        child: const PlayerLoadingIndicator(strokeWidth: 3),
+                        child: const PlayerLoadingIndicator(size: 32),
                       ),
                     ),
                   ),
@@ -160,11 +157,7 @@ class VideoPlayerWatchTogetherOverlays extends StatelessWidget {
                         if (PlatformDetector.isTV())
                           const AppIcon(Symbols.sync_rounded, size: 14, color: Colors.white)
                         else
-                          const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          ),
+                          const KLoader(size: 20, color: Colors.white),
                         const SizedBox(width: 8),
                         Text(t.watchTogether.reconnecting, style: const TextStyle(color: Colors.white, fontSize: 12)),
                       ],

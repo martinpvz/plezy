@@ -20,6 +20,7 @@ import '../../../widgets/overlay_sheet.dart';
 import '../widgets/media_selector_thumbnail.dart';
 import 'base_video_control_sheet.dart';
 import '../../optimized_media_image.dart';
+import '../../../kinora/loader.dart';
 
 /// Bottom sheet for selecting chapters
 class ChapterSheet extends StatefulWidget {
@@ -102,7 +103,7 @@ class _ChapterSheetState extends State<ChapterSheet> {
         if (!widget.chaptersLoaded) {
           content = const Padding(
             padding: EdgeInsets.symmetric(vertical: 32),
-            child: Center(heightFactor: 1, child: CircularProgressIndicator()),
+            child: Center(heightFactor: 1, child: KLoader()),
           );
         } else if (widget.chapters.isEmpty) {
           content = Padding(

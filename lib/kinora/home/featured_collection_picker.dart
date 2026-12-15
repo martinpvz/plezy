@@ -23,6 +23,7 @@ import '../settings/settings_style.dart';
 import '../sheet.dart';
 import '../sheet_menu.dart';
 import '../tokens.dart';
+import '../loader.dart';
 
 /// A collection the user may pick for the Home "Fila destacada", with where it
 /// lives, for the picker's second line.
@@ -296,7 +297,7 @@ Future<void> showFeaturedCollectionPicker(BuildContext context) async {
                 initialData: cached,
                 builder: (context, snapshot) {
                   if (!snapshot.hasData && snapshot.connectionState != ConnectionState.done) {
-                    return const Center(child: CircularProgressIndicator(strokeWidth: 2.4));
+                    return const Center(child: KLoader());
                   }
                   final loaded = snapshot.data ?? const <KFeaturedCollectionOption>[];
                   final list = KFeaturedCollectionList(
