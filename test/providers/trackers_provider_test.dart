@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:plezy/kinora/plezy_services.dart';
 import 'package:plezy/models/trackers/tracker_context.dart';
 import 'package:plezy/providers/trackers_provider.dart';
 import 'package:plezy/services/base_shared_preferences_service.dart';
@@ -86,6 +87,9 @@ TrackerWriteQueueItem _queuedItem(TrackerService service) {
 }
 
 void main() {
+  setUpAll(() => KinoraPlezyServices.debugEnabled = true);
+  tearDownAll(() => KinoraPlezyServices.debugEnabled = false);
+
   setUp(() {
     resetSharedPreferencesForTest();
     _resetTrackerBindings();
@@ -172,6 +176,22 @@ void main() {
       expect(p.mdblistUsername, 'eve');
       expect(p.mdblistCatalogClient, same(MdblistTracker.instance.client));
       expect(notified, greaterThanOrEqualTo(1));
+
+      p.dispose();
+    });
+
+    test('onActiveProfileChanged leaves stored sessions unloaded when Plezy services are off', () async {
+      const uuid = 'profile-1';
+      await _malStore.save(uuid, _mal(username: 'alice'));
+      await _traktStore.save(uuid, _trakt(username: 'dave'));
+      BaseSharedPreferencesService.resetForTesting();
+      KinoraPlezyServices.debugEnabled = false;
+      addTearDown(() => KinoraPlezyServices.debugEnabled = true);
+
+      final p = TrackersProvider();
+      await _bindProfile(p, uuid);
+      expect(p.isMalConnected, isFalse);
+      expect(p.isTraktConnected, isFalse);
 
       p.dispose();
     });

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/plezy_services.dart';
 import 'package:plezy/providers/trackers_provider.dart';
 import 'package:plezy/services/base_shared_preferences_service.dart';
 import 'package:plezy/services/trackers/tracker_account_store.dart';
@@ -28,6 +29,9 @@ Future<void> _bindProfile(TrackersProvider provider, String? userUuid) async {
 }
 
 void main() {
+  setUpAll(() => KinoraPlezyServices.debugEnabled = true);
+  tearDownAll(() => KinoraPlezyServices.debugEnabled = false);
+
   setUp(() {
     resetSharedPreferencesForTest();
     TraktTracker.instance.rebindSession(null, onSessionInvalidated: () {});

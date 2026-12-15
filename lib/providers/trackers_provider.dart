@@ -27,6 +27,7 @@ import '../services/trackers/tracker_constants.dart';
 import '../services/trackers/tracker_coordinator.dart';
 import '../services/trackers/tracker_session.dart';
 import '../services/trackers/tracker_username_enricher.dart';
+import '../kinora/plezy_services.dart';
 import '../utils/app_logger.dart';
 import '../mixins/disposable_change_notifier_mixin.dart';
 
@@ -194,6 +195,9 @@ class TrackersProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     // were handed, and would otherwise keep using a disposed one until hydration
     // finished.
     safeNotifyListeners();
+    // Trackers are hidden without Plezy's services: stored sessions of an
+    // upgraded install stay unloaded, so nothing scrobbles or refreshes.
+    if (!KinoraPlezyServices.enabled) return;
     // Snapshot each service's rebind generation after that detach, so a disconnect
     // that races this load only suppresses its own service (whose generation
     // moves) rather than dropping the freshly-loaded sessions for the others.
