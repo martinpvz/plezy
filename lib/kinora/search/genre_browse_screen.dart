@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../i18n/strings.g.dart';
-import '../../media/media_item.dart';
 import '../../services/settings_service.dart';
-import '../../utils/app_logger.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/media_grid_delegate.dart';
 import '../../utils/media_navigation_helper.dart';
+import '../data/k_genre_browse_controller.dart';
+import '../../media/media_item.dart';
 import '../kinora.dart';
 import '../page_transitions.dart';
 import '../phone_layout.dart';
@@ -47,13 +47,8 @@ class KGenreBrowseScreen extends StatefulWidget {
 }
 
 class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
-  static const int _pageSize = 60;
-
-  final List<MediaItem> _items = [];
-  int _total = 0;
-  bool _loading = false;
-  bool _failed = false;
-  int _generation = 0;
+  /// The one paging controller both layouts render.
+  late final KGenreBrowseController _controller = KGenreBrowseController.forGenre(widget.entry);
 
   bool _started = false;
 
@@ -62,53 +57,18 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    // TV pages its own grid (KTvGenreBrowse); loading here too would request
-    // the first page twice.
-    if (!kinoraTvLayout(context)) unawaited(_loadMore());
+    _controller.ensureLoaded();
   }
 
   @override
   void dispose() {
-    _generation++;
+    _controller.dispose();
     super.dispose();
   }
 
-  bool get _hasMore => _items.length < _total;
-
-  late final KGenrePager _pager = KGenrePager(widget.entry);
-
-  Future<void> _loadMore() async {
-    if (_loading) return;
-    final generation = _generation;
-    setState(() {
-      _loading = true;
-      _failed = false;
-    });
-    try {
-      final page = await _pager.loadPage(_items.length, _pageSize);
-      if (!mounted || generation != _generation) return;
-      setState(() {
-        _items.addAll(page.items);
-        _total = page.items.isEmpty ? _items.length : page.totalCount;
-        _loading = false;
-      });
-    } catch (e) {
-      appLogger.w('Genre browse failed for ${widget.entry.genre.title}', error: e);
-      if (!mounted || generation != _generation) return;
-      setState(() {
-        _loading = false;
-        _failed = true;
-      });
-    }
-  }
-
   bool _onScroll(ScrollNotification notification) {
-    if (notification.metrics.axis == Axis.vertical &&
-        notification.metrics.extentAfter < 800 &&
-        _hasMore &&
-        !_loading &&
-        !_failed) {
-      unawaited(_loadMore());
+    if (notification.metrics.axis == Axis.vertical && notification.metrics.extentAfter < 800 && _controller.hasMore) {
+      _controller.loadMore();
     }
     return false;
   }
@@ -123,7 +83,7 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
           child: KTvGenreBrowse(
             title: entry.genre.title,
             subtitle: entry.librariesTitle,
-            loadPage: _pager.loadPage,
+            controller: _controller,
             clientFor: (item) => entry.clientForServer(item.serverId),
             onOpen: (item) => unawaited(navigateToMediaItem(context, item)),
           ),
@@ -135,6 +95,10 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
   @override
   Widget build(BuildContext context) {
     if (kinoraTvLayout(context)) return _buildTv();
+    return ListenableBuilder(listenable: _controller, builder: (context, _) => _buildPhone(context));
+  }
+
+  Widget _buildPhone(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       backgroundColor: KColors.bg,
@@ -186,6 +150,7 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
   }
 
   Widget _buildGrid() {
+    final items = _controller.items;
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH - 3),
       sliver: SliverLayoutBuilder(
@@ -205,9 +170,9 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
               mainAxisExtent: cellHeight + 8,
               crossAxisSpacing: spacing,
             ),
-            itemCount: _items.length,
+            itemCount: items.length,
             itemBuilder: (context, index) {
-              final item = _items[index];
+              final item = items[index];
               return Align(
                 alignment: Alignment.topLeft,
                 child: MediaCard(
@@ -227,10 +192,10 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
   }
 
   Widget _buildFooter() {
-    if (_loading) {
+    if (_controller.isLoading) {
       return const Padding(padding: EdgeInsets.symmetric(vertical: 32), child: KLoader(size: 24));
     }
-    if (_failed) {
+    if (_controller.failed) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 32, horizontal: KSpace.screenH),
         child: Column(
@@ -242,14 +207,14 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
             ),
             const SizedBox(height: 12),
             Pressable(
-              onTap: _loadMore,
+              onTap: _controller.retry,
               child: GlassCapsule(child: Text(t.common.retry, style: KText.button.copyWith(fontSize: 14))),
             ),
           ],
         ),
       );
     }
-    if (_items.isEmpty) {
+    if (_controller.items.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 48),
         child: Text(t.messages.noResultsFound, style: KText.callout, textAlign: TextAlign.center),

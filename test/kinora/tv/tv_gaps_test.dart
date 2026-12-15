@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/data/k_genre_browse_controller.dart';
 import 'package:plezy/kinora/livetv/live_schedule.dart';
 import 'package:plezy/kinora/tv/browse/tv_genre_browse.dart';
 import 'package:plezy/kinora/tv/live/tv_live.dart';
@@ -26,6 +27,12 @@ List<MediaItem> _items(String prefix, int n) => [
 ];
 
 String? _focusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
+
+KGenreBrowseController _genreController(Future<LibraryPage<MediaItem>> Function(int start, int size) loadPage) {
+  final controller = KGenreBrowseController(loadPage: loadPage);
+  addTearDown(controller.dispose);
+  return controller;
+}
 
 void main() {
   setUp(() async {
@@ -78,11 +85,11 @@ void main() {
               child: KTvGenreBrowse(
                 title: 'Drama',
                 subtitle: 'Cine',
-                loadPage: (start, size) async {
+                controller: _genreController((start, size) async {
                   requested.add(start);
                   final end = (start + size).clamp(0, all.length);
                   return LibraryPage(items: all.sublist(start, end), totalCount: all.length, offset: start);
-                },
+                }),
                 clientFor: (_) => null,
                 onOpen: (item) => opened.add(item.id),
               ),
@@ -141,8 +148,9 @@ void main() {
                       child: KTvGenreBrowse(
                         title: 'Drama',
                         subtitle: 'Cine',
-                        loadPage: (start, size) async =>
-                            LibraryPage(items: _items('G', 3), totalCount: 3, offset: start),
+                        controller: _genreController(
+                          (start, size) async => LibraryPage(items: _items('G', 3), totalCount: 3, offset: start),
+                        ),
                         clientFor: (_) => null,
                         onOpen: (_) {},
                       ),

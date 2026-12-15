@@ -1,12 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../../i18n/strings.g.dart';
-import '../../../media/library_query.dart';
 import '../../../media/media_item.dart';
 import '../../../media/media_server_client.dart';
-import '../../../utils/app_logger.dart';
+import '../../data/k_genre_browse_controller.dart';
 import '../../tokens.dart';
 import '../home/tv_rows.dart';
 import '../tv_focus.dart';
@@ -19,14 +16,15 @@ import '../../loader.dart';
 /// it and a lazy poster grid the D-pad walks. Select opens a title through
 /// [onOpen]; the system Back returns to Search (the page is a route).
 ///
-/// Data-less: pages come from [loadPage] (start, size), so tests need no
-/// server. Draw it inside a [KTvCanvas].
+/// Data-less: it renders [controller], the same [KGenreBrowseController] the
+/// phone's genre page renders, so tests need no server. The caller owns the
+/// controller. Draw it inside a [KTvCanvas].
 class KTvGenreBrowse extends StatefulWidget {
   const KTvGenreBrowse({
     super.key,
     required this.title,
     required this.subtitle,
-    required this.loadPage,
+    required this.controller,
     required this.clientFor,
     required this.onOpen,
   });
@@ -36,7 +34,7 @@ class KTvGenreBrowse extends StatefulWidget {
 
   /// The library it comes from.
   final String subtitle;
-  final Future<LibraryPage<MediaItem>> Function(int start, int size) loadPage;
+  final KGenreBrowseController controller;
   final MediaServerClient? Function(MediaItem item) clientFor;
   final void Function(MediaItem item) onOpen;
 
@@ -45,60 +43,45 @@ class KTvGenreBrowse extends StatefulWidget {
 }
 
 class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
-  static const int _pageSize = 60;
   static const int _columns = KTv.gridColumns;
 
   final GlobalKey<KTvFocusGridState> _gridKey = GlobalKey<KTvFocusGridState>();
   final FocusNode _retryNode = FocusNode(debugLabel: 'ktv-genre-retry');
-  final List<MediaItem> _items = [];
-  int _total = 0;
-  bool _loading = false;
-  bool _failed = false;
-  bool _loaded = false;
   bool _focused = false;
-  int _generation = 0;
+
+  KGenreBrowseController get _c => widget.controller;
+  List<MediaItem> get _items => _c.items;
+  bool get _failed => _c.failed;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadMore());
+    _c.ensureLoaded();
+    _c.addListener(_onChanged);
+  }
+
+  @override
+  void didUpdateWidget(KTvGenreBrowse oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      oldWidget.controller.removeListener(_onChanged);
+      widget.controller.addListener(_onChanged);
+      _focused = false;
+      widget.controller.ensureLoaded();
+    }
   }
 
   @override
   void dispose() {
-    _generation++;
+    _c.removeListener(_onChanged);
     _retryNode.dispose();
     super.dispose();
   }
 
-  bool get _hasMore => !_loaded || _items.length < _total;
-
-  Future<void> _loadMore() async {
-    if (_loading) return;
-    final generation = _generation;
-    setState(() {
-      _loading = true;
-      _failed = false;
-    });
-    try {
-      final page = await widget.loadPage(_items.length, _pageSize);
-      if (!mounted || generation != _generation) return;
-      setState(() {
-        _items.addAll(page.items);
-        _total = page.items.isEmpty ? _items.length : page.totalCount;
-        _loading = false;
-        _loaded = true;
-      });
-      _focusFirst();
-    } catch (e) {
-      appLogger.w('TV genre browse failed for ${widget.title}', error: e);
-      if (!mounted || generation != _generation) return;
-      setState(() {
-        _loading = false;
-        _failed = true;
-      });
-      _focusFirst();
-    }
+  void _onChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_c.hasLoaded || _c.failed) _focusFirst();
   }
 
   /// There is no chip row: focus lands on the first poster (or Retry) once
@@ -158,7 +141,7 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
               scrollIntoView: false,
               borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
               semanticLabel: t.common.retry,
-              onSelect: () => unawaited(_loadMore()),
+              onSelect: _c.retry,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: const Color(0xBF3C3C42),
@@ -183,7 +166,7 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
     if (_failed && _items.isEmpty) {
       return _message(t.errors.unableToLoad(context: widget.title), retry: true);
     }
-    if (_items.isEmpty) return _loaded ? _message(t.messages.noResultsFound) : const KTvGridSkeleton();
+    if (_items.isEmpty) return _c.hasLoaded ? _message(t.messages.noResultsFound) : const KTvGridSkeleton();
     const gap = KTv.cardGap;
     const cellW = (KTv.designWidth - 2 * KTv.padH - (_columns - 1) * gap) / _columns;
     const posterH = cellW * 1.5;
@@ -194,8 +177,8 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
       cellHeight: posterH + KTv.captionHeight,
       mainSpacing: 36,
       onTopBoundary: () {},
-      onNearEnd: _hasMore && !_failed ? () => unawaited(_loadMore()) : null,
-      footer: _loading
+      onNearEnd: _c.hasMore && !_failed ? _c.loadMore : null,
+      footer: _c.isLoading
           ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
               child: Center(child: KLoader(size: 32)),
