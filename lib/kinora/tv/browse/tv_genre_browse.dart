@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 
 import '../../../i18n/strings.g.dart';
@@ -14,6 +13,7 @@ import '../tv_focus.dart';
 import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
 import 'tv_browse_kit.dart';
+import '../../loader.dart';
 
 /// The titles of one genre on TV: the genre as a big title, the library under
 /// it and a lazy poster grid the D-pad walks. Select opens a title through
@@ -198,7 +198,7 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
       footer: _loading
           ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: CupertinoActivityIndicator(color: KColors.text, radius: 12)),
+              child: Center(child: KLoader(size: 32)),
             )
           : null,
       itemBuilder: (context, index, node) {

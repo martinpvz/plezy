@@ -4,6 +4,7 @@ import '../../focus/focusable_button.dart';
 import '../../i18n/strings.g.dart';
 import '../../utils/error_message_utils.dart';
 import 'state_messages.dart';
+import '../../kinora/loader.dart';
 
 /// Sliver wrapper around [ErrorStateWidget] for use in `CustomScrollView.slivers`.
 class SliverErrorState extends StatelessWidget {
@@ -124,7 +125,7 @@ class ContinuationStatusSliver extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: Center(
           child: message == null
-              ? const CircularProgressIndicator()
+              ? const KLoader()
               : Column(
                   mainAxisSize: .min,
                   children: [
@@ -182,7 +183,7 @@ class ContentStateBuilder<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isLoading && items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: KLoader());
     }
 
     if (errorMessage != null && items.isEmpty) {

@@ -10,6 +10,7 @@ import 'package:plezy/screens/libraries/state_messages.dart';
 import 'package:plezy/widgets/bottom_sheet_header.dart';
 import 'package:plezy/widgets/bottom_sheet_page_scaffold.dart';
 import 'package:plezy/widgets/overlay_sheet.dart';
+import 'package:plezy/kinora/loader.dart';
 
 final _filters = [
   MediaFilter(filter: 'unwatched', filterType: MediaFilterType.boolean, key: '', title: 'Unwatched', type: 'filter'),
@@ -105,7 +106,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Old Library Genre'), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(KLoader), findsNothing);
     expect(find.text('Filters'), findsOneWidget);
   });
 
@@ -503,7 +504,7 @@ Future<_SheetHarness> _pumpSheet(
 Future<void> _openFilter(WidgetTester tester, String title) async {
   await tester.tap(find.text(title));
   await tester.pump();
-  expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  expect(find.byType(KLoader), findsOneWidget);
   await _settleSheetResize(tester);
 }
 

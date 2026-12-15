@@ -14,6 +14,7 @@ import 'package:plezy/utils/library_content_notifier.dart';
 import 'package:provider/provider.dart';
 
 import '../../test_helpers/prefs.dart';
+import 'package:plezy/kinora/loader.dart';
 
 const _library = MediaLibrary(id: '1', backend: MediaBackend.plex, title: 'Movies');
 const _libraryB = MediaLibrary(id: '2', backend: MediaBackend.plex, title: 'Shows');
@@ -345,7 +346,7 @@ void main() {
 
     // In place: the old content stays rendered while the fetch runs.
     expect(find.text('old-item'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(KLoader), findsNothing);
 
     second.complete(const ['new-item']);
     await tester.pump();
@@ -540,7 +541,7 @@ void main() {
     expect(loadCalls, 2, reason: 'exactly one paced pass');
     await tester.pump();
     expect(find.text('item 2'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(KLoader), findsNothing);
 
     // Another round trip with no new push owes nothing.
     visible.value = false;

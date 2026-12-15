@@ -40,6 +40,7 @@ import '../../test_helpers/library_tab_scaffold.dart';
 import '../../test_helpers/multi_server_fixtures.dart';
 import '../../test_helpers/prefs.dart';
 import '../../test_helpers/profile_stack.dart';
+import 'package:plezy/kinora/loader.dart';
 
 final _serverId = ServerId('collection-server');
 final _jellyfinServerId = ServerId('jellyfin-collection-server');
@@ -140,7 +141,7 @@ void main() {
     // no clearing, no loading state (the P1 regression cleared the grid here).
     expect(find.text('Collection 1'), findsOneWidget);
     expect(find.text('Collection 2'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(KLoader), findsNothing);
 
     gate.complete();
     gate = null;

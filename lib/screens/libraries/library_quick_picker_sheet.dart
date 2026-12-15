@@ -7,6 +7,7 @@ import '../../utils/content_utils.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/focusable_list_tile.dart';
 import 'library_server_label.dart';
+import '../../kinora/loader.dart';
 
 class LibraryQuickPickerSheet extends StatelessWidget {
   final List<MediaLibrary> libraries;
@@ -93,7 +94,7 @@ class LibraryQuickPickerSheet extends StatelessWidget {
           ),
         ),
         if (isLoading && libraries.isEmpty)
-          const Padding(padding: .symmetric(vertical: 32), child: CircularProgressIndicator())
+          const Padding(padding: .symmetric(vertical: 32), child: KLoader())
         else if (libraries.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),

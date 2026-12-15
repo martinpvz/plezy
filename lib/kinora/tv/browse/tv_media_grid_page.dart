@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -19,6 +18,7 @@ import '../tv_side_panel.dart';
 import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
 import 'tv_browse_kit.dart';
+import '../../loader.dart';
 
 /// Action pill shown in [KTvMediaGridPage]'s header.
 class KTvHeaderAction {
@@ -542,7 +542,7 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
       footer: widget.loadingMore
           ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: CupertinoActivityIndicator(color: KColors.text, radius: 12)),
+              child: Center(child: KLoader(size: 32)),
             )
           : null,
       itemBuilder: (context, index, node) {

@@ -16,6 +16,7 @@ import '../../utils/snackbar_helper.dart';
 import '../../i18n/strings.g.dart';
 import 'folder_tree_item.dart';
 import 'state_messages.dart';
+import '../../kinora/loader.dart';
 
 /// Expandable tree view for browsing library folders
 /// Shows a hierarchical file/folder structure
@@ -340,7 +341,7 @@ class FolderTreeViewState extends State<FolderTreeView> {
   @override
   Widget build(BuildContext context) {
     if (_isLoadingRoot) {
-      return const SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator()));
+      return const SliverFillRemaining(hasScrollBody: false, child: Center(child: KLoader()));
     }
 
     if (_errorMessage != null) {

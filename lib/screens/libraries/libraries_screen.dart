@@ -51,6 +51,7 @@ import 'tabs/library_collections_tab.dart';
 import 'tabs/library_genres_tab.dart';
 import 'tabs/library_playlists_tab.dart';
 import 'tabs/base_library_tab.dart';
+import '../../kinora/loader.dart';
 
 enum LibraryTabType { recommended, browse, collections, playlists, genres }
 
@@ -1217,7 +1218,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
 
     Widget body;
     if (isLoadingLibraries) {
-      body = buildSimpleScroll(body: const Center(child: CircularProgressIndicator()));
+      body = buildSimpleScroll(body: const Center(child: KLoader()));
     } else if (librariesErrorMessage != null && visibleLibraries.isEmpty && selectedLibrary == null) {
       body = buildSimpleScroll(
         body: ErrorStateWidget(

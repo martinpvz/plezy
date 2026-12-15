@@ -20,6 +20,7 @@ import 'filters/filter_summary.dart';
 import 'filters/filter_text_page.dart';
 import 'filters/filter_value_page.dart';
 import 'state_messages.dart';
+import '../../kinora/loader.dart';
 
 typedef FilterValuesLoader = Future<List<MediaFilterValue>> Function(MediaFilter filter);
 
@@ -293,7 +294,7 @@ class _FiltersBottomSheetState extends State<FiltersBottomSheet> {
         autofocus: InputModeTracker.isKeyboardMode(context),
         child: SizedBox(
           height: _transitionMinHeight ?? _fallbackTransitionHeight,
-          child: const Center(child: CircularProgressIndicator()),
+          child: const Center(child: KLoader()),
         ),
       );
     }

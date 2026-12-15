@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 
-import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -17,6 +16,7 @@ import '../tv_focus.dart';
 import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
 import 'tv_browse_kit.dart';
+import '../../loader.dart';
 
 /// The three views of a TV library page, as the chips name them.
 enum KTvLibraryView { recommended, explore, collections }
@@ -461,7 +461,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   Widget _footer(KPagedItems<MediaItem> paged) => paged.isLoading && paged.loadedItems.isNotEmpty
       ? const Padding(
           padding: EdgeInsets.symmetric(vertical: 32),
-          child: Center(child: CupertinoActivityIndicator(color: KColors.text, radius: 12)),
+          child: Center(child: KLoader(size: 32)),
         )
       : const SizedBox.shrink();
 
