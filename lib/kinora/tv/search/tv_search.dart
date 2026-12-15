@@ -555,7 +555,7 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
               rows.add(
                 _PanelRow(
                   id: 'kind:${kind.id}',
-                  title: _kindTitle(kind),
+                  title: kSearchKindLabel(kind),
                   count: items.length,
                   height: shape.height,
                   builder: (context, i) => _ResultCard(
@@ -591,19 +591,6 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
         return const [];
     }
   }
-
-  String _kindTitle(MediaKind kind) => switch (kind) {
-    MediaKind.movie => t.libraries.groupings.movies,
-    MediaKind.show => t.libraries.groupings.shows,
-    MediaKind.season => t.libraries.groupings.seasons,
-    MediaKind.episode => t.libraries.groupings.episodes,
-    MediaKind.artist => t.libraries.groupings.artists,
-    MediaKind.album => t.libraries.groupings.albums,
-    MediaKind.track => t.libraries.groupings.tracks,
-    MediaKind.collection => t.libraries.tabs.collections,
-    MediaKind.playlist => t.libraries.tabs.playlists,
-    MediaKind.clip || MediaKind.photo || MediaKind.folder || MediaKind.unknown => kind.id,
-  };
 
   _CardShape _shapeOf(MediaKind kind) => switch (kind) {
     MediaKind.episode || MediaKind.clip => _CardShape.wide,

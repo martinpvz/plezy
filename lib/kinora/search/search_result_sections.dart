@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../i18n/strings.g.dart';
 import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_person.dart';
@@ -33,6 +34,22 @@ final class KPeopleSection extends KSearchSection {
   KPeopleSection(this.people);
   final List<MediaPerson> people;
 }
+
+/// The title of a section / filter chip of [kind], the same on every layout.
+/// `clip` and `photo` rows are listed under "All" and have no label of their
+/// own.
+String kSearchKindLabel(MediaKind kind) => switch (kind) {
+  MediaKind.movie => t.libraries.groupings.movies,
+  MediaKind.show => t.libraries.groupings.shows,
+  MediaKind.season => t.libraries.groupings.seasons,
+  MediaKind.episode => t.libraries.groupings.episodes,
+  MediaKind.artist => t.libraries.groupings.artists,
+  MediaKind.album => t.libraries.groupings.albums,
+  MediaKind.track => t.libraries.groupings.tracks,
+  MediaKind.collection => t.libraries.tabs.collections,
+  MediaKind.playlist => t.libraries.tabs.playlists,
+  MediaKind.clip || MediaKind.photo || MediaKind.folder || MediaKind.unknown => kind.id,
+};
 
 /// Groups ranked [hits] into sections, ordered by each section's best-ranked
 /// hit so the strongest match leads.

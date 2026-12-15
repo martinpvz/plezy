@@ -13,6 +13,7 @@ import '../../media/media_server_client.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
+import '../data/k_library_browse_controller.dart' show withoutHiddenLibraries;
 import '../kinora.dart';
 
 /// One library's own entry of a genre: the library it browses, the genre as
@@ -96,9 +97,8 @@ Future<List<KExploreGenre>> loadExploreGenres({
 }) async {
   final picked = <MediaLibrary>[];
   for (final kind in const [MediaKind.movie, MediaKind.show]) {
-    for (final library in libraries) {
-      if (library.kind != kind || library.hidden || library.isShared) continue;
-      if (hiddenLibraryKeys.contains(library.globalKey)) continue;
+    for (final library in withoutHiddenLibraries(libraries, hiddenLibraryKeys, kind: kind)) {
+      if (library.hidden || library.isShared) continue;
       if (clientFor(library) == null) continue;
       picked.add(library);
     }

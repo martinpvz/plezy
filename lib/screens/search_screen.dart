@@ -10,6 +10,7 @@ import '../focus/focusable_text_field.dart';
 import '../i18n/strings.g.dart';
 import '../kinora/kinora.dart';
 import '../kinora/phone_layout.dart';
+import '../kinora/data/k_search_explore_controller.dart';
 import '../kinora/search/explore_genres.dart';
 import '../kinora/search/genre_browse_screen.dart';
 import '../kinora/search/kinora_phone.dart';
@@ -92,11 +93,7 @@ class _SearchScreenState extends State<SearchScreen>
   // Phone (Kinora) empty state: genre tiles from the user's libraries, and
   // this session's recent queries. Recents live in memory only so they never
   // leak across profiles; a profile switch clears them.
-  List<KExploreGenre>? _exploreGenres;
-  String? _exploreSignature;
-  int _exploreGeneration = 0;
-  final List<String> _recentSearches = [];
-  static const int _maxRecentSearches = 6;
+  final _explore = KSearchExploreController();
 
   @override
   void initState() {
@@ -104,11 +101,17 @@ class _SearchScreenState extends State<SearchScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !kinoraTvLayout(context) && !searchFocusNode.hasFocus) searchFocusNode.requestFocus();
     });
+    _explore.addListener(_onExploreChanged);
     unawaited(_bindHiddenLibraries());
+  }
+
+  void _onExploreChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _explore.dispose();
     _hiddenLibraries?.removeListener(_onHiddenLibrariesChanged);
     _allChipFocusNode.dispose();
     _peopleChipFocusNode.dispose();
@@ -240,7 +243,7 @@ class _SearchScreenState extends State<SearchScreen>
       showAppSnackBar(context, t.messages.searchPartialResults);
     }
 
-    if (results.isNotEmpty) _rememberRecentSearch(query);
+    if (results.isNotEmpty) _explore.remember(query);
 
     if (_focusResultsForQuery == null || _focusResultsForQuery != query) return;
     _focusResultsForQuery = null;
@@ -321,9 +324,7 @@ class _SearchScreenState extends State<SearchScreen>
     appLogger.d('SearchScreen.fullRefresh() called - clearing search and reloading');
     // Clearing the field resets the search state through the text listener.
     _focusResultsForQuery = null;
-    _recentSearches.clear();
-    _exploreSignature = null;
-    _exploreGenres = null;
+    _explore.reset();
     searchController.clear();
   }
 
@@ -475,22 +476,8 @@ class _SearchScreenState extends State<SearchScreen>
 
   String _filterLabel(_SearchFilter filter) => switch (filter) {
     _AllResults() => t.libraries.groupings.all,
-    _KindResults(:final kind) => _kindFilterLabel(kind),
+    _KindResults(:final kind) => kSearchKindLabel(kind),
     _PeopleResults() => t.search.people,
-  };
-
-  String _kindFilterLabel(MediaKind kind) => switch (kind) {
-    MediaKind.movie => t.libraries.groupings.movies,
-    MediaKind.show => t.libraries.groupings.shows,
-    MediaKind.season => t.libraries.groupings.seasons,
-    MediaKind.episode => t.libraries.groupings.episodes,
-    MediaKind.artist => t.libraries.groupings.artists,
-    MediaKind.album => t.libraries.groupings.albums,
-    MediaKind.track => t.libraries.groupings.tracks,
-    MediaKind.collection => t.libraries.tabs.collections,
-    MediaKind.playlist => t.libraries.tabs.playlists,
-    // Unreachable: excluded from _kindFilterOrder.
-    MediaKind.clip || MediaKind.photo || MediaKind.folder || MediaKind.unknown => kind.id,
   };
 
   Widget _buildFilterChips() {
@@ -658,7 +645,7 @@ class _SearchScreenState extends State<SearchScreen>
         : searchResults.isEmpty
         ? KTvSearchState.none
         : KTvSearchState.results;
-    final genres = _exploreGenres ?? const <KExploreGenre>[];
+    final genres = _explore.genres ?? const <KExploreGenre>[];
     return Material(
       color: KColors.bg,
       child: FlatGlassScope(
@@ -668,7 +655,7 @@ class _SearchScreenState extends State<SearchScreen>
             controller: searchController,
             state: state,
             hits: searchResults,
-            recents: List.unmodifiable(_recentSearches),
+            recents: _explore.recents,
             genres: [
               for (final (index, entry) in genres.indexed)
                 KTvSearchGenre(
@@ -702,14 +689,6 @@ class _SearchScreenState extends State<SearchScreen>
   // Kinora phone layout
   // ---------------------------------------------------------------------------
 
-  void _rememberRecentSearch(String query) {
-    final trimmed = query.trim();
-    if (trimmed.isEmpty) return;
-    _recentSearches.removeWhere((q) => q.toLowerCase() == trimmed.toLowerCase());
-    _recentSearches.insert(0, trimmed);
-    if (_recentSearches.length > _maxRecentSearches) _recentSearches.removeLast();
-  }
-
   void _runRecentSearch(String query) {
     searchController.text = query;
     searchController.selection = TextSelection.collapsed(offset: query.length);
@@ -720,30 +699,15 @@ class _SearchScreenState extends State<SearchScreen>
   /// switch or a hidden-library change).
   void _ensureExploreGenres(LibrariesProvider libraries, HiddenLibrariesProvider hidden) {
     if (libraries.isLoading) return;
-    final all = libraries.libraries;
-    final hiddenKeys = hidden.hiddenLibraryKeys;
-    final signature = '${all.map((l) => l.globalKey).join('|')}#${(hiddenKeys.toList()..sort()).join('|')}';
-    if (signature == _exploreSignature) return;
-    _exploreSignature = signature;
-    final generation = ++_exploreGeneration;
-    final clients = {
-      for (final library in all)
-        library.globalKey: context.tryGetMediaClientForServer(serverIdOrNull(library.serverId)),
-    };
-    unawaited(
-      loadExploreGenres(
-        libraries: all,
-        hiddenLibraryKeys: hiddenKeys,
-        clientFor: (library) => clients[library.globalKey],
-      ).then((genres) {
-        if (!mounted || generation != _exploreGeneration) return;
-        setState(() => _exploreGenres = genres);
-      }),
+    _explore.ensureGenres(
+      libraries: libraries.libraries,
+      hiddenLibraryKeys: hidden.hiddenLibraryKeys,
+      clientFor: (library) => context.tryGetMediaClientForServer(serverIdOrNull(library.serverId)),
     );
   }
 
   String _phoneSectionTitle(KSearchSection section) => switch (section) {
-    KMediaSection(:final kind) => _kindFilterLabel(kind),
+    KMediaSection(:final kind) => kSearchKindLabel(kind),
     KPeopleSection() => t.search.people,
   };
 
@@ -844,10 +808,11 @@ class _SearchScreenState extends State<SearchScreen>
   }
 
   List<Widget> _buildPhoneExplore(BuildContext context) {
-    final genres = _exploreGenres;
+    final genres = _explore.genres;
+    final recents = _explore.recents;
     final slivers = <Widget>[];
 
-    if (_recentSearches.isNotEmpty) {
+    if (recents.isNotEmpty) {
       slivers.add(
         SliverToBoxAdapter(
           child: Padding(
@@ -856,7 +821,7 @@ class _SearchScreenState extends State<SearchScreen>
               children: [
                 Expanded(child: Text(t.search.recentSearches, style: KText.title)),
                 Pressable(
-                  onTap: () => setState(_recentSearches.clear),
+                  onTap: _explore.clearRecents,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                     child: Text(t.common.clear, style: KText.callout),
@@ -869,9 +834,9 @@ class _SearchScreenState extends State<SearchScreen>
       );
       slivers.add(
         SliverList.builder(
-          itemCount: _recentSearches.length,
+          itemCount: recents.length,
           itemBuilder: (context, index) {
-            final query = _recentSearches[index];
+            final query = recents[index];
             return Pressable(
               pressedScale: 0.98,
               onTap: () => _runRecentSearch(query),
@@ -926,7 +891,7 @@ class _SearchScreenState extends State<SearchScreen>
           ),
         ),
       );
-    } else if (_recentSearches.isEmpty && genres != null) {
+    } else if (recents.isEmpty && genres != null) {
       slivers.add(_phoneMessage(t.search.searchYourMedia, t.search.enterTitleActorOrKeyword, Symbols.search_rounded));
     }
     return slivers;
