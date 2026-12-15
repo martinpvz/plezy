@@ -7,13 +7,13 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../focus/locked_hub_controller.dart';
 import '../../i18n/strings.g.dart';
 import '../../media/library_query.dart';
-import '../../media/media_hub.dart';
 import '../../media/media_item.dart';
 import '../../screens/hub_detail_screen.dart';
 import '../../utils/media_image_helper.dart';
 import '../../utils/media_navigation_helper.dart';
 import '../../widgets/hub_section.dart';
 import '../../widgets/optimized_media_image.dart';
+import '../data/k_channels_controller.dart';
 import '../kinora.dart';
 import '../phone_layout.dart';
 import '../staged.dart';
@@ -52,17 +52,25 @@ class KChannelScreen extends StatefulWidget {
 }
 
 class _KChannelScreenState extends State<KChannelScreen> {
-  static const List<KChannelShelfKind> _order = [
-    KChannelShelfKind.recentlyAdded,
-    KChannelShelfKind.continueWatching,
-    KChannelShelfKind.movies,
-    KChannelShelfKind.shows,
-  ];
+  static const List<KChannelShelfKind> _order = KChannelPageController.order;
+
+  /// What both views render: the shelves, their "see all", their retry.
+  late final KChannelPageController _controller = KChannelPageController(
+    summary: widget.summary,
+    repository: widget.repository,
+    clientFor: widget.clientFor,
+  );
 
   final HubFocusMemory _focusMemory = HubFocusMemory();
   final Map<KChannelShelfKind, GlobalKey<HubSectionState>> _hubKeys = {
     for (final kind in _order) kind: GlobalKey<HubSectionState>(debugLabel: 'channel_${kind.name}'),
   };
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   /// D-pad up/down between the shelves that are on the page.
   bool _moveFocus(KChannelShelfKind from, bool isUp) {
@@ -83,17 +91,13 @@ class _KChannelScreenState extends State<KChannelScreen> {
       body: FlatGlassScope(
         child: KTvCanvas(
           child: KTvChannelPage(
-            summary: widget.summary,
-            repository: widget.repository,
-            clientFor: widget.clientFor,
+            controller: _controller,
             onOpen: (item) => unawaited(navigateToMediaItem(context, item)),
             onOpenMore: (kind, hub) => unawaited(
               Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
-                  builder: (_) => HubDetailScreen(
-                    hub: hub,
-                    loadPage: widget.repository.pager(widget.summary, kind, widget.clientFor).page,
-                  ),
+                  builder: (_) =>
+                      HubDetailScreen(hub: hub, loadPage: (start, size) => _controller.loadPage(kind, start, size)),
                 ),
               ),
             ),
@@ -132,10 +136,8 @@ class _KChannelScreenState extends State<KChannelScreen> {
                       _ChannelShelf(
                         key: ValueKey(kind),
                         hubKey: _hubKeys[kind]!,
-                        summary: summary,
+                        controller: _controller,
                         kind: kind,
-                        repository: widget.repository,
-                        clientFor: widget.clientFor,
                         focusMemory: _focusMemory,
                         onVerticalNavigation: (isUp) => _moveFocus(kind, isUp),
                       ),
@@ -352,19 +354,15 @@ class _ChannelShelf extends StatefulWidget {
   const _ChannelShelf({
     super.key,
     required this.hubKey,
-    required this.summary,
+    required this.controller,
     required this.kind,
-    required this.repository,
-    required this.clientFor,
     required this.focusMemory,
     required this.onVerticalNavigation,
   });
 
   final GlobalKey<HubSectionState> hubKey;
-  final KChannelSummary summary;
+  final KChannelPageController controller;
   final KChannelShelfKind kind;
-  final KChannelsRepository repository;
-  final KChannelClientFor clientFor;
   final HubFocusMemory focusMemory;
   final bool Function(bool isUp) onVerticalNavigation;
 
@@ -373,62 +371,37 @@ class _ChannelShelf extends StatefulWidget {
 }
 
 class _ChannelShelfState extends State<_ChannelShelf> with AutomaticKeepAliveClientMixin {
-  MediaHub? _hub;
-  bool _loaded = false;
-  KChannelPager? _pager;
-
-  /// "See all" reads the row a page at a time as the grid is scrolled.
-  Future<LibraryPage<MediaItem>> _page(int start, int size) =>
-      (_pager ??= widget.repository.pager(widget.summary, widget.kind, widget.clientFor)).page(start, size);
+  KChannelPageController get _controller => widget.controller;
 
   @override
-  bool get wantKeepAlive => _loaded;
+  bool get wantKeepAlive => _controller.isLoaded(widget.kind);
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _controller.addListener(_onController);
+    _controller.ensureLoaded(widget.kind);
   }
 
-  String get _title => switch (widget.kind) {
-    KChannelShelfKind.recentlyAdded => t.kinoraChannels.recentlyAdded,
-    KChannelShelfKind.continueWatching => t.kinoraChannels.continueWatching,
-    KChannelShelfKind.movies => t.kinoraChannels.movies,
-    KChannelShelfKind.shows => t.kinoraChannels.shows,
-  };
+  @override
+  void dispose() {
+    _controller.removeListener(_onController);
+    super.dispose();
+  }
 
-  Future<void> _load() async {
-    var shelf = KChannelShelf.empty;
-    try {
-      shelf = await widget.repository.shelf(widget.summary, widget.kind, widget.clientFor);
-    } catch (_) {
-      // A shelf that cannot load is left out; the others still show.
-    }
+  void _onController() {
     if (!mounted) return;
-    setState(() {
-      _loaded = true;
-      _hub = shelf.items.isEmpty
-          ? null
-          : MediaHub(
-              id: 'kinora.channel.${widget.summary.channel.id}.${widget.kind.name}',
-              title: _title,
-              type: switch (widget.kind) {
-                KChannelShelfKind.movies => 'movie',
-                KChannelShelfKind.shows => 'show',
-                _ => 'mixed',
-              },
-              items: shelf.items,
-              size: shelf.items.length,
-              more: shelf.more,
-            );
-    });
+    setState(() {});
     updateKeepAlive();
   }
+
+  /// "See all" reads the row a page at a time as the grid is scrolled.
+  Future<LibraryPage<MediaItem>> _page(int start, int size) => _controller.loadPage(widget.kind, start, size);
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    if (!_loaded) {
+    if (!_controller.isLoaded(widget.kind)) {
       // Nothing is reserved for the row that only shows when it has titles.
       if (widget.kind == KChannelShelfKind.continueWatching) return const SizedBox.shrink();
       return const Padding(
@@ -436,7 +409,7 @@ class _ChannelShelfState extends State<_ChannelShelf> with AutomaticKeepAliveCli
         child: _ShelfPlaceholder(),
       );
     }
-    final hub = _hub;
+    final hub = _controller.hubOf(widget.kind);
     if (hub == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),

@@ -9,6 +9,7 @@ import 'package:plezy/kinora/channels/channel_catalog.dart';
 import 'package:plezy/kinora/channels/channel_logos.dart';
 import 'package:plezy/kinora/channels/channel_source.dart';
 import 'package:plezy/kinora/channels/channel_widgets.dart';
+import 'package:plezy/kinora/data/k_channels_controller.dart';
 import 'package:plezy/kinora/glass.dart';
 import 'package:plezy/kinora/profile/avatar_confirm_screen.dart';
 import 'package:plezy/kinora/profile/avatar_picker_screen.dart';
@@ -55,6 +56,9 @@ class _FakeChannelsRepo implements KChannelsRepository {
 
   @override
   late final ValueNotifier<List<KChannelSummary>?> channels = ValueNotifier(list);
+
+  @override
+  final ValueNotifier<int> profileEpoch = ValueNotifier(0);
 
   @override
   Future<KChannelShelf> shelf(
@@ -177,19 +181,13 @@ void main() {
         [summary],
         {KChannelShelfKind.recentlyAdded: KChannelShelf(items: _items('Ch', 4), more: false)},
       );
+      final controller = KChannelPageController(summary: summary, repository: repo, clientFor: (_) => null);
+      addTearDown(controller.dispose);
       final opened = <String>[];
       var backed = 0;
 
       await tester.pumpWidget(
-        host(
-          KTvChannelPage(
-            summary: summary,
-            repository: repo,
-            clientFor: (_) => null,
-            onOpen: (item) => opened.add(item.id),
-            onBack: () => backed++,
-          ),
-        ),
+        host(KTvChannelPage(controller: controller, onOpen: (item) => opened.add(item.id), onBack: () => backed++)),
       );
       await tester.pumpAndSettle();
 

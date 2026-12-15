@@ -2,22 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:provider/provider.dart';
 
-import '../../../connection/connection_registry.dart';
 import '../../../i18n/strings.g.dart';
-import '../../../media/ids.dart';
 import '../../../media/media_hub.dart';
 import '../../../media/media_item.dart';
-import '../../../media/media_library.dart';
 import '../../../media/media_server_client.dart';
-import '../../../profiles/active_profile_provider.dart';
-import '../../../profiles/profile_connection_registry.dart';
-import '../../../providers/catalog_sources_provider.dart' show resolvePlexDiscoverSession;
-import '../../../providers/hidden_libraries_provider.dart';
-import '../../../providers/libraries_provider.dart';
-import '../../../providers/multi_server_provider.dart';
-import '../../../services/plex_discover_client.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/optimized_media_image.dart';
@@ -26,6 +15,7 @@ import '../../channels/channel_logos.dart';
 import '../../channels/channel_screen.dart';
 import '../../channels/channel_source.dart';
 import '../../channels/channel_widgets.dart';
+import '../../data/k_channels_controller.dart';
 import '../../motion.dart';
 import '../../tokens.dart';
 import '../detail/tv_detail_parts.dart';
@@ -145,32 +135,16 @@ class KTvChannelsRow extends StatefulWidget {
   State<KTvChannelsRow> createState() => _KTvChannelsRowState();
 }
 
-class _KTvChannelsRowState extends State<KTvChannelsRow> {
-  KChannelsRepository get _repository => widget.repository ?? KChannelsRepository.instance;
-  MultiServerProvider? _servers;
-  ActiveProfileProvider? _activeProfile;
-  ConnectionRegistry? _connections;
-  ProfileConnectionRegistry? _profileConnections;
-  String? _signature;
-  Timer? _start;
+class _KTvChannelsRowState extends State<KTvChannelsRow> with KChannelsHomeBinding<KTvChannelsRow> {
+  @override
+  KChannelsRepository get channelsRepository => widget.repository ?? KChannelsRepository.instance;
 
-  MediaServerClient? _clientFor(String? serverId) {
-    if (widget.clientFor != null) return widget.clientFor!(serverId);
-    return serverId == null ? null : _servers?.getClientForServer(ServerId(serverId));
-  }
+  @override
+  KAvailabilitySourceFactory? get availabilityOverride => widget.availability;
 
-  Future<KAvailabilitySource?> _availability() async {
-    final activeProfile = _activeProfile;
-    final connections = _connections;
-    final profileConnections = _profileConnections;
-    if (activeProfile == null || connections == null || profileConnections == null) return null;
-    final session = await resolvePlexDiscoverSession(
-      activeProfile: activeProfile,
-      connections: connections,
-      profileConnections: profileConnections,
-    );
-    return session == null ? null : PlexAvailabilitySource(PlexDiscoverClient(session));
-  }
+  @override
+  MediaServerClient? channelClientFor(String? serverId) =>
+      widget.clientFor != null ? widget.clientFor!(serverId) : super.channelClientFor(serverId);
 
   @override
   void initState() {
@@ -178,69 +152,17 @@ class _KTvChannelsRowState extends State<KTvChannelsRow> {
     unawaited(KChannelLogos.preload());
   }
 
-  @override
-  void dispose() {
-    _start?.cancel();
-    super.dispose();
-  }
-
-  void _ensure(List<MediaLibrary> libraries, String signature) {
-    if (signature == _signature) return;
-    final first = _signature == null;
-    _signature = signature;
-    _start?.cancel();
-    void load() {
-      if (!mounted) return;
-      unawaited(
-        _repository.load(
-          libraries: libraries,
-          clientFor: _clientFor,
-          availability: widget.availability ?? (_activeProfile == null ? null : _availability),
-        ),
-      );
-    }
-
-    if (first) {
-      _start = Timer(KChannelsHomeSliver.startDelay, load);
-    } else {
-      scheduleMicrotask(load);
-    }
-  }
-
   void _open(BuildContext context, KChannelSummary summary) {
-    unawaited(openChannel(context, summary: summary, repository: _repository, clientFor: _clientFor));
+    unawaited(openChannel(context, summary: summary, repository: channelsRepository, clientFor: channelClientFor));
   }
 
   @override
   Widget build(BuildContext context) {
-    _servers = Provider.of<MultiServerProvider?>(context, listen: false);
-    _activeProfile = Provider.of<ActiveProfileProvider?>(context, listen: false);
-    _connections = Provider.of<ConnectionRegistry?>(context, listen: false);
-    _profileConnections = Provider.of<ProfileConnectionRegistry?>(context, listen: false);
-
-    final signature = context.select<LibrariesProvider?, String?>((provider) {
-      if (provider == null || provider.isLoading) return null;
-      return provider.libraries.map((l) => '${l.globalKey}@${l.updatedAt ?? 0}').join('|');
-    });
-    final hidden = context.select<HiddenLibrariesProvider?, String>(
-      (provider) => provider == null ? '' : (provider.hiddenLibraryKeys.toList()..sort()).join('|'),
-    );
-    if (signature != null) {
-      final hiddenKeys = hidden.isEmpty ? const <String>{} : hidden.split('|').toSet();
-      final libraries = [
-        for (final library in context.read<LibrariesProvider>().libraries)
-          if (!hiddenKeys.contains(library.globalKey)) library,
-      ];
-      // The repository's state is the active profile's alone (kids profiles see other titles and
-      // other progress): it is emptied before the new profile's libraries are asked.
-      final profileId = _activeProfile?.activeId;
-      _repository.adoptProfile(profileId, fromBuild: true);
-      _ensure(libraries, '${profileId ?? ''}#$signature#$hidden');
-    }
+    bindChannelsHome(context);
 
     final scope = KTvRowScope.maybeOf(context);
     return ValueListenableBuilder<List<KChannelSummary>?>(
-      valueListenable: _repository.channels,
+      valueListenable: channelsHome.channels,
       builder: (context, channels, _) {
         if (channels == null || channels.isEmpty) {
           if (scope != null) {
@@ -298,7 +220,7 @@ class _KTvChannelsRowState extends State<KTvChannelsRow> {
                             key: ValueKey(summary.channel.id),
                             summary: summary,
                             index: index,
-                            client: art == null ? null : _clientFor(art.serverId),
+                            client: art == null ? null : channelClientFor(art.serverId),
                             onSelect: () => (widget.onOpen ?? _open)(context, summary),
                           ),
                         );
@@ -321,17 +243,14 @@ class _KTvChannelsRowState extends State<KTvChannelsRow> {
 class KTvChannelPage extends StatefulWidget {
   const KTvChannelPage({
     super.key,
-    required this.summary,
-    required this.repository,
-    required this.clientFor,
+    required this.controller,
     required this.onOpen,
     required this.onBack,
     this.onOpenMore,
   });
 
-  final KChannelSummary summary;
-  final KChannelsRepository repository;
-  final KChannelClientFor clientFor;
+  /// What the page shows: the channel, its shelves and their "see all".
+  final KChannelPageController controller;
   final void Function(MediaItem item) onOpen;
   final VoidCallback onBack;
   final void Function(KChannelShelfKind kind, MediaHub hub)? onOpenMore;
@@ -341,20 +260,15 @@ class KTvChannelPage extends StatefulWidget {
 }
 
 class _KTvChannelPageState extends State<KTvChannelPage> {
-  static const List<KChannelShelfKind> _order = [
-    KChannelShelfKind.recentlyAdded,
-    KChannelShelfKind.continueWatching,
-    KChannelShelfKind.movies,
-    KChannelShelfKind.shows,
-  ];
   static const double _bannerHeight = 360;
 
   final ScrollController _scroll = ScrollController();
   final KTvNav _nav = KTvNav();
   final Map<String, KTvRowFocus> _rows = {};
-  final Map<KChannelShelfKind, KChannelShelf> _shelves = {};
-  final Set<KChannelShelfKind> _loadedKinds = {};
   bool _initialFocused = false;
+
+  KChannelPageController get _controller => widget.controller;
+  KChannelSummary get _summary => _controller.summary;
 
   KTvRowFocus _row(String id) => _rows.putIfAbsent(id, () => KTvRowFocus(debugLabel: 'channel-$id'));
 
@@ -363,7 +277,8 @@ class _KTvChannelPageState extends State<KTvChannelPage> {
     super.initState();
     _nav.nudge = _nudge;
     _nav.onTopBoundary = () => _row('back').focusAt(0);
-    unawaited(_loadAll());
+    _controller.addListener(_onShelves);
+    _controller.ensureAllLoaded();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_initialFocused) _row('back').focusAt(0);
     });
@@ -371,6 +286,7 @@ class _KTvChannelPageState extends State<KTvChannelPage> {
 
   @override
   void dispose() {
+    _controller.removeListener(_onShelves);
     for (final row in _rows.values) {
       row.dispose();
     }
@@ -390,61 +306,27 @@ class _KTvChannelPageState extends State<KTvChannelPage> {
     );
   }
 
-  Future<void> _loadAll() async {
-    await Future.wait([for (final kind in _order) _loadKind(kind)]);
-  }
-
-  Future<void> _loadKind(KChannelShelfKind kind) async {
-    var shelf = KChannelShelf.empty;
-    try {
-      shelf = await widget.repository.shelf(widget.summary, kind, widget.clientFor);
-    } catch (_) {}
+  void _onShelves() {
     if (!mounted) return;
-    setState(() {
-      _loadedKinds.add(kind);
-      if (shelf.items.isNotEmpty) _shelves[kind] = shelf;
-    });
-    if (shelf.items.isNotEmpty && !_initialFocused) {
+    setState(() {});
+    if (_controller.shown.isNotEmpty && !_initialFocused) {
       _initialFocused = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        for (final k in _order) {
-          if (_shelves[k] != null && _row(k.name).requestFocus()) return;
+        for (final k in _controller.shown) {
+          if (_row(k.name).requestFocus()) return;
         }
       });
     }
   }
 
-  String _titleFor(KChannelShelfKind kind) => switch (kind) {
-    KChannelShelfKind.recentlyAdded => t.kinoraChannels.recentlyAdded,
-    KChannelShelfKind.continueWatching => t.kinoraChannels.continueWatching,
-    KChannelShelfKind.movies => t.kinoraChannels.movies,
-    KChannelShelfKind.shows => t.kinoraChannels.shows,
-  };
-
-  MediaHub _hubFor(KChannelShelfKind kind, KChannelShelf shelf) => MediaHub(
-    id: 'kinora.channel.${widget.summary.channel.id}.${kind.name}',
-    title: _titleFor(kind),
-    type: switch (kind) {
-      KChannelShelfKind.movies => 'movie',
-      KChannelShelfKind.shows => 'show',
-      _ => 'mixed',
-    },
-    items: shelf.items,
-    size: shelf.items.length,
-    more: shelf.more,
-  );
-
   @override
   Widget build(BuildContext context) {
     final backRow = _row('back')..count = 1;
-    final shownKinds = [
-      for (final kind in _order)
-        if (_shelves.containsKey(kind)) kind,
-    ];
+    final shownKinds = _controller.shown;
     _nav.targets = [backRow, for (final kind in shownKinds) _row(kind.name)];
-    final allLoaded = _loadedKinds.length == _order.length;
-    final channel = widget.summary.channel;
+    final allLoaded = _controller.allLoaded;
+    final channel = _summary.channel;
 
     return ColoredBox(
       color: KColors.bg,
@@ -461,8 +343,8 @@ class _KTvChannelPageState extends State<KTvChannelPage> {
                   RepaintBoundary(
                     child: ClipRect(
                       child: KChannelPosterWall(
-                        art: widget.summary.art,
-                        clientFor: widget.clientFor,
+                        art: _summary.art,
+                        clientFor: _controller.clientFor,
                         minColumnWidth: 168,
                         emptyFill: null,
                       ),
@@ -503,7 +385,7 @@ class _KTvChannelPageState extends State<KTvChannelPage> {
                           KChannelLogo(channel: channel, maxWidth: 280, maxHeight: 96),
                           const SizedBox(height: 16),
                           Text(
-                            t.kinoraChannels.titleCount(n: widget.summary.count),
+                            t.kinoraChannels.titleCount(n: _summary.count),
                             style: KText.callout.copyWith(
                               fontSize: 24,
                               color: KColors.textSecondary,
@@ -541,7 +423,7 @@ class _KTvChannelPageState extends State<KTvChannelPage> {
             SliverList(
               delegate: SliverChildBuilderDelegate((context, idx) {
                 final kind = shownKinds[idx];
-                final shelf = _shelves[kind]!;
+                final shelf = _controller.shelfOf(kind)!;
                 final wide = kind == KChannelShelfKind.continueWatching;
                 final hasMore = shelf.more && widget.onOpenMore != null;
                 final cardW = wide ? KTv.rowWideW : KTv.rowPosterW;
@@ -552,7 +434,7 @@ class _KTvChannelPageState extends State<KTvChannelPage> {
                   focus: _row(kind.name),
                   nav: _nav,
                   topGap: idx == 0 ? 12 : KTv.sectionGap,
-                  title: _titleFor(kind),
+                  title: KChannelPageController.titleOf(kind),
                   itemCount: count,
                   cardHeight: cardH,
                   itemExtent: cardW,
@@ -564,13 +446,13 @@ class _KTvChannelPageState extends State<KTvChannelPage> {
                         width: cardW,
                         height: cardH,
                         wide: wide,
-                        onSelect: () => widget.onOpenMore!(kind, _hubFor(kind, shelf)),
+                        onSelect: () => widget.onOpenMore!(kind, _controller.hubOf(kind)!),
                       );
                     }
                     final item = shelf.items[i];
                     return KTvMediaCard(
                       item: item,
-                      client: widget.clientFor(item.serverId),
+                      client: _controller.clientFor(item.serverId),
                       index: i,
                       width: cardW,
                       height: cardH,

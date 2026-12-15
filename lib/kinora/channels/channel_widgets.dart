@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 import '../../focus/focusable_wrapper.dart';
 import '../../i18n/strings.g.dart';
 import '../../media/ids.dart';
-import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
 import '../../connection/connection_registry.dart';
 import '../../profiles/active_profile_provider.dart';
@@ -20,6 +19,7 @@ import '../../services/plex_discover_client.dart';
 import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../../widgets/row_proximity.dart';
+import '../data/k_channels_controller.dart';
 import '../phone_layout.dart';
 import '../pressable.dart';
 import '../tokens.dart';
@@ -343,17 +343,69 @@ class KChannelsHomeSliver extends StatefulWidget {
   State<KChannelsHomeSliver> createState() => _KChannelsHomeSliverState();
 }
 
-class _KChannelsHomeSliverState extends State<KChannelsHomeSliver> {
-  KChannelsRepository get _repository => widget.repository ?? KChannelsRepository.instance;
-  MultiServerProvider? _servers;
-  String? _signature;
-  Timer? _start;
+class _KChannelsHomeSliverState extends State<KChannelsHomeSliver> with KChannelsHomeBinding<KChannelsHomeSliver> {
+  @override
+  KChannelsRepository get channelsRepository => widget.repository ?? KChannelsRepository.instance;
 
+  @override
+  KAvailabilitySourceFactory? get availabilityOverride => widget.availability;
+
+  @override
+  void initState() {
+    super.initState();
+    // Decoded while Home settles, long before the first channel is known.
+    unawaited(KChannelLogos.preload());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    bindChannelsHome(context);
+    // Halfway down Home: like the library rows, the tiles (and their
+    // artwork requests) wait until the row is near the viewport.
+    return SliverProximityRow(
+      child: KChannelsRow(
+        repository: channelsRepository,
+        clientFor: channelClientFor,
+        padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),
+      ),
+    );
+  }
+}
+
+/// What the phone's and the TV's "Canales" row share on the widget side: it
+/// reads the providers (the libraries, the ones the profile hid, the active
+/// profile, the servers) and hands them to one [KChannelsHomeController],
+/// which decides what to ask. Call [bindChannelsHome] from `build`.
+///
+/// Rebuilds only when the set of browsable libraries, the hidden keys or the
+/// profile change: unrelated notifications of the providers do not reach it.
+mixin KChannelsHomeBinding<T extends StatefulWidget> on State<T> {
+  /// The repository the row shows; defaults to [KChannelsRepository.instance].
+  KChannelsRepository get channelsRepository;
+
+  /// Where titles can be watched today, when the view brings its own. Null:
+  /// Plex Discover with the active profile's plex.tv session (none: channels
+  /// are origin-only).
+  KAvailabilitySourceFactory? get availabilityOverride => null;
+
+  KChannelsHomeController? _channelsHome;
+  KChannelsRepository? _channelsHomeRepository;
+  MultiServerProvider? _servers;
   ActiveProfileProvider? _activeProfile;
   ConnectionRegistry? _connections;
   ProfileConnectionRegistry? _profileConnections;
 
-  MediaServerClient? _clientFor(String? serverId) =>
+  KChannelsHomeController get channelsHome {
+    final repository = channelsRepository;
+    if (_channelsHome == null || !identical(_channelsHomeRepository, repository)) {
+      _channelsHome?.dispose();
+      _channelsHomeRepository = repository;
+      _channelsHome = KChannelsHomeController(repository: repository, startDelay: KChannelsHomeSliver.startDelay);
+    }
+    return _channelsHome!;
+  }
+
+  MediaServerClient? channelClientFor(String? serverId) =>
       serverId == null ? null : _servers?.getClientForServer(ServerId(serverId));
 
   /// Resolved when the lookups start, never at build: the session is only
@@ -371,46 +423,7 @@ class _KChannelsHomeSliverState extends State<KChannelsHomeSliver> {
     return session == null ? null : PlexAvailabilitySource(PlexDiscoverClient(session));
   }
 
-  @override
-  void initState() {
-    super.initState();
-    // Decoded while Home settles, long before the first channel is known.
-    unawaited(KChannelLogos.preload());
-  }
-
-  @override
-  void dispose() {
-    _start?.cancel();
-    super.dispose();
-  }
-
-  void _ensure(List<MediaLibrary> libraries, String signature) {
-    if (signature == _signature) return;
-    final first = _signature == null;
-    _signature = signature;
-    _start?.cancel();
-    void load() {
-      if (!mounted) return;
-      unawaited(
-        _repository.load(
-          libraries: libraries,
-          clientFor: _clientFor,
-          // No profile session to ask with: channels stay origin-only.
-          availability: widget.availability ?? (_activeProfile == null ? null : _availability),
-        ),
-      );
-    }
-
-    if (first) {
-      _start = Timer(KChannelsHomeSliver.startDelay, load);
-    } else {
-      // Not from inside build: the repository notifies as it starts.
-      scheduleMicrotask(load);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  void bindChannelsHome(BuildContext context) {
     _servers = Provider.of<MultiServerProvider?>(context, listen: false);
     _activeProfile = Provider.of<ActiveProfileProvider?>(context, listen: false);
     _connections = Provider.of<ConnectionRegistry?>(context, listen: false);
@@ -424,27 +437,22 @@ class _KChannelsHomeSliverState extends State<KChannelsHomeSliver> {
     final hidden = context.select<HiddenLibrariesProvider?, String>(
       (provider) => provider == null ? '' : (provider.hiddenLibraryKeys.toList()..sort()).join('|'),
     );
-    if (signature != null) {
-      final hiddenKeys = hidden.isEmpty ? const <String>{} : hidden.split('|').toSet();
-      final libraries = [
-        for (final library in context.read<LibrariesProvider>().libraries)
-          if (!hiddenKeys.contains(library.globalKey)) library,
-      ];
-      // The repository's state is the active profile's alone (kids profiles see other titles and
-      // other progress): it is emptied before the new profile's libraries are asked.
-      final profileId = _activeProfile?.activeId;
-      _repository.adoptProfile(profileId, fromBuild: true);
-      _ensure(libraries, '${profileId ?? ''}#$signature#$hidden');
-    }
-    // Halfway down Home: like the library rows, the tiles (and their
-    // artwork requests) wait until the row is near the viewport.
-    return SliverProximityRow(
-      child: KChannelsRow(
-        repository: _repository,
-        clientFor: _clientFor,
-        padding: const EdgeInsets.only(top: KSpace.sectionGap - 10),
-      ),
+    if (signature == null) return;
+    channelsHome.sync(
+      libraries: context.read<LibrariesProvider>().libraries,
+      hiddenLibraryKeys: hidden.isEmpty ? const <String>{} : hidden.split('|').toSet(),
+      profileId: _activeProfile?.activeId,
+      clientFor: channelClientFor,
+      // No profile session to ask with: channels stay origin-only.
+      availability: availabilityOverride ?? (_activeProfile == null ? null : _availability),
+      fromBuild: true,
     );
+  }
+
+  @override
+  void dispose() {
+    _channelsHome?.dispose();
+    super.dispose();
   }
 }
 
