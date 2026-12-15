@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import '../../../kinora/data/k_library_browse_controller.dart';
 import '../../../media/library_query.dart';
 import '../../../media/media_item.dart';
 import '../../../utils/library_refresh_notifier.dart';
@@ -50,8 +51,7 @@ class _LibraryCollectionsTabState extends PaginatedCardGridTabState<MediaItem, L
 
   @override
   Future<LibraryPage<MediaItem>> fetchPage(int start, int size, AbortController? abort) {
-    final client = getMediaClientForLibrary();
-    return client.fetchCollectionsPage(widget.library.id, start: start, size: size, abort: abort);
+    return KLibraryRequests.collectionsPage(getMediaClientForLibrary(), widget.library, start, size, abort: abort);
   }
 
   @override
