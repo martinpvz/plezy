@@ -631,6 +631,9 @@ class _SearchScreenState extends State<SearchScreen>
   /// [searchController], so the debounced search, the ranking and the recents
   /// are the ones every layout uses.
   Widget _buildKinoraTv(BuildContext context) {
+    // A server coming online gives its libraries a client: rebuild so the genre
+    // tiles it was missing are asked for.
+    context.select<MultiServerProvider, String>((servers) => servers.onlineServerIds.join('|'));
     final libraries = context.watch<LibrariesProvider>();
     final hidden = context.watch<HiddenLibrariesProvider>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -712,6 +715,9 @@ class _SearchScreenState extends State<SearchScreen>
   };
 
   Widget _buildPhone(BuildContext context) {
+    // A server coming online gives its libraries a client: rebuild so the genre
+    // tiles it was missing are asked for.
+    context.select<MultiServerProvider, String>((servers) => servers.onlineServerIds.join('|'));
     final topInset = MediaQuery.paddingOf(context).top;
     final libraries = context.watch<LibrariesProvider>();
     final hidden = context.watch<HiddenLibrariesProvider>();
