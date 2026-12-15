@@ -167,6 +167,22 @@ void main() {
       expect(b.log, ['browse-added:0:60']);
     });
 
+    test('reset drops what was loaded and answers in flight but keeps the source', () async {
+      final a = _Source('a')..gate = Completer<void>();
+      final c = KLibraryBrowseController(source: a.source);
+      addTearDown(c.dispose);
+      c.ensureExplore();
+      await pumpEventQueue();
+      c.reset();
+      a.gate!.complete();
+      await pumpEventQueue();
+      expect(c.explore.loadedItems, isEmpty);
+      c.ensureExplore();
+      await pumpEventQueue();
+      expect(c.explore.loadedItems, hasLength(60));
+      expect(a.log, ['browse-added:0:60', 'browse-added:0:60']);
+    });
+
     test('rebind clears a failure', () async {
       final a = _Source('a')..fail = true;
       final c = KLibraryBrowseController(source: a.source);

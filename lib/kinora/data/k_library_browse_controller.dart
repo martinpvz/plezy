@@ -94,6 +94,15 @@ class KLibrarySource {
          loadCollections: (start, size) => KLibraryRequests.collectionsPage(client, library, start, size),
        );
 
+  /// A source of nothing, for a page that has no library on screen yet.
+  /// Asking it fails, which no view does: it has nothing to ask for.
+  static final KLibrarySource unbound = KLibrarySource(
+    clientFor: (_) => null,
+    loadHubs: () => Future.error(StateError('no library')),
+    loadPage: (_, _, _) => Future.error(StateError('no library')),
+    loadCollections: (_, _) => Future.error(StateError('no library')),
+  );
+
   /// The Recomendado hubs (Continue Watching first).
   final Future<List<MediaHub>> Function() loadHubs;
 
@@ -222,6 +231,12 @@ class KLibraryBrowseController extends ChangeNotifier {
   /// mid-build.
   void rebind(KLibrarySource next, {bool notify = true}) {
     source = next;
+    reset(notify: notify);
+  }
+
+  /// Forgets everything loaded and drops answers still in flight, keeping
+  /// the source: the library on screen went away (the profile is switching).
+  void reset({bool notify = true}) {
     _hubs = null;
     _hubsLoading = false;
     _hubsFailed = false;

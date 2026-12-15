@@ -105,9 +105,10 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   String? _sourceKey;
 
   /// Everything the page shows is loaded, paged and retried by this.
-  KLibraryBrowseController? _data;
-
-  KLibraryBrowseController get _controller => _data!;
+  late final KLibraryBrowseController _controller = KLibraryBrowseController(
+    source: KLibrarySource.unbound,
+    pageSize: _pageSize,
+  )..addListener(_onDataChanged);
 
   KTvLibraryOption? get _library {
     final key = _libraryKey ?? widget.initialLibraryKey;
@@ -153,8 +154,8 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     }
     _retryNode.dispose();
     _hubScroll.dispose();
-    _data?.removeListener(_onDataChanged);
-    _data?.dispose();
+    _controller.removeListener(_onDataChanged);
+    _controller.dispose();
     super.dispose();
   }
 
@@ -162,24 +163,32 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   /// the library changed (or first appeared).
   void _syncLibrary() {
     final library = _library;
-    if (library == null) return;
+    if (library == null) {
+      // No library on screen: the profile is switching, or the list is
+      // reloading. What was loaded belongs to the old one; when libraries come
+      // back, even the same one, it loads again.
+      if (_sourceKey != null) {
+        _sourceKey = null;
+        _controller.reset(notify: false);
+        _disposeRows();
+      }
+      return;
+    }
     if (_sourceKey == library.key) return;
     _sourceKey = library.key;
     _libraryKey = library.key;
-    final source = widget.sourceFor(library.key);
-    final data = _data;
-    if (data == null) {
-      _data = KLibraryBrowseController(source: source, pageSize: _pageSize)..addListener(_onDataChanged);
-    } else {
-      data.rebind(source, notify: false);
-    }
+    _controller.rebind(widget.sourceFor(library.key), notify: false);
+    _disposeRows();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadView();
+    });
+  }
+
+  void _disposeRows() {
     for (final row in _rows.values) {
       row.dispose();
     }
     _rows.clear();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _loadView();
-    });
   }
 
   void _loadView() {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -311,6 +313,54 @@ void main() {
         expect(seen[view]!.first, isTrue, reason: '$view starts on the first library');
         expect(seen[view]!.docs, isTrue, reason: '$view moved to the visible library');
         expect(seen[view]!.cine, isFalse, reason: '$view still shows the hidden library');
+      }
+    });
+  });
+
+  group('profile switch', () {
+    testWidgets('items loaded for the previous profile are replaced by the new profile\'s', (tester) async {
+      final seen = await both(tester, (view) async {
+        final client = FakeLibraryClient();
+        final run = await _start(tester, view, client: client);
+        await run.openBrowse();
+        final before = run.titles('Movie').isNotEmpty;
+        await run.switchProfile('Other', [_library('1', 'Cine', client.serverId.value)]);
+        await tester.pumpAndSettle();
+        if (run.titles('Other').isEmpty && find.text(t.libraries.tabs.browse).evaluate().isNotEmpty) {
+          await run.openBrowse();
+        }
+        return (before: before, old: run.titles('Movie').length, fresh: run.titles('Other').length);
+      });
+      for (final view in _View.values) {
+        final s = seen[view]!;
+        expect(s.before, isTrue);
+        expect(s.old, 0, reason: '$view kept the previous profile\'s items');
+        expect(s.fresh, greaterThan(0), reason: '$view did not load the new profile\'s items');
+      }
+    });
+
+    testWidgets('an answer for the previous profile that lands after the switch is discarded', (tester) async {
+      final seen = await both(tester, (view) async {
+        final client = FakeLibraryClient();
+        final run = await _start(tester, view, client: client);
+        // The old profile's first page is on its way when the profile changes.
+        client.gate = Completer<void>();
+        await run.openBrowse(settle: false);
+        await run.switchProfile('Other', [_library('1', 'Cine', client.serverId.value)]);
+        await tester.pump(const Duration(milliseconds: 600));
+        if (find.text(t.libraries.tabs.browse).evaluate().isNotEmpty && client.requests.length < 2) {
+          await tester.tap(find.text(t.libraries.tabs.browse));
+          await tester.pump(const Duration(milliseconds: 600));
+        }
+        client.gate!.complete();
+        client.gate = null;
+        await tester.pumpAndSettle();
+        return (old: run.titles('Movie').length, fresh: run.titles('Other').length);
+      });
+      for (final view in _View.values) {
+        final s = seen[view]!;
+        expect(s.old, 0, reason: '$view showed the previous profile\'s items');
+        expect(s.fresh, greaterThan(0), reason: '$view did not load the new profile\'s items');
       }
     });
   });
