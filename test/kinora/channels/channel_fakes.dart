@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:plezy/kinora/channels/channel_availability.dart';
 import 'package:plezy/kinora/channels/channel_source.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/library_query.dart';
@@ -144,8 +147,13 @@ class FakeStudioLister {
   int calls = 0;
   bool fail = false;
 
+  /// While set, answers wait for it.
+  Completer<void>? gate;
+
   Future<List<KStudioValue>> call(MediaServerClient client, MediaLibrary library) async {
     calls++;
+    final held = gate;
+    if (held != null) await held.future;
     if (fail) throw StateError('studios unavailable');
     final titles = server.libraries[library.id] ?? const <FakeTitle>[];
     return [
@@ -169,4 +177,14 @@ class MemoryChannelsStore implements KChannelsStore {
     writes++;
     value = next;
   }
+}
+
+class MemoryAvailabilityStore implements KAvailabilityStore {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String next) async => value = next;
 }

@@ -437,11 +437,14 @@ mixin KChannelsHomeBinding<T extends StatefulWidget> on State<T> {
     final hidden = context.select<HiddenLibrariesProvider?, String>(
       (provider) => provider == null ? '' : (provider.hiddenLibraryKeys.toList()..sort()).join('|'),
     );
+    // The profile too: a switch that leaves the libraries as they are still
+    // empties the row before the next profile's channels are asked.
+    final profileId = context.select<ActiveProfileProvider?, String?>((provider) => provider?.activeId);
     if (signature == null) return;
     channelsHome.sync(
       libraries: context.read<LibrariesProvider>().libraries,
       hiddenLibraryKeys: hidden.isEmpty ? const <String>{} : hidden.split('|').toSet(),
-      profileId: _activeProfile?.activeId,
+      profileId: profileId,
       clientFor: channelClientFor,
       // No profile session to ask with: channels stay origin-only.
       availability: availabilityOverride ?? (_activeProfile == null ? null : _availability),
