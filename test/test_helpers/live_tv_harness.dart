@@ -276,6 +276,14 @@ final class LiveTvRun {
     }
   }
 
+  /// The server list of the provider changes (a server connected, a rebind
+  /// settled) and the provider says so.
+  void setLiveTvServers(List<LiveTvServerInfo> servers) {
+    provider.debugSetLiveTvServersForTesting(servers);
+    // ignore: invalid_use_of_protected_member
+    provider.notifyListeners();
+  }
+
   /// Moves the injected time to [to] and lets the 30 s tick see it.
   Future<void> advanceTo(DateTime to) async {
     now = to;
@@ -290,6 +298,7 @@ final class LiveTvRun {
     DateTime? at,
     bool dpr2 = false,
     FakeActiveProfile? profile,
+    bool serverListed = true,
   }) async {
     await initializeDateFormatting('en');
     debugKinoraTvLookOverride = null;
@@ -329,9 +338,11 @@ final class LiveTvRun {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final servers = testMultiServer(clients: [server]);
-    servers.provider.debugSetLiveTvServersForTesting([
-      LiveTvServerInfo(serverId: server.serverId.value, dvrKey: 'dvr', lineup: 'lineup'),
-    ]);
+    if (serverListed) {
+      servers.provider.debugSetLiveTvServersForTesting([
+        LiveTvServerInfo(serverId: server.serverId.value, dvrKey: 'dvr', lineup: 'lineup'),
+      ]);
+    }
     final activeProfile = profile ?? FakeActiveProfile();
     addTearDown(activeProfile.dispose);
     final run = LiveTvRun._(tester, view, server, servers.provider, activeProfile, at ?? kLiveTestNow);

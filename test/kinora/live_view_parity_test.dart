@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/livetv/live_widgets.dart' show KLiveHero;
+import 'package:plezy/providers/multi_server_provider.dart' show LiveTvServerInfo;
 import 'package:plezy/models/livetv_channel.dart';
 import 'package:plezy/models/livetv_program.dart';
 
@@ -197,6 +198,74 @@ void main() {
         return (shown, idle, asked, server.channelCalls, featured(run));
       });
       agree(seen, (1, 1, 2, 2, 'c1 P2'));
+    });
+  });
+
+  group('profile switch', () {
+    testWidgets('never shows the previous profile\'s channels or programmes', (tester) async {
+      final seen = await both(tester, (view) async {
+        final server = _server(tag: 'A ');
+        final run = await LiveTvRun.start(tester, server, view);
+        final before = featured(run);
+        final aTitles = [for (final p in server.programs) p.title];
+        server
+          ..channelPrefix = 'Kid'
+          ..programs = liveGuideData(['c1', 'c2', 'c3', 'c4', 'c5', 'c6'], unique: true, tag: 'B ')
+          ..channelGate = Completer<void>()
+          ..scheduleGate = Completer<void>();
+        run.profile.switchTo('kid');
+        await run.settle();
+        final during = (showsAny(tester, aTitles), find.textContaining('Canal').evaluate().length);
+        server.channelGate!.complete();
+        server.scheduleGate!.complete();
+        await run.settle();
+        return (
+          before,
+          during,
+          featured(run),
+          showsAny(tester, aTitles),
+          find.textContaining('Kid').evaluate().isNotEmpty,
+        );
+      });
+      agree(seen, ('A c1 P2', (false, 0), 'B c1 P2', false, true));
+    });
+
+    testWidgets('a late answer of the previous profile is dropped', (tester) async {
+      final seen = await both(tester, (view) async {
+        final server = _server(tag: 'A ');
+        final gateA = Completer<void>();
+        server.scheduleGate = gateA;
+        final run = await LiveTvRun.start(tester, server, view);
+        final aTitles = [for (final p in server.programs) p.title];
+        final gateB = Completer<void>();
+        server
+          ..channelPrefix = 'Kid'
+          ..programs = liveGuideData(['c1', 'c2', 'c3', 'c4', 'c5', 'c6'], unique: true, tag: 'B ')
+          ..scheduleGate = gateB;
+        run.profile.switchTo('kid');
+        await run.settle();
+        gateB.complete();
+        await run.settle();
+        final first = featured(run);
+        gateA.complete();
+        await run.settle();
+        return (first, featured(run), showsAny(tester, aTitles));
+      });
+      agree(seen, ('B c1 P2', 'B c1 P2', false));
+    });
+  });
+
+  group('server selection', () {
+    testWidgets('a Live TV server that connects after the page opened shows without leaving it', (tester) async {
+      final seen = await both(tester, (view) async {
+        final server = _server();
+        final run = await LiveTvRun.start(tester, server, view, serverListed: false);
+        final early = (find.text(t.liveTv.noDvr).evaluate().isNotEmpty, server.channelCalls);
+        run.setLiveTvServers([LiveTvServerInfo(serverId: 'srv', dvrKey: 'dvr', lineup: 'lineup')]);
+        await run.settle();
+        return (early, server.channelCalls, featured(run));
+      });
+      agree(seen, ((true, 0), 1, 'c1 P2'));
     });
   });
 

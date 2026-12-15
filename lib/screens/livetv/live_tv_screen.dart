@@ -18,6 +18,7 @@ import '../../media/media_server_client.dart';
 import '../../models/livetv_channel.dart';
 import '../../models/livetv_dvr.dart';
 import '../../models/livetv_program.dart';
+import '../../profiles/active_profile_provider.dart';
 import '../../mixins/refreshable.dart';
 import '../../mixins/tab_navigation_mixin.dart';
 import '../../providers/multi_server_provider.dart';
@@ -100,6 +101,15 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   /// servers sharing an account-scoped store.
   final Map<String, String> _favoriteStoreBySource = {};
   Future<void>? _channelsLoadFuture;
+
+  /// Bumped when what was loaded stops being valid (another profile): an
+  /// answer that was on its way for an older epoch is dropped.
+  int _loadEpoch = 0;
+  ActiveProfileProvider? _profiles;
+  String? _profileSeen;
+  bool _reloadForProfile = false;
+  MultiServerProvider? _serversListened;
+  String _serversSeen = '';
   int _favoritesLoadGeneration = 0;
   Future<void>? _favoritesLoadFuture;
   final SerialFutureQueue _favoritesMutationQueue = SerialFutureQueue();
@@ -158,11 +168,68 @@ class _LiveTvScreenState extends State<LiveTvScreen>
     _visibleTabs = initialTabs.tabs;
     _canProcessRules = initialTabs.canProcessRules;
     initTabNavigation();
+    _profiles = Provider.of<ActiveProfileProvider?>(context, listen: false);
+    _profileSeen = _profiles?.activeId;
+    _profiles?.addListener(_onProfileChanged);
+    final multiServer = context.read<MultiServerProvider>();
+    _serversSeen = _liveTvServersSignature(multiServer);
+    _serversListened = multiServer..addListener(_onServersChanged);
     _loadChannels();
+  }
+
+  static String _liveTvServersSignature(MultiServerProvider multiServer) =>
+      multiServer.liveTvServers.map((s) => '${s.serverId}\u0000${s.dvrKey}\u0000${s.lineup}').join('|');
+
+  /// The profile switched: nothing of the previous one stays (its channels,
+  /// its favourites, an answer still on its way), and the new one's are
+  /// asked for once its connections settle.
+  void _onProfileChanged() {
+    final profiles = _profiles;
+    if (!mounted || profiles == null) return;
+    if (profiles.activeId != _profileSeen) {
+      _profileSeen = profiles.activeId;
+      _loadEpoch++;
+      _favoritesLoadGeneration++;
+      _channelsLoadFuture = null;
+      _favoritesLoadFuture = null;
+      _reloadForProfile = true;
+      setState(() {
+        _channels = [];
+        _favoriteChannels = [];
+        _favoriteKeys = {};
+        _favoritesLoaded = false;
+        _favoritesWritable = false;
+        _favoriteScopeByLiveServer.clear();
+        _liveServerKeyByChannel.clear();
+        _favoriteStoreBySource.clear();
+        _error = null;
+        _isLoading = true;
+      });
+    }
+    // The connections are still being bound to the profile: the servers asked
+    // now would be the previous profile's.
+    if (_reloadForProfile && !profiles.isBinding) {
+      _reloadForProfile = false;
+      unawaited(_loadChannels());
+    }
+  }
+
+  /// The set of Live TV servers changed (a server connected or went away, a
+  /// rebind settled): the channels are asked again for the new set.
+  void _onServersChanged() {
+    final multiServer = _serversListened;
+    if (!mounted || multiServer == null) return;
+    final signature = _liveTvServersSignature(multiServer);
+    if (signature == _serversSeen) return;
+    _serversSeen = signature;
+    if (_reloadForProfile) return;
+    unawaited(_loadChannels());
   }
 
   @override
   void dispose() {
+    _profiles?.removeListener(_onProfileChanged);
+    _serversListened?.removeListener(_onServersChanged);
     _guideTabFocusNode.dispose();
     _whatsOnTabFocusNode.dispose();
     _recordingsTabFocusNode.dispose();
@@ -358,6 +425,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
 
   Future<void> _loadChannelsOnce() async {
     if (!mounted) return;
+    final epoch = _loadEpoch;
     setState(() {
       _isLoading = true;
       _error = null;
@@ -446,6 +514,9 @@ class _LiveTvScreenState extends State<LiveTvScreen>
         },
       );
 
+      // The profile switched while this was on its way: not this answer.
+      if (epoch != _loadEpoch) return;
+
       final failure = firstFailure;
       if (failure != null && serversFailed == serversTried) {
         if (!mounted) return;
@@ -506,7 +577,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
       }
     } catch (e, stackTrace) {
       final message = localizedLoadErrorMessage(e, stackTrace, context: t.liveTv.title);
-      if (mounted) {
+      if (mounted && epoch == _loadEpoch) {
         setState(() {
           _isLoading = false;
           _error = message;
