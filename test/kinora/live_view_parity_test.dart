@@ -269,6 +269,22 @@ void main() {
     });
   });
 
+  group('server selection while loading', () {
+    testWidgets('a server set that changes during a load is loaded too', (tester) async {
+      final seen = await both(tester, (view) async {
+        final server = _server()..channelGate = Completer<void>();
+        final run = await LiveTvRun.start(tester, server, view);
+        final first = server.channelCalls;
+        run.setLiveTvServers([LiveTvServerInfo(serverId: 'srv', dvrKey: 'dvr', lineup: 'lineup2')]);
+        await run.settle();
+        server.channelGate!.complete();
+        await run.settle();
+        return (first, server.channelCalls, featured(run));
+      });
+      agree(seen, (1, 2, 'c1 P2'));
+    });
+  });
+
   group('the airing programme', () {
     /// Every channel's airing programme, as the page's controller resolves it.
     Map<String, String?> airing(LiveTvRun run) => {

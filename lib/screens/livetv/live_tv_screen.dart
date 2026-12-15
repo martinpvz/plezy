@@ -223,6 +223,10 @@ class _LiveTvScreenState extends State<LiveTvScreen>
     if (signature == _serversSeen) return;
     _serversSeen = signature;
     if (_reloadForProfile) return;
+    // A load still on its way was asked for the previous set: drop its answer
+    // and ask again, or this signature (already marked seen) is never loaded.
+    _loadEpoch++;
+    _channelsLoadFuture = null;
     unawaited(_loadChannels());
   }
 
