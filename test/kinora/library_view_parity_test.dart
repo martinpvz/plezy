@@ -224,6 +224,28 @@ void main() {
   });
 
   group('failure and retry', () {
+    testWidgets('a failed first page asks nothing more until Retry, then exactly one request', (tester) async {
+      final seen = await both(tester, (view) async {
+        final client = FakeLibraryClient()..failAll = true;
+        final run = await _start(tester, view, client: client);
+        await run.openBrowse();
+        // Time passes (frames, a second of backoff timers): still the one failed request.
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final before = client.of('browse').length;
+        client.failAll = false;
+        await run.tapRetry();
+        return (before: before, after: client.of('browse').length, shows: run.titles('Movie').isNotEmpty);
+      });
+      for (final view in _View.values) {
+        final s = seen[view]!;
+        expect(s.before, 1, reason: '$view: one request, no retry loop');
+        expect(s.after, 2, reason: '$view: Retry issued exactly one request');
+        expect(s.shows, isTrue, reason: '$view shows the items after Retry');
+      }
+    });
+
     testWidgets('a failed next page is not requested again on every frame', (tester) async {
       final seen = await both(tester, (view) async {
         final run = await _start(tester, view, client: FakeLibraryClient(browseCount: 400)..failFromStart = 30);

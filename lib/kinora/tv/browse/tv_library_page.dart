@@ -336,19 +336,22 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     );
   }
 
-  Widget _message(String text, {bool retry = false}) {
+  /// A centered message; with [onRetry] a Retry button under it. The libraries
+  /// list failing retries through [KTvLibraryPage.onRetry] (the screen reloads
+  /// the list); a page that failed to load retries itself ([_retry]).
+  Widget _message(String text, {VoidCallback? onRetry}) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(text, style: KText.title.copyWith(fontSize: 30), textAlign: TextAlign.center),
-          if (retry) ...[
+          if (onRetry != null) ...[
             const SizedBox(height: 24),
             KTvFocusable(
               focusNode: _retryNode,
               scrollIntoView: false,
               borderRadius: BorderRadius.circular(28),
-              onSelect: widget.onRetry ?? _retry,
+              onSelect: onRetry,
               onKeyEvent: (_, event) => _retryKey(event),
               child: DecoratedBox(
                 decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(28)),
@@ -388,7 +391,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
 
   Widget _content(BuildContext context) {
     if (widget.errorMessage != null && widget.libraries.isEmpty) {
-      return _message(widget.errorMessage!, retry: widget.onRetry != null);
+      return _message(widget.errorMessage!, onRetry: widget.onRetry);
     }
     if (widget.libraries.isEmpty) {
       return widget.loading ? _recommendedSkeleton() : _message(t.libraries.noLibrariesFound);
@@ -402,7 +405,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
 
   Widget _recommended(BuildContext context) {
     final hubs = _controller.hubs;
-    if (_controller.hubsFailed) return _message(t.libraries.noRecommendations, retry: true);
+    if (_controller.hubsFailed) return _message(t.libraries.noRecommendations, onRetry: _retry);
     if (hubs == null) return _recommendedSkeleton();
     if (hubs.isEmpty) return _message(t.libraries.noRecommendations);
     final source = _controller.source;
@@ -455,7 +458,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
 
   Widget _explorer(BuildContext context) {
     final paged = _controller.explore;
-    if (paged.failed && paged.loadedItems.isEmpty) return _message(t.libraries.noItemsMatchFilters, retry: true);
+    if (paged.failed && paged.loadedItems.isEmpty) return _message(t.libraries.noItemsMatchFilters, onRetry: _retry);
     final source = _controller.source;
     final columns = KTv.gridColumns;
     final gap = widget.compact ? 40.0 : KTv.cardGap;
@@ -495,7 +498,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
 
   Widget _collectionsGrid(BuildContext context) {
     final paged = _controller.collections;
-    if (paged.failed && paged.loadedItems.isEmpty) return _message(t.libraries.noCollections, retry: true);
+    if (paged.failed && paged.loadedItems.isEmpty) return _message(t.libraries.noCollections, onRetry: _retry);
     const columns = 4;
     const gap = 32.0;
     if (paged.loadedItems.isEmpty) {

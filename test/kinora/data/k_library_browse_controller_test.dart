@@ -17,10 +17,10 @@ List<MediaItem> _items(String p, int from, int n) => [for (var i = from; i < fro
 /// A source over one numbered library whose answers the test can hold, fail
 /// and inspect.
 class _Source {
-  _Source(this.tag, {this.total = 150});
+  _Source(this.tag);
 
   final String tag;
-  final int total;
+  final int total = 150;
   final List<String> log = [];
   Completer<void>? gate;
   bool fail = false;
