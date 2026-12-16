@@ -114,6 +114,7 @@ import '../providers/account_preferences_controller.dart';
 import '../services/playback_track_preview.dart';
 import '../utils/error_message_utils.dart';
 import '../kinora/kinora.dart';
+import '../kinora/desktop/geometry.dart';
 import '../kinora/phone_layout.dart';
 import '../kinora/resume_progress.dart';
 import '../kinora/detail/detail.dart';

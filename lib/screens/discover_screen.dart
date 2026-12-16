@@ -1633,7 +1633,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               child: KinoraHomeHeader(
                 scrollController: _scrollController,
                 logoLabel: t.discover.title,
-                avatar: _buildPhoneAvatar(context),
+                avatar: kinoraDesktop(context) ? null : _buildPhoneAvatar(context),
               ),
             ),
           ),

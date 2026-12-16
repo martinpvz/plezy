@@ -43,7 +43,9 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                         // over a few frames: the hero content first, the first
                         // row next, the rest after it.
                         if (!loading && _phoneRouteSettled)
-                          KStagedSliverList(children: _buildPhoneSections(context, metadata)),
+                          KStagedSliverList(
+                            children: _desktopInsetSections(context, _buildPhoneSections(context, metadata)),
+                          ),
                         SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 48)),
                       ],
                     ),
@@ -96,6 +98,20 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
         ),
       ),
     );
+  }
+
+  /// Desktop: the sections start where the mockup's do, clear of the sidebar
+  /// (the hero stays full-bleed behind it). Rows scroll inside the inset.
+  List<Widget> _desktopInsetSections(BuildContext context, List<Widget> sections) {
+    if (!kinoraDesktop(context)) return sections;
+    final inset = kinoraSidebarInset(context) + 4;
+    return [
+      for (final section in sections)
+        Padding(
+          padding: EdgeInsetsDirectional.only(start: inset),
+          child: section,
+        ),
+    ];
   }
 
   // ---------------------------------------------------------------- hero ---
@@ -289,7 +305,9 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     // Tablets: the column is capped (and centred on a portrait tablet, left
     // aligned with an inset on a landscape one, see the end of this method).
     final tablet = kinoraTablet(context);
-    final leftAligned = kinoraTabletLandscape(context);
+    // Desktop: centred in the space beside the sidebar, like the mockup.
+    final desktop = kinoraDesktop(context);
+    final leftAligned = kinoraTabletLandscape(context) && !desktop;
     final columnWidth = tablet ? math.min(width, KTablet.contentMaxWidth) : width;
     final slot = _phoneHeroLogoSlot(width + 40, tablet: tablet);
     final column = Column(
@@ -323,7 +341,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                     textAlign: leftAligned ? TextAlign.start : TextAlign.center,
                     alignment: leftAligned ? Alignment.centerLeft : Alignment.center,
                     style: KText.largeTitle.copyWith(
-                      fontSize: tablet ? 40 * KTablet.cardScale : 40,
+                      fontSize: desktop ? 72 : (tablet ? 40 * KTablet.cardScale : 40),
                       fontWeight: FontWeight.w800,
                       color: KText.largeTitle.color?.faded(reveal),
                       shadows: [
@@ -363,7 +381,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
               ? Align(
                   alignment: leftAligned ? AlignmentDirectional.centerStart : Alignment.center,
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: KTablet.actionRowMaxWidth),
+                    constraints: BoxConstraints(maxWidth: desktop ? 560 : KTablet.actionRowMaxWidth),
                     child: _buildPhoneActionRow(context, metadata),
                   ),
                 )
@@ -393,7 +411,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       heightFactor: 1,
       alignment: leftAligned ? AlignmentDirectional.bottomStart : Alignment.bottomCenter,
       child: Padding(
-        padding: EdgeInsetsDirectional.only(start: leftAligned ? 20 : 0),
+        padding: EdgeInsetsDirectional.only(start: desktop ? kinoraSidebarInset(context) : (leftAligned ? 20 : 0)),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: columnWidth),
           child: column,
@@ -611,15 +629,24 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
   /// text; opens the "Reproducir en…" sheet.
   Widget _buildQualityButton(BuildContext context, KPlaybackChoice choice) {
     final label = choice.label;
-    return KGlassIconButton(
-      key: const ValueKey('kdetail-quality-button'),
-      icon: Symbols.tune_rounded,
-      tooltip: t.kinoraDetail.qualityButton(label: label ?? t.videoControls.qualityOriginal),
-      onTap: () {
-        if (!_canUseDetail) return;
-        unawaited(showKPlaybackChoiceSheet(context, choice));
-      },
-      child: KPlaybackChoiceGlyph(label: label, color: Colors.white.faded(KRevealAlpha.of(context))),
+    // Builder: the button's own context, to anchor the desktop popover to it.
+    return Builder(
+      builder: (buttonContext) => KGlassIconButton(
+        key: const ValueKey('kdetail-quality-button'),
+        icon: Symbols.tune_rounded,
+        tooltip: t.kinoraDetail.qualityButton(label: label ?? t.videoControls.qualityOriginal),
+        onTap: () {
+          if (!_canUseDetail) return;
+          final box = buttonContext.findRenderObject();
+          if (kinoraDesktop(context) && box is RenderBox && box.attached) {
+            final anchor = box.localToGlobal(Offset.zero) & box.size;
+            unawaited(showKPlaybackChoicePopover(context, choice, anchor: anchor));
+            return;
+          }
+          unawaited(showKPlaybackChoiceSheet(context, choice));
+        },
+        child: KPlaybackChoiceGlyph(label: label, color: Colors.white.faded(KRevealAlpha.of(context))),
+      ),
     );
   }
 

@@ -1,4 +1,3 @@
-import 'dart:io' show Platform;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../desktop/geometry.dart';
 import '../phone_layout.dart';
 import '../../focus/focusable_wrapper.dart';
 import '../../widgets/app_icon.dart';
@@ -547,9 +547,9 @@ class KDetailTopBar extends StatelessWidget {
             ),
           ),
           PositionedDirectional(
-            // macOS desktop: the page covers the sidebar, so the traffic
-            // lights are back at the window corner: the button clears them.
-            start: 18 + (Platform.isMacOS && kinoraDesktop(context) ? 64 : 0),
+            // Desktop: the sidebar stays beside the page, the button sits
+            // just after it.
+            start: kinoraDesktop(context) ? kinoraSidebarInset(context) + 16 : 18,
             top: top + 6,
             child: KGlassIconButton(
               icon: Symbols.chevron_left_rounded,

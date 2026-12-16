@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -11,6 +13,9 @@ import '../../utils/formatters.dart';
 import '../../utils/quality_preset_labels.dart';
 import '../../utils/resolution_label.dart';
 import '../../widgets/app_icon.dart';
+import '../glass.dart';
+import '../motion.dart';
+import '../motion/bitmap_scale.dart';
 import '../phone_layout.dart';
 import '../pressable.dart';
 import '../settings/choice_sheets.dart';
@@ -409,4 +414,317 @@ Future<void> showKPlaybackChoiceSheet(BuildContext context, KPlaybackChoice choi
       ],
     ),
   );
+}
+
+/// Desktop: the same choice as an anchored glass popover under the round
+/// button ([anchor] is the button's rect in the navigator's coordinates), as
+/// in the mockup. A version tap keeps it open; a quality tap closes it.
+Future<void> showKPlaybackChoicePopover(BuildContext context, KPlaybackChoice choice, {required Rect anchor}) {
+  return Navigator.of(context).push<void>(
+    _PlaybackPopoverRoute(
+      choice: choice,
+      anchor: anchor,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    ),
+  );
+}
+
+class _PlaybackPopoverRoute extends PopupRoute<void> {
+  _PlaybackPopoverRoute({required this.choice, required this.anchor, required this.barrierLabel});
+
+  final KPlaybackChoice choice;
+  final Rect anchor;
+
+  @override
+  final String barrierLabel;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  Duration get transitionDuration => KMotion.normal;
+
+  @override
+  Duration get reverseTransitionDuration => KMotion.fast;
+
+  static const double width = 300;
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    // Centred under the button, kept inside the window and clear of the sidebar.
+    final minLeft = padding.left + 12;
+    final left = (anchor.center.dx - width / 2).clamp(minLeft, math.max(minLeft, size.width - width - 12)).toDouble();
+    final maxHeight = math.max(160.0, size.height - anchor.bottom - 8 - 16);
+    final curve = CurvedAnimation(parent: animation, curve: KMotion.springOut, reverseCurve: Curves.easeIn);
+    final fade = CurvedAnimation(parent: animation, curve: KMotion.easeOut);
+    final origin = Alignment((anchor.center.dx - left) / (width / 2) - 1, -1);
+    return Stack(
+      children: [
+        Positioned(
+          left: left,
+          top: anchor.bottom + 8,
+          width: width,
+          child: FadeTransition(
+            opacity: fade,
+            child: _PopoverGrow(
+              animation: curve,
+              alignment: origin,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: FlatGlassScope(
+                  child: GlassSurface(
+                    key: const ValueKey('kplay-popover'),
+                    borderRadius: const BorderRadius.all(Radius.circular(22)),
+                    tint: const Color(0x8C28282E),
+                    shadow: false,
+                    padding: const EdgeInsets.all(8),
+                    child: SingleChildScrollView(
+                      child: _PlaybackPopoverBody(
+                        choice: choice,
+                        onQualityPicked: () {
+                          if (isCurrent) Navigator.of(context).pop();
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PopoverGrow extends AnimatedWidget {
+  const _PopoverGrow({required Animation<double> animation, required this.alignment, required this.child})
+    : super(listenable: animation);
+
+  final Alignment alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = (listenable as Animation<double>).value;
+    return KBitmapScale(scale: 0.6 + 0.4 * value, alignment: alignment, child: child);
+  }
+}
+
+class _PlaybackPopoverBody extends StatelessWidget {
+  const _PlaybackPopoverBody({required this.choice, required this.onQualityPicked});
+
+  final KPlaybackChoice choice;
+  final VoidCallback onQualityPicked;
+
+  static const _label = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    color: Color(0x99EBEBF5),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: choice,
+      builder: (context, _) {
+        final versions = choice.versions;
+        final showVersions = versions.length > 1;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showVersions) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                child: Text(t.kinoraDetail.versionSection, style: _label),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final (i, v) in versions.indexed)
+                      SizedBox(
+                        width: versions.length == 2 ? (_PlaybackPopoverRoute.width - 16 - 8 - 6) / 2 : null,
+                        child: _PopoverVersion(
+                          key: ValueKey('kplay-version-$i'),
+                          title: kVersionTitle(v),
+                          subtitle: kVersionSubtitle(v),
+                          selected: i == choice.versionIndex,
+                          onTap: () => choice.selectVersion(i),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            if (choice.canTranscode) ...[
+              Padding(
+                padding: EdgeInsets.fromLTRB(12, showVersions ? 10 : 6, 12, 4),
+                child: Text(t.kinoraDetail.qualitySection, style: _label),
+              ),
+              for (final p in TranscodeQualityPreset.displayOrder)
+                _PopoverQuality(
+                  key: ValueKey('kplay-quality-${p.name}'),
+                  title: qualityPresetLabel(p),
+                  size: qualityPresetSizeEstimate(
+                    preset: p,
+                    sourceBitrateKbps: choice.version?.bitrate,
+                    sourceDurationMs: choice.durationMs,
+                    sourceSizeBytes: _versionSizeBytes(choice.version),
+                  ),
+                  selected: p == choice.preset,
+                  autofocus: !showVersions && p == choice.preset,
+                  onTap: () {
+                    choice.selectPreset(p);
+                    onQualityPicked();
+                  },
+                ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PopoverVersion extends StatelessWidget {
+  const _PopoverVersion({super.key, required this.title, required this.subtitle, required this.selected, this.onTap});
+
+  final String title;
+  final String? subtitle;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Pressable(
+        onTap: onTap,
+        child: Container(
+          height: 54,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: AlignmentDirectional.centerStart,
+          decoration: BoxDecoration(
+            color: selected ? const Color(0x29FFFFFF) : const Color(0x0DFFFFFF),
+            borderRadius: const BorderRadius.all(Radius.circular(16)),
+            border: Border.all(
+              color: selected ? const Color(0xD9FFFFFF) : const Color(0x1FFFFFFF),
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: KColors.text,
+                ),
+              ),
+              if (subtitle != null)
+                Text(
+                  subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 11, color: Color(0x99EBEBF5)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PopoverQuality extends StatelessWidget {
+  const _PopoverQuality({
+    super.key,
+    required this.title,
+    required this.size,
+    required this.selected,
+    required this.onTap,
+    this.autofocus = false,
+  });
+
+  final String title;
+  final String? size;
+  final bool selected;
+  final bool autofocus;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          autofocus: autofocus,
+          onTap: onTap,
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          splashFactory: NoSplash.splashFactory,
+          hoverColor: const Color(0x14FFFFFF),
+          highlightColor: const Color(0x14FFFFFF),
+          focusColor: const Color(0x24FFFFFF),
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: selected ? const Color(0x1AFFFFFF) : null,
+              borderRadius: const BorderRadius.all(Radius.circular(12)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: KColors.text,
+                    ),
+                  ),
+                ),
+                if (size != null)
+                  Text(
+                    size!,
+                    style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0x99EBEBF5)),
+                  ),
+                SizedBox(
+                  width: 26,
+                  child: selected
+                      ? const Align(
+                          alignment: Alignment.centerRight,
+                          child: Icon(Icons.check_rounded, size: 16, color: Colors.white),
+                        )
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

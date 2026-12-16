@@ -17,12 +17,14 @@ import '../splash/kinora_logo.dart';
 /// only while the first 140pt of scroll change that fraction. Nothing else in
 /// the header rebuilds or repaints on scroll.
 class KinoraHomeHeader extends StatefulWidget {
-  const KinoraHomeHeader({super.key, required this.scrollController, required this.avatar, required this.logoLabel});
+  const KinoraHomeHeader({super.key, required this.scrollController, this.avatar, required this.logoLabel});
 
   final ScrollController scrollController;
 
   /// The avatar control (already wrapped in [KGlassAvatarRing] and its menu).
-  final Widget avatar;
+  ///
+  /// Null on the desktop, whose sidebar already holds the profile.
+  final Widget? avatar;
 
   /// Accessibility label for the logo.
   final String logoLabel;
@@ -82,7 +84,7 @@ class _KinoraHomeHeaderState extends State<KinoraHomeHeader> {
               top: top + 6 + (KGlassAvatarRing.defaultSize - KGlassAvatarRing.defaultAvatarSize) / 2,
               child: Semantics(label: widget.logoLabel, image: true, child: const _Logo()),
             ),
-          Positioned(right: 16, top: top + 6, child: widget.avatar),
+          if (widget.avatar case final avatar?) Positioned(right: 16, top: top + 6, child: avatar),
         ],
       ),
     );
