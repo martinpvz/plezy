@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
+import 'dart:ui' show Offset;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart'
     show BuildContext, ListenableBuilder, MouseRegion, StatelessWidget, SystemMouseCursors, Widget;
@@ -30,6 +32,12 @@ class PlayerChromeController extends ChangeNotifier implements ValueListenable<b
   int _lastPointerActivityMs = -1000;
   final Set<int> _pressedPointers = <int>{};
   bool _pointerLeftWhilePressed = false;
+
+  /// Kinora chrome: where its centre play/pause sits, as a fraction (0..1) of
+  /// the controls area, last reported while the chrome was laid out. The hidden
+  /// chrome's transport feedback uses it to appear on the same spot. Not
+  /// observable on purpose (written during layout callbacks, read on build).
+  Offset? kinoraCenterFraction;
 
   @override
   bool get value => _controlsVisible;

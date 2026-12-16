@@ -283,6 +283,8 @@ class MobileVideoControlsState extends State<MobileVideoControls>
     final controlsVisible = chromeController?.controlsVisible ?? true;
     final wasControlsVisible = _lastControlsVisible;
     _lastControlsVisible = controlsVisible;
+    // About to hide: the layout is final, so this is the spot to remember.
+    if (!controlsVisible && wasControlsVisible) _reportCenter();
 
     if (chromeController?.contentStripVisible == false && _stripAnim.value > 0) {
       _stripAnim.reverse();
@@ -355,6 +357,7 @@ class MobileVideoControlsState extends State<MobileVideoControls>
 
   @override
   Widget build(BuildContext context) {
+    _scheduleCenterReport();
     final body = _buildBody(context);
     if (!widget.desktop) return body;
     // One backdrop group for all the chrome's glass, as everywhere else.
@@ -379,6 +382,33 @@ class MobileVideoControlsState extends State<MobileVideoControls>
         ],
       ),
     );
+  }
+
+  final GlobalKey _centerKey = GlobalKey();
+  bool _centerReportScheduled = false;
+
+  /// Tells the chrome controller where the centre transport sits (as a
+  /// fraction of this widget) so the hidden chrome's play/pause feedback can
+  /// appear on the same spot.
+  void _scheduleCenterReport() {
+    final controller = widget.chromeController;
+    if (controller == null || _centerReportScheduled) return;
+    _centerReportScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _centerReportScheduled = false;
+      _reportCenter();
+    });
+  }
+
+  void _reportCenter() {
+    final controller = widget.chromeController;
+    if (controller == null || !mounted) return;
+    final center = _centerKey.currentContext?.findRenderObject();
+    final own = context.findRenderObject();
+    if (center is! RenderBox || own is! RenderBox || !center.attached || !own.attached) return;
+    if (!center.hasSize || !own.hasSize || own.size.isEmpty) return;
+    final p = own.globalToLocal(center.localToGlobal(center.size.center(Offset.zero)));
+    controller.kinoraCenterFraction = Offset(p.dx / own.size.width, p.dy / own.size.height);
   }
 
   Widget _buildBody(BuildContext context) {
@@ -680,6 +710,7 @@ class MobileVideoControlsState extends State<MobileVideoControls>
             player: widget.player,
             builder: (context, isPlaying) {
               final playPause = PlayerPlayPauseButton(
+                key: _centerKey,
                 size: _m.playSize,
                 isPlaying: isPlaying,
                 semanticLabel: isPlaying ? t.videoControls.pauseButton : t.videoControls.playButton,

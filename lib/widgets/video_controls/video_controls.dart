@@ -67,6 +67,7 @@ import 'player_chrome_controller.dart';
 import 'playback_extras_loader.dart';
 import 'widgets/player_toast_indicator.dart';
 import 'widgets/transport_feedback_indicator.dart';
+import '../../kinora/player/transport_feedback.dart';
 import '../../utils/app_logger.dart';
 import '../../i18n/strings.g.dart';
 import '../../focus/input_mode_tracker.dart';
@@ -1477,10 +1478,26 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                           final toast = widget.toastController.current;
                           if (toast == null) return const SizedBox.shrink();
                           return switch (toast.kind) {
+                            PlayerToastKind.transport when touchChrome => PlayerTransportFeedback(
+                              icon: toast.icon,
+                              text: toast.text,
+                              pulse: toast.pulse,
+                              metrics: kinoraDesk ? KPlayerMetrics.desktopWindow : KPlayerMetrics.phone,
+                              anchor: widget.chromeController.kinoraCenterFraction ?? const Offset(0.5, 0.5),
+                            ),
                             PlayerToastKind.transport => TransportFeedbackIndicator(
                               icon: toast.icon,
                               text: toast.text,
                               pulse: toast.pulse,
+                            ),
+                            PlayerToastKind.notice when touchChrome => AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 150),
+                              child: PlayerNoticePill(
+                                key: ValueKey('${toast.icon.codePoint}:${toast.text}'),
+                                icon: toast.icon,
+                                text: toast.text,
+                                metrics: kinoraDesk ? KPlayerMetrics.desktopWindow : KPlayerMetrics.phone,
+                              ),
                             ),
                             PlayerToastKind.notice => AnimatedSwitcher(
                               duration: const Duration(milliseconds: 150),
