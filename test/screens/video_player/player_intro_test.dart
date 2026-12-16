@@ -52,4 +52,15 @@ void main() {
     await tester.pump();
     expect(find.byType(RawImage), findsNothing);
   });
+
+  testWidgets('mounted with the first frame already up: no lookup in initState, still dissolves', (tester) async {
+    final intro = await _intro(tester);
+    final ready = ValueNotifier(true);
+    await tester.pumpWidget(MediaQuery(data: const MediaQueryData(), child: _host(intro, ready)));
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(kPlayerIntroDissolve + const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(find.byType(RawImage), findsNothing);
+  });
 }

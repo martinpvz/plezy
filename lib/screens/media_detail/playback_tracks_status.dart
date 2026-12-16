@@ -31,6 +31,7 @@ extension _MediaDetailPlaybackTracksStatus on _MediaDetailScreenState {
   void _onPlaybackVersionChanged() {
     if (!_canUseDetail) return;
     _invalidatePlaybackProbes(refreshItems: false);
+    _resyncPlaybackChoices();
   }
 
   void _invalidatePlaybackProbes({required bool refreshItems}) {

@@ -516,6 +516,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   final ValueNotifier<int> _playbackStatusRevision = ValueNotifier(0);
   // Kinora: what Play will start (version / quality picked for this visit).
   final Map<String, KPlaybackChoice> _playbackChoices = {};
+  final Map<String, MediaItem> _playbackChoiceTargets = {};
   TranscodeQualityPreset? _playbackQualityPick;
   String? _playbackStatusTarget;
   Timer? _playbackProbeTimer;
@@ -1184,6 +1185,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   @override
   void didPopNext() {
     _invalidatePlaybackProbes(refreshItems: true);
+    _resyncPlaybackChoices();
     setStateIfMounted(() {});
     _suppressBackAfterPop = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {

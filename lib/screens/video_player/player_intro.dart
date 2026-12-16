@@ -86,10 +86,11 @@ class _PlayerIntroOverlayState extends State<PlayerIntroOverlay> with SingleTick
     widget.ready.addListener(_onReady);
     _reveal.addStatusListener(_onRevealStatus);
     _patience = Timer(widget.patience, _start);
+    // Both read KMotion (a MediaQuery lookup), which initState may not do.
     if (widget.failed) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _fail());
     } else if (widget.ready.value) {
-      _onReady();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onReady());
     }
   }
 
@@ -100,7 +101,7 @@ class _PlayerIntroOverlayState extends State<PlayerIntroOverlay> with SingleTick
   }
 
   void _onReady() {
-    if (!widget.ready.value || _settle != null || _reveal.isAnimating || _reveal.isCompleted) return;
+    if (!mounted || !widget.ready.value || _settle != null || _reveal.isAnimating || _reveal.isCompleted) return;
     if (KMotion.reduced(context)) {
       _start();
       return;

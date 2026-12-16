@@ -49,7 +49,10 @@ class KPlaybackChoice extends ChangeNotifier {
 
   /// The backend can transcode and its server is reachable.
   final bool canTranscode;
-  final int? durationMs;
+
+  /// Runtime for the size estimates; filled in later when the page's first
+  /// copy of the item had none.
+  int? durationMs;
 
   /// The quality the player starts at with no explicit pick.
   final TranscodeQualityPreset defaultPreset;
@@ -78,9 +81,16 @@ class KPlaybackChoice extends ChangeNotifier {
 
   /// Late arrival of the version list (and the saved index) once resolved.
   /// A version the user already picked is kept.
-  void setVersions(List<MediaVersion> versions, int savedIndex) {
-    if (listEquals(versions, _versions) && savedIndex == _initialVersionIndex) return;
-    final picked = _versionIndex != _initialVersionIndex;
+  ///
+  /// [resetPick] drops an unsaved pick: the saved version changed elsewhere
+  /// (in the player, or "Play version"), so the page follows it.
+  void setVersions(List<MediaVersion> versions, int savedIndex, {bool resetPick = false}) {
+    if (listEquals(versions, _versions) &&
+        savedIndex == _initialVersionIndex &&
+        (!resetPick || _versionIndex == _initialVersionIndex)) {
+      return;
+    }
+    final picked = !resetPick && _versionIndex != _initialVersionIndex;
     _versions = versions;
     _initialVersionIndex = savedIndex.clamp(0, versions.isEmpty ? 0 : versions.length - 1);
     if (!picked || _versionIndex >= versions.length) _versionIndex = _initialVersionIndex;

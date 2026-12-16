@@ -335,6 +335,8 @@ class KTvCircleButton extends StatelessWidget {
               ? Text(
                   text!,
                   maxLines: 1,
+                  // Sized to the circle, like the phone glyph: system text scale would overflow it.
+                  textScaler: TextScaler.noScaling,
                   style: _inter.copyWith(fontSize: size * 0.3, fontWeight: FontWeight.w800, height: 1),
                 )
               : AppIcon(icon, size: size * 0.43, fill: fill, weight: 500, color: const Color(0xFFFFFFFF)),

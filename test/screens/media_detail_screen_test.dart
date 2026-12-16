@@ -2646,6 +2646,43 @@ void main() {
         expect((await savedMediaVersionPreferenceFor(movie))?.index, 1);
       });
 
+      testWidgets('a quality-only pick leaves the version to the saved preference', (tester) async {
+        final movie = movieWith(const [v1080, v4k]);
+        await saveMediaVersionPreferenceFor(movie, index: 1, versions: const [v1080, v4k]);
+        final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+        final observer = _RecordingNavigatorObserver(popVideoPlayerImmediately: true);
+        await pumpPhoneDetail(tester, client, movie, observer: observer);
+        await toPhone(tester);
+        tester.view.physicalSize = const Size(430, 932); // a wide phone: all four side buttons fit
+        await tester.pump();
+
+        await tester.tap(button);
+        await settle(tester);
+        await tester.tap(find.byKey(ValueKey('kplay-quality-${TranscodeQualityPreset.p720_2mbps.name}')));
+        await settle(tester);
+
+        await playAndRead(tester, observer, (player) {
+          expect(player.selectedQualityPreset, TranscodeQualityPreset.p720_2mbps);
+          // Resolved by the player from the saved preference, not forced by the page.
+          expect(player.selectedMediaIndex, 1);
+        });
+      });
+
+      testWidgets('a version saved elsewhere (player, Play version) is followed on return', (tester) async {
+        final movie = movieWith(const [v1080, v4k]);
+        final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+        final observer = _RecordingNavigatorObserver(popVideoPlayerImmediately: true);
+        await pumpPhoneDetail(tester, client, movie, observer: observer);
+        await toPhone(tester);
+        tester.view.physicalSize = const Size(430, 932); // a wide phone: all four side buttons fit
+        await tester.pump();
+        expect(find.byTooltip(t.kinoraDetail.qualityButton(label: '1080p')), findsOneWidget);
+
+        await saveMediaVersionPreferenceFor(movie, index: 1, versions: const [v1080, v4k]);
+        await settle(tester);
+        expect(find.byTooltip(t.kinoraDetail.qualityButton(label: '4K')), findsOneWidget);
+      });
+
       testWidgets('hidden when the backend cannot transcode and there is one version', (tester) async {
         final movie = movieWith(const [v1080]);
         final client = _FakeMediaServerClient(show: movie, childrenByParent: const {})

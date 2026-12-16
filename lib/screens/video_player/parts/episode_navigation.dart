@@ -48,6 +48,9 @@ extension _VideoPlayerEpisodeNavigationMethods on VideoPlayerScreenState {
     if (!_canNavigateMediaItems()) return;
     if (!mounted) return;
     if (_episode.next == null || _episode.isLoadingNext) return;
+    // Asking for the next episode is the opposite of stopping the countdown:
+    // if this advance fails, the retry prompt may count down again.
+    _episode.autoPlayInterrupted = false;
 
     // EOF-driven advances (prompt confirm, auto-play countdown, PiP) run with
     // the completion latch set; a mid-episode Next press does not. Captured

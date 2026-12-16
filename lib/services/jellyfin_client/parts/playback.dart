@@ -450,7 +450,11 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
     final negotiatedSubtitleStreamId = requestedSubtitleStreamId == -1
         ? null
         : requestedSubtitleStreamId ?? mediaInfo.defaultSubtitleStreamIndex;
-    final burnedSourceStreamId = isTranscoding && !requestedSubtitleIsExternalFile ? negotiatedSubtitleStreamId : null;
+    // Only a capped request asked the server to burn text in; a server-limited transcode at
+    // Original negotiated text subtitles as External files, so they stay sidecars.
+    final burnedSourceStreamId = isTranscoding && !wantsOriginal && !requestedSubtitleIsExternalFile
+        ? negotiatedSubtitleStreamId
+        : null;
     final subtitleSidecars = isTrack
         ? const <PlaybackSubtitleSidecar>[]
         : _buildExternalSubtitles(
