@@ -282,7 +282,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
-    _reducedMotion = KMotion.reduced(context);
+    _reducedMotion = KMotion.lite(context);
     // Rebuilt by the route's scope when a page covers or uncovers Home.
     _trailer.setRouteCurrent(route?.isCurrent ?? true);
     final tickers = TickerMode.getValuesNotifier(context);

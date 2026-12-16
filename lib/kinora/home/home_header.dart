@@ -172,7 +172,7 @@ class KGlassAvatarRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduced = KMotion.reduced(context);
+    final reduced = KMotion.lite(context);
     return GlassSurface(
       shape: BoxShape.circle,
       // The tab bar's filter: both are on screen together on Home, and one

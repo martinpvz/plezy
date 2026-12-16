@@ -236,7 +236,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
         _phoneRouteCompleted &&
         !widget.isOffline &&
         _hasLoadedExtras &&
-        !KMotion.reduced(context) &&
+        !KMotion.lite(context) &&
         SettingsService.instanceOrNull?.read(SettingsService.trailerAutoplay) != TrailerAutoplay.never &&
         TrailerPreview.pick(metadata, _extras) != null;
     return KDetailHeroTrailer(

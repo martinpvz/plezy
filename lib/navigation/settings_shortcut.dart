@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../kinora/tv/tv_layout.dart' show isKinoraTvLook;
+import '../kinora/tv/tv_page_route.dart';
 import '../screens/settings/settings_screen.dart';
 import '../utils/platform_detector.dart';
 import '../utils/video_player_navigation.dart';
@@ -13,7 +15,13 @@ const String kSettingsRouteName = '/settings';
 
 /// The route every settings push site uses, so a pushed settings screen is
 /// identifiable by [kSettingsRouteName].
-MaterialPageRoute<void> buildSettingsRoute() {
+PageRoute<void> buildSettingsRoute() {
+  if (isKinoraTvLook && PlatformDetector.isTV()) {
+    return KTvPageRoute<void>(
+      settings: const RouteSettings(name: kSettingsRouteName),
+      builder: (_) => const SettingsScreen(),
+    );
+  }
   return MaterialPageRoute<void>(
     settings: const RouteSettings(name: kSettingsRouteName),
     builder: (_) => const SettingsScreen(),

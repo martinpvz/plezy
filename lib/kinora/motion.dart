@@ -36,9 +36,17 @@ class KMotion {
   static const Duration normal = Duration(milliseconds: 320);
   static const Duration slow = Duration(milliseconds: 480);
 
-  /// True when the OS asks for reduced motion or the device is on the
-  /// reduced performance tier. Replace movement with plain fades then.
+  /// True when the OS asks for reduced motion or the user forces the "reduced"
+  /// visual-effects setting. Replace movement with plain fades then. The
+  /// RAM-based auto tier does NOT reduce movement (a low-RAM stick animates a
+  /// translate/fade fine); use [lite] for heavy GPU/memory effects.
   static bool reduced(BuildContext context) =>
+      MediaQuery.maybeDisableAnimationsOf(context) == true || DevicePerformance.isMotionReduced;
+
+  /// True when heavy effects (backdrop blur, trailer video, animated poster
+  /// walls) must stay off: reduced motion, or the reduced performance tier
+  /// (forced or low-end hardware). Cost gate, not a movement gate.
+  static bool lite(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) == true || DevicePerformance.isReduced;
 
   static Duration d(BuildContext context, Duration full) => reduced(context) ? Duration.zero : full;

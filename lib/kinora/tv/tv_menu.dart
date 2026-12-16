@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../widgets/app_icon.dart';
+import '../motion.dart';
 import '../tokens.dart';
 import 'tv_focus.dart';
 import 'tv_tokens.dart';
@@ -25,7 +26,14 @@ Future<T?> showKTvMenu<T>(BuildContext context, {String? title, required List<KT
     barrierDismissible: true,
     barrierLabel: title ?? 'menu',
     barrierColor: const Color(0xB3000000),
-    transitionDuration: const Duration(milliseconds: 120),
+    transitionDuration: KMotion.d(context, const Duration(milliseconds: 220)),
+    transitionBuilder: (_, animation, _, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(scale: Tween<double>(begin: 0.94, end: 1).animate(curved), child: child),
+      );
+    },
     pageBuilder: (dialogContext, _, _) => KTvCanvas(
       child: Center(
         child: _KTvMenu<T>(title: title, entries: entries),

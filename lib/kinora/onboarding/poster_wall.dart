@@ -92,7 +92,7 @@ class _KPosterWallState extends State<KPosterWall> with SingleTickerProviderStat
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduced = KMotion.reduced(context);
+    _reduced = KMotion.lite(context);
     _visible = TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true);
     _syncTicker();
   }

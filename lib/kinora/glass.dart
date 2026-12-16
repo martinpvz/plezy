@@ -228,7 +228,7 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
     final was = _held;
     _scopeHeld = GlassHold.of(context);
     _inSheet = KInsideSheet.of(context);
-    _easeBackIfReleased(was, !KMotion.reduced(context) && !FlatGlassScope.of(context));
+    _easeBackIfReleased(was, !KMotion.lite(context) && !FlatGlassScope.of(context));
   }
 
   // A sheet opened or finished closing. May fire while the tree is building
@@ -239,7 +239,7 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
       final frozen = KBackdropFreeze.frozen.value;
       if (frozen == _frozen) return;
       final was = _held;
-      final canBlur = !KMotion.reduced(context) && !FlatGlassScope.of(context);
+      final canBlur = !KMotion.lite(context) && !FlatGlassScope.of(context);
       setState(() {
         _frozen = frozen;
         _easeBackIfReleased(was, canBlur);
@@ -281,7 +281,7 @@ class _GlassSurfaceState extends State<GlassSurface> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final GlassSurface(:child, :borderRadius, :shape, :tint, :rim, :shadow, :padding, :backdrop) = widget;
-    final reduced = KMotion.reduced(context);
+    final reduced = KMotion.lite(context);
     final flat = !reduced && FlatGlassScope.of(context);
     final held = GlassHold.of(context) || (_frozen && !KInsideSheet.of(context));
     final blurs = !reduced && !flat && backdrop;

@@ -100,6 +100,13 @@ class DevicePerformance {
     };
   }
 
+  /// True only when the user forces the "reduced" visual-effects setting.
+  /// Movement (durations, scrolling, route/panel transitions, focus scale) keys
+  /// off this, not off [isReduced]: the RAM-based auto tier saves memory and GPU
+  /// cost (blur, caches, prefetch), which says nothing about whether the SoC can
+  /// animate a translate/fade. Safe before init (false).
+  static bool get isMotionReduced => _singleton.instance?._override == VisualEffectsSetting.reduced;
+
   /// Mid tier: Android hardware that is not low-end but is not a flagship
   /// either, judged by the one signal the platform reports reliably, total
   /// memory (under ~7 GiB, i.e. 6 GB devices and below; SoC class follows RAM
@@ -117,8 +124,8 @@ class DevicePerformance {
     return instance._autoMid && !instance._autoReduced;
   }
 
-  /// [full] on the full tier, [Duration.zero] on the reduced tier.
-  static Duration reducedDuration(Duration full) => isReduced ? Duration.zero : full;
+  /// [full] unless motion is reduced (see [isMotionReduced]), then [Duration.zero].
+  static Duration reducedDuration(Duration full) => isMotionReduced ? Duration.zero : full;
 
   /// ~2.5 GiB: below what 3 GB Shield-class devices report (~2.8 GiB) so they
   /// keep the full display budget, above the 2.2 GiB reduced-tier threshold.
