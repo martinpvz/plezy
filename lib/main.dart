@@ -42,6 +42,7 @@ import 'profiles/plex_home_service.dart';
 import 'screens/auth_screen.dart';
 import 'screens/profile/pin_entry_dialog.dart';
 import 'screens/profile/profile_switch_screen.dart';
+import 'services/jellyfin_auth_service.dart' show revokeJellyfinConnectionToken;
 import 'services/storage_service.dart';
 import 'services/assistive_technology_service.dart';
 import 'services/device_performance.dart';
@@ -1440,7 +1441,7 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
 
     _offlineWatchSyncService = OfflineWatchSyncService(database: _appDatabase, serverManager: _serverManager);
 
-    _connections = ConnectionRegistry(_appDatabase);
+    _connections = ConnectionRegistry(_appDatabase, revokeJellyfinToken: revokeJellyfinConnectionToken);
     _profileConnections = ProfileConnectionRegistry(_appDatabase);
     // Owned here rather than by its provider: exit teardown must settle it
     // before the database closes. Hydrate the disk cache eagerly for profile

@@ -15,9 +15,13 @@ import 'connection.dart';
 /// of truth for which connections the user has added; the runtime
 /// `MultiServerManager` populates per-server clients from these records.
 class ConnectionRegistry {
-  ConnectionRegistry(this._db);
+  /// [revokeJellyfinToken] signs a Jellyfin/Emby connection out at its server
+  /// when it is removed or cleared (token revocation). Fire-and-forget and
+  /// best effort: a removal never waits on, or fails because of, it.
+  ConnectionRegistry(this._db, {this.revokeJellyfinToken});
 
   final AppDatabase _db;
+  final Future<void> Function(JellyfinConnection connection)? revokeJellyfinToken;
   static const DeepCollectionEquality _configEquality = DeepCollectionEquality();
 
   final Expando<Map<String, Object?>> _decryptedConfigs = Expando<Map<String, Object?>>(
@@ -110,17 +114,34 @@ class ConnectionRegistry {
     );
   }
 
+  /// Revokes [connections]' Jellyfin/Emby tokens at their servers, unawaited.
+  void _revoke(Iterable<Connection?> connections) {
+    final revoke = revokeJellyfinToken;
+    if (revoke == null) return;
+    for (final connection in connections.whereType<JellyfinConnection>()) {
+      unawaited(
+        Future<void>.sync(() => revoke(connection)).catchError((Object e) {
+          appLogger.d('ConnectionRegistry: token revocation failed (ignored): $e');
+        }),
+      );
+    }
+  }
+
   Future<void> remove(String id) async {
+    final removed = revokeJellyfinToken == null ? null : await get(id);
     await _db.runIdentityMutation(() async {
       await (_db.delete(_db.connections)..where((t) => t.id.equals(id))).go();
     });
+    _revoke([removed]);
     appLogger.d('ConnectionRegistry: removed $id');
   }
 
   Future<void> clear() async {
+    final removed = revokeJellyfinToken == null ? const <Connection>[] : await list();
     await _db.runIdentityMutation(() async {
       await _db.delete(_db.connections).go();
     });
+    _revoke(removed);
   }
 
   /// All Plex accounts in insertion order. Convenience over

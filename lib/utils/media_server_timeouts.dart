@@ -114,6 +114,10 @@ class MediaServerTimeouts {
   /// `/System/Info/Public` and `/Users/Me`.
   static const jellyfinProbe = Duration(seconds: 8);
 
+  /// Budget for the best-effort `POST /Sessions/Logout` that revokes a removed
+  /// Jellyfin/Emby connection's token; nothing waits on it.
+  static const jellyfinLogout = Duration(seconds: 4);
+
   /// Delete-permission probe: Jellyfin/Emby's per-item `CanDelete` and Plex's
   /// "Allow media deletion" switch. Shorter than [jellyfinProbe] because it
   /// blocks a context menu from opening: a server that is nominally online but

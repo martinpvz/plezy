@@ -8,6 +8,9 @@ import '../connection/connection.dart';
 import '../exceptions/media_server_exceptions.dart';
 import '../i18n/strings.g.dart';
 import '../media/media_browser_dialect.dart';
+import '../utils/app_logger.dart';
+import '../utils/app_version.dart';
+import '../utils/device_identity.dart';
 import '../utils/media_server_http_client.dart';
 import '../utils/media_server_timeouts.dart';
 import '../utils/log_redaction_manager.dart';
@@ -355,6 +358,33 @@ class JellyfinConnectionAuthService {
     }
   }
 
+  /// `POST /Sessions/Logout` with [connection]'s token, as its device: the
+  /// server revokes the token and ends the session. Best effort, for a
+  /// connection being removed or signed out: a short timeout, and any failure
+  /// is only logged, so it can never block the removal.
+  Future<void> logout(JellyfinConnection connection) async {
+    final client = _buildHttpClient(
+      baseUrl: _normaliseBaseUrl(connection.baseUrl),
+      headers: {
+        'Authorization': buildJellyfinAuthHeader(
+          clientName: clientName,
+          clientVersion: clientVersion,
+          deviceName: deviceName,
+          deviceId: connection.deviceId,
+          accessToken: connection.accessToken,
+        ),
+        'X-Emby-Token': connection.accessToken,
+      },
+    );
+    try {
+      await client.post('/Sessions/Logout', timeout: MediaServerTimeouts.jellyfinLogout);
+    } catch (e) {
+      appLogger.d('Jellyfin logout failed (best effort): $e');
+    } finally {
+      client.close();
+    }
+  }
+
   /// Emby 4.9.5 returns 404 for every `/QuickConnect/*` route. Emby Connect is
   /// a separate account-level product and is not an authentication flow Plezy
   /// implements.
@@ -456,5 +486,21 @@ class JellyfinConnectionAuthService {
       createdAt: now,
       lastAuthenticatedAt: now,
     );
+  }
+}
+
+/// Signs a removed Jellyfin/Emby [connection] out at its server so the token
+/// is revoked ([JellyfinConnectionAuthService.logout]). Never throws.
+Future<void> revokeJellyfinConnectionToken(JellyfinConnection connection) async {
+  try {
+    final identity = await DeviceIdentityService.resolve();
+    await JellyfinConnectionAuthService(
+      clientName: jellyfinClientName(identity),
+      clientVersion: (await AppVersion.current()).versionOrUnknown,
+      deviceName: jellyfinDeviceName(identity),
+      dialect: connection.dialect,
+    ).logout(connection);
+  } catch (e) {
+    appLogger.d('Jellyfin token revocation skipped: $e');
   }
 }

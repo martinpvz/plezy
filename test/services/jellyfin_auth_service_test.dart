@@ -898,4 +898,50 @@ void main() {
       expect(requests, 0);
     });
   });
+
+  group('JellyfinConnectionAuthService.logout', () {
+    JellyfinConnection connection() => JellyfinConnection(
+      id: 'm/u',
+      baseUrl: 'https://jf.example.com/',
+      serverName: 'Jellyfin',
+      serverMachineId: 'm',
+      userId: 'u',
+      userName: 'u',
+      accessToken: 'secret-token',
+      deviceId: 'device-1',
+      createdAt: DateTime.fromMillisecondsSinceEpoch(1_000_000),
+    );
+
+    test('POSTs /Sessions/Logout with the connection token and device', () async {
+      final requests = <http.BaseRequest>[];
+      final svc = _service(
+        handler: (req) {
+          requests.add(req);
+          return _status(204);
+        },
+      );
+
+      await svc.logout(connection());
+
+      final request = requests.single;
+      expect(request.method, 'POST');
+      expect(request.url.toString(), 'https://jf.example.com/Sessions/Logout');
+      expect(
+        request.headers['Authorization'],
+        allOf(contains('Token="secret-token"'), contains('DeviceId="device-1"')),
+      );
+      expect(request.headers['X-Emby-Token'], 'secret-token');
+    });
+
+    test('ignores a server error and a transport failure', () async {
+      await _service(handler: (_) => _status(500)).logout(connection());
+      final down = JellyfinConnectionAuthService(
+        clientName: 'Plezy',
+        clientVersion: 'test',
+        deviceName: 'TestDevice',
+        testHttpClientFactory: () => MockClient((_) async => throw http.ClientException('network down')),
+      );
+      await down.logout(connection());
+    });
+  });
 }

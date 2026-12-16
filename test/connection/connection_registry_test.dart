@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/native.dart';
@@ -207,6 +208,50 @@ void main() {
       await registry.upsert(_jellyfin(id: 'a', createdAtMs: 5_000_000));
 
       expect((await registry.list()).single.createdAt, DateTime.fromMillisecondsSinceEpoch(5_000_000));
+    });
+
+    group('token revocation', () {
+      test('remove revokes a Jellyfin/Emby connection once and never a Plex one', () async {
+        final revoked = <JellyfinConnection>[];
+        final revoking = ConnectionRegistry(db, revokeJellyfinToken: (c) async => revoked.add(c));
+        await revoking.upsert(_jellyfin());
+        await revoking.upsert(_emby());
+        await revoking.upsert(_plex());
+
+        await revoking.remove('srv-1');
+        await revoking.remove('emby-1');
+        await revoking.remove('plex-1');
+        await pumpEventQueue();
+
+        expect(revoked.map((c) => c.accessToken), ['tok-srv-1', 'emby-token']);
+        expect(await revoking.list(), isEmpty);
+      });
+
+      test('clear revokes every Jellyfin/Emby connection', () async {
+        final revoked = <String>[];
+        final revoking = ConnectionRegistry(db, revokeJellyfinToken: (c) async => revoked.add(c.id));
+        await revoking.upsert(_jellyfin());
+        await revoking.upsert(_emby());
+        await revoking.upsert(_plex());
+
+        await revoking.clear();
+        await pumpEventQueue();
+
+        expect(revoked, unorderedEquals(['srv-1', 'emby-1']));
+        expect(await revoking.list(), isEmpty);
+      });
+
+      test('a failing or hanging revocation never blocks or fails the removal', () async {
+        final failing = ConnectionRegistry(db, revokeJellyfinToken: (_) => throw StateError('server down'));
+        await failing.upsert(_jellyfin());
+        await failing.remove('srv-1');
+        expect(await failing.get('srv-1'), isNull);
+
+        final hanging = ConnectionRegistry(db, revokeJellyfinToken: (_) => Completer<void>().future);
+        await hanging.upsert(_jellyfin(id: 'srv-2'));
+        await hanging.remove('srv-2');
+        expect(await hanging.get('srv-2'), isNull);
+      });
     });
   });
 }
