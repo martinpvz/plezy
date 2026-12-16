@@ -921,6 +921,7 @@
     "subtitleDownloadTimedOut": "El subtítulo no apareció a tiempo. Es posible que la descarga haya fallado",
     "searchLanguages": "Buscar idiomas...",
     "skipIntro": "Saltar intro",
+    "skipRecap": "Saltar resumen",
     "skipCredits": "Saltar créditos",
     "nextEpisode": "Episodio siguiente",
     "subtitleTrack": "Pista ${n}",

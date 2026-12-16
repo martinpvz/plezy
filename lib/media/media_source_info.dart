@@ -360,6 +360,7 @@ class MediaMarker {
   Duration get endTime => Duration(milliseconds: endTimeOffset);
 
   bool get isCredits => type == 'credits';
+  bool get isRecap => type == 'recap';
 
   bool containsPosition(Duration position) {
     final posMs = position.inMilliseconds;
@@ -486,7 +487,7 @@ class PlaybackExtras {
     if (markers.isNotEmpty) {
       // Reclassify markers with non-standard types against the patterns.
       final reclassified = markers.map((m) {
-        if (m.type == 'intro' || m.type == 'credits') return m;
+        if (m.type == 'intro' || m.type == 'recap' || m.type == 'credits') return m;
         final newType = _classifyChapterTitle(m.type, introPattern, creditsPattern);
         if (newType != null) {
           return MediaMarker(

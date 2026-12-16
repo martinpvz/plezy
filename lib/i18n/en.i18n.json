@@ -921,6 +921,7 @@
     "subtitleDownloadTimedOut": "The subtitle didn't appear in time. The download may have failed",
     "searchLanguages": "Search languages...",
     "skipIntro": "Skip Intro",
+    "skipRecap": "Skip Recap",
     "skipCredits": "Skip Credits",
     "nextEpisode": "Next Episode",
     "subtitleTrack": "Track ${n}",

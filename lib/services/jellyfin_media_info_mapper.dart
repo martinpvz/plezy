@@ -43,6 +43,7 @@ MediaSourceInfo jellyfinMediaSourceToMediaSourceInfo(
   if (chapters is List) {
     for (var i = 0; i < chapters.length; i++) {
       final entry = chapters[i];
+      if (_isEmbyMarker(entry)) continue;
       if (entry is! Map<String, dynamic>) continue;
       final startMs = jellyfinTicksToMs(entry['StartPositionTicks']) ?? 0;
       mappedChapters.add(MediaChapter(id: i, index: i, startTimeOffset: startMs, title: entry['Name'] as String?));
@@ -120,6 +121,7 @@ PlaybackExtras jellyfinPlaybackExtrasFromRaw(
   if (chapters is List) {
     for (var i = 0; i < chapters.length; i++) {
       final entry = chapters[i];
+      if (_isEmbyMarker(entry)) continue;
       if (entry is! Map<String, dynamic>) continue;
       final startMs = jellyfinTicksToMs(entry['StartPositionTicks']) ?? 0;
       // Jellyfin chapter image path: `/Items/{itemId}/Images/Chapter/{i}?tag=...`.
@@ -135,12 +137,57 @@ PlaybackExtras jellyfinPlaybackExtrasFromRaw(
   }
   return PlaybackExtras.withChapterFallback(
     chapters: mapped,
-    markers: markers,
+    markers: markers.isNotEmpty ? markers : jellyfinEmbyChapterMarkers(chapters, runtimeMs),
     classifier: classifier,
     introPatternStr: introPattern,
     creditsPatternStr: creditsPattern,
     forceChapterFallback: forceChapterFallback,
   );
+}
+
+/// Emby reports its detected intro and credits among an item's `Chapters` as
+/// entries whose `MarkerType` is IntroStart, IntroEnd or CreditsStart (a real
+/// chapter's is Chapter), not as media segments. The intro runs from an
+/// IntroStart to the IntroEnd after it, the credits from a CreditsStart to
+/// [runtimeMs] (none without it).
+List<MediaMarker> jellyfinEmbyChapterMarkers(dynamic chapters, int? runtimeMs) {
+  if (chapters is! List) return const [];
+  final entries = <(String, int)>[];
+  for (final entry in chapters) {
+    if (!_isEmbyMarker(entry)) continue;
+    final start = jellyfinTicksToMs((entry as Map)['StartPositionTicks']);
+    if (start == null) continue;
+    entries.add(((entry['MarkerType'] as String).toLowerCase(), start));
+  }
+  entries.sort((a, b) => a.$2.compareTo(b.$2));
+  final markers = <MediaMarker>[];
+  int? introStart;
+  for (final (type, start) in entries) {
+    switch (type) {
+      case 'introstart':
+        introStart = start;
+      case 'introend':
+        final from = introStart;
+        if (from != null && start > from) {
+          markers.add(MediaMarker(id: markers.length, type: 'intro', startTimeOffset: from, endTimeOffset: start));
+        }
+        introStart = null;
+      case 'creditsstart':
+        if (runtimeMs != null && runtimeMs > start) {
+          markers.add(
+            MediaMarker(id: markers.length, type: 'credits', startTimeOffset: start, endTimeOffset: runtimeMs),
+          );
+        }
+    }
+  }
+  return markers;
+}
+
+/// A chapter entry that is an Emby marker (see [jellyfinEmbyChapterMarkers]), not a chapter.
+bool _isEmbyMarker(Object? entry) {
+  if (entry is! Map) return false;
+  final type = entry['MarkerType'];
+  return type is String && type.isNotEmpty && type.toLowerCase() != 'chapter';
 }
 
 List<MediaMarker> jellyfinMediaSegmentsToMarkers(dynamic raw) {
@@ -164,6 +211,8 @@ String? _jellyfinSegmentMarkerType(String? value) {
   switch (value?.toLowerCase()) {
     case 'intro':
       return 'intro';
+    case 'recap':
+      return 'recap';
     case 'outro':
     case 'credits':
       return 'credits';

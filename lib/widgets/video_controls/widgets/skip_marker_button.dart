@@ -57,6 +57,8 @@ class SkipMarkerButton extends StatelessWidget {
       baseButtonText = t.videoControls.nextEpisode;
     } else if (isCredits) {
       baseButtonText = t.videoControls.skipCredits;
+    } else if (marker.isRecap) {
+      baseButtonText = t.videoControls.skipRecap;
     } else {
       baseButtonText = t.videoControls.skipIntro;
     }

@@ -686,11 +686,82 @@ void main() {
         ],
       });
 
-      expect(markers.map((m) => m.type), ['intro', 'credits']);
+      expect(markers.map((m) => m.type), ['intro', 'credits', 'recap']);
+      expect(markers[2].startTimeOffset, 0);
+      expect(markers[2].endTimeOffset, 4000);
+      expect(markers[2].isRecap, isTrue);
       expect(markers[0].startTimeOffset, 5000);
       expect(markers[0].endTimeOffset, 45000);
       expect(markers[1].startTimeOffset, 90000);
       expect(markers[1].endTimeOffset, 100000);
+    });
+
+    test('Preview, Commercial and Unknown segments stay dropped', () {
+      final markers = jellyfinMediaSegmentsToMarkers({
+        'Items': [
+          {'Type': 'Preview', 'StartTicks': _ticks(100000), 'EndTicks': _ticks(105000)},
+          {'Type': 'Commercial', 'StartTicks': _ticks(1000), 'EndTicks': _ticks(2000)},
+          {'Type': 'Unknown', 'StartTicks': _ticks(3000), 'EndTicks': _ticks(4000)},
+        ],
+      });
+      expect(markers, isEmpty);
+    });
+
+    test('Emby intro and credits chapter markers become skip markers, not chapters', () {
+      final chapters = [
+        {'Name': 'Chapter 1', 'StartPositionTicks': 0, 'MarkerType': 'Chapter'},
+        {'Name': '', 'StartPositionTicks': _ticks(62000), 'MarkerType': 'IntroStart'},
+        {'Name': '', 'StartPositionTicks': _ticks(151500), 'MarkerType': 'IntroEnd'},
+        {'Name': 'Chapter 2', 'StartPositionTicks': _ticks(300000), 'MarkerType': 'Chapter'},
+        {'Name': '', 'StartPositionTicks': _ticks(1250000), 'MarkerType': 'CreditsStart'},
+      ];
+      final extras = jellyfinPlaybackExtrasFromRaw(
+        {'RunTimeTicks': _ticks(1320000), 'Chapters': chapters},
+        'item-1',
+        classifier: classifier,
+      );
+      expect(extras.markers.map((m) => m.type), ['intro', 'credits']);
+      expect([extras.markers[0].startTimeOffset, extras.markers[0].endTimeOffset], [62000, 151500]);
+      expect([extras.markers[1].startTimeOffset, extras.markers[1].endTimeOffset], [1250000, 1320000]);
+      expect(extras.chapters.map((c) => c.title), ['Chapter 1', 'Chapter 2']);
+
+      final source = jellyfinMediaSourceToMediaSourceInfo({'Id': 'src-1', 'MediaStreams': []}, chapters: chapters);
+      expect(source.chapters.map((c) => c.title), ['Chapter 1', 'Chapter 2']);
+    });
+
+    test('an Emby IntroStart without its IntroEnd skips nothing', () {
+      final extras = jellyfinPlaybackExtrasFromRaw(
+        {
+          'RunTimeTicks': _ticks(1320000),
+          'Chapters': [
+            {'Name': 'Chapter 1', 'StartPositionTicks': 0, 'MarkerType': 'Chapter'},
+            {'Name': '', 'StartPositionTicks': _ticks(62000), 'MarkerType': 'IntroStart'},
+          ],
+        },
+        'item-1',
+        classifier: classifier,
+      );
+      expect(extras.markers, isEmpty);
+    });
+
+    test('native segments win over Emby chapter markers', () {
+      final extras = jellyfinPlaybackExtrasFromRaw(
+        {
+          'RunTimeTicks': _ticks(1320000),
+          'Chapters': [
+            {'StartPositionTicks': _ticks(62000), 'MarkerType': 'IntroStart'},
+            {'StartPositionTicks': _ticks(151500), 'MarkerType': 'IntroEnd'},
+          ],
+        },
+        'item-1',
+        classifier: classifier,
+        markers: jellyfinMediaSegmentsToMarkers({
+          'Items': [
+            {'Type': 'Recap', 'StartTicks': 0, 'EndTicks': _ticks(4000)},
+          ],
+        }),
+      );
+      expect(extras.markers.map((m) => m.type), ['recap']);
     });
 
     test('keeps native segments and fills missing marker types from chapters', () {

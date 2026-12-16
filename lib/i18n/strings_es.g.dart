@@ -1037,6 +1037,7 @@ class _Translations$videoControls$es extends Translations$videoControls$en {
 	@override String get subtitleDownloadTimedOut => 'El subtítulo no apareció a tiempo. Es posible que la descarga haya fallado';
 	@override String get searchLanguages => 'Buscar idiomas...';
 	@override String get skipIntro => 'Saltar intro';
+	@override String get skipRecap => 'Saltar resumen';
 	@override String get skipCredits => 'Saltar créditos';
 	@override String get nextEpisode => 'Episodio siguiente';
 	@override String subtitleTrack({required Object n}) => 'Pista ${n}';
@@ -4596,6 +4597,7 @@ extension on TranslationsEs {
 			'videoControls.subtitleDownloadTimedOut' => 'El subtítulo no apareció a tiempo. Es posible que la descarga haya fallado',
 			'videoControls.searchLanguages' => 'Buscar idiomas...',
 			'videoControls.skipIntro' => 'Saltar intro',
+			'videoControls.skipRecap' => 'Saltar resumen',
 			'videoControls.skipCredits' => 'Saltar créditos',
 			'videoControls.nextEpisode' => 'Episodio siguiente',
 			'videoControls.subtitleTrack' => ({required Object n}) => 'Pista ${n}',
@@ -4760,9 +4762,9 @@ extension on TranslationsEs {
 			'profiles.add' => 'Añadir',
 			'profiles.deleteProfileButton' => 'Eliminar perfil',
 			'profiles.noConnectionsHint' => 'Sin conexiones — añade una para usar este perfil.',
-			'profiles.noConnections' => 'Sin conexiones',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.noConnections' => 'Sin conexiones',
 			'profiles.plexHomeAccount' => 'Cuenta Plex Home',
 			'profiles.plexAccountChip' => ({required Object account}) => 'Cuenta Plex: ${account}',
 			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} a través de ${account}',
@@ -5274,9 +5276,9 @@ extension on TranslationsEs {
 			'explore.badge.rankPopular' => ({required Object n}) => '#${n} más popular',
 			'explore.badge.rankAiring' => ({required Object n}) => '#${n} en emisión',
 			'explore.badge.rankRated' => ({required Object n}) => '#${n} puntuado',
-			'explore.badge.rankTrending' => ({required Object n}) => '#${n} en tendencia',
 			_ => null,
 		} ?? switch (path) {
+			'explore.badge.rankTrending' => ({required Object n}) => '#${n} en tendencia',
 			'explore.badge.rankSeasonal' => ({required Object n, required Object season}) => '#${n} en ${season}',
 			'explore.badge.watchingNow' => ({required Object n}) => '${n} viendo',
 			'explore.badge.available' => 'Disponible',
@@ -5788,9 +5790,9 @@ extension on TranslationsEs {
 			'downloads.backgroundWarning.reasonBackgroundRestricted' => 'El uso en segundo plano de Kinora está restringido. Configura el uso de batería o en segundo plano como "Sin restricciones".',
 			'downloads.backgroundWarning.reasonStandbyRestricted' => 'Android ha puesto a Kinora en un estado de espera restringido. Configura el uso de batería como "Sin restricciones".',
 			'downloads.backgroundWarning.reasonDownloadChannelBlocked' => 'Las notificaciones de descargas están desactivadas, por lo que el progreso y los controles podrían no estar disponibles.',
-			'downloads.backgroundWarning.reasonNotificationsDisabled' => 'Las notificaciones están desactivadas. En Android 13 o versiones posteriores, son necesarias para las descargas largas en segundo plano.',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.backgroundWarning.reasonNotificationsDisabled' => 'Las notificaciones están desactivadas. En Android 13 o versiones posteriores, son necesarias para las descargas largas en segundo plano.',
 			'downloads.backgroundWarning.reasonDataSaver' => 'El Ahorro de datos está activado y bloquea las descargas en segundo plano con datos móviles. Las descargas deberían seguir funcionando con Wi-Fi.',
 			'downloads.backgroundWarning.reasonOemUnknown' => 'Las descargas se detuvieron repetidamente mientras Kinora estaba en segundo plano. Revisa la configuración de batería o de uso en segundo plano de Kinora.',
 			'downloads.backgroundWarning.openSettings' => 'Abrir configuración',
