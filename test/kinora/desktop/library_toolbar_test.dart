@@ -1,0 +1,90 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/kinora/desktop/desktop.dart';
+import 'package:plezy/kinora/phone_layout.dart';
+
+void main() {
+  setUp(() => debugKinoraDesktopOverride = true);
+  tearDown(() => debugKinoraDesktopOverride = null);
+
+  testWidgets('shows the title, tabs and actions on the sidebar-clear inset and reports taps', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final log = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: KinoraDesktopShell(
+            sidebarBuilder: (_, _, _) => const SizedBox(width: 236),
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: KDesktopLibraryToolbar(
+                title: const Text('Movies'),
+                tabs: const ['All', 'Browse', 'Genres'],
+                selectedTab: 0,
+                onSelectTab: (i) => log.add('tab:$i'),
+                actions: [
+                  KToolbarButton(icon: Symbols.tune_rounded, tooltip: 'Options', onPressed: () => log.add('options')),
+                  KToolbarButton(
+                    icon: Symbols.refresh_rounded,
+                    tooltip: 'Refresh',
+                    onPressed: () => log.add('refresh'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.getTopLeft(find.text('Movies')).dx, greaterThanOrEqualTo(KDesktop.footprint(collapsed: false)));
+    await tester.tap(find.text('Browse'));
+    await tester.tap(find.byIcon(Symbols.tune_rounded));
+    await tester.tap(find.byIcon(Symbols.refresh_rounded));
+    expect(log, ['tab:1', 'options', 'refresh']);
+    expect(find.bySemanticsLabel('Options'), findsOneWidget);
+  });
+
+  testWidgets('segments and icons take the pointer cursor and a hover highlight', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: KDesktopSegmented(labels: const ['One', 'Two'], selected: 0, onSelect: (_) {}),
+          ),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(900, 600));
+    await tester.pump();
+    Color? fillOf(String label) =>
+        ((tester
+                    .widget<AnimatedContainer>(
+                      find.ancestor(of: find.text(label), matching: find.byType(AnimatedContainer)).first,
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .color);
+    final before = fillOf('Two');
+    await mouse.moveTo(tester.getCenter(find.text('Two')));
+    await tester.pumpAndSettle();
+    expect(fillOf('Two'), isNot(before));
+    expect(
+      tester
+          .widgetList<MouseRegion>(find.ancestor(of: find.text('Two'), matching: find.byType(MouseRegion)))
+          .any((r) => r.cursor == SystemMouseCursors.click),
+      isTrue,
+    );
+    await mouse.removePointer();
+  });
+}

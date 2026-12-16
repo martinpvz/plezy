@@ -11,11 +11,21 @@ import 'motion/bitmap_scale.dart';
 /// rasterised again at every scale of the spring. A child that contains real
 /// glass keeps the plain transform: it has to go on reading what is behind it.
 class Pressable extends StatefulWidget {
-  const Pressable({super.key, required this.child, this.onTap, this.onLongPress, this.pressedScale = 0.96});
+  const Pressable({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.pressedScale = 0.96,
+    this.hoverScale = 1,
+  });
   final Widget child;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final double pressedScale;
+
+  /// Desktop only: scale while the pointer is over the child (1: none).
+  final double hoverScale;
 
   @override
   State<Pressable> createState() => _PressableState();
@@ -24,6 +34,7 @@ class Pressable extends StatefulWidget {
 class _PressableState extends State<Pressable> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController.unbounded(vsync: this, value: 1);
   bool _bitmap = false;
+  bool _hovered = false;
 
   void _to(double v) {
     if (KMotion.reduced(context)) {
@@ -50,7 +61,20 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
     final tappable = widget.onTap != null || widget.onLongPress != null;
     final button = _buildButton(context);
     // Desktop: the pointer cursor over a tappable.
-    if (tappable && kinoraDesktop(context)) return MouseRegion(cursor: SystemMouseCursors.click, child: button);
+    if (tappable && kinoraDesktop(context)) {
+      if (widget.hoverScale == 1) return MouseRegion(cursor: SystemMouseCursors.click, child: button);
+      return MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: AnimatedScale(
+          scale: _hovered ? widget.hoverScale : 1,
+          duration: KMotion.d(context, const Duration(milliseconds: 140)),
+          curve: Curves.easeOut,
+          child: button,
+        ),
+      );
+    }
     return button;
   }
 

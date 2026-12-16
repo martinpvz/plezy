@@ -13,11 +13,24 @@ import '../tv/tv_tokens.dart';
 /// One section of the two-column TV settings (Ajustes.dc.html): an entry of
 /// the list on the left and, built only while selected, the page on the right.
 class KTvSettingsSection {
-  const KTvSettingsSection({required this.id, required this.label, required this.icon, required this.builder});
+  const KTvSettingsSection({
+    required this.id,
+    required this.label,
+    required this.icon,
+    required this.builder,
+    this.subtitle,
+    this.group = 0,
+  });
 
   final String id;
   final String label;
   final IconData icon;
+
+  /// One line under the label (the desktop list shows it; the TV does not).
+  final String? subtitle;
+
+  /// Sections of one group share a card in the desktop list.
+  final int group;
 
   /// The section's page. Settings screens may be returned as they are: inside
   /// the pane they draw only their rows (see [KTvSettingsPaneScope]).

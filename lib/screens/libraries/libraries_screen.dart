@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../kinora/desktop/geometry.dart';
+import '../../kinora/desktop/library_toolbar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
@@ -1047,7 +1048,9 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     final currentTabType = _visibleTabs.isEmpty ? null : _visibleTabs[currentTabIndex];
     final useTvRecommendedBackdrop = PlatformDetector.isTV() && currentTabType == LibraryTabType.recommended;
     final showBrowseOptionsAction =
-        selectedLibrary != null && PlatformDetector.isMobile(context) && currentTabType == LibraryTabType.browse;
+        selectedLibrary != null &&
+        (PlatformDetector.isMobile(context) || kinoraDesktop(context)) &&
+        currentTabType == LibraryTabType.browse;
     final canSelectedLibraryGroupByFolders = context.select<MultiServerProvider, bool>((provider) {
       if (selectedLibrary == null || selectedLibrary.isShared) return false;
       final serverId = serverIdOrNull(selectedLibrary.serverId);
@@ -1185,6 +1188,33 @@ class _LibrariesScreenState extends State<LibrariesScreen>
           : null,
     );
 
+    // Kinora desktop: the header is a glass toolbar pinned over the grid
+    // (Biblioteca.dc.html); the header sliver only holds its space.
+    final desktopBar = kinoraPhone && kinoraDesktop(context);
+    Widget desktopToolbar() {
+      final all = appBarActions();
+      return KDesktopLibraryToolbar(
+        title: _buildKinoraLargeTitle(visibleLibraries, selectedLibrary, groupByServer: groupByServerSetting),
+        tabs: [for (final tab in _visibleTabs) _getTabLabel(tab)],
+        selectedTab: currentTabIndex,
+        onSelectTab: (i) => setState(() => tabController.index = i),
+        actions: [
+          for (final a in all)
+            if (a.child == null || a.debugLabel == 'libraries_browse_options')
+              KToolbarButton(
+                icon: a.icon,
+                tooltip: a.tooltip ?? '',
+                onPressed: a.onPressed,
+                badge: a.debugLabel == 'libraries_browse_options' && _browseFiltersActive,
+              ),
+        ],
+        extraActions: [
+          for (final a in all)
+            if (a.child != null && a.debugLabel != 'libraries_browse_options') a.child!,
+        ],
+      );
+    }
+
     Widget buildSimpleScroll({required Widget body}) {
       return CustomScrollView(
         controller: _outerScrollController,
@@ -1291,7 +1321,11 @@ class _LibrariesScreenState extends State<LibrariesScreen>
                   // for it at the top meanwhile.
                   SliverOverlapAbsorber(
                     handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-                    sliver: SliverToBoxAdapter(child: kinoraHeader(tabs: showMobileTabsRow)),
+                    sliver: SliverToBoxAdapter(
+                      child: desktopBar
+                          ? const SizedBox(height: KDesktopLibraryToolbar.height)
+                          : kinoraHeader(tabs: showMobileTabsRow),
+                    ),
                   )
                 else if (!useTvRecommendedBackdrop)
                   SliverOverlapAbsorber(
@@ -1318,7 +1352,9 @@ class _LibrariesScreenState extends State<LibrariesScreen>
             ),
             if (useTvRecommendedBackdrop)
               Positioned(top: 0, left: 0, right: 0, child: ExcludeFocusTraversal(child: buildTransparentTvTopBar())),
-            if (kinoraPhone)
+            if (desktopBar)
+              Positioned(top: 0, left: 0, right: 0, child: desktopToolbar())
+            else if (kinoraPhone)
               Positioned(
                 top: 0,
                 left: 0,

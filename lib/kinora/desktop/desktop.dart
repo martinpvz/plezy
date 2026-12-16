@@ -8,3 +8,5 @@ export 'sidebar.dart';
 export 'main_sidebar.dart';
 export 'hover.dart';
 export 'hero_arrows.dart';
+export 'library_toolbar.dart';
+export 'settings_two_pane.dart';

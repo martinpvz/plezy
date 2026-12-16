@@ -224,6 +224,21 @@ class MobileVideoControlsState extends State<MobileVideoControls>
     if (_episodesOpen && mounted) _closeEpisodes();
   }
 
+  /// Desktop: chrome that sits under the episodes panel fades out while it is
+  /// open (and stops taking the pointer). Phones get [child] as it is.
+  Widget _fadeUnderPanel(Widget child) {
+    if (!widget.desktop) return child;
+    return IgnorePointer(
+      ignoring: _episodesOpen,
+      child: AnimatedOpacity(
+        opacity: _episodesOpen ? 0 : 1,
+        duration: KMotion.d(context, const Duration(milliseconds: 200)),
+        curve: Curves.easeOut,
+        child: child,
+      ),
+    );
+  }
+
   TrackControlsState get _state => widget.trackControlsState;
 
   @override
@@ -471,62 +486,64 @@ class MobileVideoControlsState extends State<MobileVideoControls>
               ?_buildTopCapsule(),
               SizedBox(width: m.topGap),
               Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: m.topGap,
-                    runSpacing: 8,
-                    children: [
-                      Selector<WatchTogetherProvider, bool>(
-                        selector: (_, p) => p.isInSession,
-                        builder: (context, inSession, _) {
-                          if (!inSession) return const SizedBox.shrink();
-                          return WatchTogetherSessionIndicator(
-                            onCancelAutoHide: widget.onCancelAutoHide,
-                            onStartAutoHide: widget.onStartAutoHide,
-                          );
-                        },
-                      ),
-                      // Wall clock (landscape only: a portrait row has no room).
-                      // Not on the desktop, where the OS has one.
-                      if (landscape && !widget.desktop)
-                        const SystemClock(
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            color: Color(0xCCFFFFFF),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                            shadows: [Shadow(color: Color(0x66000000), blurRadius: 8)],
-                          ),
+                child: _fadeUnderPanel(
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: m.topGap,
+                      runSpacing: 8,
+                      children: [
+                        Selector<WatchTogetherProvider, bool>(
+                          selector: (_, p) => p.isInSession,
+                          builder: (context, inSession, _) {
+                            if (!inSession) return const SizedBox.shrink();
+                            return WatchTogetherSessionIndicator(
+                              onCancelAutoHide: widget.onCancelAutoHide,
+                              onStartAutoHide: widget.onStartAutoHide,
+                            );
+                          },
                         ),
-                      if (quality != null)
-                        PlayerGlassCapsule(
-                          height: m.chipHeight,
-                          padding: EdgeInsets.symmetric(horizontal: widget.desktop ? 14 : 12),
-                          child: Text(
-                            quality,
-                            maxLines: 1,
+                        // Wall clock (landscape only: a portrait row has no room).
+                        // Not on the desktop, where the OS has one.
+                        if (landscape && !widget.desktop)
+                          const SystemClock(
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: m.chipFont,
+                              color: Color(0xCCFFFFFF),
+                              fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              letterSpacing: 0.24,
-                              color: Colors.white,
-                              height: 1,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                              shadows: [Shadow(color: Color(0x66000000), blurRadius: 8)],
                             ),
                           ),
-                        ),
-                      if (landscape)
-                        PlayerVolumeCapsule(
-                          metrics: m,
-                          volumeController: widget.desktop ? widget.volumeController : null,
-                          onInteractionStart: widget.onCancelAutoHide,
-                          onInteractionEnd: widget.onStartAutoHide,
-                        ),
-                    ],
+                        if (quality != null)
+                          PlayerGlassCapsule(
+                            height: m.chipHeight,
+                            padding: EdgeInsets.symmetric(horizontal: widget.desktop ? 14 : 12),
+                            child: Text(
+                              quality,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: m.chipFont,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.24,
+                                color: Colors.white,
+                                height: 1,
+                              ),
+                            ),
+                          ),
+                        if (landscape)
+                          PlayerVolumeCapsule(
+                            metrics: m,
+                            volumeController: widget.desktop ? widget.volumeController : null,
+                            onInteractionStart: widget.onCancelAutoHide,
+                            onInteractionEnd: widget.onStartAutoHide,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -704,7 +721,7 @@ class MobileVideoControlsState extends State<MobileVideoControls>
                 children: [
                   Expanded(child: _buildTitle()),
                   SizedBox(width: widget.desktop ? 24 : 12),
-                  _buildTrackCapsule(),
+                  _fadeUnderPanel(_buildTrackCapsule()),
                 ],
               ),
               SizedBox(height: widget.desktop ? 8 : 2),

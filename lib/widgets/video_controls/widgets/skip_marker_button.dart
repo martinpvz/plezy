@@ -7,6 +7,8 @@ import '../../../focus/focusable_wrapper.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_source_info.dart';
 import '../../../kinora/kinora.dart';
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/player/player_metrics.dart';
 import '../../../kinora/tv/tv_focus.dart';
 import '../../../theme/mono_tokens.dart';
 import '../../app_icon.dart';
@@ -78,7 +80,7 @@ class SkipMarkerButton extends StatelessWidget {
     }
 
     if (touchStyle) {
-      return _buildTouchPill(buttonText, buttonIcon, showAutoSkipCountdown);
+      return _buildTouchPill(context, buttonText, buttonIcon, showAutoSkipCountdown);
     }
 
     return FocusableWrapper(
@@ -210,7 +212,13 @@ class SkipMarkerButton extends StatelessWidget {
     );
   }
 
-  Widget _buildTouchPill(String text, IconData icon, bool showCountdown) {
+  Widget _buildTouchPill(BuildContext context, String text, IconData icon, bool showCountdown) {
+    // Desktop window: the pill row's sizes, like the other pills of the chrome.
+    final desktop = kinoraDesktop(context);
+    final m = desktop ? KPlayerMetrics.desktopWindow : null;
+    final height = m?.pillHeight ?? 40;
+    final fontSize = m?.pillFont ?? 14;
+    final iconSize = desktop ? 16.0 : 18.0;
     return FocusableWrapper(
       focusNode: focusNode,
       onSelect: _activate,
@@ -232,8 +240,9 @@ class SkipMarkerButton extends StatelessWidget {
         excludeSemantics: true,
         child: Pressable(
           onTap: _activate,
+          hoverScale: 1.04,
           child: Container(
-            height: 40,
+            height: height,
             clipBehavior: Clip.antiAlias,
             decoration: const BoxDecoration(
               color: Color(0xF2FFFFFF),
@@ -257,17 +266,17 @@ class SkipMarkerButton extends StatelessWidget {
                     children: [
                       Text(
                         text,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Inter',
                           color: Colors.black,
-                          fontSize: 14,
+                          fontSize: fontSize,
                           fontWeight: FontWeight.w600,
                           height: 1,
-                          fontFeatures: [FontFeature.tabularFigures()],
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                       const SizedBox(width: 8),
-                      AppIcon(icon, fill: 1, color: Colors.black, size: 18),
+                      AppIcon(icon, fill: 1, color: Colors.black, size: iconSize),
                     ],
                   ),
                 ),

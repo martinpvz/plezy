@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../widgets/app_icon.dart';
 import '../kinora.dart';
+import '../phone_layout.dart';
 
 /// Blur used by every glass surface of the player. The video texture changes
 /// every frame, so the shared backdrop read is re-sampled every frame while
@@ -120,26 +121,62 @@ class PlayerIconButton extends StatelessWidget {
         child: Pressable(
           onTap: onPressed,
           pressedScale: 0.88,
-          child: SizedBox.square(
-            dimension: size,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                content,
-                if (active)
-                  const Positioned(
-                    bottom: 5,
-                    child: SizedBox.square(
-                      dimension: 4,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+          hoverScale: 1.08,
+          child: _HoverFill(
+            enabled: enabled,
+            child: SizedBox.square(
+              dimension: size,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  content,
+                  if (active)
+                    const Positioned(
+                      bottom: 5,
+                      child: SizedBox.square(
+                        dimension: 4,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Desktop: a faint white disc behind a chrome icon while the pointer is over
+/// it. Everywhere else it is [child] itself.
+class _HoverFill extends StatefulWidget {
+  const _HoverFill({required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  State<_HoverFill> createState() => _HoverFillState();
+}
+
+class _HoverFillState extends State<_HoverFill> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!kinoraDesktop(context) || !widget.enabled) return widget.child;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: _hovered ? const Color(0x26FFFFFF) : const Color(0x00FFFFFF),
+        ),
+        child: widget.child,
       ),
     );
   }
@@ -218,7 +255,7 @@ class PlayerPill extends StatelessWidget {
       label: semanticLabel ?? label,
       onTap: onPressed,
       excludeSemantics: true,
-      child: Pressable(onTap: onPressed, child: surface),
+      child: Pressable(onTap: onPressed, hoverScale: 1.04, child: surface),
     );
   }
 }

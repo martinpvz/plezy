@@ -59,6 +59,7 @@ class _PlayerPlayPauseButtonState extends State<PlayerPlayPauseButton> with Sing
       child: Pressable(
         onTap: widget.onPressed,
         pressedScale: 0.9,
+        hoverScale: 1.06,
         child: PlayerGlassCircle(
           size: widget.size,
           child: AnimatedIcon(
@@ -132,6 +133,7 @@ class _PlayerSeekButtonState extends State<PlayerSeekButton> with SingleTickerPr
       child: Pressable(
         onTap: enabled ? _handleTap : null,
         pressedScale: 0.9,
+        hoverScale: 1.06,
         child: PlayerGlassCircle(
           size: widget.size,
           child: Stack(

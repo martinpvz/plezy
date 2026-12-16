@@ -386,6 +386,55 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('chrome under the episodes panel fades out while it is open', (tester) async {
+    await pumpControls(tester, queue: true);
+    final volumeCapsule = find.byType(PlayerVolumeCapsule);
+    double opacityOf(Finder f) =>
+        tester.widget<AnimatedOpacity>(find.ancestor(of: f, matching: find.byType(AnimatedOpacity)).first).opacity;
+    bool ignoring(Finder f) =>
+        tester.widget<IgnorePointer>(find.ancestor(of: f, matching: find.byType(IgnorePointer)).first).ignoring;
+    expect(opacityOf(volumeCapsule), 1);
+    expect(ignoring(volumeCapsule), isFalse);
+
+    await tester.tap(find.text('Episodes'));
+    await tester.pumpAndSettle();
+    expect(opacityOf(volumeCapsule), 0);
+    expect(ignoring(volumeCapsule), isTrue);
+    final subtitles = find.byIcon(Symbols.subtitles_off_rounded);
+    expect(opacityOf(subtitles), 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(opacityOf(volumeCapsule), 1);
+    expect(opacityOf(subtitles), 1);
+    await unmount(tester);
+  });
+
+  testWidgets('chrome buttons show the pointer cursor and grow a little under the mouse', (tester) async {
+    await pumpControls(tester);
+    final play = find.byIcon(Symbols.fullscreen_rounded);
+    final scale = find.ancestor(of: play, matching: find.byType(AnimatedScale)).first;
+    expect(tester.widget<AnimatedScale>(scale).scale, 1);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(5, 5));
+    await mouse.moveTo(tester.getCenter(play));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimatedScale>(scale).scale, greaterThan(1));
+    expect(
+      tester
+          .widgetList<MouseRegion>(find.ancestor(of: play, matching: find.byType(MouseRegion)))
+          .any((r) => r.cursor == SystemMouseCursors.click),
+      isTrue,
+    );
+
+    await mouse.moveTo(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimatedScale>(scale).scale, 1);
+    await mouse.removePointer();
+    await unmount(tester);
+  });
+
   testWidgets('phones are unchanged: touch sizes, no fullscreen button, device volume', (tester) async {
     debugKinoraDesktopOverride = false;
     PlatformDetector.debugSetIsDesktopOSOverride(false);
