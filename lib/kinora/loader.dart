@@ -97,8 +97,15 @@ class _KLoaderState extends State<KLoader> with SingleTickerProviderStateMixin {
       label: widget.semanticsLabel ?? t.common.loading,
       container: true,
       child: ExcludeSemantics(
-        child: RepaintBoundary(
-          child: CustomPaint(size: Size.square(size), painter: _KLoaderPainter(_controller, widget.color, still)),
+        // Always [size], centred: a parent that hands down a tight width (a
+        // sliver adapter, a stretched column) must not blow the dots up to it.
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: SizedBox.square(
+            dimension: size,
+            child: RepaintBoundary(child: CustomPaint(painter: _KLoaderPainter(_controller, widget.color, still))),
+          ),
         ),
       ),
     );

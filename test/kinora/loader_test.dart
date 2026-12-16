@@ -94,6 +94,21 @@ void main() {
       expect(tester.getSize(find.byType(CustomPaint).last), const Size.square(20));
     });
 
+    testWidgets('keeps its size under a full-width sliver (the phone Search loading state)', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          const SizedBox(
+            width: 412,
+            height: 600,
+            child: CustomScrollView(slivers: [SliverToBoxAdapter(child: KLoader())]),
+          ),
+        ),
+      );
+      final paint = find.descendant(of: find.byType(KLoader), matching: find.byType(CustomPaint)).last;
+      expect(tester.getSize(paint), const Size.square(32));
+      expect(tester.getCenter(paint).dx, closeTo(tester.getCenter(find.byType(CustomScrollView)).dx, 0.5));
+    });
+
     testWidgets('is labelled for screen readers', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(_host(const KLoader()));
