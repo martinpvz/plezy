@@ -1893,6 +1893,9 @@ class _MainScreenState extends State<MainScreen>
     // Guard: ignore if tab isn't available in current mode
     if (!_getVisibleTabs(_isOffline).any((t) => t.id == tab)) return;
 
+    // Kinora desktop: a page open beside the sidebar closes when a tab is chosen.
+    KinoraContentNavigator.popToRoot();
+
     // Kinora TV: Settings is a full-screen page, never a shell tab under the top bar.
     if (tab == NavigationTabId.settings && kinoraTvLayout(context)) {
       _openSettings();
@@ -2366,6 +2369,8 @@ class _MainScreenState extends State<MainScreen>
         key: ProfileNavigationScope.of(context).mainScaffoldMessengerKey,
         child: Focus(
           onKeyEvent: (node, event) {
+            final contentBackResult = _handleKinoraContentEscape(event);
+            if (contentBackResult == KeyEventResult.handled) return contentBackResult;
             final rootEscapeResult = _handleDesktopRootEscape(event);
             if (rootEscapeResult == KeyEventResult.handled) return rootEscapeResult;
             final fullscreenResult = _handleFullscreenShortcut(event);
@@ -2398,12 +2403,22 @@ class _MainScreenState extends State<MainScreen>
                 onSelectTab: _selectTab,
                 onSelectLibrary: _selectLibrary,
                 accessory: _isOffline ? _buildReconnectPill() : null,
+                onContentCovered: didPushNext,
+                onContentUncovered: didPopNext,
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// Esc on the Kinora desktop with a page open beside the sidebar (detail,
+  /// person, collection…) closes that page, ahead of every other Esc use.
+  KeyEventResult _handleKinoraContentEscape(KeyEvent event) {
+    if (_route?.isCurrent != true || event.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
+    if (!KinoraContentNavigator.hasPages) return KeyEventResult.ignored;
+    return handleBackKeyAction(event, () => unawaited(KinoraContentNavigator.maybePopCurrent()));
   }
 
   /// Esc on the Kinora desktop: from any tab but the first (Home), back to

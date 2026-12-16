@@ -4,6 +4,7 @@ import '../screens/video_player/player_intro.dart';
 import '../media/ids.dart';
 
 import 'package:flutter/material.dart';
+import '../kinora/desktop/content_navigator.dart';
 
 import 'package:provider/provider.dart';
 
@@ -334,7 +335,8 @@ Future<bool?> navigateToVideoPlayer(
   if (resolveWatchState) {
     metadata = context.readFreshWatchState(metadata);
   }
-  final navigator = Navigator.of(context);
+  // Above the Kinora desktop sidebar, not inside its content navigator.
+  final navigator = kinoraRootNavigator(context);
   final sourceRoute = ModalRoute.of(context);
   final downloadProvider = context.read<DownloadProvider>();
   final launchMusic = launchObserver == null ? null : context.read<MusicPlaybackService>();

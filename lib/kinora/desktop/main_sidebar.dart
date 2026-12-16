@@ -12,6 +12,7 @@ import '../../profiles/profile_avatar.dart';
 import '../../providers/hidden_libraries_provider.dart';
 import '../../providers/libraries_provider.dart';
 import '../tokens.dart';
+import 'content_navigator.dart';
 import 'desktop_shell.dart';
 import 'sidebar.dart';
 
@@ -57,6 +58,8 @@ class KinoraDesktopMainShell extends StatelessWidget {
     required this.onSelectTab,
     required this.onSelectLibrary,
     this.accessory,
+    this.onContentCovered,
+    this.onContentUncovered,
   });
 
   final Widget body;
@@ -68,6 +71,11 @@ class KinoraDesktopMainShell extends StatelessWidget {
 
   /// Pill floating at the bottom centre of the content (offline reconnect).
   final Widget? accessory;
+
+  /// A page opened over the tab stack inside the shell / the last one left
+  /// (see [KinoraContentNavigator]).
+  final VoidCallback? onContentCovered;
+  final VoidCallback? onContentUncovered;
 
   /// "⌘K" on macOS, "Ctrl K" elsewhere.
   static String get searchHint => Platform.isMacOS ? '⌘K' : 'Ctrl K';
@@ -88,13 +96,14 @@ class KinoraDesktopMainShell extends StatelessWidget {
     final server = visibleLibraries.map((lib) => lib.serverName).whereType<String>().firstOrNull;
     final inLibraries = currentTab == NavigationTabId.libraries;
 
+    final content = KinoraContentNavigator(home: body, onCovered: onContentCovered, onUncovered: onContentUncovered);
     return KinoraDesktopShell(
       body: accessory == null
-          ? body
+          ? content
           : Stack(
               fit: StackFit.expand,
               children: [
-                body,
+                content,
                 Positioned(
                   left: MediaQuery.paddingOf(context).left,
                   right: 0,
@@ -111,6 +120,7 @@ class KinoraDesktopMainShell extends StatelessWidget {
         selectedItemId: currentTab.name,
         onSelectItem: (id) {
           final tab = NavigationTabId.values.where((value) => value.name == id).firstOrNull;
+          KinoraContentNavigator.popToRoot();
           if (tab != null) onSelectTab(tab);
         },
         libraries: [
@@ -118,11 +128,24 @@ class KinoraDesktopMainShell extends StatelessWidget {
             KinoraSidebarLibrary(id: lib.globalKey, title: lib.title, icon: _libraryIcon(lib.kind)),
         ],
         selectedLibraryId: inLibraries ? selectedLibraryKey : null,
-        onSelectLibrary: onSelectLibrary,
-        onSearch: hasSearch ? () => onSelectTab(NavigationTabId.search) : () {},
+        onSelectLibrary: (id) {
+          KinoraContentNavigator.popToRoot();
+          onSelectLibrary(id);
+        },
+        onSearch: hasSearch
+            ? () {
+                KinoraContentNavigator.popToRoot();
+                onSelectTab(NavigationTabId.search);
+              }
+            : () {},
         searchSelected: currentTab == NavigationTabId.search,
         searchHint: searchHint,
-        onSettings: hasSettings ? () => onSelectTab(NavigationTabId.settings) : () {},
+        onSettings: hasSettings
+            ? () {
+                KinoraContentNavigator.popToRoot();
+                onSelectTab(NavigationTabId.settings);
+              }
+            : () {},
         settingsSelected: currentTab == NavigationTabId.settings,
         avatar: profile == null
             ? const ColoredBox(
