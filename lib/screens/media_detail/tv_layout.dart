@@ -187,6 +187,7 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
                 progress: progress,
                 remaining: remaining,
                 onPlay: () => unawaited(_playPrimary(context, metadata)),
+                playbackChoice: _playbackChoiceFor(context, _playbackTargetItem(metadata)),
                 onBack: _popMediaDetail,
                 actions: fullActions,
                 synopsis: synopsis?.text,

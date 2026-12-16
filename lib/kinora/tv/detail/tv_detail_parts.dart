@@ -303,6 +303,7 @@ class KTvCircleButton extends StatelessWidget {
     this.index,
     this.size = 84,
     this.onFocusChange,
+    this.text,
   });
 
   final IconData icon;
@@ -310,6 +311,9 @@ class KTvCircleButton extends StatelessWidget {
   final double fill;
   final VoidCallback onSelect;
   final int? index;
+
+  /// Short bold text (the quality button's "4K") instead of the [icon].
+  final String? text;
   final double size;
   final ValueChanged<bool>? onFocusChange;
 
@@ -327,7 +331,13 @@ class KTvCircleButton extends StatelessWidget {
         height: size,
         decoration: const BoxDecoration(color: _chipFill, shape: BoxShape.circle),
         child: Center(
-          child: AppIcon(icon, size: size * 0.43, fill: fill, weight: 500, color: const Color(0xFFFFFFFF)),
+          child: text != null
+              ? Text(
+                  text!,
+                  maxLines: 1,
+                  style: _inter.copyWith(fontSize: size * 0.3, fontWeight: FontWeight.w800, height: 1),
+                )
+              : AppIcon(icon, size: size * 0.43, fill: fill, weight: 500, color: const Color(0xFFFFFFFF)),
         ),
       ),
     );

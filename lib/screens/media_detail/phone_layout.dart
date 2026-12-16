@@ -480,7 +480,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     } else {
       label = resume ? t.common.resume : t.common.play;
     }
-    final showVersionSplit = _showsVersionSplit(context, metadata);
+    final choice = _playbackChoiceFor(context, _playbackTargetItem(metadata));
 
     // Secondary buttons, in the order they give way when the row is tight.
     // Everything dropped stays one tap away in the ⋯ menu.
@@ -560,45 +560,66 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       moreButton = null;
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Each side button costs its 48 px circle plus the 12 px gap. Play keeps
-        // its full label: when it would not fit, shed the resume bar, then the
-        // version segment, then the download and watch buttons (all of which the
-        // ⋯ menu also offers; without it nothing is shed).
-        const slot = 60.0;
-        var showProgress = progress != null && progress > 0;
-        var showSplit = showVersionSplit;
-        var showDownload = downloadButton != null;
-        var showWatch = true;
-        double sideWidth() => ((showDownload ? 1 : 0) + (showWatch ? 1 : 0) + (moreButton != null ? 1 : 0)) * slot;
-        double need() => KPlayPill.preferredWidth(context, label, progress: showProgress, trailing: showSplit);
-        bool fits() => need() + sideWidth() <= constraints.maxWidth;
-        if (moreButton != null && constraints.hasBoundedWidth) {
-          if (!fits() && showProgress) showProgress = false;
-          if (!fits() && showSplit) showSplit = false;
-          if (!fits() && showDownload) showDownload = false;
-          if (!fits() && showWatch) showWatch = false;
-        }
-        return Row(
-          children: [
-            Expanded(
-              child: KPlayPill(
-                label: label,
-                progress: showProgress ? progress : null,
-                focusNode: _playButtonFocusNode,
-                onTap: () => unawaited(_playPrimary(context, metadata)),
-                onTrailingTap: showSplit ? () => unawaited(_playVersionPicker(context, metadata)) : null,
-                trailingTooltip: t.mediaMenu.playVersion,
-                onNavigateDown: _focusBelowActionRow,
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[?choice]),
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, constraints) {
+          // Each side button costs its 48 px circle plus the 12 px gap. Play keeps
+          // its full label: when it would not fit, shed the resume bar, then the
+          // quality button, then the download and watch buttons (all of which the
+          // ⋯ menu also offers, quality as "Play version"; without it nothing is
+          // shed).
+          const slot = 60.0;
+          var showProgress = progress != null && progress > 0;
+          var showQuality = choice != null && choice.available;
+          var showDownload = downloadButton != null;
+          var showWatch = true;
+          double sideWidth() =>
+              ((showQuality ? 1 : 0) + (showDownload ? 1 : 0) + (showWatch ? 1 : 0) + (moreButton != null ? 1 : 0)) *
+              slot;
+          double need() => KPlayPill.preferredWidth(context, label, progress: showProgress);
+          bool fits() => need() + sideWidth() <= constraints.maxWidth;
+          if (moreButton != null && constraints.hasBoundedWidth) {
+            if (!fits() && showProgress) showProgress = false;
+            if (!fits() && showQuality) showQuality = false;
+            if (!fits() && showDownload) showDownload = false;
+            if (!fits() && showWatch) showWatch = false;
+          }
+          return Row(
+            children: [
+              Expanded(
+                child: KPlayPill(
+                  label: label,
+                  progress: showProgress ? progress : null,
+                  focusNode: _playButtonFocusNode,
+                  onTap: () => unawaited(_playPrimary(context, metadata)),
+                  onNavigateDown: _focusBelowActionRow,
+                ),
               ),
-            ),
-            if (showWatch) ...[const SizedBox(width: 12), watchButton],
-            if (showDownload) ...[const SizedBox(width: 12), downloadButton!],
-            if (moreButton != null) ...[const SizedBox(width: 12), moreButton],
-          ],
-        );
+              if (showQuality) ...[const SizedBox(width: 12), _buildQualityButton(context, choice!)],
+              if (showWatch) ...[const SizedBox(width: 12), watchButton],
+              if (showDownload) ...[const SizedBox(width: 12), downloadButton!],
+              if (moreButton != null) ...[const SizedBox(width: 12), moreButton],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// The round glass button after Play: the resolution Play will deliver as
+  /// text; opens the "Reproducir en…" sheet.
+  Widget _buildQualityButton(BuildContext context, KPlaybackChoice choice) {
+    final label = choice.label;
+    return KGlassIconButton(
+      key: const ValueKey('kdetail-quality-button'),
+      icon: Symbols.tune_rounded,
+      tooltip: t.kinoraDetail.qualityButton(label: label ?? t.videoControls.qualityOriginal),
+      onTap: () {
+        if (!_canUseDetail) return;
+        unawaited(showKPlaybackChoiceSheet(context, choice));
       },
+      child: KPlaybackChoiceGlyph(label: label, color: Colors.white.faded(KRevealAlpha.of(context))),
     );
   }
 

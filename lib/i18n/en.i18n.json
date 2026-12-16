@@ -1391,6 +1391,11 @@
     }
   },
   "kinoraDetail": {
+    "qualityButton": "Quality: ${label}",
+    "playInTitle": "Play in…",
+    "playInSubtitle": "Just for this playback. Your default setting doesn't change.",
+    "versionSection": "VERSION",
+    "qualitySection": "QUALITY",
     "unmuteTrailer": "Unmute trailer",
     "muteTrailer": "Mute trailer",
     "more": "MORE",

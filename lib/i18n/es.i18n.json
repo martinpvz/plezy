@@ -1391,6 +1391,11 @@
     }
   },
   "kinoraDetail": {
+    "qualityButton": "Calidad: ${label}",
+    "playInTitle": "Reproducir en…",
+    "playInSubtitle": "Solo para esta reproducción. Tu ajuste general no cambia.",
+    "versionSection": "VERSIÓN",
+    "qualitySection": "CALIDAD",
     "unmuteTrailer": "Activar sonido del tráiler",
     "muteTrailer": "Silenciar tráiler",
     "more": "MÁS",

@@ -411,6 +411,8 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       final episode = _showPlayEpisode();
       if (episode != null) {
         appLogger.d('Playing episode: ${episode.title}');
+        final pick = await _consumePlaybackChoice(episode);
+        if (!context.mounted || !_canUseDetail) return;
         await navigateToVideoPlayerWithRefresh(
           context,
           metadata: episode,
@@ -418,6 +420,9 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
           onRefresh: _refreshWatchState,
           isLaunchCurrent: () => _canUseDetail,
           intro: intro,
+          selectedMediaIndex: pick.index,
+          selectedMediaSourceId: pick.sourceId,
+          selectedQualityPreset: pick.preset,
         );
       } else {
         await _playFirstEpisode();
@@ -425,6 +430,8 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     } else if (metadata.isSeason) {
       // For seasons, play the first episode
       if (_episodes.isNotEmpty) {
+        final pick = await _consumePlaybackChoice(_episodes.first);
+        if (!context.mounted || !_canUseDetail) return;
         await navigateToVideoPlayerWithRefresh(
           context,
           metadata: _episodes.first,
@@ -432,6 +439,9 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
           onRefresh: _refreshWatchState,
           isLaunchCurrent: () => _canUseDetail,
           intro: intro,
+          selectedMediaIndex: pick.index,
+          selectedMediaSourceId: pick.sourceId,
+          selectedQualityPreset: pick.preset,
         );
       } else {
         await _playFirstEpisode();
@@ -439,6 +449,8 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     } else {
       appLogger.d('Playing: ${metadata.title}');
       // For movies or episodes, play directly
+      final pick = await _consumePlaybackChoice(metadata);
+      if (!context.mounted || !_canUseDetail) return;
       await navigateToVideoPlayerWithRefresh(
         context,
         metadata: metadata,
@@ -446,6 +458,9 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         onRefresh: _refreshWatchState,
         isLaunchCurrent: () => _canUseDetail,
         intro: intro,
+        selectedMediaIndex: pick.index,
+        selectedMediaSourceId: pick.sourceId,
+        selectedQualityPreset: pick.preset,
       );
     }
   }

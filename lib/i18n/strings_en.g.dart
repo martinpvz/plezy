@@ -3601,6 +3601,21 @@ class Translations$kinoraDetail$en {
 
 	// Translations
 
+	/// en: 'Quality: ${label}'
+	String qualityButton({required Object label}) => 'Quality: ${label}';
+
+	/// en: 'Play in…'
+	String get playInTitle => 'Play in…';
+
+	/// en: 'Just for this playback. Your default setting doesn't change.'
+	String get playInSubtitle => 'Just for this playback. Your default setting doesn\'t change.';
+
+	/// en: 'VERSION'
+	String get versionSection => 'VERSION';
+
+	/// en: 'QUALITY'
+	String get qualitySection => 'QUALITY';
+
 	/// en: 'Unmute trailer'
 	String get unmuteTrailer => 'Unmute trailer';
 
@@ -10148,6 +10163,11 @@ extension on Translations {
 			'kinoraChannels.movies' => 'Movies',
 			'kinoraChannels.shows' => 'TV Shows',
 			'kinoraChannels.titleCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} title', other: '${n} titles', ), 
+			'kinoraDetail.qualityButton' => ({required Object label}) => 'Quality: ${label}',
+			'kinoraDetail.playInTitle' => 'Play in…',
+			'kinoraDetail.playInSubtitle' => 'Just for this playback. Your default setting doesn\'t change.',
+			'kinoraDetail.versionSection' => 'VERSION',
+			'kinoraDetail.qualitySection' => 'QUALITY',
 			'kinoraDetail.unmuteTrailer' => 'Unmute trailer',
 			'kinoraDetail.muteTrailer' => 'Mute trailer',
 			'kinoraDetail.more' => 'MORE',
@@ -10410,13 +10430,13 @@ extension on Translations {
 			'explore.libraryCheckFailed' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Couldn\'t check ${n} server', other: 'Couldn\'t check ${n} servers', ), 
 			'explore.emptyTitle' => 'Nothing here yet',
 			'explore.emptyMessage' => ({required Object source}) => 'Rows from ${source} will appear here once they have content.',
+			_ => null,
+		} ?? switch (path) {
 			'explore.searchHint' => ({required Object source}) => 'Search ${source}',
 			'explore.searchEmpty' => ({required Object query}) => 'No results for "${query}"',
 			'explore.searchPrompt' => ({required Object source}) => 'Search for movies and shows on ${source}.',
 			'explore.searchFailed' => 'Search failed. Check your connection and try again.',
 			'explore.badge.rankPopular' => ({required Object n}) => '#${n} popular',
-			_ => null,
-		} ?? switch (path) {
 			'explore.badge.rankAiring' => ({required Object n}) => '#${n} airing',
 			'explore.badge.rankRated' => ({required Object n}) => '#${n} rated',
 			'explore.badge.rankTrending' => ({required Object n}) => '#${n} trending',
@@ -10924,13 +10944,13 @@ extension on Translations {
 			'downloads.syncRuleListCreated' => 'Sync rule created',
 			'downloads.backgroundWarning.bannerBlocked' => 'Downloads will stop when you leave the app',
 			'downloads.backgroundWarning.bannerDegraded' => 'Background downloads may be limited',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.backgroundWarning.bannerAction' => 'Details',
 			'downloads.backgroundWarning.sheetTitle' => 'Background downloads are blocked',
 			'downloads.backgroundWarning.sheetTitleDegraded' => 'Background downloads may be limited',
 			'downloads.backgroundWarning.sheetIntro' => 'Android is preventing Kinora from downloading reliably in the background.',
 			'downloads.backgroundWarning.sheetIntroDegraded' => 'Your device is limiting when Kinora can download in the background.',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.backgroundWarning.reasonBackgroundRestricted' => 'Kinora\'s background usage is restricted. Set its battery or background usage to "Unrestricted".',
 			'downloads.backgroundWarning.reasonStandbyRestricted' => 'Android has put Kinora in a restricted standby state. Set its battery usage to "Unrestricted".',
 			'downloads.backgroundWarning.reasonDownloadChannelBlocked' => 'Download notifications are turned off, so progress and controls may be unavailable.',

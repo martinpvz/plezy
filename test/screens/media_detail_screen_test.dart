@@ -38,6 +38,9 @@ import 'package:plezy/providers/download_provider.dart';
 import 'package:plezy/providers/multi_server_provider.dart';
 import 'package:plezy/providers/watch_state_store.dart';
 import 'package:plezy/screens/media_detail_screen.dart';
+import 'package:plezy/screens/video_player_screen.dart';
+import 'package:plezy/kinora/detail/playback_choice.dart';
+import 'package:plezy/models/transcode_quality_preset.dart';
 import 'package:plezy/models/download_models.dart';
 import 'package:plezy/navigation/profile_navigation_scope.dart';
 import 'package:plezy/services/playback_initialization_types.dart';
@@ -2515,6 +2518,164 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    group('quality button', () {
+      MediaItem movieWith(List<MediaVersion> versions) => testMediaItem(
+        id: 'quality_movie',
+        backend: MediaBackend.jellyfin,
+        kind: MediaKind.movie,
+        title: 'Norte',
+        durationMs: 7200000,
+        mediaVersions: versions,
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+
+      const v1080 = MediaVersion(id: 'v1', videoResolution: '1080');
+      const v4k = MediaVersion(id: 'v2', videoResolution: '4k');
+      final button = find.byKey(const ValueKey('kdetail-quality-button'));
+      final sheetTitle = find.text(t.kinoraDetail.playInTitle);
+
+      Future<void> settle(WidgetTester tester) async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      Future<void> playAndRead(
+        WidgetTester tester,
+        _RecordingNavigatorObserver observer,
+        void Function(VideoPlayerScreen player) check,
+      ) async {
+        await tester.tap(find.byType(KPlayPill));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(observer.pushedRouteNames, contains(kVideoPlayerRouteName));
+        check(observer.lastPlayer(tester.element(find.byType(MediaDetailScreen))));
+      }
+
+      testWidgets('shows the resolution Play delivers; a quality pick closes the sheet and Play uses it', (
+        tester,
+      ) async {
+        final movie = movieWith(const [v1080]);
+        final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+        final observer = _RecordingNavigatorObserver(popVideoPlayerImmediately: true);
+        await pumpPhoneDetail(tester, client, movie, observer: observer);
+        await toPhone(tester);
+        tester.view.physicalSize = const Size(430, 932); // a wide phone: all four side buttons fit
+        await tester.pump();
+
+        // Right after Play, before the watch button; the version split is gone.
+        expect(button, findsOneWidget);
+        expect(find.text('1080p'), findsWidgets);
+        expect(
+          tester.getTopLeft(button).dx,
+          greaterThan(tester.getTopLeft(find.byType(KPlayPill)).dx + tester.getSize(find.byType(KPlayPill)).width - 1),
+        );
+        expect(tester.widget<KPlayPill>(find.byType(KPlayPill)).onTrailingTap, isNull);
+        expect(find.byTooltip(t.kinoraDetail.qualityButton(label: '1080p')), findsOneWidget);
+
+        await tester.tap(button);
+        await settle(tester);
+        expect(sheetTitle, findsOneWidget);
+        expect(find.text(t.kinoraDetail.playInSubtitle), findsOneWidget);
+        // One version: no VERSIÓN section; transcoding: CALIDAD.
+        expect(find.text(t.kinoraDetail.versionSection), findsNothing);
+        expect(find.text(t.kinoraDetail.qualitySection), findsOneWidget);
+
+        await tester.tap(find.byKey(ValueKey('kplay-quality-${TranscodeQualityPreset.p720_2mbps.name}')));
+        await settle(tester);
+        expect(sheetTitle, findsNothing, reason: 'a quality pick closes the sheet');
+        expect(find.byTooltip(t.kinoraDetail.qualityButton(label: '720p')), findsOneWidget);
+        // Choosing does not start playback.
+        expect(observer.pushedRouteNames, isNot(contains(kVideoPlayerRouteName)));
+
+        await playAndRead(tester, observer, (player) {
+          expect(player.selectedQualityPreset, TranscodeQualityPreset.p720_2mbps);
+        });
+        // The quality is never saved as a default.
+        expect(SettingsService.instance.read(SettingsService.defaultQualityPreset), TranscodeQualityPreset.original);
+      });
+
+      testWidgets('untouched, Play passes the player no pick at all', (tester) async {
+        final movie = movieWith(const [v1080]);
+        final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+        final observer = _RecordingNavigatorObserver(popVideoPlayerImmediately: true);
+        await pumpPhoneDetail(tester, client, movie, observer: observer);
+        await toPhone(tester);
+        tester.view.physicalSize = const Size(430, 932); // a wide phone: all four side buttons fit
+        await tester.pump();
+
+        await playAndRead(tester, observer, (player) {
+          expect(player.selectedQualityPreset, isNull);
+          expect(player.selectedMediaIndex, 0);
+          expect(player.selectedMediaSourceId, isNull);
+        });
+      });
+
+      testWidgets('a version tap keeps the sheet open, relabels, and Play saves and plays that version', (
+        tester,
+      ) async {
+        final movie = movieWith(const [v1080, v4k]);
+        final client = _FakeMediaServerClient(show: movie, childrenByParent: const {});
+        final observer = _RecordingNavigatorObserver(popVideoPlayerImmediately: true);
+        await pumpPhoneDetail(tester, client, movie, observer: observer);
+        await toPhone(tester);
+        tester.view.physicalSize = const Size(430, 932); // a wide phone: all four side buttons fit
+        await tester.pump();
+
+        expect(find.byTooltip(t.kinoraDetail.qualityButton(label: '1080p')), findsOneWidget);
+        await tester.tap(button);
+        await settle(tester);
+        expect(find.text(t.kinoraDetail.versionSection), findsOneWidget);
+        expect(find.byKey(const ValueKey('kplay-version-0')), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('kplay-version-1')));
+        await settle(tester);
+        expect(sheetTitle, findsOneWidget, reason: 'a version pick keeps the sheet open');
+        expect(find.byTooltip(t.kinoraDetail.qualityButton(label: '4K')), findsOneWidget);
+        // Nothing saved until Play.
+        expect(await savedMediaVersionPreferenceFor(movie), isNull);
+
+        await tester.tap(find.byKey(ValueKey('kplay-quality-${TranscodeQualityPreset.original.name}')));
+        await settle(tester);
+        expect(sheetTitle, findsNothing);
+
+        await playAndRead(tester, observer, (player) {
+          expect(player.selectedMediaIndex, 1);
+          expect(player.selectedMediaSourceId, 'v2');
+          expect(player.selectedQualityPreset, TranscodeQualityPreset.original);
+        });
+        expect((await savedMediaVersionPreferenceFor(movie))?.index, 1);
+      });
+
+      testWidgets('hidden when the backend cannot transcode and there is one version', (tester) async {
+        final movie = movieWith(const [v1080]);
+        final client = _FakeMediaServerClient(show: movie, childrenByParent: const {})
+          ..capabilitiesOverride = ServerCapabilities.jellyfin.copyWith(videoTranscoding: false);
+        await pumpPhoneDetail(tester, client, movie);
+        await toPhone(tester);
+        tester.view.physicalSize = const Size(430, 932); // a wide phone: all four side buttons fit
+        await tester.pump();
+
+        expect(find.byType(KPlayPill), findsOneWidget);
+        expect(button, findsNothing);
+      });
+
+      testWidgets('versions without transcoding: the sheet has VERSIÓN only', (tester) async {
+        final movie = movieWith(const [v1080, v4k]);
+        final client = _FakeMediaServerClient(show: movie, childrenByParent: const {})
+          ..capabilitiesOverride = ServerCapabilities.jellyfin.copyWith(videoTranscoding: false);
+        await pumpPhoneDetail(tester, client, movie);
+        await toPhone(tester);
+        tester.view.physicalSize = const Size(430, 932); // a wide phone: all four side buttons fit
+        await tester.pump();
+
+        await tester.tap(button);
+        await settle(tester);
+        expect(find.text(t.kinoraDetail.versionSection), findsOneWidget);
+        expect(find.text(t.kinoraDetail.qualitySection), findsNothing);
+      });
+    });
+
     testWidgets('Kinora phone layout stays cheap while the card flight is in the air', (tester) async {
       final movie = testMediaItem(
         id: 'kinora_flight',
@@ -4274,7 +4435,10 @@ class _FakeMediaServerClient implements MediaServerClient {
   MediaBackend get backend => MediaBackend.jellyfin;
 
   @override
-  ServerCapabilities get capabilities => ServerCapabilities.jellyfin;
+  ServerCapabilities get capabilities => capabilitiesOverride ?? ServerCapabilities.jellyfin;
+
+  /// Set to model a backend that cannot transcode.
+  ServerCapabilities? capabilitiesOverride;
 
   @override
   Future<({MediaItem? item, MediaItem? onDeckEpisode})> fetchItemWithOnDeck(
@@ -4449,10 +4613,19 @@ class _RecordingNavigatorObserver extends NavigatorObserver {
 
   final bool popVideoPlayerImmediately;
   final pushedRouteNames = <String?>[];
+  final pushedRoutes = <Route<dynamic>>[];
+
+  /// The player screen the last video route builds (its launch arguments).
+  VideoPlayerScreen lastPlayer(BuildContext context) {
+    final route = pushedRoutes.lastWhere((r) => r.settings.name == kVideoPlayerRouteName) as PageRouteBuilder<dynamic>;
+    const done = AlwaysStoppedAnimation<double>(1);
+    return route.pageBuilder(context, done, done) as VideoPlayerScreen;
+  }
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPush(route, previousRoute);
+    pushedRoutes.add(route);
     pushedRouteNames.add(route.settings.name);
     if (popVideoPlayerImmediately && route.settings.name == kVideoPlayerRouteName) {
       scheduleMicrotask(() => navigator?.pop());

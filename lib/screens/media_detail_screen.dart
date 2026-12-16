@@ -80,6 +80,9 @@ import '../utils/scroll_utils.dart';
 import '../utils/dialogs.dart';
 import '../utils/snackbar_helper.dart';
 import '../utils/video_player_navigation.dart';
+import '../models/transcode_quality_preset.dart';
+import '../providers/offline_mode_provider.dart';
+import '../utils/media_version_resolver.dart';
 import '../widgets/app_bar_back_button.dart';
 import '../utils/desktop_window_padding.dart';
 import '../widgets/horizontal_scroll_with_arrows.dart';
@@ -114,6 +117,7 @@ import '../kinora/kinora.dart';
 import '../kinora/phone_layout.dart';
 import '../kinora/resume_progress.dart';
 import '../kinora/detail/detail.dart';
+import '../kinora/detail/playback_choice.dart';
 import '../kinora/detail/theme_music_host.dart';
 import '../services/theme_music/theme_music_controller.dart';
 import '../kinora/tv/detail/tv_detail.dart';
@@ -127,6 +131,7 @@ import '../kinora/loader.dart';
 
 part 'media_detail/action_buttons.dart';
 part 'media_detail/phone_layout.dart';
+part 'media_detail/playback_choice.dart';
 part 'media_detail/playback_tracks_status.dart';
 part 'media_detail/tv_layout.dart';
 
@@ -509,6 +514,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   final Map<String, Object> _playbackProbeRequests = {};
   int _playbackProbeGeneration = 0;
   final ValueNotifier<int> _playbackStatusRevision = ValueNotifier(0);
+  // Kinora: what Play will start (version / quality picked for this visit).
+  final Map<String, KPlaybackChoice> _playbackChoices = {};
+  TranscodeQualityPreset? _playbackQualityPick;
   String? _playbackStatusTarget;
   Timer? _playbackProbeTimer;
 
@@ -1313,6 +1321,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     _focusedEpisodeRatingsRevision.dispose();
     _playbackProbeTimer?.cancel();
     _playbackStatusRevision.dispose();
+    for (final choice in _playbackChoices.values) {
+      choice.dispose();
+    }
     _extrasScrollController.dispose();
     _extrasFocusNode.removeListener(_handleExtrasFocusChange);
     _extrasFocusNode.dispose();

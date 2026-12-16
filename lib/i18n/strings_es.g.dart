@@ -1467,6 +1467,11 @@ class _Translations$kinoraDetail$es extends Translations$kinoraDetail$en {
 	final TranslationsEs _root; // ignore: unused_field
 
 	// Translations
+	@override String qualityButton({required Object label}) => 'Calidad: ${label}';
+	@override String get playInTitle => 'Reproducir en…';
+	@override String get playInSubtitle => 'Solo para esta reproducción. Tu ajuste general no cambia.';
+	@override String get versionSection => 'VERSIÓN';
+	@override String get qualitySection => 'CALIDAD';
 	@override String get unmuteTrailer => 'Activar sonido del tráiler';
 	@override String get muteTrailer => 'Silenciar tráiler';
 	@override String get more => 'MÁS';
@@ -4998,6 +5003,11 @@ extension on TranslationsEs {
 			'kinoraChannels.movies' => 'Películas',
 			'kinoraChannels.shows' => 'Series',
 			'kinoraChannels.titleCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} título', other: '${n} títulos', ), 
+			'kinoraDetail.qualityButton' => ({required Object label}) => 'Calidad: ${label}',
+			'kinoraDetail.playInTitle' => 'Reproducir en…',
+			'kinoraDetail.playInSubtitle' => 'Solo para esta reproducción. Tu ajuste general no cambia.',
+			'kinoraDetail.versionSection' => 'VERSIÓN',
+			'kinoraDetail.qualitySection' => 'CALIDAD',
 			'kinoraDetail.unmuteTrailer' => 'Activar sonido del tráiler',
 			'kinoraDetail.muteTrailer' => 'Silenciar tráiler',
 			'kinoraDetail.more' => 'MÁS',
@@ -5265,13 +5275,13 @@ extension on TranslationsEs {
 			'explore.badge.rankAiring' => ({required Object n}) => '#${n} en emisión',
 			'explore.badge.rankRated' => ({required Object n}) => '#${n} puntuado',
 			'explore.badge.rankTrending' => ({required Object n}) => '#${n} en tendencia',
+			_ => null,
+		} ?? switch (path) {
 			'explore.badge.rankSeasonal' => ({required Object n, required Object season}) => '#${n} en ${season}',
 			'explore.badge.watchingNow' => ({required Object n}) => '${n} viendo',
 			'explore.badge.available' => 'Disponible',
 			'explore.badge.partiallyAvailable' => 'Parcialmente disponible',
 			'explore.badge.availableIn4k' => 'Disponible en 4K',
-			_ => null,
-		} ?? switch (path) {
 			'explore.badge.requested' => 'Solicitado',
 			'explore.badge.pendingApproval' => 'Pendiente de aprobación',
 			'explore.badge.processing' => 'Procesando',
@@ -5779,13 +5789,13 @@ extension on TranslationsEs {
 			'downloads.backgroundWarning.reasonStandbyRestricted' => 'Android ha puesto a Kinora en un estado de espera restringido. Configura el uso de batería como "Sin restricciones".',
 			'downloads.backgroundWarning.reasonDownloadChannelBlocked' => 'Las notificaciones de descargas están desactivadas, por lo que el progreso y los controles podrían no estar disponibles.',
 			'downloads.backgroundWarning.reasonNotificationsDisabled' => 'Las notificaciones están desactivadas. En Android 13 o versiones posteriores, son necesarias para las descargas largas en segundo plano.',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.backgroundWarning.reasonDataSaver' => 'El Ahorro de datos está activado y bloquea las descargas en segundo plano con datos móviles. Las descargas deberían seguir funcionando con Wi-Fi.',
 			'downloads.backgroundWarning.reasonOemUnknown' => 'Las descargas se detuvieron repetidamente mientras Kinora estaba en segundo plano. Revisa la configuración de batería o de uso en segundo plano de Kinora.',
 			'downloads.backgroundWarning.openSettings' => 'Abrir configuración',
 			'downloads.backgroundWarning.stillNotWorking' => 'Ayuda específica para tu dispositivo',
 			'downloads.backgroundWarning.stillNotWorkingDescription' => 'Consulta los pasos para tu dispositivo o envía un registro desde Configuración › Ver registros si el problema continúa.',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.backgroundWarning.dialogTitle' => 'Es posible que las descargas no finalicen',
 			'downloads.backgroundWarning.dialogDownloadAnyway' => 'Descargar de todos modos',
 			'downloads.backgroundWarning.dialogFixFirst' => 'Solucionarlo primero',

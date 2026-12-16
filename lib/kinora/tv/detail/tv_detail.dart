@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary, ScrollCacheExtent;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent;
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_hub.dart';
@@ -15,6 +16,7 @@ import '../../../screens/video_player/player_intro.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../detail/detail_info.dart';
+import '../../detail/playback_choice.dart';
 import '../../motion.dart';
 import '../../tokens.dart';
 import '../home/tv_rows.dart';
@@ -86,6 +88,7 @@ class KinoraTvDetail extends StatefulWidget {
     this.infoCards = const [],
     this.heroTrailerBuilder,
     this.onAutoPlay,
+    this.playbackChoice,
     this.autoPlayReady = false,
     this.autoPlayDelay = const Duration(milliseconds: 2500),
   });
@@ -167,6 +170,10 @@ class KinoraTvDetail extends StatefulWidget {
 
   /// The page has settled: route transition done, data loaded, item playable.
   final bool autoPlayReady;
+
+  /// What Play will start (version / quality, picked for this visit): drives
+  /// the round quality button after Play and its side panel. Null: no button.
+  final KPlaybackChoice? playbackChoice;
 
   /// Idle time on the settled page before [onAutoPlay] runs.
   final Duration autoPlayDelay;
@@ -438,6 +445,32 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     );
   }
 
+  void _openPlaybackChoice() {
+    _cancelAutoPlay();
+    final choice = widget.playbackChoice;
+    if (choice == null) return;
+    unawaited(
+      showKTvSidePanel<void>(
+        context,
+        builder: (panelContext) => KTvPanelScaffold(
+          title: t.kinoraDetail.playInTitle,
+          subtitle: t.kinoraDetail.playInSubtitle,
+          body: KPlaybackChoiceSections(
+            choice: choice,
+            onQualityPicked: () {
+              if (ModalRoute.isCurrentOf(panelContext) ?? false) Navigator.of(panelContext).pop();
+            },
+          ),
+          footer: KTvPanelButton(
+            label: t.common.close,
+            primary: false,
+            onSelect: () => Navigator.of(panelContext).maybePop(),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openSeasons() async {
     _cancelAutoPlay();
     final seasons = widget.seasons;
@@ -511,7 +544,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
   Widget _heroContent(BuildContext context) {
     final actionsRow = _row('actions');
     final moreRow = _row('more');
-    actionsRow.count = 1 + widget.actions.length;
+    final choice = widget.playbackChoice;
     final synopsis = widget.synopsis;
     return SizedBox(
       width: 980,
@@ -554,25 +587,46 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
           KTvRowHost(
             focus: actionsRow,
             nav: _nav,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  KTvPlayCapsule(
-                    index: 0,
-                    autofocus: true,
-                    label: widget.playLabel,
-                    progress: widget.progress,
-                    remaining: widget.remaining,
-                    onSelect: _choosing(widget.onPlay),
-                    onFocusChange: _heroFocus,
+            child: ListenableBuilder(
+              listenable: Listenable.merge(<Listenable>[?choice]),
+              builder: (context, _) {
+                final hasQuality = choice != null && choice.available;
+                final qualityOffset = hasQuality ? 2 : 1;
+                actionsRow.count = qualityOffset + widget.actions.length;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      KTvPlayCapsule(
+                        index: 0,
+                        autofocus: true,
+                        label: widget.playLabel,
+                        progress: widget.progress,
+                        remaining: widget.remaining,
+                        onSelect: _choosing(widget.onPlay),
+                        onFocusChange: _heroFocus,
+                      ),
+                      if (hasQuality) ...[
+                        const SizedBox(width: 22),
+                        KTvCircleButton(
+                          key: const ValueKey('ktv-quality-button'),
+                          index: 1,
+                          icon: Symbols.tune_rounded,
+                          text: choice.label,
+                          label: t.kinoraDetail.qualityButton(label: choice.label ?? t.videoControls.qualityOriginal),
+                          onSelect: _choosing(_openPlaybackChoice),
+                          onFocusChange: _heroFocus,
+                        ),
+                      ],
+                      for (final (i, action) in widget.actions.indexed) ...[
+                        const SizedBox(width: 22),
+                        action.wrap?.call(_actionButton(i + qualityOffset, action)) ??
+                            _actionButton(i + qualityOffset, action),
+                      ],
+                    ],
                   ),
-                  for (final (i, action) in widget.actions.indexed) ...[
-                    const SizedBox(width: 22),
-                    action.wrap?.call(_actionButton(i + 1, action)) ?? _actionButton(i + 1, action),
-                  ],
-                ],
-              ),
+                );
+              },
             ),
           ),
           if (synopsis != null && synopsis.isNotEmpty) ...[
