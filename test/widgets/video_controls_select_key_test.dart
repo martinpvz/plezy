@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
@@ -80,6 +81,7 @@ void main() {
     // Desktop with a pointer: the configuration the report came from.
     TvDetectionService.debugSetAppleTVOverride(false);
     PlatformDetector.debugSetIsDesktopOSOverride(true);
+    debugKinoraDesktopOverride = false;
 
     database = AppDatabase.forTesting(NativeDatabase.memory());
     player = _TogglePlayer();
@@ -99,6 +101,7 @@ void main() {
     TvDetectionService.debugSetAppleTVOverride(null);
     TvDetectionService.setForceTVSync(false);
     PlatformDetector.debugSetIsDesktopOSOverride(null);
+    debugKinoraDesktopOverride = null;
     hasFirstFrame.dispose();
     screenFocusNode.dispose();
     volume.dispose();
@@ -402,6 +405,7 @@ void main() {
     setUp(() async {
       TvDetectionService.debugSetAppleTVOverride(true);
       PlatformDetector.debugSetIsDesktopOSOverride(false);
+      debugKinoraDesktopOverride = false;
       await setNavigationEnabled(true);
     });
 
@@ -670,6 +674,7 @@ void main() {
       await TvDetectionService.getInstance(forceTv: true);
       TvDetectionService.setForceTVSync(true);
       PlatformDetector.debugSetIsDesktopOSOverride(false);
+      debugKinoraDesktopOverride = false;
       await setNavigationEnabled(true);
     });
 
@@ -697,6 +702,7 @@ void main() {
     setUp(() async {
       TvDetectionService.debugSetAppleTVOverride(true);
       PlatformDetector.debugSetIsDesktopOSOverride(false);
+      debugKinoraDesktopOverride = false;
       await setNavigationEnabled(true);
     });
 
@@ -740,6 +746,7 @@ void main() {
       endings.clear();
       TvDetectionService.debugSetAppleTVOverride(true);
       PlatformDetector.debugSetIsDesktopOSOverride(false);
+      debugKinoraDesktopOverride = false;
       await setNavigationEnabled(true);
     });
 
@@ -799,6 +806,7 @@ void main() {
       await TvDetectionService.getInstance(forceTv: true);
       TvDetectionService.setForceTVSync(true);
       PlatformDetector.debugSetIsDesktopOSOverride(false);
+      debugKinoraDesktopOverride = false;
       await setNavigationEnabled(true);
     });
 

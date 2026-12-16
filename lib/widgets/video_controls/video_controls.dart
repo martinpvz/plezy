@@ -84,7 +84,10 @@ import 'widgets/performance_overlay/performance_overlay.dart';
 import '../rasterized_gradient.dart';
 import 'mobile_video_controls.dart';
 import '../../kinora/motion.dart';
+import '../../kinora/phone_layout.dart';
 import '../../kinora/player/chrome_reveal.dart';
+import '../../kinora/player/episodes_panel.dart';
+import '../../kinora/player/player_metrics.dart';
 import 'desktop_video_controls.dart';
 import 'player_chrome_host.dart';
 import '../../kinora/tv/player/tv_video_controls.dart';
@@ -102,6 +105,7 @@ import '../../watch_together/providers/watch_together_provider.dart';
 import '../../utils/error_message_utils.dart';
 
 part 'parts/key_events.dart';
+part 'parts/kinora_touch.dart';
 part 'parts/markers.dart';
 part 'parts/navigation.dart';
 part 'parts/playback_extras.dart';
@@ -821,11 +825,15 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
   // GlobalKey to access DesktopVideoControls state for focus management
   final GlobalKey<DesktopVideoControlsState> _desktopControlsKey = GlobalKey<DesktopVideoControlsState>();
 
+  // The Kinora touch chrome as the desktop app's controls (side panel owner).
+  final GlobalKey<MobileVideoControlsState> _kinoraDesktopKey = GlobalKey<MobileVideoControlsState>();
+
   // The Kinora TV OSD, when it replaces the desktop controls on a TV.
   final GlobalKey<KTvVideoControlsState> _tvControlsKey = GlobalKey<KTvVideoControlsState>();
 
   /// Whichever chrome is mounted (desktop controls or the Kinora TV OSD).
-  PlayerChromeHost? get _chromeHost => _desktopControlsKey.currentState ?? _tvControlsKey.currentState;
+  PlayerChromeHost? get _chromeHost =>
+      _desktopControlsKey.currentState ?? _tvControlsKey.currentState ?? _kinoraDesktopKey.currentState;
 
   /// Kinora TV OSD: on a TV, for VOD and for live TV (programme progress,
   /// EN VIVO, channel zap).
@@ -1250,6 +1258,12 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
     return side > 0 ? side + 6 : 24;
   }
 
+  /// Desktop skip pill: on the pill row's right end, clear of the episodes
+  /// side panel while it is open.
+  double _kinoraDesktopSkipButtonRight() => widget.chromeController.contentStripVisible
+      ? PlayerEpisodesPanel.margin * 2 + PlayerEpisodesPanel.width
+      : KPlayerMetrics.desktopSide;
+
   double _touchSkipButtonBottom(BuildContext context) {
     final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
     return portrait ? 176 + MediaQuery.paddingOf(context).bottom : 14;
@@ -1274,6 +1288,11 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
   Widget build(BuildContext context) {
     final isMobile = PlatformDetector.isMobile(context) && !PlatformDetector.isTV();
     final tvOsd = _useKinoraTvOsd(context);
+    // The Kinora desktop app: the touch chrome sized for a big window, driven
+    // by the mouse and keyboard (isMobile stays false, so every desktop input
+    // path below is the one Plezy's desktop controls always had).
+    final kinoraDesk = !tvOsd && kinoraDesktop(context);
+    final touchChrome = isMobile || kinoraDesk;
     // Auto-hide only fades the performance card out; the same flag also has to
     // stop its 500 ms native stats poll, which would otherwise keep running
     // behind a fully transparent widget.
@@ -1306,6 +1325,8 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
             onPointerSignal: _handlePointerSignal,
             onPointerPanZoomStart: (_) => _cancelAutoSkipFromUserInteraction(),
             child: MouseRegion(
+              // The cursor leaves with the chrome on the desktop app.
+              cursor: kinoraDesk && !_showControls ? SystemMouseCursors.none : MouseCursor.defer,
               onHover: (_) => _showControlsFromPointerActivity(),
               child: Stack(
                 children: [
@@ -1359,7 +1380,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                               // unfocusable after the chrome returns.
                               descendantsAreFocusable: true,
                               child: _buildChromeFade(
-                                isMobile: isMobile,
+                                isMobile: touchChrome,
                                 onEnd: () {
                                   if (!_showControls) {
                                     widget.chromeController.markControlsHidden();
@@ -1391,7 +1412,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                                           // a runtimeType change here would re-inflate the whole
                                           // controls subtree and drop its state.
                                           return RasterizedGradient(
-                                            gradient: hasFrame && isMobile
+                                            gradient: hasFrame && touchChrome
                                                 ? _kinoraTouchScrim
                                                 : hasFrame && tvOsd
                                                 ? _kinoraTvScrim
@@ -1411,62 +1432,9 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                                             child: child,
                                           );
                                         },
-                                        child: isMobile
+                                        child: touchChrome
                                             ? _holdChromeWhilePressed(
-                                                child: Builder(
-                                                  builder: (context) {
-                                                    final playbackState = context.watch<PlaybackStateProvider>();
-                                                    final canShowQueue =
-                                                        playbackState.isQueueActive && widget.canNavigateMediaItems;
-                                                    return MobileVideoControls(
-                                                      player: widget.player,
-                                                      metadata: widget.metadata,
-                                                      chapters: _chapters,
-                                                      chaptersLoaded: _chaptersLoaded,
-                                                      showChapterMarkersOnTimeline: _showChapterMarkersOnTimeline,
-                                                      seekTimeSmall: _seekTimeSmall,
-                                                      trackControlsState: _buildTrackControlsState(
-                                                        playbackState: playbackState,
-                                                        onToggleAlwaysOnTop: null,
-                                                      ),
-                                                      onSeekBackward: () => unawaited(_seekByTime(forward: false)),
-                                                      onSeekForward: () => unawaited(_seekByTime(forward: true)),
-                                                      onSeek: _throttledSeek,
-                                                      onSeekEnd: _finalizeSeek,
-                                                      onScrubStart: _holdTimelineScrub,
-                                                      onScrubEnd: _releaseTimelineScrub,
-                                                      onSeekRequested: widget.onSeekRequested,
-                                                      onSeekCompleted: widget.onSeekCompleted,
-                                                      onPlayPause: () => unawaited(_playOrPause()),
-                                                      onCancelAutoHide: widget.chromeController.cancelAutoHide,
-                                                      onStartAutoHide: _startHideTimer,
-                                                      onBack: widget.onBack,
-                                                      onNext: _abandoningBurst(widget.onNext),
-                                                      onPrevious: _abandoningBurst(widget.onPrevious),
-                                                      canControl: widget.canControl,
-                                                      hasFirstFrame: widget.hasFirstFrame,
-                                                      thumbnailDataBuilder: widget.thumbnailDataBuilder,
-                                                      isLive: widget.isLive,
-                                                      liveChannelName: widget.liveChannelName,
-                                                      captureBuffer: widget.captureBuffer,
-                                                      isAtLiveEdge: widget.isAtLiveEdge,
-                                                      liveEpochForPosition: widget.liveEpochForPosition,
-                                                      onLiveSeek: _liveSeekAbandoningBurst(widget.onLiveSeek),
-                                                      serverId: widget.metadata.serverId,
-                                                      showQueueTab: canShowQueue,
-                                                      onQueueItemSelected: canShowQueue ? _onQueueItemSelected : null,
-                                                      chromeController: widget.chromeController,
-                                                      onStripVisibilityChanged: (visible) {
-                                                        if (visible) {
-                                                          widget.chromeController.setContentStripVisible(true);
-                                                        } else {
-                                                          widget.chromeController.setContentStripVisible(false);
-                                                        }
-                                                      },
-                                                      isInEdgeAdjustmentZone: _isGlobalPositionInEdgeAdjustmentZone,
-                                                    );
-                                                  },
-                                                ),
+                                                child: _buildKinoraTouchChrome(desktop: kinoraDesk),
                                               )
                                             : _buildDesktopControlsListener(),
                                       ),
@@ -1571,10 +1539,15 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                     )
                   else if (_isSkipMarkerButtonVisible)
                     AnimatedPositioned(
-                      duration: isMobile ? KMotion.normal : const Duration(milliseconds: 200),
-                      curve: isMobile ? KMotion.easeOut : Curves.easeInOut,
-                      right: isMobile ? _touchSkipButtonRight(context) : 24,
+                      duration: touchChrome ? KMotion.normal : const Duration(milliseconds: 200),
+                      curve: touchChrome ? KMotion.easeOut : Curves.easeInOut,
+                      right: kinoraDesk
+                          ? _kinoraDesktopSkipButtonRight()
+                          : isMobile
+                          ? _touchSkipButtonRight(context)
+                          : 24,
                       bottom: () {
+                        if (kinoraDesk) return _showControls ? 26.0 : 24.0;
                         if (!_showControls) return 24.0;
                         if (widget.chromeController.contentStripVisible) {
                           return 180.0;
@@ -1585,19 +1558,19 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                       child: AnimatedOpacity(
                         opacity: 1.0,
                         duration: tokens(context).slow,
-                        child: _buildSkipMarkerButton(touchStyle: isMobile),
+                        child: _buildSkipMarkerButton(touchStyle: touchChrome),
                       ),
                     ),
                   if (_showPerformanceOverlay)
                     AnimatedPositioned(
                       duration: const Duration(milliseconds: 200),
                       curve: Curves.easeInOut,
-                      top: _showControls ? (isMobile ? 100.0 : 60.0) : 16.0,
+                      top: _showControls ? (touchChrome ? 100.0 : 60.0) : 16.0,
                       left: 16,
                       right: 16,
                       // Clear the bottom controls (same clearance as the skip button) so the
                       // overlay can shrink to fit instead of being clipped by the screen edge.
-                      bottom: !_showControls ? 16.0 : (isMobile ? 80.0 : 115.0),
+                      bottom: !_showControls ? 16.0 : (kinoraDesk ? 190.0 : (isMobile ? 80.0 : 115.0)),
                       // Align loosens the tight constraints from the fully-anchored Positioned;
                       // without it the card would stretch to fill the whole region.
                       child: Align(

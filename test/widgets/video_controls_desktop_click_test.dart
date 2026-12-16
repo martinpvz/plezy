@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/focus/transport_keys.dart';
 import 'package:plezy/i18n/strings.g.dart';
@@ -64,6 +65,7 @@ void main() {
 
     TvDetectionService.debugSetAppleTVOverride(false);
     PlatformDetector.debugSetIsDesktopOSOverride(true);
+    debugKinoraDesktopOverride = false;
 
     // Neither platform side exists under the test binding; unanswered calls
     // from the desktop branch of initState would leave futures dangling.
@@ -99,6 +101,7 @@ void main() {
     FullscreenStateManager().setFullscreen(false);
     TvDetectionService.debugSetAppleTVOverride(null);
     PlatformDetector.debugSetIsDesktopOSOverride(null);
+    debugKinoraDesktopOverride = null;
     hasFirstFrame.dispose();
     volume.dispose();
     playbackState.dispose();

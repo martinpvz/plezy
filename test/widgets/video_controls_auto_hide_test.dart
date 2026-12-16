@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
@@ -65,6 +66,7 @@ void main() {
       await TvDetectionService.getInstance(forceTv: true);
       TvDetectionService.setForceTVSync(true);
       PlatformDetector.debugSetIsDesktopOSOverride(false);
+      debugKinoraDesktopOverride = false;
 
       database = AppDatabase.forTesting(NativeDatabase.memory());
       player = _RemotePlayer();
@@ -80,6 +82,7 @@ void main() {
     tearDown(() async {
       TvDetectionService.setForceTVSync(false);
       PlatformDetector.debugSetIsDesktopOSOverride(null);
+      debugKinoraDesktopOverride = null;
       hasFirstFrame.dispose();
       screenFocusNode.dispose();
       volume.dispose();
@@ -121,6 +124,7 @@ void main() {
       if (surface != _Surface.tv) TvDetectionService.setForceTVSync(false);
       final desktop = surface == _Surface.desktop;
       if (desktop) PlatformDetector.debugSetIsDesktopOSOverride(true);
+      debugKinoraDesktopOverride = false;
       await tester.pumpWidget(shell(const SizedBox.expand(), desktop: desktop));
       await tester.pump();
 

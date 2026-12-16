@@ -8,9 +8,11 @@ import 'package:provider/provider.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/kinora.dart';
 import '../../kinora/player/chrome_reveal.dart';
+import '../../kinora/player/episodes_panel.dart';
 import '../../kinora/player/info_sheet.dart';
 import '../../kinora/player/player_glass.dart';
 import '../../kinora/player/player_labels.dart';
+import '../../kinora/player/player_metrics.dart';
 import '../../kinora/player/quality_label.dart';
 import '../../kinora/player/scrubber.dart';
 import '../../kinora/player/transport_buttons.dart';
@@ -21,6 +23,7 @@ import '../../media/media_source_info.dart';
 import '../../models/livetv_capture_buffer.dart';
 import '../../mpv/mpv.dart';
 import '../../services/scrub_preview_source.dart';
+import '../../services/video_volume_controller.dart';
 import '../../services/sleep_timer_service.dart';
 import '../../utils/desktop_window_padding.dart';
 import '../../utils/formatters.dart';
@@ -31,6 +34,7 @@ import '../system_clock.dart';
 import '../overlay_sheet.dart';
 import 'models/track_controls_state.dart';
 import 'player_chrome_controller.dart';
+import 'player_chrome_host.dart';
 import 'sheets/chapter_sheet.dart';
 import 'sheets/queue_sheet.dart';
 import 'sheets/track_sheet.dart';
@@ -50,6 +54,11 @@ import 'widgets/play_pause_stream_builder.dart';
 /// * Bottom: episode line + title, a glass capsule (subtitles, audio, speed,
 ///   playback settings), the white scrubber and the pill row (Info, Episodes,
 ///   Chapters, previous, next episode).
+///
+/// On a desktop window ([desktop]) it is the very same chrome sized for a big
+/// window ([KPlayerMetrics.desktopWindow]): a fullscreen button joins the top
+/// capsule, the volume capsule drives the player volume, the scrubber previews
+/// on hover and "Episodes" opens a glass side panel instead of a sheet.
 ///
 /// Groups slide/scale in with the reveal spring of [PlayerChromeFade]. When
 /// chapters or a queue exist the user can still swipe up on the lower area to
@@ -116,6 +125,12 @@ class MobileVideoControls extends StatefulWidget {
   /// Returns true when a global touch position belongs to the parent edge-adjustment zone.
   final bool Function(Offset globalPosition)? isInEdgeAdjustmentZone;
 
+  /// The Kinora desktop app: big-window sizes and mouse affordances.
+  final bool desktop;
+
+  /// Player volume the desktop volume capsule drives.
+  final VideoVolumeController? volumeController;
+
   const MobileVideoControls({
     super.key,
     required this.player,
@@ -154,13 +169,17 @@ class MobileVideoControls extends StatefulWidget {
     this.chromeController,
     this.onStripVisibilityChanged,
     this.isInEdgeAdjustmentZone,
+    this.desktop = false,
+    this.volumeController,
   });
 
   @override
-  State<MobileVideoControls> createState() => _MobileVideoControlsState();
+  State<MobileVideoControls> createState() => MobileVideoControlsState();
 }
 
-class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTickerProviderStateMixin {
+class MobileVideoControlsState extends State<MobileVideoControls>
+    with SingleTickerProviderStateMixin
+    implements PlayerChromeHost {
   late final AnimationController _stripAnim;
   bool _stripVisible = false;
   late bool _lastControlsVisible;
@@ -169,8 +188,41 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
   /// Drag distance (in pixels) required to fully reveal the strip.
   static const _dragExtent = 150.0;
 
+  // The swipe-up strip is a touch gesture; the desktop has pills and a panel.
   bool get _hasStripContent =>
-      widget.chapters.isNotEmpty || (widget.showQueueTab && widget.onQueueItemSelected != null);
+      !widget.desktop && (widget.chapters.isNotEmpty || (widget.showQueueTab && widget.onQueueItemSelected != null));
+
+  KPlayerMetrics get _m => widget.desktop ? KPlayerMetrics.desktopWindow : KPlayerMetrics.phone;
+
+  /// Desktop "Episodios" side panel open.
+  bool _episodesOpen = false;
+
+  void _openEpisodes() {
+    if (_episodesOpen) return;
+    setState(() => _episodesOpen = true);
+    // The panel holds the chrome up like the touch content strip does.
+    widget.onStripVisibilityChanged?.call(true);
+  }
+
+  void _closeEpisodes() {
+    if (!_episodesOpen) return;
+    setState(() => _episodesOpen = false);
+    widget.onStripVisibilityChanged?.call(false);
+  }
+
+  @override
+  void abandonPendingSeek() {}
+
+  @override
+  void requestPlayPauseFocus() {}
+
+  @override
+  void hideContentStrip() => dismissContentStrip();
+
+  @override
+  void dismissContentStrip() {
+    if (_episodesOpen && mounted) _closeEpisodes();
+  }
 
   TrackControlsState get _state => widget.trackControlsState;
 
@@ -262,6 +314,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
   /// Horizontal inset: clears the notch / rounded corners in landscape and
   /// matches the mockup's 52 pt on a notched phone, 24 pt elsewhere.
   double _sideInset(BuildContext context) {
+    if (widget.desktop) return KPlayerMetrics.desktopSide;
     final pad = MediaQuery.paddingOf(context);
     final side = math.max(pad.left, pad.right);
     return side > 0 ? side + 6 : 24;
@@ -278,6 +331,33 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
 
   @override
   Widget build(BuildContext context) {
+    final body = _buildBody(context);
+    if (!widget.desktop) return body;
+    // One backdrop group for all the chrome's glass, as everywhere else.
+    return BackdropGroup(
+      child: Stack(
+        children: [
+          Positioned.fill(child: body),
+          if (_episodesOpen)
+            Positioned(
+              top: PlayerEpisodesPanel.margin,
+              right: PlayerEpisodesPanel.margin,
+              bottom: PlayerEpisodesPanel.margin,
+              width: PlayerEpisodesPanel.width,
+              child: PlayerEpisodesPanel(
+                onClose: _closeEpisodes,
+                onSelected: (item) {
+                  _closeEpisodes();
+                  widget.onQueueItemSelected?.call(item);
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     if (!_hasStripContent) {
       return Column(
         children: [
@@ -365,7 +445,8 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
 
   Widget _buildTopBar(BuildContext context) {
     final side = _sideInset(context);
-    final landscape = !_isPortrait(context);
+    final m = _m;
+    final landscape = widget.desktop || !_isPortrait(context);
     final quality = playerQualityLabel(
       widget.metadata,
       versionIndex: _state.selectedMediaIndex,
@@ -379,23 +460,23 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
       left: false,
       right: false,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(side, 20, side, 0),
+        padding: EdgeInsets.fromLTRB(side, m.topInset, side, 0),
         child: PlayerRevealMotion(
           offset: const Offset(0, -12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               _buildCloseButton(context),
-              const SizedBox(width: 10),
+              SizedBox(width: m.topGap),
               ?_buildTopCapsule(),
-              const SizedBox(width: 10),
+              SizedBox(width: m.topGap),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: Wrap(
                     alignment: WrapAlignment.end,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 10,
+                    spacing: m.topGap,
                     runSpacing: 8,
                     children: [
                       Selector<WatchTogetherProvider, bool>(
@@ -409,7 +490,8 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
                         },
                       ),
                       // Wall clock (landscape only: a portrait row has no room).
-                      if (landscape)
+                      // Not on the desktop, where the OS has one.
+                      if (landscape && !widget.desktop)
                         const SystemClock(
                           style: TextStyle(
                             fontFamily: 'Inter',
@@ -422,14 +504,14 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
                         ),
                       if (quality != null)
                         PlayerGlassCapsule(
-                          height: 30,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          height: m.chipHeight,
+                          padding: EdgeInsets.symmetric(horizontal: widget.desktop ? 14 : 12),
                           child: Text(
                             quality,
                             maxLines: 1,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 12,
+                              fontSize: m.chipFont,
                               fontWeight: FontWeight.w600,
                               letterSpacing: 0.24,
                               color: Colors.white,
@@ -439,6 +521,8 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
                         ),
                       if (landscape)
                         PlayerVolumeCapsule(
+                          metrics: m,
+                          volumeController: widget.desktop ? widget.volumeController : null,
                           onInteractionStart: widget.onCancelAutoHide,
                           onInteractionEnd: widget.onStartAutoHide,
                         ),
@@ -468,9 +552,9 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
         child: Pressable(
           onTap: close,
           pressedScale: 0.9,
-          child: const PlayerGlassCircle(
-            size: 42,
-            child: AppIcon(Symbols.close_rounded, fill: 0, weight: 700, color: Colors.white, size: 20),
+          child: PlayerGlassCircle(
+            size: _m.closeSize,
+            child: const AppIcon(Symbols.close_rounded, fill: 0, weight: 700, color: Colors.white, size: 20),
           ),
         ),
       ),
@@ -479,15 +563,27 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
 
   Widget? _buildTopCapsule() {
     final s = _state;
+    final m = _m;
+    final desktop = widget.desktop;
     final buttons = <Widget>[
       if (s.onTogglePIPMode != null)
         PlayerIconButton(
+          size: m.iconButton,
           icon: Symbols.picture_in_picture_alt_rounded,
           tooltip: t.videoControls.pipButton,
           onPressed: s.onTogglePIPMode,
         ),
+      if (desktop && s.onToggleFullscreen != null)
+        PlayerIconButton(
+          size: m.iconButton,
+          icon: s.isFullscreen ? Symbols.fullscreen_exit_rounded : Symbols.fullscreen_rounded,
+          tooltip: s.isFullscreen ? t.videoControls.exitFullscreenButton : t.videoControls.fullscreenButton,
+          checked: s.isFullscreen,
+          onPressed: s.onToggleFullscreen,
+        ),
       if (s.onCycleBoxFitMode != null)
         PlayerIconButton(
+          size: m.iconButton,
           icon: switch (s.boxFitMode) {
             1 => Symbols.aspect_ratio_rounded,
             2 => Symbols.settings_overscan_rounded,
@@ -501,7 +597,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
           semanticLabel: t.videoControls.aspectRatioButton,
           onPressed: s.onCycleBoxFitMode,
         ),
-      if (s.onToggleRotationLock != null)
+      if (!desktop && s.onToggleRotationLock != null)
         PlayerIconButton(
           icon: s.isRotationLocked ? Symbols.screen_lock_rotation_rounded : Symbols.screen_rotation_rounded,
           tooltip: s.isRotationLocked ? t.videoControls.unlockRotation : t.videoControls.lockRotation,
@@ -510,7 +606,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
           active: s.isRotationLocked,
           onPressed: s.onToggleRotationLock,
         ),
-      if (s.onToggleScreenLock != null)
+      if (!desktop && s.onToggleScreenLock != null)
         PlayerIconButton(
           icon: Symbols.lock_rounded,
           tooltip: t.videoControls.lockScreen,
@@ -520,6 +616,8 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
     ];
     if (buttons.isEmpty) return null;
     return PlayerGlassCapsule(
+      height: m.capsuleHeight,
+      padding: EdgeInsets.symmetric(horizontal: desktop ? 5 : 4),
       child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
     );
   }
@@ -540,6 +638,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
             player: widget.player,
             builder: (context, isPlaying) {
               final playPause = PlayerPlayPauseButton(
+                size: _m.playSize,
                 isPlaying: isPlaying,
                 semanticLabel: isPlaying ? t.videoControls.pauseButton : t.videoControls.playButton,
                 onPressed: () {
@@ -557,15 +656,17 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   PlayerSeekButton(
+                    size: _m.seekSize,
                     seconds: seconds,
                     forward: false,
                     semanticLabel: t.videoControls.seekBackwardButton(seconds: seconds),
                     onPressed: widget.onSeekBackward,
                   ),
-                  const SizedBox(width: 44),
+                  SizedBox(width: _m.centerGap),
                   playPause,
-                  const SizedBox(width: 44),
+                  SizedBox(width: _m.centerGap),
                   PlayerSeekButton(
+                    size: _m.seekSize,
                     seconds: seconds,
                     forward: true,
                     semanticLabel: t.videoControls.seekForwardButton(seconds: seconds),
@@ -587,11 +688,11 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
     final side = _sideInset(context);
     return SafeArea(
       top: false,
-      bottom: _isPortrait(context),
+      bottom: !widget.desktop && _isPortrait(context),
       left: false,
       right: false,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(side, 0, side, 14),
+        padding: EdgeInsets.fromLTRB(side, 0, side, _m.bottomPadding),
         child: PlayerRevealMotion(
           offset: const Offset(0, 14),
           child: Column(
@@ -602,13 +703,13 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(child: _buildTitle()),
-                  const SizedBox(width: 12),
+                  SizedBox(width: widget.desktop ? 24 : 12),
                   _buildTrackCapsule(),
                 ],
               ),
-              const SizedBox(height: 2),
+              SizedBox(height: widget.desktop ? 8 : 2),
               _buildTimeline(),
-              const SizedBox(height: 4),
+              SizedBox(height: widget.desktop ? 8 : 4),
               _buildPills(),
             ],
           ),
@@ -629,18 +730,23 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
             episodeLine,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xB3FFFFFF), height: 1.3),
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: _m.episodeFont,
+              color: const Color(0xB3FFFFFF),
+              height: 1.3,
+            ),
           ),
-        const SizedBox(height: 2),
+        SizedBox(height: _m.titleGap),
         Text(
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 20,
+            fontSize: _m.titleFont,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
+            letterSpacing: _m.titleSpacing,
             color: Colors.white,
             height: 1.2,
           ),
@@ -651,6 +757,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
 
   Widget _buildTrackCapsule() {
     final s = _state;
+    final m = _m;
     final player = widget.player;
     void openTracks() => _openSheet((_) => TrackSheet(player: player, trackControlsState: s));
 
@@ -663,6 +770,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
           final hasActive = selected != null && selected.id != SubtitleTrack.off.id;
           final hidden = hasActive && !s.subtitlesVisible;
           return PlayerIconButton(
+            size: m.iconButton,
             icon: hidden || !hasActive ? Symbols.subtitles_off_rounded : Symbols.subtitles_rounded,
             tooltip: t.videoControls.subtitlesLabel,
             semanticLabel: t.videoControls.tracksButton,
@@ -671,6 +779,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
         },
       ),
       PlayerIconButton(
+        size: m.iconButton,
         icon: Symbols.graphic_eq_rounded,
         tooltip: t.videoControls.audioLabel,
         semanticLabel: t.videoControls.tracksButton,
@@ -684,7 +793,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
             final rate = snapshot.data ?? 1.0;
             return PlayerIconButton(
               icon: Symbols.speed_rounded,
-              size: 44,
+              size: m.speedButton,
               tooltip: t.videoSettings.playbackSpeed,
               semanticValue: formatPlaybackRate(rate),
               onPressed: () =>
@@ -692,12 +801,12 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
               child: Text(
                 formatPlaybackRate(rate).replaceFirst('x', '×'),
                 maxLines: 1,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 13,
+                  fontSize: m.speedFont,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
-                  fontFeatures: [FontFeature.tabularFigures()],
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             );
@@ -714,6 +823,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
               (shader != null && shader.isSupported && shader.currentPreset.isEnabled) ||
               (s.videoZoomScale - 1.0).abs() > 0.0001;
           return PlayerIconButton(
+            size: m.iconButton,
             icon: Symbols.tune_rounded,
             tooltip: t.videoControls.settingsButton,
             active: active,
@@ -724,6 +834,8 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
       ),
     ];
     return PlayerGlassCapsule(
+      height: m.capsuleHeight,
+      padding: EdgeInsets.symmetric(horizontal: widget.desktop ? 5 : 4),
       child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
     );
   }
@@ -796,6 +908,8 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
                   onScrubEnd: widget.onScrubEnd,
                   enabled: widget.canControl,
                   thumbnailDataBuilder: widget.thumbnailDataBuilder,
+                  metrics: _m,
+                  hoverPreview: widget.desktop,
                 ),
               );
             },
@@ -809,19 +923,28 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
     final s = _state;
     final isEpisode = widget.metadata.kind == MediaKind.episode;
     final hasQueue = widget.showQueueTab && widget.onQueueItemSelected != null;
+    final m = _m;
     final pills = <Widget>[
       PlayerPill(
+        height: m.pillHeight,
+        fontSize: m.pillFont,
         label: t.kinoraPlayer.info,
         onPressed: () =>
             _openSheet((_) => PlayerInfoSheet(metadata: widget.metadata, versionIndex: s.selectedMediaIndex)),
       ),
       if (hasQueue)
         PlayerPill(
+          height: m.pillHeight,
+          fontSize: m.pillFont,
           label: isEpisode ? t.kinoraPlayer.episodes : t.videoControls.queue,
-          onPressed: () => _openSheet((_) => QueueSheet(onItemSelected: widget.onQueueItemSelected!)),
+          onPressed: widget.desktop && isEpisode
+              ? _openEpisodes
+              : () => _openSheet((_) => QueueSheet(onItemSelected: widget.onQueueItemSelected!)),
         ),
       if (widget.chapters.isNotEmpty)
         PlayerPill(
+          height: m.pillHeight,
+          fontSize: m.pillFont,
           label: t.videoControls.chapters,
           onPressed: () => _openSheet(
             (_) => ChapterSheet(
@@ -837,6 +960,8 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
         ),
       if (!widget.isLive && widget.onPrevious != null)
         PlayerPill(
+          height: m.pillHeight,
+          fontSize: m.pillFont,
           label: '',
           icon: Symbols.skip_previous_rounded,
           semanticLabel: t.videoControls.previousButton,
@@ -844,6 +969,8 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
         ),
       if (!widget.isLive && widget.onNext != null)
         PlayerPill(
+          height: m.pillHeight,
+          fontSize: m.pillFont,
           label: isEpisode ? t.kinoraPlayer.nextEpisode : t.videoControls.playNext,
           icon: Symbols.skip_next_rounded,
           semanticLabel: t.videoControls.nextButton,
@@ -852,7 +979,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
     ];
     return Align(
       alignment: Alignment.centerLeft,
-      child: Wrap(spacing: 8, runSpacing: 8, children: pills),
+      child: Wrap(spacing: m.pillGap, runSpacing: 8, children: pills),
     );
   }
 }

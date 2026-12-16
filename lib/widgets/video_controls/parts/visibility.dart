@@ -120,6 +120,8 @@ extension _PlexVideoControlsVisibilityMethods on _PlexVideoControlsState {
   void _handlePointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
     _cancelAutoSkipFromUserInteraction();
+    // A list scrolling in the desktop episodes panel is not a volume wheel.
+    if (kinoraDesktop(context) && widget.chromeController.contentStripVisible) return;
     widget.volumeController.adjust(-event.scrollDelta.dy / 20);
     _showControlsFromPointerActivity();
   }

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/media_source_info.dart';
@@ -60,6 +61,7 @@ void main() {
       // branch and the videoPlayerNavigationEnabled default.
       TvDetectionService.debugSetAppleTVOverride(true);
       PlatformDetector.debugSetIsDesktopOSOverride(false);
+      debugKinoraDesktopOverride = false;
 
       database = AppDatabase.forTesting(NativeDatabase.memory());
       player = _RecordingPlayer();
@@ -73,6 +75,7 @@ void main() {
     tearDown(() async {
       TvDetectionService.debugSetAppleTVOverride(null);
       PlatformDetector.debugSetIsDesktopOSOverride(null);
+      debugKinoraDesktopOverride = null;
       volume.dispose();
       playbackState.dispose();
       watchTogether.dispose();
@@ -970,6 +973,7 @@ void main() {
 
       TvDetectionService.debugSetAppleTVOverride(false);
       PlatformDetector.debugSetIsDesktopOSOverride(true);
+      debugKinoraDesktopOverride = false;
 
       database = AppDatabase.forTesting(NativeDatabase.memory());
       player = _RecordingPlayer();
@@ -983,6 +987,7 @@ void main() {
     tearDown(() async {
       TvDetectionService.debugSetAppleTVOverride(null);
       PlatformDetector.debugSetIsDesktopOSOverride(null);
+      debugKinoraDesktopOverride = null;
       volume.dispose();
       playbackState.dispose();
       watchTogether.dispose();
