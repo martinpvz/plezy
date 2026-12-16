@@ -298,13 +298,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     if (_heroFocused.value != focused) _heroFocused.value = focused;
     if (_heroAction.value != 0) _heroAction.value = 0;
     if (focused && _scroll.hasClients && _scroll.offset > 0) {
-      unawaited(
-        _scroll.animateTo(
-          0,
-          duration: KMotion.d(context, const Duration(milliseconds: 250)),
-          curve: Curves.easeOutCubic,
-        ),
-      );
+      unawaited(KMotion.scrollTo(_scroll, 0, duration: KMotion.d(context, const Duration(milliseconds: 250))));
     }
   }
 
@@ -343,13 +337,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     _heroElapsed = Duration.zero;
     _heroProgress.value = 0;
     _heroAction.value = 0;
-    unawaited(
-      _heroPages.animateToPage(
-        index,
-        duration: KMotion.d(context, const Duration(milliseconds: 600)),
-        curve: Curves.easeInOut,
-      ),
-    );
+    unawaited(KMotion.toPage(_heroPages, index, duration: KMotion.d(context, const Duration(milliseconds: 600))));
   }
 
   KeyEventResult _onHeroKey(FocusNode node, KeyEvent event) {

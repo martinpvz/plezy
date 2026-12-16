@@ -43,6 +43,36 @@ class KMotion {
 
   static Duration d(BuildContext context, Duration full) => reduced(context) ? Duration.zero : full;
 
+  /// Scrolls [controller] to [offset] over [duration]. A zero duration (the
+  /// reduced tier of [d]) jumps instead: ScrollPosition.animateTo needs a
+  /// positive duration and otherwise leaves the page where it was.
+  static Future<void> scrollTo(
+    ScrollController controller,
+    double offset, {
+    required Duration duration,
+    Curve curve = Curves.easeOutCubic,
+  }) {
+    if (duration <= Duration.zero) {
+      controller.jumpTo(offset);
+      return Future<void>.value();
+    }
+    return controller.animateTo(offset, duration: duration, curve: curve);
+  }
+
+  /// [scrollTo] for a [PageView]: a zero duration jumps to [page].
+  static Future<void> toPage(
+    PageController controller,
+    int page, {
+    required Duration duration,
+    Curve curve = Curves.easeInOut,
+  }) {
+    if (duration <= Duration.zero) {
+      controller.jumpToPage(page);
+      return Future<void>.value();
+    }
+    return controller.animateToPage(page, duration: duration, curve: curve);
+  }
+
   /// Drive [controller] to [target] with [spring], keeping current velocity.
   ///
   /// [tolerance] ends the spring once it is that close (and that slow): a

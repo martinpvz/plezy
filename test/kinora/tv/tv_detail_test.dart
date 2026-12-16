@@ -347,6 +347,25 @@ void main() {
       expect(_pageOffset(tester), 0);
     });
 
+    testWidgets('reduced motion (low-memory TVs): Up climbs back to Play and the page returns to the top', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await _pump(tester, _fullMovie(hubs: 6));
+      for (var i = 0; i < 9; i++) {
+        await _key(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(_pageOffset(tester), greaterThan(0));
+      for (var i = 0; i < 9; i++) {
+        await _key(tester, LogicalKeyboardKey.arrowUp);
+      }
+      expect(_onPlay(), isTrue, reason: 'at ${_focusLabel()}');
+      expect(_pageOffset(tester), 0);
+    });
+
     testWidgets('movie: holding Up (key repeat) climbs back to the actions', (tester) async {
       await _pump(tester, _fullMovie(hubs: 6));
       for (var i = 0; i < 9; i++) {

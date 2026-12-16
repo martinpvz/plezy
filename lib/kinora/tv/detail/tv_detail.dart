@@ -264,9 +264,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
 
   void _heroFocus(bool focused) {
     if (!focused || !_scroll.hasClients || _scroll.offset <= 0) return;
-    unawaited(
-      _scroll.animateTo(0, duration: KMotion.d(context, const Duration(milliseconds: 250)), curve: Curves.easeOutCubic),
-    );
+    unawaited(KMotion.scrollTo(_scroll, 0, duration: KMotion.d(context, const Duration(milliseconds: 250))));
   }
 
   MediaServerClient? _clientFor(MediaItem item) => widget.clientFor?.call(item) ?? widget.client;

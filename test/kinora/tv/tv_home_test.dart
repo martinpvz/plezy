@@ -358,6 +358,41 @@ void main() {
       expect(topBar, 1);
     });
 
+    testWidgets('reduced motion (low-memory TVs): Up to the hero scrolls the page to the top; slides still turn', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await pumpHome(tester);
+      home(tester).focusInitial();
+      await tester.pump();
+      double offset() => tester
+          .state<ScrollableState>(
+            find.descendant(of: find.byType(KinoraTvHome), matching: find.byType(Scrollable)).first,
+          )
+          .position
+          .pixels;
+      for (var i = 0; i < 2; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+      }
+      expect(offset(), greaterThan(0));
+      for (var i = 0; i < 2; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+      }
+      expect(_focusLabel(), 'ktv-home-hero');
+      expect(offset(), 0);
+      // Right twice: the (i) button, then the next slide.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(home(tester).heroIndex, 1);
+    });
+
     testWidgets('Left / Right on the hero focus (i) info button before advancing slide; Select opens or plays', (
       tester,
     ) async {

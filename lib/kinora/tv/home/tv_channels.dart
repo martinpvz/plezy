@@ -301,9 +301,7 @@ class _KTvChannelPageState extends State<KTvChannelPage> {
 
   void _onBackFocus(bool focused) {
     if (!focused || !_scroll.hasClients || _scroll.offset <= 0) return;
-    unawaited(
-      _scroll.animateTo(0, duration: KMotion.d(context, const Duration(milliseconds: 250)), curve: Curves.easeOutCubic),
-    );
+    unawaited(KMotion.scrollTo(_scroll, 0, duration: KMotion.d(context, const Duration(milliseconds: 250))));
   }
 
   void _onShelves() {
