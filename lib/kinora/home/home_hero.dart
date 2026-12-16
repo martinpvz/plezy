@@ -14,6 +14,7 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/fitting_title_text.dart';
 import '../../widgets/hero_carousel_backdrop.dart';
 import '../../widgets/optimized_media_image.dart' show ClearLogoImage;
+import '../desktop/geometry.dart';
 import '../fades.dart';
 import '../glass.dart';
 import '../motion.dart';
@@ -42,6 +43,8 @@ const double _kTabletLandscapeHeroMin = 420;
 double kinoraHeroHeightFor(BuildContext context) {
   final viewport = MediaQuery.sizeOf(context);
   if (!kinoraTablet(context)) return kinoraHeroHeight(viewport);
+  // Desktop: a tall hero, about 70 % of the window, like the mockup.
+  if (kinoraDesktop(context)) return (viewport.height * 0.7).clamp(480.0, 760.0);
   return kinoraTabletLandscape(context)
       ? (viewport.height * 0.54).clamp(_kTabletLandscapeHeroMin, 560.0)
       : (viewport.height * 0.58).clamp(480.0, 700.0);
@@ -101,7 +104,7 @@ class KinoraHomeHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final leftAligned = !tv && kinoraTabletLandscape(context);
+    final leftAligned = !tv && kinoraTabletLandscape(context) && !kinoraDesktop(context);
     final art = RepaintBoundary(
       child: ValueListenableBuilder<int>(
         valueListenable: pageIndex,
@@ -343,7 +346,7 @@ class KinoraHeroPage extends StatelessWidget {
     final title = item.grandparentTitle ?? item.displayTitle;
     final rating = item.contentRating == null ? '' : formatContentRating(item.contentRating!);
     final label = item.isEpisode ? '${item.grandparentTitle}, ${item.title}' : item.title;
-    final leftAligned = !tv && kinoraTabletLandscape(context);
+    final leftAligned = !tv && kinoraTabletLandscape(context) && !kinoraDesktop(context);
     // Start-aligned (left in LTR, right in RTL) on tablet landscape.
     final startAlignment = AlignmentDirectional.bottomStart.resolve(Directionality.of(context));
     // Tablets: the text block is the phone's, scaled like the detail page.
@@ -371,7 +374,9 @@ class KinoraHeroPage extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             PositionedDirectional(
-              start: tv ? KTv.padH : (leftAligned ? kKinoraTabletHeroInset : KSpace.screenH),
+              start: tv
+                  ? KTv.padH
+                  : (leftAligned ? kKinoraTabletHeroInset : KSpace.screenH) + kinoraSidebarInset(context),
               end: tv ? KTv.padH : KSpace.screenH,
               bottom: tv ? 72 : 52,
               child: _HeroBlockFrame(

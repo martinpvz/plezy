@@ -754,6 +754,10 @@ class SettingsService extends BaseSharedPreferencesService {
   /// without it on the device (see `KTouchResampling`, which follows this).
   /// Device-local, never exported.
   static const touchResampling = BoolPref('kinora_touch_resampling', defaultValue: true);
+
+  /// Kinora desktop: the glass sidebar is folded to its icon rail. Device-
+  /// local, never exported.
+  static const kinoraSidebarCollapsed = BoolPref('kinora_sidebar_collapsed');
   static const enableDiscordRPC = BoolPref('enable_discord_rpc');
   static const enableTraktWatchedSync = BoolPref('enable_trakt_watched_sync', defaultValue: true);
   static const matchContentFrameRate = BoolPref('match_content_frame_rate');
@@ -1692,6 +1696,7 @@ class SettingsService extends BaseSharedPreferencesService {
     audioOutputDevice,
     appPerformanceOverlay,
     touchResampling,
+    kinoraSidebarCollapsed,
   ];
 
   /// Settings that "Reset All Settings" actually resets.

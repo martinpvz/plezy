@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../desktop/geometry.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -246,7 +247,10 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
   double get _cardH => widget.tv ? KTv.featuredH : KFeaturedTrailerRow.cardHeight * _scale;
   double get _gap => widget.tv ? KTv.cardGap : KFeaturedTrailerRow.gap;
   double get _extent => _cardW + _gap;
-  double get _padH => widget.tv ? KTv.padH : KSpace.screenH;
+  double get _padH => widget.tv ? KTv.padH : KSpace.screenH + _inset;
+
+  /// Kinora desktop: the sidebar's cover of the start edge (0 elsewhere).
+  double _inset = 0;
 
   /// TV: focus has to rest on a card before its trailer is wanted.
   Timer? _tvRest;
@@ -705,6 +709,7 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
     if (choice == null || _items.isEmpty) return const SizedBox.shrink();
     KFeaturedTrailerRow.debugBuilds++;
     _tablet = kinoraTablet(context);
+    _inset = kinoraSidebarInset(context);
     final title = choice.title.isEmpty ? t.kinoraHome.featuredCollection : choice.title;
     final tv = widget.tv;
     return Padding(

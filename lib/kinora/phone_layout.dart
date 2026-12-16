@@ -1,10 +1,13 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/widgets.dart';
 
 import '../utils/layout_constants.dart';
 import '../utils/platform_detector.dart';
 
 /// THE test for "use the Kinora phone design": a touch handheld (Android or
-/// iOS, never TV, desktop or a car head unit), phone or tablet alike. Tablets
+/// iOS, never TV or a car head unit), phone or tablet alike, and the desktop
+/// app ([kinoraDesktop]), which wears the tablet design with a glass sidebar. Tablets
 /// and unfolded foldables get the same design, effects and components as the
 /// phone, tuned with the [KTablet] tokens (see [kinoraTablet]). Every screen
 /// and the shell ask this one function, so a device never mixes Kinora and
@@ -15,6 +18,7 @@ import '../utils/platform_detector.dart';
 bool kinoraPhoneLayout(BuildContext context) {
   final override = debugKinoraPhoneLayoutOverride;
   if (override != null) return override;
+  if (kinoraDesktop(context)) return true;
   return PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive();
 }
 
@@ -28,11 +32,19 @@ bool? debugKinoraPhoneLayoutOverride;
 /// tablet, with a floating glass sidebar instead of the tab bar and mouse /
 /// keyboard affordances on top. Code behind this check never runs on phones,
 /// tablets or TVs, so those stay pixel-identical.
-bool kinoraDesktop(BuildContext context) {
+///
+/// Context-free twin of [kinoraDesktop], for the theme palette.
+bool get isKinoraDesktopApp {
   final override = debugKinoraDesktopOverride;
   if (override != null) return override;
+  // A test host is a desktop OS too: the suites written for Plezy's desktop
+  // layout keep it unless a test opts in with [debugKinoraDesktopOverride].
+  if (Platform.environment.containsKey('FLUTTER_TEST')) return false;
   return PlatformDetector.isDesktopOS() && !PlatformDetector.isTV();
 }
+
+/// See [isKinoraDesktopApp].
+bool kinoraDesktop(BuildContext context) => isKinoraDesktopApp;
 
 /// Test-only override for [kinoraDesktop].
 @visibleForTesting
@@ -40,7 +52,7 @@ bool? debugKinoraDesktopOverride;
 
 /// Whether the Kinora phone layout applies on a tablet-sized window: shortest
 /// side of at least [ScreenBreakpoints.mobile] (iPad, Android tablets,
-/// unfolded foldables). Phones are never a tablet, so code behind this check
+/// unfolded foldables, desktop windows). Phones are never a tablet, so code behind this check
 /// leaves phones pixel-identical. The shortest side does not change on
 /// rotation, so the answer is stable.
 bool kinoraTablet(BuildContext context) =>

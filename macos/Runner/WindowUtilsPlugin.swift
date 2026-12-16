@@ -63,11 +63,19 @@ class WindowUtilsPlugin: NSObject, FlutterPlugin {
   private var windowDelegate: WindowDelegate?
   private var originalButtonConstraints: [NSWindow.ButtonType: [NSLayoutConstraint]] = [:]
 
-  private static let customButtonPositions: [(NSWindow.ButtonType, CGPoint)] = [
-    (.closeButton, CGPoint(x: 20, y: 21)),
-    (.miniaturizeButton, CGPoint(x: 40, y: 21)),
-    (.zoomButton, CGPoint(x: 60, y: 21)),
-  ]
+  /// Where the close button sits in windowed mode; the other two follow at
+  /// 20 pt steps. The Kinora desktop sidebar moves it inside its glass
+  /// ("setTrafficLightOrigin") and puts it back for pages that cover it.
+  private static let defaultButtonOrigin = CGPoint(x: 20, y: 21)
+  private static var buttonOrigin = defaultButtonOrigin
+
+  private static var customButtonPositions: [(NSWindow.ButtonType, CGPoint)] {
+    [
+      (.closeButton, buttonOrigin),
+      (.miniaturizeButton, CGPoint(x: buttonOrigin.x + 20, y: buttonOrigin.y)),
+      (.zoomButton, CGPoint(x: buttonOrigin.x + 40, y: buttonOrigin.y)),
+    ]
+  }
 
   static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
@@ -140,6 +148,20 @@ class WindowUtilsPlugin: NSObject, FlutterPlugin {
 
     case "syncWindowChrome":
       syncWindowChrome()
+      result(nil)
+
+    case "setTrafficLightOrigin":
+      let args = call.arguments as? [String: Any]
+      if let x = args?["x"] as? Double, let y = args?["y"] as? Double {
+        WindowUtilsPlugin.buttonOrigin = CGPoint(x: x, y: y)
+      } else {
+        WindowUtilsPlugin.buttonOrigin = WindowUtilsPlugin.defaultButtonOrigin
+      }
+      // Fullscreen keeps the system position; the next windowed chrome pass
+      // applies the new origin.
+      if !window.styleMask.contains(.fullScreen) {
+        applyTrafficLightPositions(custom: true, window: window)
+      }
       result(nil)
 
     case "enterFullscreen":

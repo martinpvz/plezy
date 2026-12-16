@@ -1718,6 +1718,8 @@ class _Translations$navigation$es extends Translations$navigation$en {
 	@override String get movies => 'Películas';
 	@override String get shows => 'Series';
 	@override String get tv => 'TV';
+	@override String get hideSidebar => 'Ocultar barra lateral';
+	@override String get showSidebar => 'Mostrar barra lateral';
 }
 
 // Path: explore
@@ -5234,6 +5236,8 @@ extension on TranslationsEs {
 			'navigation.movies' => 'Películas',
 			'navigation.shows' => 'Series',
 			'navigation.tv' => 'TV',
+			'navigation.hideSidebar' => 'Ocultar barra lateral',
+			'navigation.showSidebar' => 'Mostrar barra lateral',
 			'explore.title' => 'Explorar',
 			'explore.selectSource' => 'Seleccionar fuente',
 			'explore.rows.watchlist' => 'Lista de seguimiento',
@@ -5274,10 +5278,10 @@ extension on TranslationsEs {
 			'explore.searchPrompt' => ({required Object source}) => 'Busca películas y series en ${source}.',
 			'explore.searchFailed' => 'La búsqueda falló. Comprueba tu conexión e inténtalo de nuevo.',
 			'explore.badge.rankPopular' => ({required Object n}) => '#${n} más popular',
-			'explore.badge.rankAiring' => ({required Object n}) => '#${n} en emisión',
-			'explore.badge.rankRated' => ({required Object n}) => '#${n} puntuado',
 			_ => null,
 		} ?? switch (path) {
+			'explore.badge.rankAiring' => ({required Object n}) => '#${n} en emisión',
+			'explore.badge.rankRated' => ({required Object n}) => '#${n} puntuado',
 			'explore.badge.rankTrending' => ({required Object n}) => '#${n} en tendencia',
 			'explore.badge.rankSeasonal' => ({required Object n, required Object season}) => '#${n} en ${season}',
 			'explore.badge.watchingNow' => ({required Object n}) => '${n} viendo',
@@ -5788,10 +5792,10 @@ extension on TranslationsEs {
 			'downloads.backgroundWarning.sheetIntro' => 'Android impide que Kinora descargue de forma fiable en segundo plano.',
 			'downloads.backgroundWarning.sheetIntroDegraded' => 'Tu dispositivo limita cuándo puede descargar Kinora en segundo plano.',
 			'downloads.backgroundWarning.reasonBackgroundRestricted' => 'El uso en segundo plano de Kinora está restringido. Configura el uso de batería o en segundo plano como "Sin restricciones".',
-			'downloads.backgroundWarning.reasonStandbyRestricted' => 'Android ha puesto a Kinora en un estado de espera restringido. Configura el uso de batería como "Sin restricciones".',
-			'downloads.backgroundWarning.reasonDownloadChannelBlocked' => 'Las notificaciones de descargas están desactivadas, por lo que el progreso y los controles podrían no estar disponibles.',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.backgroundWarning.reasonStandbyRestricted' => 'Android ha puesto a Kinora en un estado de espera restringido. Configura el uso de batería como "Sin restricciones".',
+			'downloads.backgroundWarning.reasonDownloadChannelBlocked' => 'Las notificaciones de descargas están desactivadas, por lo que el progreso y los controles podrían no estar disponibles.',
 			'downloads.backgroundWarning.reasonNotificationsDisabled' => 'Las notificaciones están desactivadas. En Android 13 o versiones posteriores, son necesarias para las descargas largas en segundo plano.',
 			'downloads.backgroundWarning.reasonDataSaver' => 'El Ahorro de datos está activado y bloquea las descargas en segundo plano con datos móviles. Las descargas deberían seguir funcionando con Wi-Fi.',
 			'downloads.backgroundWarning.reasonOemUnknown' => 'Las descargas se detuvieron repetidamente mientras Kinora estaba en segundo plano. Revisa la configuración de batería o de uso en segundo plano de Kinora.',

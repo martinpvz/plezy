@@ -37,6 +37,7 @@ import 'horizontal_scroll_with_arrows.dart';
 import 'tv_browse_rail.dart';
 import '../i18n/strings.g.dart';
 import '../kinora/home/phone_layout.dart';
+import '../kinora/desktop/geometry.dart';
 import '../kinora/phone_layout.dart' show KTablet, kinoraTablet;
 import '../kinora/motion.dart';
 import '../kinora/tokens.dart';
@@ -196,8 +197,12 @@ class HubSectionState extends State<HubSection>
       : isTv
       ? TvLayoutConstants.shelfHorizontalInset
       : phone
-      ? KSpace.screenH
+      ? KSpace.screenH + _sidebarInset
       : 12.0;
+
+  /// Kinora desktop: how far the glass sidebar covers the page's start edge
+  /// (0 elsewhere); rows start after it and scroll under it.
+  double _sidebarInset = 0;
 
   /// Kinora phone layout (cached per build; read by scroll helpers).
   bool _phone = false;
@@ -715,7 +720,7 @@ class HubSectionState extends State<HubSection>
     final canOpen = widget.hub.items.isNotEmpty;
     final horizontal = widget.inset ? 0.0 : KSpace.screenH;
     return Padding(
-      padding: EdgeInsets.fromLTRB(horizontal, 4, horizontal, 10),
+      padding: EdgeInsets.fromLTRB(horizontal + (widget.inset ? 0 : kinoraSidebarInset(context)), 4, horizontal, 10),
       child: ExcludeFocus(
         child: Semantics(
           header: true,
@@ -764,6 +769,7 @@ class HubSectionState extends State<HubSection>
     final isTv = PlatformDetector.isTV();
     final phone = !isTv && useKinoraPhoneLayout(context);
     _phone = phone;
+    _sidebarInset = phone ? kinoraSidebarInset(context) : 0;
     final leadingPadding = _leadingPaddingFor(isTv, phone: phone);
     final titleStyle = Theme.of(
       context,

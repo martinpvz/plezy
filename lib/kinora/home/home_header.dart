@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../fades.dart';
 import '../glass.dart';
 import '../motion.dart';
+import '../phone_layout.dart';
 import '../splash/kinora_logo.dart';
 
 /// Fixed Home header: white Kinora K top-left, the profile avatar in a thick
@@ -74,11 +75,13 @@ class _KinoraHomeHeaderState extends State<KinoraHomeHeader> {
           ),
           // The K is the size of the avatar photo inside the ring (38pt),
           // centred on the ring's centre line and inset like the photo is.
-          Positioned(
-            left: 22,
-            top: top + 6 + (KGlassAvatarRing.defaultSize - KGlassAvatarRing.defaultAvatarSize) / 2,
-            child: Semantics(label: widget.logoLabel, image: true, child: const _Logo()),
-          ),
+          // Desktop: the K lives in the sidebar.
+          if (!kinoraDesktop(context))
+            Positioned(
+              left: 22,
+              top: top + 6 + (KGlassAvatarRing.defaultSize - KGlassAvatarRing.defaultAvatarSize) / 2,
+              child: Semantics(label: widget.logoLabel, image: true, child: const _Logo()),
+            ),
           Positioned(right: 16, top: top + 6, child: widget.avatar),
         ],
       ),

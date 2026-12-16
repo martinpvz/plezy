@@ -2,16 +2,19 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 
+import '../kinora/phone_layout.dart' show isKinoraDesktopApp;
 import '../utils/platform_detector.dart';
 
-/// Whether the Kinora phone look applies: Android/iOS handsets and tablets,
-/// never TV (Android TV, Apple TV or forced TV layout) and never desktop.
+/// Whether the Kinora look applies: Android/iOS handsets and tablets and the
+/// Kinora desktop app ([isKinoraDesktopApp]), never TV (Android TV, Apple TV
+/// or forced TV layout).
 ///
 /// Decided from the real OS rather than [defaultTargetPlatform], so a desktop
 /// debug run that overrides the target platform (and the test host) keeps
 /// Plezy's look.
 bool get isKinoraPhoneLook =>
-    debugKinoraPhoneLookOverride ?? ((Platform.isAndroid || Platform.isIOS) && !PlatformDetector.isTV());
+    debugKinoraPhoneLookOverride ??
+    (((Platform.isAndroid || Platform.isIOS) && !PlatformDetector.isTV()) || isKinoraDesktopApp);
 
 /// Test-only override for [isKinoraPhoneLook].
 @visibleForTesting

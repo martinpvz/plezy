@@ -76,6 +76,13 @@ class MacOSWindowService {
 
   static Future<void> syncWindowChrome() => _invoke('syncWindowChrome');
 
+  /// Moves the traffic lights: [x] / [y] are the close button's left / top
+  /// edge from the window's top-left corner in points (the other two follow
+  /// 20 pt apart). Null puts them back at the default. Windowed mode only;
+  /// fullscreen keeps the system position.
+  static Future<void> setTrafficLightOrigin({double? x, double? y}) =>
+      _invoke('setTrafficLightOrigin', x == null || y == null ? null : {'x': x, 'y': y});
+
   static Future<void> enterFullscreen() => _invoke('enterFullscreen');
 
   static Future<void> exitFullscreen() => _invoke('exitFullscreen');

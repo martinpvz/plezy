@@ -1,4 +1,5 @@
 import 'dart:collection';
+import '../desktop/geometry.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -198,7 +199,7 @@ class KFeaturedCollection extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+                  padding: EdgeInsets.only(left: KSpace.screenH + kinoraSidebarInset(context), right: KSpace.screenH),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -243,7 +244,7 @@ class KFeaturedCollection extends StatelessWidget {
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     clipBehavior: Clip.none,
-                    padding: const EdgeInsets.fromLTRB(KSpace.screenH, 0, KSpace.screenH, 28),
+                    padding: EdgeInsets.fromLTRB(KSpace.screenH + kinoraSidebarInset(context), 0, KSpace.screenH, 28),
                     itemCount: hub.items.length,
                     separatorBuilder: (_, _) => const SizedBox(width: KSpace.rowGap),
                     // A reordered collection moves each poster's element

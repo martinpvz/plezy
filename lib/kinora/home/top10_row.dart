@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../desktop/geometry.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:provider/provider.dart';
 
@@ -132,7 +133,7 @@ class KTop10Row extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(KSpace.screenH, 4, KSpace.screenH, 10),
+          padding: EdgeInsets.fromLTRB(KSpace.screenH + kinoraSidebarInset(context), 4, KSpace.screenH, 10),
           child: Semantics(
             header: true,
             child: Column(
@@ -221,7 +222,7 @@ class _KTop10ListState extends State<_KTop10List> {
   void _computeEdges() {
     if (identical(_edgesFor, widget.items)) return;
     _edgesFor = widget.items;
-    var x = KSpace.screenH;
+    var x = KSpace.screenH + _inset;
     final edges = <double>[x];
     for (var i = 0; i < widget.items.length; i++) {
       final k = widget.scale;
@@ -304,9 +305,17 @@ class _KTop10ListState extends State<_KTop10List> {
     _warmInitial();
   }
 
+  /// Kinora desktop: the sidebar's cover of the start edge (0 elsewhere).
+  double _inset = 0;
+
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
+    final inset = kinoraSidebarInset(context);
+    if (inset != _inset) {
+      _inset = inset;
+      _edgesFor = null;
+    }
     return ListView.builder(
       controller: _controller,
       scrollDirection: Axis.horizontal,
@@ -315,7 +324,7 @@ class _KTop10ListState extends State<_KTop10List> {
       addSemanticIndexes: false,
       // Cards inflate as they scroll in, not all at once on entry.
       scrollCacheExtent: const ScrollCacheExtent.pixels(0),
-      padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH, vertical: 2),
+      padding: EdgeInsets.fromLTRB(KSpace.screenH + _inset, 2, KSpace.screenH, 2),
       itemCount: items.length,
       itemBuilder: (context, index) => _KTop10Item(
         key: ValueKey(items[index].globalKey),

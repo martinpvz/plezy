@@ -1657,7 +1657,9 @@
     "explore": "Explore",
     "movies": "Movies",
     "shows": "Shows",
-    "tv": "TV"
+    "tv": "TV",
+    "hideSidebar": "Hide sidebar",
+    "showSidebar": "Show sidebar"
   },
   "explore": {
     "title": "Explore",

@@ -68,6 +68,7 @@ import '../services/deep_links/deep_link_service.dart';
 import '../widgets/music/mini_player.dart';
 import '../widgets/mobile_navigation_rail.dart';
 import '../kinora/kinora.dart';
+import '../kinora/desktop/desktop.dart';
 import '../kinora/phone_layout.dart';
 import '../theme/kinora_look.dart';
 import '../kinora/shell/kinora_shell.dart';
@@ -1763,7 +1764,12 @@ class _MainScreenState extends State<MainScreen>
   /// Handle Cmd+F (macOS) / Ctrl+F (Windows/Linux) to navigate to search.
   KeyEventResult _handleSearchShortcut(KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (event.logicalKey != LogicalKeyboardKey.keyF) return KeyEventResult.ignored;
+    // Kinora desktop: Cmd/Ctrl+K as well, the shortcut its sidebar's search
+    // field shows.
+    final searchKey =
+        event.logicalKey == LogicalKeyboardKey.keyF ||
+        (event.logicalKey == LogicalKeyboardKey.keyK && kinoraDesktop(context));
+    if (!searchKey) return KeyEventResult.ignored;
 
     final isMetaPressed = HardwareKeyboard.instance.isMetaPressed;
     final isControlPressed = HardwareKeyboard.instance.isControlPressed;
@@ -2180,6 +2186,7 @@ class _MainScreenState extends State<MainScreen>
 
   Widget _buildContent(BuildContext context, bool useSideNav) {
     if (useSideNav && kinoraTvLayout(context)) return _buildKinoraTvShell(context);
+    if (useSideNav && kinoraDesktop(context)) return _buildKinoraDesktopShell(context);
     if (useSideNav) {
       return SettingValueBuilder<bool>(
         pref: SettingsService.alwaysKeepSidebarOpen,
@@ -2342,6 +2349,71 @@ class _MainScreenState extends State<MainScreen>
         },
       ),
     );
+  }
+
+  /// Kinora desktop (macOS / Windows / Linux): the Kinora tablet design with a
+  /// floating glass sidebar ([KinoraDesktopMainShell]) over the content.
+  /// Esc goes back to Home from any other tab; Cmd/Ctrl+K opens Search.
+  Widget _buildKinoraDesktopShell(BuildContext context) {
+    return OverlaySheetHost(
+      onOpenChanged: _handleOverlaySheetOpenChanged,
+      canPop: false,
+      onSystemBack: () {
+        if (BackKeyCoordinator.consumeIfHandled()) return;
+        _handleMainBack();
+      },
+      child: ScaffoldMessenger(
+        key: ProfileNavigationScope.of(context).mainScaffoldMessengerKey,
+        child: Focus(
+          onKeyEvent: (node, event) {
+            final rootEscapeResult = _handleDesktopRootEscape(event);
+            if (rootEscapeResult == KeyEventResult.handled) return rootEscapeResult;
+            final fullscreenResult = _handleFullscreenShortcut(event);
+            if (fullscreenResult == KeyEventResult.handled) return fullscreenResult;
+            final refreshResult = _handlePageRefreshShortcut(event);
+            if (refreshResult == KeyEventResult.handled) return refreshResult;
+            final searchResult = _handleSearchShortcut(event);
+            if (searchResult == KeyEventResult.handled) return searchResult;
+            final settingsResult = _handleSettingsShortcut(event);
+            if (settingsResult == KeyEventResult.handled) return settingsResult;
+            return _handleKinoraDesktopBack(event);
+          },
+          child: MainScreenFocusScope(
+            focusSidebar: _focusSidebar,
+            sideNavigationWidth: 0,
+            reservedSideNavigationWidth: 0,
+            foregroundLeft: 0,
+            foregroundWidth: MediaQuery.sizeOf(context).width,
+            viewportWidth: MediaQuery.sizeOf(context).width,
+            selectLibrary: _selectLibrary,
+            openSettings: _openSettings,
+            child: Scaffold(
+              backgroundColor: KColors.bg,
+              resizeToAvoidBottomInset: false,
+              body: KinoraDesktopMainShell(
+                body: FocusScope(node: _contentFocusScope, child: _buildTickerAwareStack(crossFade: true)),
+                visibleTabs: _getVisibleTabs(_isOffline),
+                currentTab: _currentTab,
+                selectedLibraryKey: _selectedLibraryGlobalKey,
+                onSelectTab: _selectTab,
+                onSelectLibrary: _selectLibrary,
+                accessory: _isOffline ? _buildReconnectPill() : null,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Esc on the Kinora desktop: from any tab but the first (Home), back to
+  /// it. On Home Esc is left to the fullscreen exit ([_handleDesktopRootEscape]).
+  KeyEventResult _handleKinoraDesktopBack(KeyEvent event) {
+    if (_route?.isCurrent != true || event.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
+    final tabs = _getVisibleTabs(_isOffline);
+    if (tabs.isEmpty || _currentTab == tabs.first.id) return KeyEventResult.ignored;
+    if (event is KeyUpEvent) _selectTab(tabs.first.id);
+    return KeyEventResult.handled;
   }
 
   /// Kinora TV (Android TV / Fire TV): the Kinora top bar over the content

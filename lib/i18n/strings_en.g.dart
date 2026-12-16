@@ -4176,6 +4176,12 @@ class Translations$navigation$en {
 
 	/// en: 'TV'
 	String get tv => 'TV';
+
+	/// en: 'Hide sidebar'
+	String get hideSidebar => 'Hide sidebar';
+
+	/// en: 'Show sidebar'
+	String get showSidebar => 'Show sidebar';
 }
 
 // Path: explore
@@ -10399,6 +10405,8 @@ extension on Translations {
 			'navigation.movies' => 'Movies',
 			'navigation.shows' => 'Shows',
 			'navigation.tv' => 'TV',
+			'navigation.hideSidebar' => 'Hide sidebar',
+			'navigation.showSidebar' => 'Show sidebar',
 			'explore.title' => 'Explore',
 			'explore.selectSource' => 'Select source',
 			'explore.rows.watchlist' => 'Watchlist',
@@ -10431,10 +10439,10 @@ extension on Translations {
 			'explore.notInLibrary' => 'Not in your library',
 			'explore.inTheseLibraries' => 'In these libraries',
 			'explore.checkingLibrary' => 'Checking your library...',
-			'explore.libraryCheckFailed' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Couldn\'t check ${n} server', other: 'Couldn\'t check ${n} servers', ), 
-			'explore.emptyTitle' => 'Nothing here yet',
 			_ => null,
 		} ?? switch (path) {
+			'explore.libraryCheckFailed' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Couldn\'t check ${n} server', other: 'Couldn\'t check ${n} servers', ), 
+			'explore.emptyTitle' => 'Nothing here yet',
 			'explore.emptyMessage' => ({required Object source}) => 'Rows from ${source} will appear here once they have content.',
 			'explore.searchHint' => ({required Object source}) => 'Search ${source}',
 			'explore.searchEmpty' => ({required Object query}) => 'No results for "${query}"',
@@ -10945,10 +10953,10 @@ extension on Translations {
 			'downloads.syncRuleAccessDenied' => 'Access denied',
 			'downloads.syncRuleNotAvailableForProfile' => 'Not available for current profile',
 			'downloads.syncRuleUnknownServer' => 'Unknown server',
-			'downloads.syncRuleListCreated' => 'Sync rule created',
-			'downloads.backgroundWarning.bannerBlocked' => 'Downloads will stop when you leave the app',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.syncRuleListCreated' => 'Sync rule created',
+			'downloads.backgroundWarning.bannerBlocked' => 'Downloads will stop when you leave the app',
 			'downloads.backgroundWarning.bannerDegraded' => 'Background downloads may be limited',
 			'downloads.backgroundWarning.bannerAction' => 'Details',
 			'downloads.backgroundWarning.sheetTitle' => 'Background downloads are blocked',
