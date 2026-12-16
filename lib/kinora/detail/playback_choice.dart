@@ -425,15 +425,35 @@ Future<void> showKPlaybackChoicePopover(BuildContext context, KPlaybackChoice ch
       choice: choice,
       anchor: anchor,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      reducedMotion: KMotion.reduced(context),
     ),
   );
 }
 
 class _PlaybackPopoverRoute extends PopupRoute<void> {
-  _PlaybackPopoverRoute({required this.choice, required this.anchor, required this.barrierLabel});
+  _PlaybackPopoverRoute({
+    required this.choice,
+    required this.anchor,
+    required this.barrierLabel,
+    this.reducedMotion = false,
+  });
 
   final KPlaybackChoice choice;
   final Rect anchor;
+
+  /// Reduced motion at the time it opened: the route's durations take no context.
+  final bool reducedMotion;
+
+  // Made once, on the first build, and let go with the route.
+  CurvedAnimation? _curve;
+  CurvedAnimation? _fade;
+
+  @override
+  void dispose() {
+    _curve?.dispose();
+    _fade?.dispose();
+    super.dispose();
+  }
 
   @override
   final String barrierLabel;
@@ -445,12 +465,15 @@ class _PlaybackPopoverRoute extends PopupRoute<void> {
   bool get barrierDismissible => true;
 
   @override
-  Duration get transitionDuration => KMotion.normal;
+  Duration get transitionDuration => reducedMotion ? Duration.zero : KMotion.normal;
 
   @override
-  Duration get reverseTransitionDuration => KMotion.fast;
+  Duration get reverseTransitionDuration => reducedMotion ? Duration.zero : KMotion.fast;
 
   static const double width = 300;
+
+  /// About how tall the popover usually is: the least room worth opening below for.
+  static const double _typicalHeight = 360;
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
@@ -459,15 +482,23 @@ class _PlaybackPopoverRoute extends PopupRoute<void> {
     // Centred under the button, kept inside the window and clear of the sidebar.
     final minLeft = padding.left + 12;
     final left = (anchor.center.dx - width / 2).clamp(minLeft, math.max(minLeft, size.width - width - 12)).toDouble();
-    final maxHeight = math.max(160.0, size.height - anchor.bottom - 8 - 16);
-    final curve = CurvedAnimation(parent: animation, curve: KMotion.springOut, reverseCurve: Curves.easeIn);
-    final fade = CurvedAnimation(parent: animation, curve: KMotion.easeOut);
-    final origin = Alignment((anchor.center.dx - left) / (width / 2) - 1, -1);
+    // Below the button when there is room, else above it (and the taller side
+    // when neither fits the content): never past the window's edge.
+    const gap = 8.0;
+    const margin = 12.0;
+    final below = size.height - padding.bottom - anchor.bottom - gap - margin;
+    final above = anchor.top - padding.top - gap - margin;
+    final up = below < _typicalHeight && above > below;
+    final maxHeight = math.max(0.0, up ? above : below);
+    final curve = _curve ??= CurvedAnimation(parent: animation, curve: KMotion.springOut, reverseCurve: Curves.easeIn);
+    final fade = _fade ??= CurvedAnimation(parent: animation, curve: KMotion.easeOut);
+    final origin = Alignment((anchor.center.dx - left) / (width / 2) - 1, up ? 1 : -1);
     return Stack(
       children: [
         Positioned(
           left: left,
-          top: anchor.bottom + 8,
+          top: up ? null : anchor.bottom + gap,
+          bottom: up ? size.height - anchor.top + gap : null,
           width: width,
           child: FadeTransition(
             opacity: fade,

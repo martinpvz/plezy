@@ -2429,6 +2429,10 @@ class _MainScreenState extends State<MainScreen>
   /// it. On Home Esc is left to the fullscreen exit ([_handleDesktopRootEscape]).
   KeyEventResult _handleKinoraDesktopBack(KeyEvent event) {
     if (_route?.isCurrent != true || event.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
+    // A page open in the settings' right pane closes before Esc leaves Settings.
+    if (KinoraDesktopSettings.canPopPane) {
+      return handleBackKeyAction(event, () => unawaited(KinoraDesktopSettings.maybePopPane()));
+    }
     final tabs = _getVisibleTabs(_isOffline);
     if (tabs.isEmpty || _currentTab == tabs.first.id) return KeyEventResult.ignored;
     if (event is KeyUpEvent) _selectTab(tabs.first.id);

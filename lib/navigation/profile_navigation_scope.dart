@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../kinora/desktop/content_navigator.dart';
+import '../kinora/desktop/settings_two_pane.dart';
 
 /// Tracks the currently mounted profile-scoped navigator and main
 /// ScaffoldMessenger without making their GlobalKeys app-lifetime widgets.
@@ -42,6 +43,8 @@ class ProfileNavigationRegistry {
     // Kinora desktop: pages open beside the sidebar go first, unless a route
     // above the whole shell (player, sheet) is on the profile navigator.
     if (!state.canPop() && await KinoraContentNavigator.maybePopCurrent()) return true;
+    // ...then a page open in the settings' right pane (or its single column).
+    if (!state.canPop() && await KinoraDesktopSettings.maybePopPane()) return true;
     return state.maybePop();
   }
 }

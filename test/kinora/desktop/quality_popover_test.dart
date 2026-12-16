@@ -15,23 +15,26 @@ KPlaybackChoice _choice() => KPlaybackChoice(
   ],
 );
 
-Widget _app(KPlaybackChoice choice, GlobalKey buttonKey) => MaterialApp(
-  home: Scaffold(
-    body: Align(
-      alignment: const Alignment(0.2, -0.5),
-      child: Builder(
-        builder: (context) => TextButton(
-          key: buttonKey,
-          onPressed: () {
-            final box = buttonKey.currentContext!.findRenderObject()! as RenderBox;
-            unawaited(showKPlaybackChoicePopover(context, choice, anchor: box.localToGlobal(Offset.zero) & box.size));
-          },
-          child: const Text('4K'),
+Widget _app(KPlaybackChoice choice, GlobalKey buttonKey, {Alignment alignment = const Alignment(0.2, -0.5)}) =>
+    MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: alignment,
+          child: Builder(
+            builder: (context) => TextButton(
+              key: buttonKey,
+              onPressed: () {
+                final box = buttonKey.currentContext!.findRenderObject()! as RenderBox;
+                unawaited(
+                  showKPlaybackChoicePopover(context, choice, anchor: box.localToGlobal(Offset.zero) & box.size),
+                );
+              },
+              child: const Text('4K'),
+            ),
+          ),
         ),
       ),
-    ),
-  ),
-);
+    );
 
 void main() {
   testWidgets('opens under the button; a version keeps it open, a quality closes it', (tester) async {
@@ -74,6 +77,55 @@ void main() {
 
     await tester.tapAt(const Offset(40, 880));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('kplay-popover')), findsNothing);
+  });
+
+  testWidgets('near the bottom edge it opens above the button and stays on screen', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final key = GlobalKey();
+    await tester.pumpWidget(_app(_choice(), key, alignment: const Alignment(0.2, 0.95)));
+    await tester.tap(find.text('4K'));
+    await tester.pumpAndSettle();
+
+    final button = tester.getRect(find.byKey(key));
+    final rect = tester.getRect(find.byKey(const ValueKey('kplay-popover')));
+    expect(rect.bottom, closeTo(button.top - 8, 0.5));
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.bottom, lessThanOrEqualTo(900));
+  });
+
+  testWidgets('a short window keeps it inside, scrolling its content', (tester) async {
+    tester.view.physicalSize = const Size(1440, 420);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final key = GlobalKey();
+    await tester.pumpWidget(_app(_choice(), key, alignment: const Alignment(0.2, 0.5)));
+    await tester.tap(find.text('4K'));
+    await tester.pumpAndSettle();
+
+    final rect = tester.getRect(find.byKey(const ValueKey('kplay-popover')));
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.bottom, lessThanOrEqualTo(420));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reduced motion opens and closes it at once', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final key = GlobalKey();
+    await tester.pumpWidget(_app(_choice(), key));
+    await tester.tap(find.text('4K'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('kplay-popover')), findsOneWidget);
+    await tester.tapAt(const Offset(40, 880));
+    await tester.pump();
+    await tester.pump();
     expect(find.byKey(const ValueKey('kplay-popover')), findsNothing);
   });
 }

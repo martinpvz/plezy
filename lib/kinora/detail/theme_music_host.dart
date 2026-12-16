@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -43,6 +44,8 @@ class _ThemeMusicHostState extends State<ThemeMusicHost> with WidgetsBindingObse
   KDetailTrailerController? _trailer;
   MusicPlaybackService? _music;
   bool _routeCurrent = true;
+  ValueListenable<TickerModeData>? _tickers;
+  bool _routeIsCurrent = true;
   bool _closing = false;
   bool _dragging = false;
   AppLifecycleState _lifecycle = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
@@ -76,10 +79,26 @@ class _ThemeMusicHostState extends State<ThemeMusicHost> with WidgetsBindingObse
     }
     _watchMusic(_findMusic());
     // Rebuilt by the route's scope when another route covers or uncovers it.
-    _routeCurrent = route?.isCurrent ?? true;
+    // An opaque route in ANY ancestor navigator (the desktop player and Live TV
+    // push on the root navigator, above the nested content one) disables the
+    // tickers of everything beneath it without making this route non-current.
+    final tickers = TickerMode.getValuesNotifier(context);
+    if (!identical(tickers, _tickers)) {
+      _tickers?.removeListener(_onTickerMode);
+      _tickers = tickers..addListener(_onTickerMode);
+    }
+    _routeIsCurrent = route?.isCurrent ?? true;
+    _routeCurrent = _routeIsCurrent && tickers.value.enabled;
     final status = animation?.status;
     if (status != null) _closing = _isClosing(status);
     _dragging = (gesture?.value ?? false) && _routeCurrent;
+    _sync();
+  }
+
+  void _onTickerMode() {
+    final now = _routeIsCurrent && (_tickers?.value.enabled ?? true);
+    if (now == _routeCurrent) return;
+    _routeCurrent = now;
     _sync();
   }
 
@@ -171,6 +190,7 @@ class _ThemeMusicHostState extends State<ThemeMusicHost> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _routeAnimation?.removeStatusListener(_onRouteStatus);
+    _tickers?.removeListener(_onTickerMode);
     _userGesture?.removeListener(_onUserGesture);
     _setting?.removeListener(_onSetting);
     _trailer?.removeListener(_sync);

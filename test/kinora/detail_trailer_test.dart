@@ -101,6 +101,8 @@ class _Harness {
   /// Called as the page asks for a player, before it exists.
   VoidCallback? onCreate;
 
+  final inner = GlobalKey<NavigatorState>();
+
   _FakePlayer get player => players.last;
 
   Widget _page() => Scaffold(
@@ -153,17 +155,24 @@ class _Harness {
   );
 
   /// The detail page pushed over a first route, as in the app.
-  Future<void> pump(WidgetTester tester, {bool kinoraRoute = false}) async {
+  Future<void> pump(WidgetTester tester, {bool kinoraRoute = false, bool nested = false}) async {
+    // [nested]: the page lives in a content navigator below the app one (the
+    // desktop shell), so what covers it is pushed on [navigator], the root.
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: navigator,
-        home: const Scaffold(body: Text('home')),
+        home: nested
+            ? Navigator(
+                key: inner,
+                onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('home'))),
+              )
+            : const Scaffold(body: Text('home')),
       ),
     );
     final Route<void> route = kinoraRoute
         ? KDetailRoute<void>(builder: (_) => _page())
         : MaterialPageRoute<void>(builder: (_) => _page());
-    unawaited(navigator.currentState!.push(route));
+    unawaited((nested ? inner : navigator).currentState!.push(route));
     await tester.pumpAndSettle();
   }
 
@@ -412,6 +421,30 @@ void main() {
     h.navigator.currentState!.pop();
     await tester.pumpAndSettle();
     expect(_video, findsNothing, reason: 'the backdrop is what comes back');
+    await tester.pump(_delay);
+    await tester.pump();
+    expect(h.players, hasLength(2));
+    expect(h.player.calls, containsAllInOrder(['prepare', 'volume:0.0', 'seek:12000', 'play']));
+  });
+
+  testWidgets('a route pushed on the ROOT navigator over a nested page releases the player', (tester) async {
+    await h.pump(tester, nested: true);
+    await h.show(tester);
+    h.player.advance(const Duration(seconds: 12));
+    final first = h.player;
+
+    unawaited(
+      h.navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('player')))),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(first.disposed, isTrue);
+    expect(h.controller.videoVisible, isFalse);
+    await tester.pump(const Duration(seconds: 5));
+    expect(h.players, hasLength(1), reason: 'nothing starts while covered');
+
+    h.navigator.currentState!.pop();
+    await tester.pumpAndSettle();
     await tester.pump(_delay);
     await tester.pump();
     expect(h.players, hasLength(2));

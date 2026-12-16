@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../widgets/app_icon.dart';
 import '../glass.dart';
 import '../motion.dart';
 import '../tokens.dart';
+import 'geometry.dart';
 
 /// One icon button of the [KDesktopLibraryToolbar]'s action capsule.
 class KToolbarButton {
@@ -38,6 +41,9 @@ class KDesktopLibraryToolbar extends StatelessWidget {
   /// Space the toolbar takes at the top of the page; the content starts below.
   static const double height = 112;
 
+  /// The least width the title keeps before the tabs start to scroll.
+  static const double _minTitle = 120;
+
   final Widget title;
   final List<String> tabs;
   final int selectedTab;
@@ -49,7 +55,7 @@ class KDesktopLibraryToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.paddingOf(context).left;
+    final inset = kinoraSidebarInset(context);
     return SizedBox(
       height: height + 38,
       child: Stack(
@@ -69,31 +75,48 @@ class KDesktopLibraryToolbar extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            left: inset + KSpace.screenH,
-            right: 40,
+          PositionedDirectional(
+            start: inset + KSpace.screenH,
+            end: 40,
             top: 38,
             height: 52,
             child: Row(
               children: [
+                // The title and the tabs share what the actions leave. The
+                // tabs go first, capped so the title keeps [_minTitle]; past
+                // the cap they scroll inside their capsule.
                 Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: DefaultTextStyle.merge(
-                      style: KText.largeTitle.copyWith(fontWeight: FontWeight.w800),
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                      child: Semantics(header: true, child: title),
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final tabsMax = (box.maxWidth - _minTitle - 12).clamp(0.0, double.infinity);
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: DefaultTextStyle.merge(
+                                style: KText.largeTitle.copyWith(fontWeight: FontWeight.w800),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                child: Semantics(header: true, child: title),
+                              ),
+                            ),
+                          ),
+                          if (tabs.length > 1) ...[
+                            const SizedBox(width: 12),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: tabsMax),
+                              child: KDesktopSegmented(labels: tabs, selected: selectedTab, onSelect: onSelectTab),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
                 ),
-                const SizedBox(width: 12),
-                if (tabs.length > 1) ...[
-                  KDesktopSegmented(labels: tabs, selected: selectedTab, onSelect: onSelectTab),
+                if (actions.isNotEmpty || extraActions.isNotEmpty) ...[
                   const SizedBox(width: 12),
-                ],
-                if (actions.isNotEmpty || extraActions.isNotEmpty)
                   GlassSurface.nav(
                     padding: const EdgeInsets.all(4),
                     child: Row(
@@ -104,6 +127,7 @@ class KDesktopLibraryToolbar extends StatelessWidget {
                       ],
                     ),
                   ),
+                ],
               ],
             ),
           ),
@@ -114,6 +138,9 @@ class KDesktopLibraryToolbar extends StatelessWidget {
 }
 
 /// A glass capsule with one segment per label; the selected one is lifted.
+///
+/// When its parent leaves it less room than the labels need, the segments
+/// scroll horizontally inside the capsule (the selected one is kept in view).
 class KDesktopSegmented extends StatelessWidget {
   const KDesktopSegmented({super.key, required this.labels, required this.selected, required this.onSelect});
 
@@ -127,12 +154,15 @@ class KDesktopSegmented extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       child: Semantics(
         container: true,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < labels.length; i++)
-              _Segment(label: labels[i], selected: i == selected, onTap: () => onSelect(i)),
-          ],
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                _Segment(label: labels[i], selected: i == selected, onTap: () => onSelect(i)),
+            ],
+          ),
         ),
       ),
     );
@@ -152,6 +182,29 @@ class _Segment extends StatefulWidget {
 
 class _SegmentState extends State<_Segment> {
   bool _hover = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selected) _reveal();
+  }
+
+  @override
+  void didUpdateWidget(_Segment old) {
+    super.didUpdateWidget(old);
+    if (widget.selected && !old.selected) _reveal();
+  }
+
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Only the capsule's own scroller: the page's must stay where it is.
+      final scrollable = Scrollable.maybeOf(context);
+      final box = context.findRenderObject();
+      if (scrollable == null || box == null) return;
+      unawaited(scrollable.position.ensureVisible(box, duration: const Duration(milliseconds: 150)));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

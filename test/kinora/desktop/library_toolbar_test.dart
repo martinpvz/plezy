@@ -87,4 +87,48 @@ void main() {
     );
     await mouse.removePointer();
   });
+
+  for (final width in [960.0, 1000.0, 760.0]) {
+    testWidgets('long Spanish labels at ${width.toInt()} px with the sidebar open do not overflow', (tester) async {
+      tester.view.physicalSize = Size(width, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var tab = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => KinoraDesktopShell(
+                sidebarBuilder: (_, _, _) => const SizedBox(width: 236),
+                body: Align(
+                  alignment: Alignment.topCenter,
+                  child: KDesktopLibraryToolbar(
+                    title: const Text('Películas y documentales'),
+                    tabs: const ['Recomendados', 'Explorar', 'Categorías', 'Colecciones', 'Listas de reproducción'],
+                    selectedTab: tab,
+                    onSelectTab: (i) => setState(() => tab = i),
+                    actions: [
+                      for (final icon in [Symbols.tune_rounded, Symbols.refresh_rounded, Symbols.sort_rounded])
+                        KToolbarButton(icon: icon, tooltip: 'Acción', onPressed: () {}),
+                    ],
+                    extraActions: const [SizedBox(width: 36, height: 36)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      // The title keeps room and the tabs reach the last one by scrolling.
+      expect(tester.getSize(find.text('Películas y documentales')).width, greaterThan(40));
+      await tester.tap(find.text('Recomendados'));
+      await tester.drag(find.byType(SingleChildScrollView), const Offset(-400, 0));
+      await tester.pump();
+      await tester.tap(find.text('Listas de reproducción'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

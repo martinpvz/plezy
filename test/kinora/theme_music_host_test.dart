@@ -105,6 +105,30 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('stops when a route is pushed on a parent navigator over a nested page, and returns', (tester) async {
+    final rootKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: rootKey,
+        home: Navigator(onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => page('show'))),
+      ),
+    );
+    await settle(tester);
+    expect(playing(), 1);
+
+    rootKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    expect(playing(), 0);
+    expect(players.single.disposed, isTrue);
+
+    rootKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    await settle(tester);
+    expect(playing(), 1);
+    await finish(tester);
+  });
+
   testWidgets('a pushed season page takes over; never two playing', (tester) async {
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(MaterialApp(navigatorKey: navigatorKey, home: page('show')));

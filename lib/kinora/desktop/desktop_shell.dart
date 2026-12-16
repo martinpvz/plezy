@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -43,6 +44,7 @@ class _KinoraDesktopShellState extends State<KinoraDesktopShell> {
   late bool _folded = SettingsService.instanceOrNull?.read(SettingsService.kinoraSidebarCollapsed) ?? false;
   bool _lastRail = false;
   Animation<double>? _covered;
+  ValueListenable<TickerModeData>? _tickers;
   bool _lightsInside = false;
 
   @override
@@ -53,11 +55,22 @@ class _KinoraDesktopShellState extends State<KinoraDesktopShell> {
       _covered?.removeStatusListener(_onCovered);
       _covered = covered?..addStatusListener(_onCovered);
     }
+    // A route pushed on a navigator ABOVE the profile one (ProfileSwitchScreen,
+    // a root dialog page) never moves this route's secondaryAnimation, but it
+    // does switch the tickers of everything beneath it off.
+    final tickers = TickerMode.getValuesNotifier(context);
+    if (!identical(tickers, _tickers)) {
+      _tickers?.removeListener(_onTickerMode);
+      _tickers = tickers..addListener(_onTickerMode);
+    }
   }
+
+  void _onTickerMode() => _placeLights(_lastRail);
 
   @override
   void dispose() {
     _covered?.removeStatusListener(_onCovered);
+    _tickers?.removeListener(_onTickerMode);
     if (_lightsInside) MacOSWindowService.setTrafficLightOrigin();
     super.dispose();
   }
@@ -74,7 +87,8 @@ class _KinoraDesktopShellState extends State<KinoraDesktopShell> {
   /// sit centred on its axis.
   void _placeLights(bool rail) {
     if (!Platform.isMacOS) return;
-    final covered = _covered != null && _covered!.status != AnimationStatus.dismissed;
+    final covered =
+        (_covered != null && _covered!.status != AnimationStatus.dismissed) || !(_tickers?.value.enabled ?? true);
     if (covered) {
       if (_lightsInside) MacOSWindowService.setTrafficLightOrigin();
       _lightsInside = false;

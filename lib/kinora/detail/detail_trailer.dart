@@ -233,6 +233,8 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
   Animation<double>? _routeAnimation;
   ValueNotifier<bool>? _userGesture;
   bool _routeCurrent = true;
+  ValueListenable<TickerModeData>? _tickers;
+  bool _routeIsCurrent = true;
   bool _closing = false;
   bool _dragging = false;
   bool _heroInView = true;
@@ -278,12 +280,28 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
       _userGesture = gesture?..addListener(_onUserGesture);
     }
     // Rebuilt by the route's scope when another route covers or uncovers it.
-    _routeCurrent = route?.isCurrent ?? true;
+    // An opaque route in ANY ancestor navigator (the desktop player and Live TV
+    // push on the root navigator, above the nested content one) disables the
+    // tickers of everything beneath it without making this route non-current.
+    final tickers = TickerMode.getValuesNotifier(context);
+    if (!identical(tickers, _tickers)) {
+      _tickers?.removeListener(_onTickerMode);
+      _tickers = tickers..addListener(_onTickerMode);
+    }
+    _routeIsCurrent = route?.isCurrent ?? true;
+    _routeCurrent = _routeIsCurrent && tickers.value.enabled;
     _closing = _closing || animation?.status == AnimationStatus.reverse;
     _dragging = (gesture?.value ?? false) && _routeCurrent;
     _buildFollows = true;
     _sync();
     _buildFollows = false;
+  }
+
+  void _onTickerMode() {
+    final now = _routeIsCurrent && (_tickers?.value.enabled ?? true);
+    if (now == _routeCurrent) return;
+    _routeCurrent = now;
+    _sync();
   }
 
   @override
@@ -591,6 +609,7 @@ class _KDetailHeroTrailerState extends State<KDetailHeroTrailer>
     if (_watchingScroll) widget.scrollController.removeListener(_onScroll);
     OverlaySheetController.openSheetCount.removeListener(_sync);
     _routeAnimation?.removeStatusListener(_onRouteStatus);
+    _tickers?.removeListener(_onTickerMode);
     _userGesture?.removeListener(_onUserGesture);
     _idleTimer?.cancel();
     _timeout?.cancel();

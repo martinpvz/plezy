@@ -166,6 +166,46 @@ void main() {
 
     expect(log, ['push', 'pushNext', 'popNext']);
   });
+
+  testWidgets('a page is covered by a route on a navigator ABOVE the profile one (profile switcher)', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final log = <String>[];
+    final rootKey = GlobalKey<NavigatorState>();
+    final rootObserver = RouteObserver<PageRoute<dynamic>>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: rootKey,
+        // The profile session: a navigator of its own inside the app's route.
+        home: Navigator(
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: ProfileNavigationScope(
+                navigatorKey: GlobalKey<NavigatorState>(),
+                routeObserver: rootObserver,
+                mainScaffoldMessengerKey: GlobalKey<ScaffoldMessengerState>(),
+                child: KinoraDesktopShell(
+                  sidebarBuilder: (_, _, _) => const SizedBox(key: Key('sidebar'), width: 100, height: 100),
+                  body: const KinoraContentNavigator(home: _Page('home')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    unawaited(Navigator.of(_ctx(tester, 'home')).push(MaterialPageRoute<void>(builder: (_) => _Watcher(log))));
+    await tester.pumpAndSettle();
+
+    unawaited(rootKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('who')))));
+    await tester.pumpAndSettle();
+    rootKey.currentState!.pop();
+    await tester.pumpAndSettle();
+
+    expect(log, ['push', 'pushNext', 'popNext']);
+  });
 }
 
 class _Watcher extends StatefulWidget {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../focus/key_event_utils.dart';
@@ -62,6 +63,7 @@ class KinoraContentNavigatorState extends State<KinoraContentNavigator> {
   final _heroController = MaterialApp.createMaterialHeroController();
   late final _stackObserver = _DepthObserver(_onDepthChanged);
   Animation<double>? _covered;
+  ValueListenable<TickerModeData>? _tickers;
   NavigatorState? _rootNavigator;
 
   @override
@@ -81,11 +83,19 @@ class KinoraContentNavigatorState extends State<KinoraContentNavigator> {
       _covered?.removeStatusListener(_onRootCovered);
       _covered = covered?..addStatusListener(_onRootCovered);
     }
+    // Covered by a route on a navigator above the profile one (the profile
+    // switcher): the secondary animation does not move, the tickers stop.
+    final tickers = TickerMode.getValuesNotifier(context);
+    if (!identical(tickers, _tickers)) {
+      _tickers?.removeListener(_onTickerMode);
+      _tickers = tickers..addListener(_onTickerMode);
+    }
   }
 
   @override
   void dispose() {
     _covered?.removeStatusListener(_onRootCovered);
+    _tickers?.removeListener(_onTickerMode);
     if (identical(KinoraContentNavigator._current, this)) KinoraContentNavigator._current = null;
     _heroController.dispose();
     super.dispose();
@@ -93,8 +103,14 @@ class KinoraContentNavigatorState extends State<KinoraContentNavigator> {
 
   bool _rootCovered = false;
 
-  void _onRootCovered(AnimationStatus status) {
-    final covered = status != AnimationStatus.dismissed;
+  void _onRootCovered(AnimationStatus status) => _updateCovered();
+
+  void _onTickerMode() => _updateCovered();
+
+  void _updateCovered() {
+    final covered =
+        (_covered?.status ?? AnimationStatus.dismissed) != AnimationStatus.dismissed ||
+        !(_tickers?.value.enabled ?? true);
     if (covered == _rootCovered) return;
     _rootCovered = covered;
     _observer.notifyCovered(_navigatorKey.currentState, covered);
