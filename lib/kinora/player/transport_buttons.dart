@@ -61,14 +61,19 @@ class _PlayerPlayPauseButtonState extends State<PlayerPlayPauseButton> with Sing
         pressedScale: 0.9,
         child: PlayerGlassCircle(
           size: widget.size,
-          child: AnimatedIcon(icon: AnimatedIcons.play_pause, progress: _morph, size: 36, color: Colors.white),
+          child: AnimatedIcon(
+            icon: AnimatedIcons.play_pause,
+            progress: _morph,
+            size: 36 * widget.size / 78,
+            color: Colors.white,
+          ),
         ),
       ),
     );
   }
 }
 
-/// 58 pt glass "−N / +N s" button. The circular arrow kicks a little in its
+/// 58 pt (default) glass "−N / +N s" button. The circular arrow kicks a little in its
 /// direction and springs back on every tap, like iOS.
 class PlayerSeekButton extends StatefulWidget {
   const PlayerSeekButton({
@@ -115,7 +120,7 @@ class _PlayerSeekButtonState extends State<PlayerSeekButton> with SingleTickerPr
       builder: (context, child) => Transform.rotate(angle: _kick.value * 0.6, child: child),
       child: Transform.flip(
         flipX: widget.forward,
-        child: AppIcon(Symbols.replay_rounded, fill: 0, weight: 500, color: color, size: 32),
+        child: AppIcon(Symbols.replay_rounded, fill: 0, weight: 500, color: color, size: 32 * widget.size / 58),
       ),
     );
     return Semantics(
@@ -139,7 +144,7 @@ class _PlayerSeekButtonState extends State<PlayerSeekButton> with SingleTickerPr
                   '${widget.seconds}',
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: widget.seconds >= 100 ? 8 : 10,
+                    fontSize: (widget.seconds >= 100 ? 8 : 10) * widget.size / 58,
                     fontWeight: FontWeight.w700,
                     color: color,
                     height: 1,

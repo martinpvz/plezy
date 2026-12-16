@@ -157,6 +157,7 @@ class PlayerPill extends StatelessWidget {
     this.trailingIcon,
     this.filled = false,
     this.height = 32,
+    this.fontSize = 13,
     this.semanticLabel,
   });
 
@@ -166,6 +167,7 @@ class PlayerPill extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool filled;
   final double height;
+  final double fontSize;
   final String? semanticLabel;
 
   static const TextStyle _style = TextStyle(
@@ -184,7 +186,12 @@ class PlayerPill extends StatelessWidget {
       children: [
         if (icon != null) AppIcon(icon, fill: 1, color: fg, size: 14),
         if (icon != null && label.isNotEmpty) const SizedBox(width: 6),
-        if (label.isNotEmpty) Text(label, style: _style.copyWith(color: fg), maxLines: 1),
+        if (label.isNotEmpty)
+          Text(
+            label,
+            style: _style.copyWith(color: fg, fontSize: fontSize),
+            maxLines: 1,
+          ),
         if (trailingIcon != null) ...[const SizedBox(width: 6), AppIcon(trailingIcon, fill: 1, color: fg, size: 14)],
       ],
     );

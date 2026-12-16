@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/gestures.dart' show DragStartBehavior, PointerExitEvent, PointerHoverEvent;
 import 'package:flutter/material.dart';
 
 import '../../i18n/strings.g.dart';
@@ -13,6 +13,7 @@ import '../../widgets/video_controls/helpers/eager_horizontal_drag_recognizer.da
 import '../../widgets/video_controls/painters/buffer_range_painter.dart';
 import '../../widgets/video_controls/widgets/timeline_slider.dart' show ScrubFrameView;
 import '../motion.dart';
+import 'player_metrics.dart';
 
 /// Kinora touch scrubber: elapsed · white 6 px track · −remaining.
 ///
@@ -22,7 +23,9 @@ import '../motion.dart';
 /// * the knob is white and grows on a spring while the finger is down, and
 ///   the track thickens a little;
 /// * while scrubbing, the thumbnail preview (when the server has one) or a
-///   time capsule rides above the knob on a following spring.
+///   time capsule rides above the knob on a following spring;
+/// * with [hoverPreview] (desktop) the same preview follows the mouse over the
+///   track, without seeking.
 class PlayerScrubber extends StatefulWidget {
   const PlayerScrubber({
     super.key,
@@ -37,6 +40,8 @@ class PlayerScrubber extends StatefulWidget {
     this.onScrubEnd,
     this.enabled = true,
     this.thumbnailDataBuilder,
+    this.metrics = KPlayerMetrics.phone,
+    this.hoverPreview = false,
   });
 
   final Duration position;
@@ -50,6 +55,10 @@ class PlayerScrubber extends StatefulWidget {
   final VoidCallback? onScrubEnd;
   final bool enabled;
   final ScrubFrame? Function(Duration time)? thumbnailDataBuilder;
+  final KPlayerMetrics metrics;
+
+  /// Show the thumbnail / time preview while the mouse hovers the track.
+  final bool hoverPreview;
 
   @override
   State<PlayerScrubber> createState() => _PlayerScrubberState();
@@ -59,9 +68,6 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
   static const double _hitHeight = 30;
   static const double _track = 6;
   static const double _trackActive = 9;
-  static const double _knob = 7;
-  static const double _knobActive = 11;
-  static const double _previewWidth = 176;
   static const double _maxTextScale = 1.3;
   static final SpringDescription _follow = SpringDescription.withDurationAndBounce(
     duration: const Duration(milliseconds: 240),
@@ -76,6 +82,7 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
 
   double? _dragValue;
   bool _scrubbing = false;
+  bool _hovering = false;
 
   // Kept after release so the preview fades out with its last frame.
   ScrubFrame? _previewFrame;
@@ -108,6 +115,26 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
     }
   }
 
+  void _handleHover(PointerHoverEvent event) {
+    if (_scrubbing || widget.duration.inMilliseconds <= 0 || _trackWidth <= 0) return;
+    final dx = event.localPosition.dx.clamp(0.0, _trackWidth);
+    if (!_hovering) {
+      _hovering = true;
+      _previewX.value = dx;
+      _animate(_active, 1, KMotion.snappy);
+    }
+    final fraction = dx / _trackWidth;
+    _animate(_previewX, dx, _follow);
+    _previewTime = Duration(milliseconds: (fraction * widget.duration.inMilliseconds).round());
+    _previewFrame = widget.thumbnailDataBuilder?.call(_previewTime);
+  }
+
+  void _handleHoverExit(PointerExitEvent event) {
+    if (!_hovering) return;
+    _hovering = false;
+    if (!_scrubbing) _animate(_active, 0, KMotion.smooth);
+  }
+
   void _handleScrubStart(DragStartDetails details) {
     if (widget.duration.inMilliseconds <= 0) return;
     _scrubbing = true;
@@ -138,7 +165,8 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
     if (!_scrubbing) return;
     _scrubbing = false;
     final value = _dragValue;
-    _animate(_active, 0, KMotion.smooth);
+    // Still over the track (a mouse): the preview stays, following the mouse.
+    if (!_hovering) _animate(_active, 0, KMotion.smooth);
     setState(() => _dragValue = null);
     try {
       if (value != null) widget.onSeekEnd(Duration(milliseconds: value.round()));
@@ -155,13 +183,13 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
     widget.onSeekEnd(Duration(milliseconds: target.round()));
   }
 
-  static const TextStyle _timeStyle = TextStyle(
+  TextStyle get _timeStyle => TextStyle(
     fontFamily: 'Inter',
-    fontSize: 12,
+    fontSize: widget.metrics.timeFont,
     fontWeight: FontWeight.w500,
-    color: Color(0xCCFFFFFF),
+    color: const Color(0xCCFFFFFF),
     height: 1,
-    fontFeatures: [FontFeature.tabularFigures()],
+    fontFeatures: const [FontFeature.tabularFigures()],
   );
 
   @override
@@ -182,9 +210,9 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
       child: Row(
         children: [
           Text(formatDurationTimestamp(displayPosition), style: _timeStyle),
-          const SizedBox(width: 12),
+          SizedBox(width: widget.metrics.timeGap),
           Expanded(child: _buildTrack(fraction, displayValue, displayPosition, max)),
-          const SizedBox(width: 12),
+          SizedBox(width: widget.metrics.timeGap),
           Text('−${formatDurationTimestamp(remaining.isNegative ? Duration.zero : remaining)}', style: _timeStyle),
         ],
       ),
@@ -211,14 +239,14 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
               foregroundPainter: _FillKnobPainter(
                 fraction: fraction,
                 trackHeight: lerpDouble(_track, _trackActive, a.clamp(0.0, 1.0))!,
-                knobRadius: lerpDouble(_knob, _knobActive, a)!,
+                knobRadius: lerpDouble(widget.metrics.knob, widget.metrics.knobActive, a)!,
               ),
               size: Size(constraints.maxWidth, _hitHeight),
             );
           },
         );
 
-        return Semantics(
+        Widget gestures = Semantics(
           label: t.videoControls.timelineSlider,
           slider: true,
           value: formatDurationTimestamp(displayPosition),
@@ -263,6 +291,15 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
             ),
           ),
         );
+        if (widget.hoverPreview && widget.enabled) {
+          gestures = MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onHover: _handleHover,
+            onExit: _handleHoverExit,
+            child: gestures,
+          );
+        }
+        return gestures;
       },
     );
   }
@@ -279,7 +316,7 @@ class _PlayerScrubberState extends State<PlayerScrubber> with TickerProviderStat
         // Never wider than the track plus its 24 px overhang each side: a
         // narrow track (small screen, large text) would otherwise invert the
         // clamp range below and throw.
-        final previewWidth = math.min(hasFrame ? _previewWidth : 72.0, math.max(0.0, width) + 48);
+        final previewWidth = math.min(hasFrame ? widget.metrics.previewWidth : 72.0, math.max(0.0, width) + 48);
         final x = _previewX.value;
         final left = (x - previewWidth / 2).clamp(-24.0, math.max(-24.0, width - previewWidth + 24.0)).toDouble();
 
