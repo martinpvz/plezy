@@ -26,7 +26,30 @@ String _jellyfinDirectPlayVideoCodecs() {
     if (VideoDecodeCapabilities.accepts(RankedVideoCodec.av1)) 'av1',
     'mpeg4',
     'mpeg2video',
+    // Legacy codecs mpv (ffmpeg) plays; ExoPlayer rejects them and the
+    // player falls back to mpv.
+    'mpeg1video',
+    'vc1',
+    'wmv3',
+    'msmpeg4v3',
+    'theora',
   ].join(',');
+}
+
+/// The negotiation ceiling at original quality (100 Mbps).
+const int jellyfinOriginalBitrate = 100_000_000;
+
+/// The `Width`/`Height` conditions of a `WxH` cap, or null for none/malformed.
+List<Map<String, Object?>>? _videoSizeCondition(String? maxResolution) {
+  final size = maxResolution?.split('x').map(int.tryParse).toList();
+  if (size == null || size.length != 2 || size.contains(null)) return null;
+  Map<String, Object?> lessThanEqual(String property, int max) => {
+    'Condition': 'LessThanEqual',
+    'Property': property,
+    'Value': max.toString(),
+    'IsRequired': true,
+  };
+  return [lessThanEqual('Width', size[0]!), lessThanEqual('Height', size[1]!)];
 }
 
 /// Video codecs the client accepts as a transcode output, best first — unlike
@@ -324,12 +347,14 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
               track.isExternalFile &&
               CodecUtils.isTextSubtitleCodec(track.codec),
         );
-    final int? maxStreamingBitrate = wantsOriginal
-        ? null
+    // Original still sends a ceiling: an omitted one reads as 8 Mbps server-side.
+    final int maxStreamingBitrate = wantsOriginal
+        ? jellyfinOriginalBitrate
         : isTrack
         // Non-original audio presets always carry a bitrate by construction.
         ? audioPreset.bitrateKbps! * 1000
         : (preset.videoBitrateKbps ?? 100_000) * 1000;
+    final maxResolution = isTrack || wantsOriginal ? null : preset.videoResolution;
     final resumeOffsetMs = metadata.viewOffsetMs;
     final int? transcodeStartTimeTicks = !wantsOriginal && resumeOffsetMs != null && resumeOffsetMs > 0
         ? msToJellyfinTicks(resumeOffsetMs)
@@ -340,6 +365,7 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
       negotiation = await getPlaybackInfo(
         metadata.id,
         maxStreamingBitrate: maxStreamingBitrate,
+        maxResolution: maxResolution,
         mediaSourceId: bundle.selectedSourceId,
         startTimeTicks: transcodeStartTimeTicks,
         audioStreamIndex: requestedAudioStreamId,
@@ -381,15 +407,23 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
       }
 
       final transcodingUrl = chosenSource['TranscodingUrl'];
-      if (!wantsOriginal && transcodingUrl is String && transcodingUrl.isNotEmpty) {
+      final negotiatedSessionId = negotiation!['PlaySessionId'];
+      if (negotiatedSessionId is String && negotiatedSessionId.isNotEmpty) playSessionId = negotiatedSessionId;
+      // At original quality only the server's own bandwidth policy refuses direct
+      // play (its remote bitrate limit): follow the transcode it demands.
+      final serverLimited =
+          transcodingUrl is String &&
+          transcodingUrl.isNotEmpty &&
+          chosenSource['SupportsDirectPlay'] != true &&
+          (Uri.tryParse(transcodingUrl)?.queryParameters['TranscodeReasons'] ?? '')
+              .split(',')
+              .contains('ContainerBitrateExceedsLimit');
+      if ((!wantsOriginal || serverLimited) && transcodingUrl is String && transcodingUrl.isNotEmpty) {
         // TranscodingUrl is server-relative and already encodes container,
         // codecs, MediaSourceId, and PlaySessionId; we just append the
         // dialect's token query parameter for auth.
         final urlSessionId = Uri.tryParse(transcodingUrl)?.queryParameters['PlaySessionId'];
-        final negotiatedSessionId = negotiation!['PlaySessionId'];
-        playSessionId = urlSessionId != null && urlSessionId.isNotEmpty
-            ? urlSessionId
-            : (negotiatedSessionId is String ? negotiatedSessionId : null);
+        if (urlSessionId != null && urlSessionId.isNotEmpty) playSessionId = urlSessionId;
         videoUrl = _withApiKey(transcodingUrl);
         playMethod = 'Transcode';
         isTranscoding = true;
@@ -846,10 +880,11 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
   /// successful response must be a map with a list-valued `MediaSources`;
   /// the list may be empty for consumer-specific unavailable-stream policy.
   ///
-  /// When non-null, [maxStreamingBitrate] is forwarded as both the top-level
-  /// field and inside the `DeviceProfile` so the server caps direct-stream and
-  /// transcode bitrate against the same ceiling. Original playback passes null
-  /// to avoid capping high-bitrate files. [mediaSourceId] pins the negotiation
+  /// [maxStreamingBitrate] is forwarded as both the top-level field and inside
+  /// the `DeviceProfile` so the server caps direct-stream and transcode bitrate
+  /// against the same ceiling. Original playback passes [jellyfinOriginalBitrate]:
+  /// an omitted ceiling reads as 8 Mbps server-side. [maxResolution] (`WxH`, a
+  /// capped preset's) caps the picture size a direct play may have. [mediaSourceId] pins the negotiation
   /// to a specific version when the item has multiple sources.
   /// [startTimeTicks] is forwarded to Jellyfin's playback negotiation for
   /// resume-aware stream metadata. Our video transcode profile is HLS, and
@@ -866,7 +901,8 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
   @override
   Future<Map<String, dynamic>> getPlaybackInfo(
     String itemId, {
-    int? maxStreamingBitrate = 100_000_000,
+    int maxStreamingBitrate = jellyfinOriginalBitrate,
+    String? maxResolution,
     String? mediaSourceId,
     String? liveStreamId,
     int? startTimeTicks,
@@ -888,7 +924,7 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
     // The same negotiation fields go out stringified in the query string and
     // typed in the body.
     final negotiation = <String, Object>{
-      'MaxStreamingBitrate': ?maxStreamingBitrate,
+      'MaxStreamingBitrate': maxStreamingBitrate,
       'MediaSourceId': ?mediaSourceId,
       'LiveStreamId': ?liveStreamId,
       'StartTimeTicks': ?startTimeTicks,
@@ -918,8 +954,11 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
         ...negotiation,
         'DeviceProfile': <String, Object?>{
           'Name': 'Plezy',
-          'MaxStreamingBitrate': ?maxStreamingBitrate,
-          'CodecProfiles': const <Map<String, Object?>>[],
+          'MaxStreamingBitrate': maxStreamingBitrate,
+          // A capped preset's `WxH` keeps a larger picture from playing directly.
+          'CodecProfiles': <Map<String, Object?>>[
+            if (_videoSizeCondition(maxResolution) case final conditions?) {'Type': 'Video', 'Conditions': conditions},
+          ],
           // fMP4 segments instead of MPEG-TS (#2131): ts cannot carry AV1,
           // so a server with an AV1 hardware encoder could never pick it.
           // Every mpv backend already consumes fMP4 HLS — the Plex VOD
@@ -978,7 +1017,8 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
           'DirectPlayProfiles': <Map<String, Object?>>[
             {
               'Type': 'Video',
-              'Container': 'mp4,mkv,m4v,webm,mov,ts,mpegts',
+              // The server's container names: `mpeg` is MPEG-PS, `asf` is WMV.
+              'Container': 'mp4,mkv,m4v,webm,mov,ts,mpegts,avi,mpeg,asf,flv',
               'VideoCodec': _jellyfinDirectPlayVideoCodecs(),
               // No `AudioCodec`: an omitted list means "any codec" to
               // Jellyfin. mpv decodes every audio codec these containers can

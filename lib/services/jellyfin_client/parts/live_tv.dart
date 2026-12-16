@@ -253,7 +253,9 @@ class _JellyfinLiveTvSupport implements LiveTvSupport {
             // MaxStreamingBitrate to 8 Mbps. Keep Original on Plezy's normal
             // 100 Mbps negotiation ceiling: it stays above the server's 40 Mbps
             // unknown-live estimate without inheriting that implicit 8 Mbps cap.
-            maxStreamingBitrate: quality.isOriginal ? 100_000_000 : (quality.videoBitrateKbps ?? 100_000) * 1000,
+            maxStreamingBitrate: quality.isOriginal
+                ? jellyfinOriginalBitrate
+                : (quality.videoBitrateKbps ?? 100_000) * 1000,
             autoOpenLiveStream: true,
             enableDirectPlay: wantsDirect,
             enableDirectStream: wantsDirect,

@@ -1675,18 +1675,24 @@ void main() {
       );
 
       final playbackInfoRequest = requests.firstWhere((uri) => uri.path == '/Items/item-1/PlaybackInfo');
-      expect(playbackInfoRequest.queryParameters.containsKey('MaxStreamingBitrate'), isFalse);
+      // Original sends the 100 Mbps ceiling: an omitted one reads as 8 Mbps server-side.
+      expect(playbackInfoRequest.queryParameters['MaxStreamingBitrate'], '100000000');
       expect(playbackInfoRequest.queryParameters.containsKey('StartTimeTicks'), isFalse);
       expect(playbackInfoRequest.queryParameters['MediaSourceId'], 'src-1');
       final body = jsonDecode(playbackInfoBody!) as Map<String, dynamic>;
-      expect(body.containsKey('MaxStreamingBitrate'), isFalse);
+      expect(body['MaxStreamingBitrate'], 100000000);
       expect(body.containsKey('StartTimeTicks'), isFalse);
       final profile = body['DeviceProfile'] as Map<String, dynamic>;
-      expect(profile.containsKey('MaxStreamingBitrate'), isFalse);
+      expect(profile['MaxStreamingBitrate'], 100000000);
+      expect(profile['CodecProfiles'], isEmpty);
 
       expect(result.isTranscoding, isFalse);
       expect(result.playMethod, 'DirectPlay');
-      expect(result.playSessionId, isNull);
+      expect(
+        result.playSessionId,
+        'play-session-direct',
+        reason: 'the id the server negotiated is reported on direct play',
+      );
       expect(result.activeAudioStreamId, isNull);
       expect(result.mediaInfo!.audioTracks.single.selected, isTrue);
       final uri = Uri.parse(result.videoUrl!);
@@ -1946,7 +1952,7 @@ void main() {
       );
 
       final playbackInfoRequest = requests.firstWhere((uri) => uri.path == '/Items/item-1/PlaybackInfo');
-      expect(playbackInfoRequest.queryParameters.containsKey('MaxStreamingBitrate'), isFalse);
+      expect(playbackInfoRequest.queryParameters['MaxStreamingBitrate'], '100000000');
       expect(playbackInfoRequest.queryParameters.containsKey('StartTimeTicks'), isFalse);
       expect(result.isTranscoding, isFalse);
       expect(result.playMethod, 'DirectPlay');
@@ -2622,6 +2628,35 @@ void main() {
       expect(capturedUri.toString(), contains('/Items/folder%2Fitem%20%231%3Fx/PlaybackInfo'));
     });
 
+    test('getPlaybackInfo caps the direct-play picture size to a preset and offers legacy containers', () async {
+      String? capturedBody;
+      final scoped = JellyfinClient.forTesting(
+        connection: _conn(),
+        httpClient: MockClient((request) async {
+          capturedBody = request.body;
+          return jsonResponse({'MediaSources': []});
+        }),
+      );
+      addTearDown(scoped.close);
+
+      await scoped.getPlaybackInfo('item-1', maxStreamingBitrate: 3000000, maxResolution: '1280x720');
+
+      final profile = (jsonDecode(capturedBody!) as Map<String, dynamic>)['DeviceProfile'] as Map<String, dynamic>;
+      final codecProfile = (profile['CodecProfiles'] as List).single as Map<String, dynamic>;
+      expect(codecProfile['Type'], 'Video');
+      final conditions = (codecProfile['Conditions'] as List).cast<Map<String, dynamic>>();
+      expect({for (final c in conditions) c['Property']: c['Value']}, {'Width': '1280', 'Height': '720'});
+      expect(conditions.every((c) => c['Condition'] == 'LessThanEqual'), isTrue);
+
+      final direct = (profile['DirectPlayProfiles'] as List).first as Map<String, dynamic>;
+      for (final container in ['avi', 'mpeg', 'asf', 'flv']) {
+        expect((direct['Container'] as String).split(','), contains(container));
+      }
+      for (final codec in ['mpeg1video', 'vc1', 'wmv3', 'msmpeg4v3', 'theora']) {
+        expect((direct['VideoCodec'] as String).split(','), contains(codec));
+      }
+    });
+
     test('getPlaybackInfo advertises embedded delivery for every format, external for text only', () async {
       Uri? capturedUri;
       String? capturedBody;
@@ -2778,11 +2813,17 @@ void main() {
       // hardware decoder has to drop it from both lists.
       final noDecoders = await profileFor(hevc: false, av1: false);
       expect(codecs(noDecoders, 'TranscodingProfiles'), 'h264');
-      expect(codecs(noDecoders, 'DirectPlayProfiles'), 'h264,vp8,vp9,mpeg4,mpeg2video');
+      expect(
+        codecs(noDecoders, 'DirectPlayProfiles'),
+        'h264,vp8,vp9,mpeg4,mpeg2video,mpeg1video,vc1,wmv3,msmpeg4v3,theora',
+      );
 
       final hevcOnly = await profileFor(hevc: true, av1: false);
       expect(codecs(hevcOnly, 'TranscodingProfiles'), 'hevc,h264');
-      expect(codecs(hevcOnly, 'DirectPlayProfiles'), 'hevc,h264,h265,vp8,vp9,mpeg4,mpeg2video');
+      expect(
+        codecs(hevcOnly, 'DirectPlayProfiles'),
+        'hevc,h264,h265,vp8,vp9,mpeg4,mpeg2video,mpeg1video,vc1,wmv3,msmpeg4v3,theora',
+      );
     });
 
     test('Emby never leads the transcode list with AV1 even when the device decodes it', () async {
@@ -2808,7 +2849,10 @@ void main() {
           ((profile[profileKey] as List<dynamic>).first as Map<String, dynamic>)['VideoCodec'] as String;
       expect(codecs('TranscodingProfiles'), 'hevc,h264');
       // An AV1 *source* still direct-plays: only the encode target is gated.
-      expect(codecs('DirectPlayProfiles'), 'hevc,h264,h265,vp8,vp9,av1,mpeg4,mpeg2video');
+      expect(
+        codecs('DirectPlayProfiles'),
+        'hevc,h264,h265,vp8,vp9,av1,mpeg4,mpeg2video,mpeg1video,vc1,wmv3,msmpeg4v3,theora',
+      );
     });
 
     test('image subtitle formats are declared Embed-only so a transcode burns them in', () async {

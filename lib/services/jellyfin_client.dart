@@ -156,7 +156,8 @@ mixin _JellyfinClientInternals on MediaServerCacheMixin {
   });
   Future<Map<String, dynamic>> getPlaybackInfo(
     String itemId, {
-    int? maxStreamingBitrate = 100_000_000,
+    int maxStreamingBitrate,
+    String? maxResolution,
     String? mediaSourceId,
     String? liveStreamId,
     int? startTimeTicks,
