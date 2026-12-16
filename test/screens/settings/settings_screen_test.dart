@@ -18,6 +18,9 @@ import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/kinora/staged.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_side_panel.dart';
+import 'package:plezy/kinora/tv/tv_page_route.dart';
+import 'package:plezy/kinora/tv/tv_top_bar.dart';
+import 'package:plezy/navigation/settings_shortcut.dart';
 import 'package:plezy/kinora/settings/tv_settings.dart';
 import 'package:plezy/media/media_backend.dart';
 import 'package:plezy/media/media_kind.dart';
@@ -943,6 +946,24 @@ void main() {
       await key(tester, LogicalKeyboardKey.escape);
       expect(find.byType(SettingsScreen), findsOneWidget);
       expect(navLabel(), 'ktv-settings-nav[0]');
+      await key(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsNothing);
+    });
+
+    testWidgets('settings opens as a full-screen Kinora TV route, focus on the first section', (tester) async {
+      expect(buildSettingsRoute(), isA<KTvPageRoute<void>>());
+      final harness = await _pumpSettingsScreen(tester, size: const Size(1920, 1080), pushSettingsRoute: true);
+      addTearDown(() => harness.dispose(tester));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(KTvTopBar), findsNothing);
+      expect(navLabel(), 'ktv-settings-nav[0]');
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(navLabel(), 'ktv-settings-nav[1]');
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(inPane(), isTrue);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
       await key(tester, LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(SettingsScreen), findsNothing);

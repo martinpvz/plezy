@@ -139,6 +139,13 @@ void main() {
         NavigationTabId.libraries,
         NavigationTabId.search,
       ]);
+      // Offline the bar never carries Settings: it is a full-screen page.
+      final offline = NavigationTab.getVisibleTabs(isOffline: true);
+      expect(offline.any((tab) => tab.id == NavigationTabId.settings), isTrue);
+      expect(
+        kinoraTvBarTabs(visibleTabs: offline, isOffline: true).any((tab) => tab.id == NavigationTabId.settings),
+        isFalse,
+      );
       // No Live TV, no Movies / Shows: those pills are not there.
       final bare = NavigationTab.getVisibleTabs(isOffline: false);
       expect(kinoraTvBarTabs(visibleTabs: bare, isOffline: false).map((tab) => tab.id), [

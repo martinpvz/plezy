@@ -178,7 +178,13 @@ const kinoraTvBarTabIds = [
 /// Live TV). Explore, Downloads and Settings are reached from the avatar's
 /// menu. Offline only Plezy's offline tabs exist and the bar shows them.
 List<NavigationTab> kinoraTvBarTabs({required List<NavigationTab> visibleTabs, required bool isOffline}) {
-  if (isOffline) return visibleTabs;
+  // Settings is a full-screen page on the TV, never a pill (offline too).
+  if (isOffline) {
+    return [
+      for (final tab in visibleTabs)
+        if (tab.id != NavigationTabId.settings) tab,
+    ];
+  }
   return [for (final id in kinoraTvBarTabIds) ...visibleTabs.where((tab) => tab.id == id)];
 }
 

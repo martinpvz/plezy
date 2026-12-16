@@ -1887,6 +1887,12 @@ class _MainScreenState extends State<MainScreen>
     // Guard: ignore if tab isn't available in current mode
     if (!_getVisibleTabs(_isOffline).any((t) => t.id == tab)) return;
 
+    // Kinora TV: Settings is a full-screen page, never a shell tab under the top bar.
+    if (tab == NavigationTabId.settings && kinoraTvLayout(context)) {
+      _openSettings();
+      return;
+    }
+
     final previousTab = _currentTab;
     final wasMounted = _mountedTabs.contains(tab);
     setState(() {
@@ -1968,6 +1974,10 @@ class _MainScreenState extends State<MainScreen>
   }
 
   void _openSettings() {
+    if (kinoraTvLayout(context)) {
+      Navigator.push(context, buildSettingsRoute());
+      return;
+    }
     if (PlatformDetector.shouldUseSideNavigation(context)) {
       _selectTab(NavigationTabId.settings);
       _focusContent(restorePreviousFocus: false);
