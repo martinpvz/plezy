@@ -56,9 +56,13 @@ object DisplayModeSelector {
    */
   private const val PRECISE_RATE_ERROR = 0.005f
 
+  /** Smallest mode (shorter side, px) resolution matching picks when the display offers one. */
+  const val MIN_MATCHED_SHORT_SIDE = 720
+
   /** JVM-testable mirror of android.view.Display.Mode. */
   data class ModeInfo(val modeId: Int, val width: Int, val height: Int, val refreshRate: Float) {
     val area: Long get() = width.toLong() * height
+    val shortSide: Int get() = minOf(width, height)
   }
 
   data class RefreshRateMatch(val reason: String, val priority: Int, val error: Float, val multiple: Int)
@@ -238,22 +242,26 @@ object DisplayModeSelector {
     videoWidth: Int,
     videoHeight: Int
   ): Selection? {
-    val candidates = supportedModes.filter { it.width >= videoWidth && it.height >= videoHeight }
-    if (candidates.isEmpty()) return null
+    val containing = supportedModes.filter { it.width >= videoWidth && it.height >= videoHeight }
+    if (containing.isEmpty()) return null
+
+    // Never go below MIN_MATCHED_SHORT_SIDE when the display has such a mode:
+    // SD output (480p/576p) drops audio on some HDMI chains.
+    val candidates = containing.filter { it.shortSide >= MIN_MATCHED_SHORT_SIDE }.ifEmpty { containing }
 
     // Native target: the smallest resolution that still contains the video,
     // so the display (not the device) performs the upscale.
-    val targetArea = candidates.minOf { it.area }
-    val bucket = candidates.filter { it.area == targetArea }
+    val buckets = candidates.groupBy { it.area }.entries.sortedBy { it.key }.map { it.value }
+    val bucket = buckets.first()
 
-    // Rate-match within the target resolution when requested. Resolution
-    // wins over cadence: a missing rate match here deliberately does not
-    // widen back out to other resolutions.
+    // A rate match wins over resolution: try each size from the smallest up.
     if (fps > 0f) {
-      bucket
-        .mapNotNull { mode -> matchRefreshRate(mode.refreshRate, fps)?.let { Candidate(mode, it) } }
-        .minWithOrNull(rateRanking(fps, currentMode))
-        ?.let { return Selection(it.mode, "resolution + ${it.match.reason} rate, error=${it.match.error}") }
+      for (sized in buckets) {
+        sized
+          .mapNotNull { mode -> matchRefreshRate(mode.refreshRate, fps)?.let { Candidate(mode, it) } }
+          .minWithOrNull(rateRanking(fps, currentMode))
+          ?.let { return Selection(it.mode, "resolution + ${it.match.reason} rate, error=${it.match.error}") }
+      }
 
       // No mode at this resolution divides the content rate: take the shortest
       // repeating pulldown before falling back to the nearest rate, so the
