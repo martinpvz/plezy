@@ -3,6 +3,8 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
@@ -306,6 +308,9 @@ class VideoPlayerPlayNextOverlay extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback onPlayNext;
 
+  /// Any touch, pointer, key or remote press while the countdown runs; stops it.
+  final VoidCallback? onInput;
+
   const VideoPlayerPlayNextOverlay({
     super.key,
     required this.visible,
@@ -316,12 +321,20 @@ class VideoPlayerPlayNextOverlay extends StatelessWidget {
     required this.chromeController,
     required this.onCancel,
     required this.onPlayNext,
+    this.onInput,
   });
 
   @override
   Widget build(BuildContext context) {
     final episode = nextEpisode;
     if (episode == null) return const SizedBox.shrink();
+    final prompt = _buildPrompt(context, episode);
+    final onInput = this.onInput;
+    if (!visible || onInput == null) return prompt;
+    return _PlayNextInputWatcher(countdown: autoPlayCountdown, onInput: onInput, child: prompt);
+  }
+
+  Widget _buildPrompt(BuildContext context, MediaItem episode) {
     // Resolved only while shown: the overlay sits in the player build with
     // visible=false for the whole episode, and the lookup hashes the artwork
     // path per call.
@@ -854,4 +867,55 @@ class _VideoPlayerPromptInteractionHoldState extends State<_VideoPlayerPromptInt
       child: widget.child,
     );
   }
+}
+
+/// Reports any user input while the Play Next countdown runs: pointer events
+/// anywhere on screen (touch, click, mouse move, scroll) and key presses
+/// (remote D-pad included), which is also what moves focus on a TV.
+class _PlayNextInputWatcher extends StatefulWidget {
+  const _PlayNextInputWatcher({required this.countdown, required this.onInput, required this.child});
+
+  final ValueListenable<int> countdown;
+  final VoidCallback onInput;
+  final Widget child;
+
+  @override
+  State<_PlayNextInputWatcher> createState() => _PlayNextInputWatcherState();
+}
+
+class _PlayNextInputWatcherState extends State<_PlayNextInputWatcher> {
+  @override
+  void initState() {
+    super.initState();
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  void _notify() {
+    if (widget.countdown.value > 0) widget.onInput();
+  }
+
+  void _onPointer(PointerEvent event) {
+    if (event is PointerDownEvent ||
+        event is PointerMoveEvent ||
+        event is PointerHoverEvent ||
+        event is PointerScrollEvent) {
+      _notify();
+    }
+  }
+
+  bool _onKey(KeyEvent event) {
+    if (event is KeyDownEvent) _notify();
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

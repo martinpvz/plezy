@@ -775,6 +775,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
           // A successful swap restores the transient-retry budget for the
           // next transition (#1867).
           _episode.playNextTransientRetryCount = 0;
+          _episode.autoPlayInterrupted = false;
         });
 
         try {

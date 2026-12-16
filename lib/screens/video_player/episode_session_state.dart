@@ -37,6 +37,10 @@ class EpisodeSessionState {
   bool showPlayNextDialog = false;
 
   Timer? autoPlayTimer;
+
+  /// The viewer did something while the Play Next countdown ran: no auto-play
+  /// of the next episode for the rest of this file. Reset when a new file loads.
+  bool autoPlayInterrupted = false;
   final ValueNotifier<int> autoPlayCountdown = ValueNotifier<int>(5);
 
   /// Transient episode-transition failure retry (#1867). A failed in-place

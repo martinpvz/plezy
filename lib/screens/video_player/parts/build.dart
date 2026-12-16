@@ -362,6 +362,7 @@ extension _VideoPlayerBuildMethods on VideoPlayerScreenState {
                 chromeController: _chromeController,
                 onCancel: _cancelAutoPlay,
                 onPlayNext: _playNext,
+                onInput: _interruptAutoPlayCountdown,
               ),
               // "Still watching?" overlay (hidden in PiP mode)
               VideoPlayerStillWatchingOverlay(

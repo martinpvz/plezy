@@ -108,7 +108,8 @@ extension _VideoPlayerPlaybackPromptMethods on VideoPlayerScreenState {
 
       final settings = await SettingsService.getInstance();
       if (!mounted) return;
-      final autoPlayEnabled = !serverStopped && settings.read(SettingsService.autoPlayNextEpisode);
+      final autoPlayEnabled =
+          !serverStopped && !_episode.autoPlayInterrupted && settings.read(SettingsService.autoPlayNextEpisode);
       final countdownSeconds = settings.read(SettingsService.playNextCountdown);
 
       // Straight into the next episode, no prompt: auto-play with nothing to
@@ -250,7 +251,7 @@ extension _VideoPlayerPlaybackPromptMethods on VideoPlayerScreenState {
       wasAtCompletion: wasAtCompletion,
       failureReason: _episode.lastReloadFailureReason,
       hasNext: _episode.next != null,
-      autoPlayEnabled: settings.read(SettingsService.autoPlayNextEpisode),
+      autoPlayEnabled: !_episode.autoPlayInterrupted && settings.read(SettingsService.autoPlayNextEpisode),
       inWatchTogetherSession: _watchTogetherRoom() != null,
       autoRetriesUsed: _episode.playNextTransientRetryCount,
     );
@@ -319,6 +320,17 @@ extension _VideoPlayerPlaybackPromptMethods on VideoPlayerScreenState {
     }
 
     if (remaining > 0) _startAutoPlayTimer();
+  }
+
+  /// Any input while the Play Next countdown runs (touch, pointer, key, remote
+  /// press) stops it and cancels auto-play for the rest of the file. The prompt
+  /// stays, plain, and still plays the next episode when pressed.
+  void _interruptAutoPlayCountdown() {
+    if (_shuttingDown || !_episode.showPlayNextDialog) return;
+    if (_episode.autoPlayTimer?.isActive != true && _episode.autoPlayCountdown.value <= 0) return;
+    _episode.autoPlayTimer?.cancel();
+    _episode.autoPlayInterrupted = true;
+    _episode.autoPlayCountdown.value = -1;
   }
 
   void _cancelAutoPlay() {
