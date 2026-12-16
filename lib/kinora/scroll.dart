@@ -1,5 +1,8 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+
+import 'phone_layout.dart' show isKinoraDesktopApp;
 
 /// App-wide scroll behaviour: iOS rubber-band bounce on every platform
 /// (top, bottom and horizontal rows), no Android glow/stretch, no scrollbars
@@ -12,6 +15,18 @@ class KinoraScrollBehavior extends MaterialScrollBehavior {
     parent: AlwaysScrollableScrollPhysics(),
     decelerationRate: ScrollDecelerationRate.normal,
   );
+
+  /// Desktop: a mouse drags rows and pages like a finger (the default leaves
+  /// the mouse to the wheel and the scrollbar).
+  @override
+  Set<PointerDeviceKind> get dragDevices =>
+      isKinoraDesktopApp ? {...super.dragDevices, PointerDeviceKind.mouse} : super.dragDevices;
+
+  /// Desktop: no scrollbars over the full-bleed pages (the wheel, trackpad,
+  /// drag and the keyboard scroll them), like the design.
+  @override
+  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) =>
+      isKinoraDesktopApp ? child : super.buildScrollbar(context, child, details);
 
   @override
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;

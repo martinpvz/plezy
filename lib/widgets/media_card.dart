@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../kinora/desktop/hover.dart';
 import 'dart:ui';
 import '../media/ids.dart';
 
@@ -643,7 +644,7 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
     borderRadius: BorderRadius.circular(tokens(context).radiusSm),
     // Kinora phone: the card sinks while touched. Pointer-only, so the
     // tap / long-press / context-menu gestures above are untouched.
-    child: useKinoraPhoneLayout(context) ? KPressScale(child: child) : child,
+    child: useKinoraPhoneLayout(context) ? KPressScale(child: KHoverLift(child: child)) : child,
   );
 
   CardShape _shapeFor(Object item) {

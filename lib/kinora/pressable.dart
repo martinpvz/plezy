@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'motion.dart';
+import 'phone_layout.dart';
 import 'motion/bitmap_scale.dart';
 
 /// Tap target that sinks slightly while pressed and springs back (iOS feel).
@@ -46,6 +47,14 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
+    final tappable = widget.onTap != null || widget.onLongPress != null;
+    final button = _buildButton(context);
+    // Desktop: the pointer cursor over a tappable.
+    if (tappable && kinoraDesktop(context)) return MouseRegion(cursor: SystemMouseCursors.click, child: button);
+    return button;
+  }
+
+  Widget _buildButton(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => _press(),

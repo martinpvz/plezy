@@ -15,6 +15,7 @@ import '../../widgets/fitting_title_text.dart';
 import '../../widgets/hero_carousel_backdrop.dart';
 import '../../widgets/optimized_media_image.dart' show ClearLogoImage;
 import '../desktop/geometry.dart';
+import '../desktop/hero_arrows.dart';
 import '../fades.dart';
 import '../glass.dart';
 import '../motion.dart';
@@ -189,9 +190,11 @@ class KinoraHomeHero extends StatelessWidget {
                 onPageChanged: onPageChanged,
                 itemBuilder: pageBuilder,
               ),
+              // Desktop: previous / next rings while the pointer is over the hero.
+              if (itemCount > 1 && kinoraDesktop(context)) KHeroArrows(controller: controller, itemCount: itemCount),
               if (itemCount > 1)
                 Positioned(
-                  left: 0,
+                  left: leftAligned ? 0 : kinoraSidebarInset(context),
                   right: 0,
                   bottom: tv ? 36 : 22,
                   child: Align(

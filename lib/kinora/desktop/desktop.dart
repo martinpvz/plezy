@@ -5,3 +5,5 @@ export 'desktop_shell.dart';
 export 'geometry.dart';
 export 'sidebar.dart';
 export 'main_sidebar.dart';
+export 'hover.dart';
+export 'hero_arrows.dart';
