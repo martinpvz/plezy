@@ -566,9 +566,9 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
         builder: (context, constraints) {
           // Each side button costs its 48 px circle plus the 12 px gap. Play keeps
           // its full label: when it would not fit, shed the resume bar, then the
-          // quality button, then the download and watch buttons (all of which the
+          // download button, then the quality and watch buttons (all of which the
           // ⋯ menu also offers, quality as "Play version"; without it nothing is
-          // shed).
+          // shed). Download goes before quality so a ~412 dp phone keeps it.
           const slot = 60.0;
           var showProgress = progress != null && progress > 0;
           var showQuality = choice != null && choice.available;
@@ -581,8 +581,8 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
           bool fits() => need() + sideWidth() <= constraints.maxWidth;
           if (moreButton != null && constraints.hasBoundedWidth) {
             if (!fits() && showProgress) showProgress = false;
-            if (!fits() && showQuality) showQuality = false;
             if (!fits() && showDownload) showDownload = false;
+            if (!fits() && showQuality) showQuality = false;
             if (!fits() && showWatch) showWatch = false;
           }
           return Row(
