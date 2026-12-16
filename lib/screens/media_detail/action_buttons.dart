@@ -405,7 +405,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
   /// What Play does: for a show, the episode the hero describes (focused on
   /// TV, otherwise on-deck) or the first episode; for a season, its first
   /// episode; otherwise the item itself.
-  Future<void> _playPrimary(BuildContext context, MediaItem metadata) async {
+  Future<void> _playPrimary(BuildContext context, MediaItem metadata, {PlayerIntro? intro}) async {
     if (!_canUseDetail) return;
     if (metadata.isShow) {
       final episode = _showPlayEpisode();
@@ -417,6 +417,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
           isOffline: widget.isOffline,
           onRefresh: _refreshWatchState,
           isLaunchCurrent: () => _canUseDetail,
+          intro: intro,
         );
       } else {
         await _playFirstEpisode();
@@ -430,6 +431,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
           isOffline: widget.isOffline,
           onRefresh: _refreshWatchState,
           isLaunchCurrent: () => _canUseDetail,
+          intro: intro,
         );
       } else {
         await _playFirstEpisode();
@@ -443,6 +445,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         isOffline: widget.isOffline,
         onRefresh: _refreshWatchState,
         isLaunchCurrent: () => _canUseDetail,
+        intro: intro,
       );
     }
   }

@@ -1,14 +1,17 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary, ScrollCacheExtent;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent;
 
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_hub.dart';
 import '../../../media/media_item.dart';
 import '../../../media/media_kind.dart';
 import '../../../media/media_server_client.dart';
+import '../../../screens/video_player/player_intro.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../detail/detail_info.dart';
@@ -37,7 +40,8 @@ import 'tv_detail_parts.dart';
 /// (Left / Right), MÁS, then each row of cards. The page opens on the play
 /// capsule. MÁS and the season capsule open the right side panel
 /// ([showKTvSidePanel]); Back closes a panel first, then (the route's) the
-/// page. The trailer never autoplays here: it is the Tráiler button.
+/// page. The trailer only autoplays when asked to ([heroTrailerBuilder]); the content itself autoplays
+/// after a short idle ([onAutoPlay]): the player takes over with stills of this page and dissolves them.
 ///
 /// Performance: no blur, one static backdrop requested at the canvas size, no
 /// transform animation but the focus scale, rows built lazily.
@@ -81,6 +85,9 @@ class KinoraTvDetail extends StatefulWidget {
     this.onMoreInfo,
     this.infoCards = const [],
     this.heroTrailerBuilder,
+    this.onAutoPlay,
+    this.autoPlayReady = false,
+    this.autoPlayDelay = const Duration(milliseconds: 2500),
   });
 
   final MediaItem item;
@@ -153,6 +160,17 @@ class KinoraTvDetail extends StatefulWidget {
   /// Optional auto-playing trailer video layered over the hero backdrop.
   final Widget Function(BuildContext context, ScrollController scroll, double heroHeight)? heroTrailerBuilder;
 
+  /// Starts the page's content (what Play plays) with [PlayerIntro] stills of
+  /// this page for the player to dissolve; completes when the player is left.
+  /// Null: no autoplay (setting off, nothing playable, phone).
+  final Future<void> Function(PlayerIntro? intro)? onAutoPlay;
+
+  /// The page has settled: route transition done, data loaded, item playable.
+  final bool autoPlayReady;
+
+  /// Idle time on the settled page before [onAutoPlay] runs.
+  final Duration autoPlayDelay;
+
   @override
   State<KinoraTvDetail> createState() => KinoraTvDetailState();
 }
@@ -224,14 +242,111 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
 
   KTvRowFocus _row(String id) => _rows.putIfAbsent(id, () => KTvRowFocus(debugLabel: id));
 
+  // ------------------------------------------------------------ autoplay ---
+
+  /// Armed until the page has autoplayed or the visit was cancelled: one
+  /// attempt per page visit, never again after coming back from the player.
+  bool _autoPlayArmed = true;
+  Timer? _autoPlayTimer;
+  final GlobalKey _backdropKey = GlobalKey(debugLabel: 'ktv-detail-backdrop');
+  final GlobalKey _foregroundKey = GlobalKey(debugLabel: 'ktv-detail-foreground');
+  final FocusNode _guard = FocusNode(debugLabel: 'ktv-detail-guard', canRequestFocus: false, skipTraversal: true);
+
+  /// (Re)starts the idle countdown when the page may autoplay; stops it otherwise.
+  void _syncAutoPlay() {
+    _autoPlayTimer?.cancel();
+    _autoPlayTimer = null;
+    if (!_autoPlayArmed || widget.onAutoPlay == null || !widget.autoPlayReady) return;
+    _autoPlayTimer = Timer(widget.autoPlayDelay, () => unawaited(_fireAutoPlay()));
+  }
+
+  void _cancelAutoPlay() {
+    _autoPlayArmed = false;
+    _autoPlayTimer?.cancel();
+    _autoPlayTimer = null;
+  }
+
+  bool _onAnyKey(KeyEvent event) {
+    // Idle based: a press on the page pushes the start back (a global handler,
+    // since the focused button consumes the key before any ancestor sees it).
+    if (event is KeyDownEvent && _autoPlayTimer != null) _syncAutoPlay();
+    return false;
+  }
+
+  Future<void> _fireAutoPlay() async {
+    _autoPlayTimer = null;
+    final play = widget.onAutoPlay;
+    if (!mounted || !_autoPlayArmed || play == null || !widget.autoPlayReady) return;
+    final scrolled = _scroll.hasClients && _scroll.offset > 1;
+    // A panel, menu or dialog owns the focus / the route, or the user went
+    // down into the rows: leave the page alone for the rest of the visit.
+    if (ModalRoute.of(context)?.isCurrent == false || !_guard.hasFocus || scrolled) {
+      _cancelAutoPlay();
+      return;
+    }
+    _cancelAutoPlay();
+    final intro = await _captureIntro();
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) {
+      intro?.dispose();
+      return;
+    }
+    try {
+      await play(intro);
+    } finally {
+      // The player disposes its stills; this covers a launch that never opened one.
+      intro?.dispose();
+    }
+  }
+
+  /// Stills of the hero: artwork with its scrims, and the logo / text / buttons.
+  Future<PlayerIntro?> _captureIntro() async {
+    ui.Image? backdrop;
+    ui.Image? foreground;
+    try {
+      final back = _backdropKey.currentContext?.findRenderObject();
+      final front = _foregroundKey.currentContext?.findRenderObject();
+      if (back is! RenderRepaintBoundary || front is! RenderRepaintBoundary) return null;
+      // Canvas pixels at most: what the TV actually shows, never a 4K copy.
+      final ratio = MediaQuery.devicePixelRatioOf(context).clamp(0.5, 1.0);
+      backdrop = await back.toImage(pixelRatio: ratio);
+      foreground = await front.toImage(pixelRatio: ratio);
+      return PlayerIntro(backdrop: backdrop, foreground: foreground);
+    } catch (_) {
+      backdrop?.dispose();
+      foreground?.dispose();
+      return null;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _nav.nudge = _nudge;
+    _scroll.addListener(_onScrolled);
+    HardwareKeyboard.instance.addHandler(_onAnyKey);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncAutoPlay();
+    });
+  }
+
+  void _onScrolled() {
+    if (_autoPlayArmed && _scroll.offset > 1) _cancelAutoPlay();
+  }
+
+  @override
+  void didUpdateWidget(KinoraTvDetail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.autoPlayReady != widget.autoPlayReady ||
+        (oldWidget.onAutoPlay == null) != (widget.onAutoPlay == null)) {
+      _syncAutoPlay();
+    }
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onAnyKey);
+    _autoPlayTimer?.cancel();
+    _guard.dispose();
     _nav.cancel();
     for (final row in _rows.values) {
       row.dispose();
@@ -272,6 +387,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
   // ---------------------------------------------------------------- panels ---
 
   void _openSynopsis() {
+    _cancelAutoPlay();
     final more = widget.onMoreInfo;
     if (more != null) {
       more();
@@ -301,6 +417,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
   }
 
   Future<void> _openSeasons() async {
+    _cancelAutoPlay();
     final seasons = widget.seasons;
     final selected = widget.selectedSeason.clamp(0, seasons.isEmpty ? 0 : seasons.length - 1);
     final picked = await showKTvSidePanel<int>(
@@ -480,48 +597,64 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          RepaintBoundary(child: _backdrop(size)),
-          if (widget.heroTrailerBuilder != null) widget.heroTrailerBuilder!(context, _scroll, size.height),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [Color(0xE0000000), Color(0x8C000000), Color(0x00000000)],
-                stops: [0, 0.45, 0.8],
-              ),
-            ),
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x8C000000), Color(0x00000000), Color(0x00000000), Color(0xFF000000)],
-                stops: [0, 0.2, 0.55, 1],
-              ),
-            ),
-          ),
-          Positioned(
-            top: KTv.barTop - 8,
-            left: KTv.padH - 8,
-            child: KTvRowHost(
-              focus: backRow,
-              nav: _nav,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: KTvBackButton(
-                  label: MaterialLocalizations.of(context).backButtonTooltip,
-                  onSelect: widget.onBack,
-                  onFocusChange: _heroFocus,
+          RepaintBoundary(
+            key: _backdropKey,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _backdrop(size),
+                if (widget.heroTrailerBuilder != null) widget.heroTrailerBuilder!(context, _scroll, size.height),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [Color(0xE0000000), Color(0x8C000000), Color(0x00000000)],
+                      stops: [0, 0.45, 0.8],
+                    ),
+                  ),
                 ),
-              ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x8C000000), Color(0x00000000), Color(0x00000000), Color(0xFF000000)],
+                      stops: [0, 0.2, 0.55, 1],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          Positioned(
-            left: KTv.padH,
-            top: 250 - 80,
-            child: widget.loading ? const KTvDetailHeroSkeleton() : _heroContent(context),
+          RepaintBoundary(
+            key: _foregroundKey,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned(
+                  top: KTv.barTop - 8,
+                  left: KTv.padH - 8,
+                  child: KTvRowHost(
+                    focus: backRow,
+                    nav: _nav,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: KTvBackButton(
+                        label: MaterialLocalizations.of(context).backButtonTooltip,
+                        onSelect: widget.onBack,
+                        onFocusChange: _heroFocus,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: KTv.padH,
+                  top: 250 - 80,
+                  child: widget.loading ? const KTvDetailHeroSkeleton() : _heroContent(context),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -711,29 +844,32 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     final size = MediaQuery.sizeOf(context);
     final specs = _rowSpecs();
     _nav.targets = [_row('back'), _row('actions'), _row('more'), for (final spec in specs) spec.$2];
-    return ColoredBox(
-      color: KColors.bg,
-      child: CustomScrollView(
-        controller: _scroll,
-        scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
-        slivers: [
-          SliverToBoxAdapter(child: _hero(context, size)),
-          SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, i) => RepaintBoundary(
-                key: ValueKey(specs[i].$1),
-                child: Builder(builder: specs[i].$3),
+    return Focus(
+      focusNode: _guard,
+      child: ColoredBox(
+        color: KColors.bg,
+        child: CustomScrollView(
+          controller: _scroll,
+          scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
+          slivers: [
+            SliverToBoxAdapter(child: _hero(context, size)),
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, i) => RepaintBoundary(
+                  key: ValueKey(specs[i].$1),
+                  child: Builder(builder: specs[i].$3),
+                ),
+                childCount: specs.length,
+                findChildIndexCallback: (key) {
+                  final id = (key as ValueKey<String>).value;
+                  final index = specs.indexWhere((s) => s.$1 == id);
+                  return index < 0 ? null : index;
+                },
               ),
-              childCount: specs.length,
-              findChildIndexCallback: (key) {
-                final id = (key as ValueKey<String>).value;
-                final index = specs.indexWhere((s) => s.$1 == id);
-                return index < 0 ? null : index;
-              },
             ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 120)),
-        ],
+            const SliverToBoxAdapter(child: SizedBox(height: 120)),
+          ],
+        ),
       ),
     );
   }

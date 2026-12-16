@@ -334,6 +334,8 @@ class _Translations$settings$es extends Translations$settings$en {
 	@override String get episodePlay => 'Reproducir';
 	@override String get episodeDetails => 'Abrir detalles';
 	@override String get trailerAutoplay => 'Reproducir tráilers automáticamente';
+	@override String get tvDetailAutoplayContent => 'Reproducir el contenido al abrir un título';
+	@override String get tvDetailAutoplayContentDescription => 'Empieza la película o el episodio unos segundos después de abrir un título y desvanece la página hacia él. Sustituye al tráiler automático.';
 	@override String get trailerAutoplayAlways => 'Siempre';
 	@override String get trailerAutoplayWifiOnly => 'Solo con Wi-Fi';
 	@override String get trailerAutoplayNever => 'Nunca';
@@ -3941,6 +3943,8 @@ extension on TranslationsEs {
 			'settings.episodePlay' => 'Reproducir',
 			'settings.episodeDetails' => 'Abrir detalles',
 			'settings.trailerAutoplay' => 'Reproducir tráilers automáticamente',
+			'settings.tvDetailAutoplayContent' => 'Reproducir el contenido al abrir un título',
+			'settings.tvDetailAutoplayContentDescription' => 'Empieza la película o el episodio unos segundos después de abrir un título y desvanece la página hacia él. Sustituye al tráiler automático.',
 			'settings.trailerAutoplayAlways' => 'Siempre',
 			'settings.trailerAutoplayWifiOnly' => 'Solo con Wi-Fi',
 			'settings.trailerAutoplayNever' => 'Nunca',
@@ -4238,10 +4242,10 @@ extension on TranslationsEs {
 			'settings.exportDialogTitle' => 'Exportar ajustes de Kinora',
 			'themeEditor.builtIn' => 'Integrados',
 			'themeEditor.presets' => 'Predefinidos',
-			'themeEditor.custom' => 'Personalizado',
-			'themeEditor.customEmpty' => 'Aún no creado',
 			_ => null,
 		} ?? switch (path) {
+			'themeEditor.custom' => 'Personalizado',
+			'themeEditor.customEmpty' => 'Aún no creado',
 			'themeEditor.editCustom' => 'Editar tema personalizado',
 			'themeEditor.editCustomDescription' => 'Elige cada color tú mismo',
 			'themeEditor.locked' => 'Desbloquear con el Pack de temas e iconos',
@@ -4752,10 +4756,10 @@ extension on TranslationsEs {
 			'profiles.deleteProfileButton' => 'Eliminar perfil',
 			'profiles.noConnectionsHint' => 'Sin conexiones — añade una para usar este perfil.',
 			'profiles.noConnections' => 'Sin conexiones',
-			'profiles.plexHomeAccount' => 'Cuenta Plex Home',
-			'profiles.plexAccountChip' => ({required Object account}) => 'Cuenta Plex: ${account}',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.plexHomeAccount' => 'Cuenta Plex Home',
+			'profiles.plexAccountChip' => ({required Object account}) => 'Cuenta Plex: ${account}',
 			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} a través de ${account}',
 			'profiles.connectionDefault' => 'Predeterminada',
 			'profiles.connectionAs' => ({required Object displayName}) => 'como ${displayName}',
@@ -5266,10 +5270,10 @@ extension on TranslationsEs {
 			'explore.badge.available' => 'Disponible',
 			'explore.badge.partiallyAvailable' => 'Parcialmente disponible',
 			'explore.badge.availableIn4k' => 'Disponible en 4K',
-			'explore.badge.requested' => 'Solicitado',
-			'explore.badge.pendingApproval' => 'Pendiente de aprobación',
 			_ => null,
 		} ?? switch (path) {
+			'explore.badge.requested' => 'Solicitado',
+			'explore.badge.pendingApproval' => 'Pendiente de aprobación',
 			'explore.badge.processing' => 'Procesando',
 			'explore.badge.declined' => 'Rechazado',
 			'explore.badge.requestFailed' => 'La solicitud falló',
@@ -5780,10 +5784,10 @@ extension on TranslationsEs {
 			'downloads.backgroundWarning.openSettings' => 'Abrir configuración',
 			'downloads.backgroundWarning.stillNotWorking' => 'Ayuda específica para tu dispositivo',
 			'downloads.backgroundWarning.stillNotWorkingDescription' => 'Consulta los pasos para tu dispositivo o envía un registro desde Configuración › Ver registros si el problema continúa.',
-			'downloads.backgroundWarning.dialogTitle' => 'Es posible que las descargas no finalicen',
-			'downloads.backgroundWarning.dialogDownloadAnyway' => 'Descargar de todos modos',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.backgroundWarning.dialogTitle' => 'Es posible que las descargas no finalicen',
+			'downloads.backgroundWarning.dialogDownloadAnyway' => 'Descargar de todos modos',
 			'downloads.backgroundWarning.dialogFixFirst' => 'Solucionarlo primero',
 			'downloads.backgroundWarning.statusTile' => 'Descargas en segundo plano',
 			'downloads.backgroundWarning.statusOk' => 'Permitidas en segundo plano',

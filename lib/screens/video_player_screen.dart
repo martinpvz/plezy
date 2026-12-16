@@ -101,6 +101,7 @@ import '../utils/android_exit_diagnostics.dart';
 import 'video_player/completion_latch.dart';
 import 'video_player/episode_session_state.dart';
 import 'video_player/first_frame_gate.dart';
+import 'video_player/player_intro.dart';
 import 'video_player/frame_rate_matcher.dart';
 import 'video_player/player_output_format.dart';
 import 'video_player/companion_remote_binding.dart';
@@ -498,6 +499,11 @@ class VideoPlayerScreen extends StatefulWidget {
   final bool Function()? isLaunchCurrent;
   final PlaybackLaunchObserver? launchObserver;
 
+  /// Stills of the page that launched this player (TV detail autoplay): drawn
+  /// above the video until its first frame, then dissolved, with the controls
+  /// held back meanwhile. Owned (and disposed) by the screen once passed.
+  final PlayerIntro? intro;
+
   /// Quality preset override for this playback. When `null`, the screen uses
   /// the user's [SettingsService.defaultQualityPreset].
   final TranscodeQualityPreset? selectedQualityPreset;
@@ -531,6 +537,7 @@ class VideoPlayerScreen extends StatefulWidget {
     this.strictMediaSelection = false,
     this.isLaunchCurrent,
     this.launchObserver,
+    this.intro,
   });
 
   @override
@@ -1276,8 +1283,10 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   bool _hasFatalPlaybackError = false;
 
   final ValueNotifier<bool> _isExiting = ValueNotifier<bool>(false);
-  final PlayerChromeController _chromeController = PlayerChromeController(
-    initiallyVisible: playerChromeStartsVisible(isTv: PlatformDetector.isTV()),
+  // An intro hand-off keeps the controls down: the page dissolves into a bare
+  // film, and any key brings them up afterwards as usual.
+  late final PlayerChromeController _chromeController = PlayerChromeController(
+    initiallyVisible: widget.intro == null && playerChromeStartsVisible(isTv: PlatformDetector.isTV()),
   );
 
   /// Lets startup-policy coverage assert the chrome this route actually opened
@@ -3130,32 +3139,48 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
         // DirectionalFocusAction / ActivateAction can process them.
         return KeyEventResult.ignored;
       },
-      child: OverlaySheetHost(
-        // Host owns sheet + system back: a back with a sheet open closes it;
-        // with no sheet, exit the player. canPop:false keeps swipe-back disabled
-        // so it doesn't fight timeline scrubbing.
-        canPop: false,
-        onSystemBack: () {
-          if (BackKeyCoordinator.consumeIfHandled()) return;
-          BackKeyCoordinator.markHandled();
-          _handleScreenPlayerNavigation(PlayerNavigationKey.back);
-        },
-        child: Builder(
-          key: _overlayChildKey,
-          builder: (sheetContext) {
-            final playbackFailure = _playbackFailureMessage;
-            if (playbackFailure != null) {
-              return _buildPlaybackFailure(playbackFailure, onRetry: _playbackFailureRetry!);
-            }
-            if (_isPlayerInitialized && player != null) return _buildVideoPlayer(sheetContext);
-            final initializationError = _playerInitializationError;
-            if (initializationError != null) {
-              return _buildPlaybackFailure(initializationError, onRetry: _retryPlayerInitialization);
-            }
-            return _buildLoadingSpinner();
+      child: _withIntro(
+        OverlaySheetHost(
+          // Host owns sheet + system back: a back with a sheet open closes it;
+          // with no sheet, exit the player. canPop:false keeps swipe-back disabled
+          // so it doesn't fight timeline scrubbing.
+          canPop: false,
+          onSystemBack: () {
+            if (BackKeyCoordinator.consumeIfHandled()) return;
+            BackKeyCoordinator.markHandled();
+            _handleScreenPlayerNavigation(PlayerNavigationKey.back);
           },
+          child: Builder(
+            key: _overlayChildKey,
+            builder: (sheetContext) {
+              final playbackFailure = _playbackFailureMessage;
+              if (playbackFailure != null) {
+                return _buildPlaybackFailure(playbackFailure, onRetry: _playbackFailureRetry!);
+              }
+              if (_isPlayerInitialized && player != null) return _buildVideoPlayer(sheetContext);
+              final initializationError = _playerInitializationError;
+              if (initializationError != null) {
+                return _buildPlaybackFailure(initializationError, onRetry: _retryPlayerInitialization);
+              }
+              return _buildLoadingSpinner();
+            },
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _withIntro(Widget child) {
+    final intro = widget.intro;
+    if (intro == null) return child;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        Positioned.fill(
+          child: PlayerIntroOverlay(intro: intro, ready: _firstFrame.uiReady),
+        ),
+      ],
     );
   }
 }

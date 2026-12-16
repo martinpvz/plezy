@@ -140,102 +140,121 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
     final roles = metadata.roles ?? const <MediaRole>[];
     final infoCards = _buildTvInfoCards(context, metadata, source, traits, rating);
 
+    // What Play would start straight away: a movie / episode itself, a show's
+    // next episode, a season's first. Anything else (collections, a show with
+    // no known episode yet) never autoplays.
+    final autoPlayable =
+        !loading &&
+        (metadata.isMovie ||
+            metadata.isEpisode ||
+            (metadata.isShow && _showPlayEpisode() != null) ||
+            (metadata.isSeason && _episodes.isNotEmpty));
+
     return SettingValueBuilder<bool>(
       pref: SettingsService.hideSpoilers,
       builder: (context, hideSpoilers, _) => SettingValueBuilder<bool>(
-        pref: SettingsService.tvDetailTrailerAutoplay,
-        builder: (context, tvTrailerAutoplay, _) {
-          Widget buildDetail({required bool trailerShowing}) {
-            final fullActions = [
-              ...actions,
-              if (trailerShowing)
-                KTvDetailAction(
-                  icon: _phoneTrailer.muted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
-                  label: _phoneTrailer.muted ? t.kinoraDetail.unmuteTrailer : t.kinoraDetail.muteTrailer,
-                  onSelect: _phoneTrailer.toggleMute,
+        pref: SettingsService.tvDetailAutoplayContent,
+        builder: (context, autoplayContent, _) => SettingValueBuilder<bool>(
+          pref: SettingsService.tvDetailTrailerAutoplay,
+          builder: (context, trailerSetting, _) {
+            // Autoplaying the content takes precedence over the trailer.
+            final contentAutoplay = autoplayContent && autoPlayable;
+            final tvTrailerAutoplay = trailerSetting && !contentAutoplay;
+            Widget buildDetail({required bool trailerShowing}) {
+              final fullActions = [
+                ...actions,
+                if (trailerShowing)
+                  KTvDetailAction(
+                    icon: _phoneTrailer.muted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
+                    label: _phoneTrailer.muted ? t.kinoraDetail.unmuteTrailer : t.kinoraDetail.muteTrailer,
+                    onSelect: _phoneTrailer.toggleMute,
+                  ),
+              ];
+              return KinoraTvDetail(
+                item: metadata,
+                client: client,
+                clientFor: (_) => mediaClient,
+                loading: loading,
+                kindLabel: _phoneKindLabel(metadata),
+                logo: _tvDetailLogo(context, metadata),
+                metaLine: metaLine,
+                badges: kTvQualityBadges(
+                  traits: traits,
+                  contentRating: rating == null ? null : formatContentRating(rating),
+                  ratings: _titleRatings(metadata),
                 ),
-            ];
-            return KinoraTvDetail(
-              item: metadata,
-              client: client,
-              clientFor: (_) => mediaClient,
-              loading: loading,
-              kindLabel: _phoneKindLabel(metadata),
-              logo: _tvDetailLogo(context, metadata),
-              metaLine: metaLine,
-              badges: kTvQualityBadges(
-                traits: traits,
-                contentRating: rating == null ? null : formatContentRating(rating),
-                ratings: _titleRatings(metadata),
-              ),
-              playLabel: playLabel,
-              progress: progress,
-              remaining: remaining,
-              onPlay: () => unawaited(_playPrimary(context, metadata)),
-              onBack: _popMediaDetail,
-              actions: fullActions,
-              synopsis: synopsis?.text,
-              synopsisLead: synopsis?.lead,
-              onMoreInfo: () => _openTvInfoPanel(context, metadata),
-              extras: extras,
-              extraKind: (extra) =>
-                  primaryTrailer(metadata, [extra]) != null ? t.kinoraMenu.trailer : t.common.mediaKind.clip,
-              onPlayExtra: (extra) =>
-                  unawaited(navigateToVideoPlayer(context, metadata: extra, isLaunchCurrent: () => _canUseDetail)),
-              seasons: seasons,
-              selectedSeason: _selectedSeasonIndex,
-              onSelectSeason: (index) {
-                if (_canUseDetail) _selectSeason(index);
-              },
-              episodes: _isLoadingEpisodes && !seriesWithSeasons ? null : _episodes,
-              episodesTitle: directEpisodes ? t.libraries.groupings.episodes : null,
-              episodesLoading: episodesLoading,
-              nextEpisodeId: metadata.isShow ? _showPlayEpisode()?.id : null,
-              hideSpoilers: hideSpoilers,
-              onPlayEpisode: (episode) => unawaited(
-                navigateToVideoPlayerWithRefresh(
-                  context,
-                  metadata: episode,
-                  isOffline: widget.isOffline,
-                  onRefresh: () => unawaited(_refreshItemInPlace(episode)),
-                  isLaunchCurrent: () => _canUseDetail,
+                playLabel: playLabel,
+                progress: progress,
+                remaining: remaining,
+                onPlay: () => unawaited(_playPrimary(context, metadata)),
+                onBack: _popMediaDetail,
+                actions: fullActions,
+                synopsis: synopsis?.text,
+                synopsisLead: synopsis?.lead,
+                onMoreInfo: () => _openTvInfoPanel(context, metadata),
+                extras: extras,
+                extraKind: (extra) =>
+                    primaryTrailer(metadata, [extra]) != null ? t.kinoraMenu.trailer : t.common.mediaKind.clip,
+                onPlayExtra: (extra) =>
+                    unawaited(navigateToVideoPlayer(context, metadata: extra, isLaunchCurrent: () => _canUseDetail)),
+                seasons: seasons,
+                selectedSeason: _selectedSeasonIndex,
+                onSelectSeason: (index) {
+                  if (_canUseDetail) _selectSeason(index);
+                },
+                episodes: _isLoadingEpisodes && !seriesWithSeasons ? null : _episodes,
+                episodesTitle: directEpisodes ? t.libraries.groupings.episodes : null,
+                episodesLoading: episodesLoading,
+                nextEpisodeId: metadata.isShow ? _showPlayEpisode()?.id : null,
+                hideSpoilers: hideSpoilers,
+                onPlayEpisode: (episode) => unawaited(
+                  navigateToVideoPlayerWithRefresh(
+                    context,
+                    metadata: episode,
+                    isOffline: widget.isOffline,
+                    onRefresh: () => unawaited(_refreshItemInPlace(episode)),
+                    isLaunchCurrent: () => _canUseDetail,
+                  ),
                 ),
-              ),
-              cast: [
-                for (final actor in roles) KTvCastEntry(name: actor.tag, role: actor.role, imagePath: actor.thumbPath),
-              ],
-              onCast: (index) => _navigateToActorMedia(roles[index]),
-              related: _relatedHubs,
-              infoCards: infoCards,
-              heroTrailerBuilder: tvTrailerAutoplay
-                  ? (ctx, scroll, heroHeight) => KDetailHeroTrailer(
-                      key: ValueKey<String>('tv-trailer:${metadata.globalKey}'),
-                      controller: _phoneTrailer,
-                      ready:
-                          !loading &&
-                          _tvDetailRouteSettled &&
-                          !widget.isOffline &&
-                          _hasLoadedExtras &&
-                          !KMotion.reduced(ctx) &&
-                          TrailerPreview.pick(metadata, _extras) != null,
-                      resolve: _resolveTvTrailer,
-                      playerFactory: MediaDetailScreen.debugTrailerPlayerFactory ?? VideoPlayerTrailerPlayer.create,
-                      scrollController: scroll,
-                      heroHeight: heroHeight,
-                    )
-                  : null,
-              onOpen: (item) => unawaited(
-                navigateToMediaItem(context, item, onRefresh: (source) => unawaited(_refreshItemInPlace(source))),
-              ),
-            );
-          }
+                cast: [
+                  for (final actor in roles)
+                    KTvCastEntry(name: actor.tag, role: actor.role, imagePath: actor.thumbPath),
+                ],
+                onCast: (index) => _navigateToActorMedia(roles[index]),
+                related: _relatedHubs,
+                infoCards: infoCards,
+                heroTrailerBuilder: tvTrailerAutoplay
+                    ? (ctx, scroll, heroHeight) => KDetailHeroTrailer(
+                        key: ValueKey<String>('tv-trailer:${metadata.globalKey}'),
+                        controller: _phoneTrailer,
+                        ready:
+                            !loading &&
+                            _tvDetailRouteSettled &&
+                            !widget.isOffline &&
+                            _hasLoadedExtras &&
+                            !KMotion.reduced(ctx) &&
+                            TrailerPreview.pick(metadata, _extras) != null,
+                        resolve: _resolveTvTrailer,
+                        playerFactory: MediaDetailScreen.debugTrailerPlayerFactory ?? VideoPlayerTrailerPlayer.create,
+                        scrollController: scroll,
+                        heroHeight: heroHeight,
+                      )
+                    : null,
+                onOpen: (item) => unawaited(
+                  navigateToMediaItem(context, item, onRefresh: (source) => unawaited(_refreshItemInPlace(source))),
+                ),
+                onAutoPlay: contentAutoplay ? (intro) => _playPrimary(context, metadata, intro: intro) : null,
+                autoPlayReady: contentAutoplay && _tvDetailRouteSettled && _canUseDetail,
+              );
+            }
 
-          if (!tvTrailerAutoplay) return buildDetail(trailerShowing: false);
-          return ListenableBuilder(
-            listenable: _phoneTrailer,
-            builder: (context, _) => buildDetail(trailerShowing: _phoneTrailer.videoVisible),
-          );
-        },
+            if (!tvTrailerAutoplay) return buildDetail(trailerShowing: false);
+            return ListenableBuilder(
+              listenable: _phoneTrailer,
+              builder: (context, _) => buildDetail(trailerShowing: _phoneTrailer.videoVisible),
+            );
+          },
+        ),
       ),
     );
   }

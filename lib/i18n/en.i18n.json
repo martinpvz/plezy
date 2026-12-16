@@ -235,6 +235,8 @@
     "episodePlay": "Play",
     "episodeDetails": "Open Details",
     "trailerAutoplay": "Autoplay trailers",
+    "tvDetailAutoplayContent": "Autoplay content on TV",
+    "tvDetailAutoplayContentDescription": "Starts the movie or episode a few seconds after opening a title, and fades the page into it. Replaces trailer autoplay.",
     "trailerAutoplayAlways": "Always",
     "trailerAutoplayWifiOnly": "Wi-Fi only",
     "trailerAutoplayNever": "Never",

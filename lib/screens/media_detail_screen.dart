@@ -7,6 +7,7 @@ import '../kinora/tv/tv_page_route.dart';
 
 import '../navigation/profile_navigation_scope.dart';
 import '../services/device_performance.dart';
+import 'video_player/player_intro.dart';
 import '../services/fullscreen_state_manager.dart';
 import 'package:flutter/services.dart';
 import 'package:plezy/utils/platform_detector.dart';

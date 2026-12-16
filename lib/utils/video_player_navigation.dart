@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../screens/video_player/player_intro.dart';
 import '../media/ids.dart';
 
 import 'package:flutter/material.dart';
@@ -321,6 +322,7 @@ Future<bool?> navigateToVideoPlayer(
   bool strictMediaSelection = false,
   bool explicitStartPolicy = false,
   PlaybackLaunchObserver? launchObserver,
+  PlayerIntro? intro,
 }) async {
   final watchTogether = isOffline || watchTogetherCopy == null ? null : context.read<WatchTogetherProvider?>();
   // A launch for the Watch Together room is stale once the room moved on.
@@ -507,6 +509,7 @@ Future<bool?> navigateToVideoPlayer(
         strictMediaSelection: strictMediaSelection,
         isLaunchCurrent: isLaunchCurrent,
         launchObserver: launchObserver,
+        intro: intro,
       ),
     );
 
@@ -544,6 +547,7 @@ Future<bool?> navigateToVideoPlayerWithRefresh(
   String? selectedMediaSourceId,
   bool usePushReplacement = false,
   bool Function()? isLaunchCurrent,
+  PlayerIntro? intro,
 }) async {
   final result = await navigateToVideoPlayer(
     context,
@@ -556,6 +560,7 @@ Future<bool?> navigateToVideoPlayerWithRefresh(
     selectedMediaSourceId: selectedMediaSourceId,
     usePushReplacement: usePushReplacement,
     isLaunchCurrent: isLaunchCurrent,
+    intro: intro,
   );
 
   appLogger.d('Returned from playback, refreshing metadata');

@@ -143,6 +143,34 @@ Widget _fullShow() {
   );
 }
 
+Widget _autoDetail({required List<Object?> calls, bool ready = true, bool enabled = true, Duration? delay}) {
+  return KinoraTvDetail(
+    item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
+    client: null,
+    kindLabel: 'PELICULA',
+    playLabel: 'Reproducir',
+    onPlay: () {},
+    onBack: () {},
+    synopsis: _long,
+    actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {})],
+    cast: [for (var i = 0; i < 14; i++) KTvCastEntry(name: 'Actor $i', role: 'Rol')],
+    autoPlayReady: ready,
+    autoPlayDelay: delay ?? const Duration(seconds: 4),
+    onAutoPlay: enabled
+        ? (intro) async {
+            calls.add(intro);
+            intro?.dispose();
+          }
+        : null,
+  );
+}
+
+/// The timer fires, the stills are captured on the real clock, the launch runs.
+Future<void> _settleAutoPlay(WidgetTester tester) async {
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+  await tester.pump();
+}
+
 void main() {
   setUp(() async {
     KTvKeyRepeat.reset();
@@ -522,5 +550,70 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  group('content autoplay', () {
+    testWidgets('fires once after the idle time, only once per visit', (tester) async {
+      final calls = <Object?>[];
+      await _pump(tester, _autoDetail(calls: calls));
+      await tester.pump(const Duration(milliseconds: 3700));
+      expect(calls, isEmpty);
+      await tester.pump(const Duration(milliseconds: 200));
+      await _settleAutoPlay(tester);
+      expect(calls, hasLength(1));
+      await tester.pump(const Duration(seconds: 20));
+      await _settleAutoPlay(tester);
+      expect(calls, hasLength(1));
+    });
+
+    testWidgets('a key press restarts the countdown', (tester) async {
+      final calls = <Object?>[];
+      await _pump(tester, _autoDetail(calls: calls));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(seconds: 3));
+      expect(calls, isEmpty);
+      await tester.pump(const Duration(milliseconds: 1200));
+      await _settleAutoPlay(tester);
+      expect(calls, hasLength(1));
+    });
+
+    testWidgets('scrolling down into the rows cancels it', (tester) async {
+      final calls = <Object?>[];
+      await _pump(tester, _autoDetail(calls: calls));
+      await _key(tester, LogicalKeyboardKey.arrowDown, 3);
+      await tester.pump(const Duration(seconds: 10));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty);
+    });
+
+    testWidgets('opening the synopsis panel cancels it', (tester) async {
+      final calls = <Object?>[];
+      await _pump(tester, _autoDetail(calls: calls));
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      await _key(tester, LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 10));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty);
+    });
+
+    testWidgets('never fires when not enabled or not ready, and starts once ready', (tester) async {
+      final calls = <Object?>[];
+      await _pump(tester, _autoDetail(calls: calls, enabled: false));
+      await tester.pump(const Duration(seconds: 10));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty);
+
+      await _pump(tester, _autoDetail(calls: calls, ready: false));
+      await tester.pump(const Duration(seconds: 10));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty);
+
+      await _pump(tester, _autoDetail(calls: calls));
+      await tester.pump(const Duration(seconds: 5));
+      await _settleAutoPlay(tester);
+      expect(calls, hasLength(1));
+    });
   });
 }

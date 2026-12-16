@@ -659,6 +659,12 @@ class Translations$settings$en {
 	/// en: 'Autoplay trailers'
 	String get trailerAutoplay => 'Autoplay trailers';
 
+	/// en: 'Autoplay content on TV'
+	String get tvDetailAutoplayContent => 'Autoplay content on TV';
+
+	/// en: 'Starts the movie or episode a few seconds after opening a title, and fades the page into it. Replaces trailer autoplay.'
+	String get tvDetailAutoplayContentDescription => 'Starts the movie or episode a few seconds after opening a title, and fades the page into it. Replaces trailer autoplay.';
+
 	/// en: 'Always'
 	String get trailerAutoplayAlways => 'Always';
 
@@ -9082,6 +9088,8 @@ extension on Translations {
 			'settings.episodePlay' => 'Play',
 			'settings.episodeDetails' => 'Open Details',
 			'settings.trailerAutoplay' => 'Autoplay trailers',
+			'settings.tvDetailAutoplayContent' => 'Autoplay content on TV',
+			'settings.tvDetailAutoplayContentDescription' => 'Starts the movie or episode a few seconds after opening a title, and fades the page into it. Replaces trailer autoplay.',
 			'settings.trailerAutoplayAlways' => 'Always',
 			'settings.trailerAutoplayWifiOnly' => 'Wi-Fi only',
 			'settings.trailerAutoplayNever' => 'Never',
@@ -9379,10 +9387,10 @@ extension on Translations {
 			'settings.exportDialogTitle' => 'Export Kinora settings',
 			'themeEditor.builtIn' => 'Built-in',
 			'themeEditor.presets' => 'Presets',
-			'themeEditor.custom' => 'Custom',
-			'themeEditor.customEmpty' => 'Not created yet',
 			_ => null,
 		} ?? switch (path) {
+			'themeEditor.custom' => 'Custom',
+			'themeEditor.customEmpty' => 'Not created yet',
 			'themeEditor.editCustom' => 'Edit custom theme',
 			'themeEditor.editCustomDescription' => 'Choose every color yourself',
 			'themeEditor.locked' => 'Unlock with the Theme & Icon Pack',
@@ -9893,10 +9901,10 @@ extension on Translations {
 			'profiles.changePin' => 'Change',
 			'profiles.removePin' => 'Remove',
 			'profiles.connectionsLabel' => 'Connections',
-			'profiles.add' => 'Add',
-			'profiles.deleteProfileButton' => 'Delete profile',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.add' => 'Add',
+			'profiles.deleteProfileButton' => 'Delete profile',
 			'profiles.noConnectionsHint' => 'No connections — add one to use this profile.',
 			'profiles.noConnections' => 'No connections',
 			'profiles.plexHomeAccount' => 'Plex Home account',
@@ -10407,10 +10415,10 @@ extension on Translations {
 			'explore.searchPrompt' => ({required Object source}) => 'Search for movies and shows on ${source}.',
 			'explore.searchFailed' => 'Search failed. Check your connection and try again.',
 			'explore.badge.rankPopular' => ({required Object n}) => '#${n} popular',
-			'explore.badge.rankAiring' => ({required Object n}) => '#${n} airing',
-			'explore.badge.rankRated' => ({required Object n}) => '#${n} rated',
 			_ => null,
 		} ?? switch (path) {
+			'explore.badge.rankAiring' => ({required Object n}) => '#${n} airing',
+			'explore.badge.rankRated' => ({required Object n}) => '#${n} rated',
 			'explore.badge.rankTrending' => ({required Object n}) => '#${n} trending',
 			'explore.badge.rankSeasonal' => ({required Object n, required Object season}) => '#${n} in ${season}',
 			'explore.badge.watchingNow' => ({required Object n}) => '${n} watching',
@@ -10921,10 +10929,10 @@ extension on Translations {
 			'downloads.backgroundWarning.sheetTitleDegraded' => 'Background downloads may be limited',
 			'downloads.backgroundWarning.sheetIntro' => 'Android is preventing Kinora from downloading reliably in the background.',
 			'downloads.backgroundWarning.sheetIntroDegraded' => 'Your device is limiting when Kinora can download in the background.',
-			'downloads.backgroundWarning.reasonBackgroundRestricted' => 'Kinora\'s background usage is restricted. Set its battery or background usage to "Unrestricted".',
-			'downloads.backgroundWarning.reasonStandbyRestricted' => 'Android has put Kinora in a restricted standby state. Set its battery usage to "Unrestricted".',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.backgroundWarning.reasonBackgroundRestricted' => 'Kinora\'s background usage is restricted. Set its battery or background usage to "Unrestricted".',
+			'downloads.backgroundWarning.reasonStandbyRestricted' => 'Android has put Kinora in a restricted standby state. Set its battery usage to "Unrestricted".',
 			'downloads.backgroundWarning.reasonDownloadChannelBlocked' => 'Download notifications are turned off, so progress and controls may be unavailable.',
 			'downloads.backgroundWarning.reasonNotificationsDisabled' => 'Notifications are turned off. On Android 13 or newer, they are required for long background downloads.',
 			'downloads.backgroundWarning.reasonDataSaver' => 'Data Saver is on, which blocks background downloads on mobile data. Downloads should still run on Wi-Fi.',
