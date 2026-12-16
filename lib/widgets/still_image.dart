@@ -1,6 +1,8 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 /// An [Image] for artwork (posters, stills, backdrops, logos) that does
@@ -40,6 +42,7 @@ class StillImage extends StatefulWidget {
     this.color,
     this.opacity,
     this.colorBlendMode,
+    this.colorFilter,
     this.fit,
     this.alignment = Alignment.center,
     this.filterQuality = FilterQuality.medium,
@@ -53,6 +56,11 @@ class StillImage extends StatefulWidget {
   final Color? color;
   final Animation<double>? opacity;
   final BlendMode? colorBlendMode;
+
+  /// A colour filter applied by the image's own paint (no offscreen layer, as
+  /// a `ColorFiltered` ancestor would be). Needs an explicit [width] and
+  /// [height]; [color] and [colorBlendMode] are ignored when it is set.
+  final ColorFilter? colorFilter;
   final BoxFit? fit;
   final AlignmentGeometry alignment;
   final FilterQuality filterQuality;
@@ -222,23 +230,136 @@ class _StillImageState extends State<StillImage> {
     if (_lastException != null && errorBuilder != null) {
       return errorBuilder(context, _lastException!, _lastStack);
     }
-    final Widget result = RawImage(
-      // Not cloned: disposed by this state when it is replaced or unmounted.
-      image: _imageInfo?.image,
-      debugImageLabel: _imageInfo?.debugLabel,
-      width: widget.width,
-      height: widget.height,
-      scale: _imageInfo?.scale ?? 1.0,
-      color: widget.color,
-      opacity: widget.opacity,
-      colorBlendMode: widget.colorBlendMode,
-      fit: widget.fit,
-      alignment: widget.alignment,
-      invertColors: _invertColors,
-      filterQuality: widget.filterQuality,
-    );
+    final filter = widget.colorFilter;
+    final Widget result = filter != null
+        ? _FilteredImage(
+            image: _imageInfo?.image,
+            scale: _imageInfo?.scale ?? 1.0,
+            width: widget.width,
+            height: widget.height,
+            opacity: widget.opacity,
+            colorFilter: filter,
+            fit: widget.fit,
+            alignment: widget.alignment,
+            filterQuality: widget.filterQuality,
+          )
+        : RawImage(
+            // Not cloned: disposed by this state when it is replaced or unmounted.
+            image: _imageInfo?.image,
+            debugImageLabel: _imageInfo?.debugLabel,
+            width: widget.width,
+            height: widget.height,
+            scale: _imageInfo?.scale ?? 1.0,
+            color: widget.color,
+            opacity: widget.opacity,
+            colorBlendMode: widget.colorBlendMode,
+            fit: widget.fit,
+            alignment: widget.alignment,
+            invertColors: _invertColors,
+            filterQuality: widget.filterQuality,
+          );
     final frameBuilder = widget.frameBuilder;
     if (frameBuilder == null) return result;
     return frameBuilder(context, result, _frameNumber, _wasSynchronouslyLoaded);
+  }
+}
+
+/// An image painted with a [ColorFilter] on its own paint: what `RawImage`
+/// cannot do (it only takes a colour and a blend mode).
+class _FilteredImage extends LeafRenderObjectWidget {
+  const _FilteredImage({
+    required this.image,
+    required this.scale,
+    required this.width,
+    required this.height,
+    required this.opacity,
+    required this.colorFilter,
+    required this.fit,
+    required this.alignment,
+    required this.filterQuality,
+  });
+
+  final ui.Image? image;
+  final double scale;
+  final double? width;
+  final double? height;
+  final Animation<double>? opacity;
+  final ColorFilter colorFilter;
+  final BoxFit? fit;
+  final AlignmentGeometry alignment;
+  final FilterQuality filterQuality;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFilteredImage()..update(this);
+
+  @override
+  void updateRenderObject(BuildContext context, covariant _RenderFilteredImage renderObject) =>
+      renderObject.update(this);
+}
+
+class _RenderFilteredImage extends RenderBox {
+  _FilteredImage? _w;
+  Animation<double>? _listening;
+
+  void update(_FilteredImage w) {
+    final old = _w;
+    _w = w;
+    if (attached && !identical(_listening, w.opacity)) {
+      _listening?.removeListener(markNeedsPaint);
+      _listening = w.opacity?..addListener(markNeedsPaint);
+    }
+    if (old == null || old.width != w.width || old.height != w.height) markNeedsLayout();
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _listening = _w?.opacity?..addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _listening?.removeListener(markNeedsPaint);
+    _listening = null;
+    super.detach();
+  }
+
+  @override
+  bool get sizedByParent => false;
+
+  @override
+  void performLayout() {
+    size = constraints.constrain(Size(_w?.width ?? 0, _w?.height ?? 0));
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) => _w?.width ?? 0;
+  @override
+  double computeMaxIntrinsicWidth(double height) => _w?.width ?? 0;
+  @override
+  double computeMinIntrinsicHeight(double width) => _w?.height ?? 0;
+  @override
+  double computeMaxIntrinsicHeight(double width) => _w?.height ?? 0;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.constrain(Size(_w?.width ?? 0, _w?.height ?? 0));
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final w = _w;
+    final image = w?.image;
+    if (w == null || image == null) return;
+    paintImage(
+      canvas: context.canvas,
+      rect: offset & size,
+      image: image,
+      scale: w.scale,
+      opacity: w.opacity?.value ?? 1.0,
+      colorFilter: w.colorFilter,
+      fit: w.fit,
+      alignment: w.alignment.resolve(TextDirection.ltr),
+      filterQuality: w.filterQuality,
+    );
   }
 }

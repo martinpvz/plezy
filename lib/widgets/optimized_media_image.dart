@@ -89,6 +89,10 @@ class OptimizedMediaImage extends StatefulWidget {
   /// the flying copy reuses the card's decoded image). Written during build.
   final KImageSlot? heroImageSlot;
 
+  /// Applied by the image's own paint (see [StillImage.colorFilter]); needs
+  /// an explicit [width] and [height].
+  final ColorFilter? colorFilter;
+
   const OptimizedMediaImage._({
     super.key,
     this.client,
@@ -108,6 +112,7 @@ class OptimizedMediaImage extends StatefulWidget {
     this.logoToneRemapMixed = true,
     this.cacheMissingLocalFile = false,
     this.heroImageSlot,
+    this.colorFilter,
   });
 
   /// Generic constructor for optimized images.
@@ -130,6 +135,7 @@ class OptimizedMediaImage extends StatefulWidget {
     bool logoToneRemapMixed,
     bool cacheMissingLocalFile,
     KImageSlot? heroImageSlot,
+    ColorFilter? colorFilter,
   }) = OptimizedMediaImage._;
 
   /// Named constructor for poster images with default fallback icon.
@@ -394,6 +400,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
         filterQuality: _filterQuality(context),
         alignment: widget.alignment,
         color: tint,
+        colorFilter: widget.colorFilter,
         colorBlendMode: tint == null ? null : BlendMode.srcATop,
         errorBuilder: (context, error, stackTrace) {
           if (widget.errorWidget != null) {
@@ -571,6 +578,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
           filterQuality: _filterQuality(context),
           alignment: widget.alignment,
           color: tint,
+          colorFilter: widget.colorFilter,
           colorBlendMode: tint == null ? null : BlendMode.srcATop,
           errorBuilder: _networkErrorBuilder(imageUrl),
           frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
@@ -595,6 +603,7 @@ class _OptimizedMediaImageState extends State<OptimizedMediaImage> {
       placeholderBuilder: (context) => _buildPlaceholder(context, imageUrl),
       errorBuilder: _networkErrorBuilder(imageUrl),
       artworkDim: widget.artworkDim,
+      colorFilter: widget.colorFilter,
     );
   }
 
@@ -787,8 +796,10 @@ class _FadeInNetworkImage extends StatefulWidget {
     required this.placeholderBuilder,
     required this.errorBuilder,
     required this.artworkDim,
+    this.colorFilter,
   });
 
+  final ColorFilter? colorFilter;
   final ImageProvider image;
   final double? width;
   final double? height;
@@ -870,6 +881,7 @@ class _FadeInNetworkImageState extends State<_FadeInNetworkImage> with SingleTic
         filterQuality: widget.filterQuality,
         alignment: widget.alignment,
         color: tint,
+        colorFilter: widget.colorFilter,
         colorBlendMode: tint == null ? null : BlendMode.srcATop,
         opacity: _curvedOpacity,
         errorBuilder: widget.errorBuilder,

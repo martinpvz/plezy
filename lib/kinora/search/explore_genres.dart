@@ -293,19 +293,19 @@ class KGenreTile extends StatelessWidget {
               children: [
                 gradient,
                 if (art != null && client != null)
-                  ColorFiltered(
-                    colorFilter: _duotone(light, dark),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => OptimizedMediaImage(
-                        client: client,
-                        imagePath: art,
-                        width: constraints.maxWidth,
-                        height: constraints.maxHeight,
-                        imageType: ImageType.poster,
-                        fadeInDuration: KMotion.d(context, KMotion.normal),
-                        placeholder: (_, _) => const SizedBox.shrink(),
-                        errorWidget: (_, _, _) => const SizedBox.shrink(),
-                      ),
+                  LayoutBuilder(
+                    builder: (context, constraints) => OptimizedMediaImage(
+                      client: client,
+                      imagePath: art,
+                      width: constraints.maxWidth,
+                      height: constraints.maxHeight,
+                      imageType: ImageType.poster,
+                      fadeInDuration: KMotion.d(context, KMotion.normal),
+                      // The duotone is the image's own paint filter: a
+                      // ColorFiltered here is an offscreen pass per tile.
+                      colorFilter: _duotone(light, dark),
+                      placeholder: (_, _) => const SizedBox.shrink(),
+                      errorWidget: (_, _, _) => const SizedBox.shrink(),
                     ),
                   ),
                 // Glow (canvas `.glow`, soft-light of the light colour).
