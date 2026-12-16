@@ -8,6 +8,7 @@ import '../../../i18n/strings.g.dart';
 import '../../../media/media_source_info.dart';
 import '../../../kinora/kinora.dart';
 import '../../../kinora/phone_layout.dart';
+import '../../../kinora/player/player_glass.dart';
 import '../../../kinora/player/player_metrics.dart';
 import '../../../kinora/tv/tv_focus.dart';
 import '../../../theme/mono_tokens.dart';
@@ -80,7 +81,9 @@ class SkipMarkerButton extends StatelessWidget {
     }
 
     if (touchStyle) {
-      return _buildTouchPill(context, buttonText, buttonIcon, showAutoSkipCountdown);
+      // The glass pill shows the countdown as its fill alone: the label stays
+      // the action ("Saltar intro"), the seconds go to assistive tech.
+      return _buildTouchPill(context, baseButtonText, buttonText, buttonIcon, showAutoSkipCountdown);
     }
 
     return FocusableWrapper(
@@ -212,12 +215,12 @@ class SkipMarkerButton extends StatelessWidget {
     );
   }
 
-  Widget _buildTouchPill(BuildContext context, String text, IconData icon, bool showCountdown) {
+  Widget _buildTouchPill(BuildContext context, String text, String semanticLabel, IconData icon, bool showCountdown) {
     // Desktop window: the pill row's sizes, like the other pills of the chrome.
     final desktop = kinoraDesktop(context);
     final m = desktop ? KPlayerMetrics.desktopWindow : null;
-    final height = m?.pillHeight ?? 40;
-    final fontSize = m?.pillFont ?? 14;
+    final height = m?.pillHeight ?? 44;
+    final fontSize = m?.pillFont ?? 15;
     final iconSize = desktop ? 16.0 : 18.0;
     return FocusableWrapper(
       focusNode: focusNode,
@@ -235,52 +238,59 @@ class SkipMarkerButton extends StatelessWidget {
       },
       child: Semantics(
         button: true,
-        label: text,
+        label: semanticLabel,
         onTap: _activate,
         excludeSemantics: true,
         child: Pressable(
           onTap: _activate,
           hoverScale: 1.04,
-          child: Container(
-            height: height,
-            clipBehavior: Clip.antiAlias,
-            decoration: const BoxDecoration(
-              color: Color(0xF2FFFFFF),
-              borderRadius: BorderRadius.all(Radius.circular(KRadii.capsule)),
-              boxShadow: [BoxShadow(color: Color(0x52000000), blurRadius: 22, offset: Offset(0, 8))],
-            ),
-            child: Stack(
-              children: [
-                if (showCountdown)
-                  Positioned.fill(
-                    child: FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: autoSkipProgress.clamp(0.0, 1.0),
-                      child: const ColoredBox(color: Color(0x1F000000)),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: Row(
-                    mainAxisSize: .min,
-                    children: [
-                      Text(
-                        text,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          color: Colors.black,
-                          fontSize: fontSize,
-                          fontWeight: FontWeight.w600,
-                          height: 1,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+          // The player's glass, a shade darker than the other pills so the
+          // label still reads over a bright frame with the chrome hidden.
+          child: GlassSurface(
+            blur: kPlayerGlassBlur,
+            backdrop: kPlayerGlassReadsVideo,
+            tint: kSkipPillTint,
+            child: SizedBox(
+              height: height,
+              child: Stack(
+                alignment: AlignmentDirectional.centerStart,
+                children: [
+                  // Clipped here: without a backdrop pass (Android) the glass
+                  // does not clip its child to the capsule.
+                  if (showCountdown)
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.all(Radius.circular(KRadii.capsule)),
+                        child: FractionallySizedBox(
+                          alignment: AlignmentDirectional.centerStart,
+                          widthFactor: autoSkipProgress.clamp(0.0, 1.0),
+                          child: const ColoredBox(color: kSkipPillCountdownFill),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      AppIcon(icon, fill: 1, color: Colors.black, size: iconSize),
-                    ],
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      mainAxisSize: .min,
+                      children: [
+                        Text(
+                          text,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            color: Colors.white,
+                            fontSize: fontSize,
+                            fontWeight: FontWeight.w600,
+                            height: 1,
+                            leadingDistribution: TextLeadingDistribution.even,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        AppIcon(icon, fill: 1, color: Colors.white, size: iconSize),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -288,3 +298,11 @@ class SkipMarkerButton extends StatelessWidget {
     );
   }
 }
+
+/// Glass tint of the touch skip pill: darker than the chrome's other pills.
+@visibleForTesting
+const Color kSkipPillTint = Color(0x94181A1C);
+
+/// The auto-skip countdown fill that grows across the touch skip pill.
+@visibleForTesting
+const Color kSkipPillCountdownFill = Color(0x33FFFFFF);
