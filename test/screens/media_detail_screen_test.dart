@@ -39,7 +39,6 @@ import 'package:plezy/providers/multi_server_provider.dart';
 import 'package:plezy/providers/watch_state_store.dart';
 import 'package:plezy/screens/media_detail_screen.dart';
 import 'package:plezy/screens/video_player_screen.dart';
-import 'package:plezy/kinora/detail/playback_choice.dart';
 import 'package:plezy/models/transcode_quality_preset.dart';
 import 'package:plezy/models/download_models.dart';
 import 'package:plezy/navigation/profile_navigation_scope.dart';

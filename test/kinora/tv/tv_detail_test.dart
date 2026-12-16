@@ -8,6 +8,9 @@ import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/detail/detail_info.dart';
 import 'package:plezy/kinora/settings/choice_sheets.dart';
 import 'package:plezy/kinora/detail/detail_traits.dart';
+import 'package:plezy/kinora/detail/playback_choice.dart';
+import 'package:plezy/media/media_version.dart';
+import 'package:plezy/models/transcode_quality_preset.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail_parts.dart';
 import 'package:plezy/kinora/tv/tv_focus.dart';
@@ -170,6 +173,37 @@ Future<void> _settleAutoPlay(WidgetTester tester) async {
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
   await tester.pump();
 }
+
+Widget _choiceDetail(KPlaybackChoice choice, {List<Object?>? calls}) {
+  return KinoraTvDetail(
+    item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
+    client: null,
+    kindLabel: 'PELICULA',
+    playLabel: 'Reproducir',
+    onPlay: () {},
+    onBack: () {},
+    synopsis: _long,
+    actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {})],
+    playbackChoice: choice,
+    autoPlayReady: calls != null,
+    autoPlayDelay: const Duration(seconds: 4),
+    onAutoPlay: calls == null
+        ? null
+        : (intro) async {
+            calls.add(intro);
+            intro?.dispose();
+          },
+  );
+}
+
+KPlaybackChoice _choice() => KPlaybackChoice(
+  itemKey: 'k',
+  canTranscode: true,
+  versions: const [
+    MediaVersion(id: 'a', videoResolution: '1080'),
+    MediaVersion(id: 'b', videoResolution: '4k'),
+  ],
+);
 
 void main() {
   setUp(() async {
@@ -652,6 +686,63 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await _settleAutoPlay(tester);
       expect(calls, hasLength(1));
+    });
+  });
+
+  group('quality button', () {
+    final button = find.byKey(const ValueKey('ktv-quality-button'));
+
+    testWidgets('Right from Play focuses it; OK opens the panel; a quality pick closes it and relabels', (
+      tester,
+    ) async {
+      final choice = _choice();
+      await _pump(tester, _choiceDetail(choice));
+      expect(button, findsOneWidget);
+      expect(find.text('1080p'), findsOneWidget);
+      expect(_onPlay(), isTrue);
+
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      expect(_onPlay(), isFalse);
+      expect(
+        FocusManager.instance.primaryFocus!.context!.findAncestorWidgetOfExactType<KTvCircleButton>()!.key,
+        const ValueKey('ktv-quality-button'),
+      );
+
+      await _key(tester, LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(find.text(t.kinoraDetail.playInTitle), findsOneWidget);
+      expect(find.text(t.kinoraDetail.versionSection), findsOneWidget);
+      expect(find.text(t.kinoraDetail.qualitySection), findsOneWidget);
+
+      // A version pick keeps the panel open.
+      choice.selectVersion(1);
+      await tester.pumpAndSettle();
+      expect(find.text(t.kinoraDetail.playInTitle), findsOneWidget);
+
+      final row = find.byKey(ValueKey('kplay-quality-${TranscodeQualityPreset.p720_2mbps.name}'));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text(t.kinoraDetail.playInTitle), findsNothing);
+      expect(choice.preset, TranscodeQualityPreset.p720_2mbps);
+      expect(find.text('720p'), findsOneWidget);
+    });
+
+    testWidgets('hidden when there is nothing to choose', (tester) async {
+      await _pump(tester, _choiceDetail(KPlaybackChoice(itemKey: 'k', canTranscode: false)));
+      expect(button, findsNothing);
+    });
+
+    testWidgets('opening the panel cancels the autoplay', (tester) async {
+      final calls = <Object?>[];
+      await _pump(tester, _choiceDetail(_choice(), calls: calls));
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      await _key(tester, LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 10));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty);
     });
   });
 }
