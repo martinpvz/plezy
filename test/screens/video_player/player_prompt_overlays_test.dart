@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/media/ids.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/media/media_backend.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
@@ -29,6 +30,10 @@ ValueNotifier<int> _countdown([int value = -1]) {
 }
 
 void main() {
+  // These cover Plezy's prompt; the Kinora look has its own tests.
+  setUp(() => debugKinoraPhoneLayoutOverride = false);
+  tearDown(() => debugKinoraPhoneLayoutOverride = null);
+
   testWidgets('play next prompt tracks chrome visibility for vertical position', (tester) async {
     PipService().isPipActive.value = false;
     final chromeController = PlayerChromeController();

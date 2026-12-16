@@ -9,6 +9,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../../focus/focusable_button.dart';
+import '../../../kinora/player/play_next_card.dart';
 import '../../../kinora/tv/player/tv_play_next.dart';
 import '../../../kinora/tv/tv_layout.dart';
 import '../../../kinora/tv/tv_tokens.dart';
@@ -356,6 +357,23 @@ class VideoPlayerPlayNextOverlay extends StatelessWidget {
         ),
       );
     }
+    if (kinoraPromptLook(context)) {
+      return _KinoraPromptHost(
+        visible: visible,
+        chromeController: chromeController,
+        focusNodes: [cancelFocusNode, confirmFocusNode],
+        builder: (context) => KPlayNextCard(
+          episode: episode,
+          countdown: autoPlayCountdown,
+          totalSeconds: context.settingsRead(SettingsService.playNextCountdown),
+          thumbnail: backdrop,
+          confirmFocusNode: confirmFocusNode,
+          cancelFocusNode: cancelFocusNode,
+          onPlayNext: onPlayNext,
+          onCancel: onCancel,
+        ),
+      );
+    }
     return _VideoPlayerPromptShell(
       visible: visible,
       chromeController: chromeController,
@@ -560,6 +578,22 @@ class VideoPlayerStillWatchingOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraPromptLook(context)) {
+      return _KinoraPromptHost(
+        visible: visible,
+        chromeController: chromeController,
+        focusNodes: [pauseFocusNode, continueFocusNode],
+        builder: (context) => KStillWatchingCard(
+          countdown: countdown,
+          // The 30 s the player starts it from.
+          totalSeconds: 30,
+          continueFocusNode: continueFocusNode,
+          pauseFocusNode: pauseFocusNode,
+          onContinue: onContinue,
+          onPause: onPause,
+        ),
+      );
+    }
     return _VideoPlayerPromptShell(
       visible: visible,
       chromeController: chromeController,
@@ -632,6 +666,40 @@ class _VideoPlayerPromptShell extends StatelessWidget {
               backdrop: backdrop,
               child: Column(mainAxisSize: .min, crossAxisAlignment: .start, children: children),
             ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The Kinora touch / desktop prompt: the card placed bottom right, hidden in
+/// PiP, holding the chrome while hovered or focused like Plezy's shell.
+class _KinoraPromptHost extends StatelessWidget {
+  final bool visible;
+  final PlayerChromeController chromeController;
+  final List<FocusNode> focusNodes;
+  final WidgetBuilder builder;
+
+  const _KinoraPromptHost({
+    required this.visible,
+    required this.chromeController,
+    required this.focusNodes,
+    required this.builder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: PipService().isPipActive,
+      builder: (context, isInPip, child) {
+        if (isInPip || !visible) return const SizedBox.shrink();
+        return KPlayerPromptPosition(
+          chromeController: chromeController,
+          child: _VideoPlayerPromptInteractionHold(
+            chromeController: chromeController,
+            focusNodes: focusNodes,
+            child: Builder(builder: builder),
           ),
         );
       },

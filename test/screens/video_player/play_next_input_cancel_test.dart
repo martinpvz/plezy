@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/media/media_backend.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/providers/playback_state_provider.dart';
@@ -14,6 +15,10 @@ import 'package:provider/provider.dart';
 import '../../test_helpers/media_items.dart';
 
 void main() {
+  // These cover Plezy's prompt; the Kinora look has its own tests.
+  setUp(() => debugKinoraPhoneLayoutOverride = false);
+  tearDown(() => debugKinoraPhoneLayoutOverride = null);
+
   Future<({ValueNotifier<int> countdown, List<int> inputs})> pump(WidgetTester tester, {int countdown = 5}) async {
     PipService().isPipActive.value = false;
     final notifier = ValueNotifier<int>(countdown);
