@@ -260,6 +260,8 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     _autoPlayTimer = Timer(widget.autoPlayDelay, () => unawaited(_fireAutoPlay()));
   }
 
+  AppLifecycleListener? _lifecycle;
+
   void _cancelAutoPlay() {
     _autoPlayArmed = false;
     _autoPlayTimer?.cancel();
@@ -269,8 +271,25 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
   bool _onAnyKey(KeyEvent event) {
     // Idle based: a press on the page pushes the start back (a global handler,
     // since the focused button consumes the key before any ancestor sees it).
-    if (event is KeyDownEvent && _autoPlayTimer != null) _syncAutoPlay();
+    // Keys meant for another route (a menu, the player) never re-arm it.
+    if (event is! KeyDownEvent || _autoPlayTimer == null) return false;
+    if (ModalRoute.of(context)?.isCurrent == false || !_guard.hasFocus) {
+      _cancelAutoPlay();
+    } else {
+      _syncAutoPlay();
+    }
     return false;
+  }
+
+  /// Any button the user picks (Play, Trailer, ⋯, Watched…) is a choice made on
+  /// the page: the autoplay must not start behind it or after coming back.
+  VoidCallback _choosing(VoidCallback onSelect) => () {
+    _cancelAutoPlay();
+    onSelect();
+  };
+
+  void _onLifecycle(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _cancelAutoPlay();
   }
 
   Future<void> _fireAutoPlay() async {
@@ -286,7 +305,8 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     }
     _cancelAutoPlay();
     final intro = await _captureIntro();
-    if (!mounted || ModalRoute.of(context)?.isCurrent == false) {
+    final scrolledSince = _scroll.hasClients && _scroll.offset > 1;
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false || !_guard.hasFocus || scrolledSince) {
       intro?.dispose();
       return;
     }
@@ -324,6 +344,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     _nav.nudge = _nudge;
     _scroll.addListener(_onScrolled);
     HardwareKeyboard.instance.addHandler(_onAnyKey);
+    _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _syncAutoPlay();
     });
@@ -345,6 +366,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onAnyKey);
+    _lifecycle?.dispose();
     _autoPlayTimer?.cancel();
     _guard.dispose();
     _nav.cancel();
@@ -542,7 +564,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
                     label: widget.playLabel,
                     progress: widget.progress,
                     remaining: widget.remaining,
-                    onSelect: widget.onPlay,
+                    onSelect: _choosing(widget.onPlay),
                     onFocusChange: _heroFocus,
                   ),
                   for (final (i, action) in widget.actions.indexed) ...[
@@ -585,7 +607,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     icon: action.icon,
     label: action.label,
     fill: action.fill,
-    onSelect: action.onSelect,
+    onSelect: _choosing(action.onSelect),
     onFocusChange: _heroFocus,
   );
 

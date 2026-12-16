@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
+import '../../kinora/motion.dart';
+
 /// Two stills of the page that launched the player, drawn above the video
 /// until it has a first frame and then dissolved: [foreground] (logo, text,
 /// buttons, transparent) first, [backdrop] (artwork and scrims) after it, so
@@ -41,6 +43,7 @@ class PlayerIntroOverlay extends StatefulWidget {
     super.key,
     required this.intro,
     required this.ready,
+    this.failed = false,
     this.dissolve = kPlayerIntroDissolve,
     this.patience = kPlayerIntroPatience,
   });
@@ -49,6 +52,10 @@ class PlayerIntroOverlay extends StatefulWidget {
 
   /// True once the video shows its first frame.
   final ValueListenable<bool> ready;
+
+  /// True once the player shows its failure surface: the stills fade at once
+  /// so the error and its Retry button are never hidden behind them.
+  final bool failed;
   final Duration dissolve;
   final Duration patience;
 
@@ -77,20 +84,59 @@ class _PlayerIntroOverlayState extends State<PlayerIntroOverlay> with SingleTick
   void initState() {
     super.initState();
     widget.ready.addListener(_onReady);
+    _reveal.addStatusListener(_onRevealStatus);
     _patience = Timer(widget.patience, _start);
-    if (widget.ready.value) _onReady();
+    if (widget.failed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fail());
+    } else if (widget.ready.value) {
+      _onReady();
+    }
+  }
+
+  @override
+  void didUpdateWidget(PlayerIntroOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.failed && !oldWidget.failed) _fail();
   }
 
   void _onReady() {
     if (!widget.ready.value || _settle != null || _reveal.isAnimating || _reveal.isCompleted) return;
+    if (KMotion.reduced(context)) {
+      _start();
+      return;
+    }
     // A beat on the first frame so the film is really there under the page.
     _settle = Timer(const Duration(milliseconds: 350), _start);
   }
 
   void _start() {
     _patience?.cancel();
+    _settle?.cancel();
     if (!mounted || _reveal.isAnimating || _reveal.isCompleted) return;
+    if (KMotion.reduced(context)) {
+      _reveal.value = 1;
+      return;
+    }
     unawaited(_reveal.forward());
+  }
+
+  /// Open failed: get out of the way quickly (no first frame is coming).
+  void _fail() {
+    _patience?.cancel();
+    _settle?.cancel();
+    if (!mounted || _reveal.isCompleted) return;
+    if (KMotion.reduced(context)) {
+      _reveal.value = 1;
+      return;
+    }
+    unawaited(_reveal.animateTo(1, duration: const Duration(milliseconds: 250), curve: Curves.easeOut));
+  }
+
+  void _onRevealStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    // Dissolved: the build below stops painting the stills on this frame, so
+    // their textures can go right after it instead of living as long as the film.
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.intro.dispose());
   }
 
   @override

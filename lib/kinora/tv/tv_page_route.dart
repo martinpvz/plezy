@@ -50,13 +50,58 @@ class KTvPageRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-    return FadeTransition(
-      opacity: curved,
-      child: ScaleTransition(
-        scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
-        child: RepaintBoundary(child: child),
-      ),
+    return KTvFadeScale(
+      animation: animation,
+      from: 0.96,
+      child: RepaintBoundary(child: child),
     );
   }
+}
+
+/// Fade plus a settle from [from] to full size, eased out on the way in and in
+/// on the way out. Owns its [CurvedAnimation] so a rebuild of the transition
+/// never stacks new listeners on the route's animation.
+class KTvFadeScale extends StatefulWidget {
+  const KTvFadeScale({super.key, required this.animation, required this.from, required this.child});
+
+  final Animation<double> animation;
+  final double from;
+  final Widget child;
+
+  @override
+  State<KTvFadeScale> createState() => _KTvFadeScaleState();
+}
+
+class _KTvFadeScaleState extends State<KTvFadeScale> {
+  late CurvedAnimation _curved = _curve(widget.animation);
+  late Animation<double> _scale = _scaleOf(_curved);
+
+  CurvedAnimation _curve(Animation<double> parent) =>
+      CurvedAnimation(parent: parent, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+
+  Animation<double> _scaleOf(Animation<double> curved) => Tween<double>(begin: widget.from, end: 1).animate(curved);
+
+  @override
+  void didUpdateWidget(KTvFadeScale oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation) {
+      _curved.dispose();
+      _curved = _curve(widget.animation);
+      _scale = _scaleOf(_curved);
+    } else if (oldWidget.from != widget.from) {
+      _scale = _scaleOf(_curved);
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _curved,
+    child: ScaleTransition(scale: _scale, child: widget.child),
+  );
 }

@@ -232,7 +232,7 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
                             _tvDetailRouteSettled &&
                             !widget.isOffline &&
                             _hasLoadedExtras &&
-                            !KMotion.reduced(ctx) &&
+                            !KMotion.lite(ctx) &&
                             TrailerPreview.pick(metadata, _extras) != null,
                         resolve: _resolveTvTrailer,
                         playerFactory: MediaDetailScreen.debugTrailerPlayerFactory ?? VideoPlayerTrailerPlayer.create,

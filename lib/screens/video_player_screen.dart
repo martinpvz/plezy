@@ -3178,7 +3178,11 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
       children: [
         child,
         Positioned.fill(
-          child: PlayerIntroOverlay(intro: intro, ready: _firstFrame.uiReady),
+          child: PlayerIntroOverlay(
+            intro: intro,
+            ready: _firstFrame.uiReady,
+            failed: _playbackFailureMessage != null || _playerInitializationError != null,
+          ),
         ),
       ],
     );

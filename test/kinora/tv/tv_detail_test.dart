@@ -598,6 +598,44 @@ void main() {
       expect(calls, isEmpty);
     });
 
+    testWidgets('choosing a button on the page (Play, an action) cancels it', (tester) async {
+      final calls = <Object?>[];
+      await _pump(tester, _autoDetail(calls: calls));
+      await _key(tester, LogicalKeyboardKey.select); // Play
+      await tester.pump(const Duration(seconds: 10));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty);
+
+      await _pump(tester, const SizedBox.shrink());
+      await _pump(tester, _autoDetail(calls: calls));
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      await _key(tester, LogicalKeyboardKey.select); // Visto
+      await tester.pump(const Duration(seconds: 10));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty);
+    });
+
+    testWidgets('keys pressed on a route above the page never re-arm it for the way back', (tester) async {
+      final calls = <Object?>[];
+      await _pump(tester, _autoDetail(calls: calls));
+      await tester.pump(const Duration(seconds: 1));
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+      unawaited(
+        navigator.push(
+          PageRouteBuilder<void>(pageBuilder: (_, _, _) => const Focus(autofocus: true, child: SizedBox.expand())),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(const Duration(milliseconds: 500));
+      navigator.pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty);
+    });
+
     testWidgets('never fires when not enabled or not ready, and starts once ready', (tester) async {
       final calls = <Object?>[];
       await _pump(tester, _autoDetail(calls: calls, enabled: false));
