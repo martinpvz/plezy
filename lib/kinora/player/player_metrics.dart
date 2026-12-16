@@ -107,6 +107,12 @@ class KPlayerMetrics {
   /// Desktop window side margin of the chrome.
   static const double desktopSide = 64;
 
+  /// Extra start inset of the top-left group on a windowed macOS player: the
+  /// traffic lights go back to the system place (x 20-74, y 21-35) while the
+  /// player covers the shell, right where the close button would sit. Zero in
+  /// fullscreen (the lights auto-hide) and off macOS.
+  static double lightsInset({required bool macOS, required bool fullscreen}) => macOS && !fullscreen ? 24 : 0;
+
   final bool desktop;
   final double topInset;
   final double closeSize;

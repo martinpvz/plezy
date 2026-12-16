@@ -84,9 +84,13 @@ class KinoraSidebar extends StatelessWidget {
   final List<KinoraSidebarLibrary> libraries;
   final String? selectedLibraryId;
   final ValueChanged<String>? onSelectLibrary;
-  final VoidCallback onSearch;
+
+  /// Null hides the search field (offline: there is no Search).
+  final VoidCallback? onSearch;
   final bool searchSelected;
-  final VoidCallback onSettings;
+
+  /// Null hides the settings buttons.
+  final VoidCallback? onSettings;
   final bool settingsSelected;
 
   /// The profile picture (a circle the sidebar sizes to 34 px).
@@ -189,14 +193,15 @@ class KinoraSidebar extends StatelessWidget {
               ),
             ),
           _brand(context, t, labelOpacity),
-          _SearchField(
-            t: t,
-            labelOpacity: labelOpacity,
-            label: searchLabel,
-            hint: searchHint,
-            selected: searchSelected,
-            onTap: onSearch,
-          ),
+          if (onSearch != null)
+            _SearchField(
+              t: t,
+              labelOpacity: labelOpacity,
+              label: searchLabel,
+              hint: searchHint,
+              selected: searchSelected,
+              onTap: onSearch!,
+            ),
           const SizedBox(height: 14),
           for (final item in items)
             _NavRow(
@@ -262,6 +267,7 @@ class KinoraSidebar extends StatelessWidget {
             ),
           ] else
             const Spacer(),
+          if (onSettings != null) _railSettings(t, railOpacity),
           _profile(context, t, labelOpacity),
         ],
       ),
@@ -297,6 +303,23 @@ class KinoraSidebar extends StatelessWidget {
           mark,
           const SizedBox(width: 10),
           wordmark,
+          // Without the macOS lights row the collapse button lives here, at
+          // the end of the brand row (the K expands the rail again).
+          if (!reserveLightsRow) ...[
+            const Spacer(),
+            Opacity(
+              opacity: labelOpacity,
+              child: IgnorePointer(
+                ignoring: labelOpacity < 0.5,
+                child: _IconButton(
+                  icon: Symbols.left_panel_close_rounded,
+                  label: collapseLabel,
+                  onTap: onToggleCollapsed,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
         ],
       ),
     );
@@ -310,6 +333,37 @@ class KinoraSidebar extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: collapsed ? onToggleCollapsed : null,
             child: row,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Settings on the rail, where the profile row has no room for its button:
+  /// a row of its own above the avatar that grows in as the sidebar folds.
+  Widget _railSettings(double t, double railOpacity) {
+    const height = 45.0;
+    if (t == 0) return const SizedBox.shrink();
+    return ClipRect(
+      child: SizedBox(
+        height: height * t,
+        child: OverflowBox(
+          alignment: Alignment.topCenter,
+          minHeight: height,
+          maxHeight: height,
+          child: Opacity(
+            opacity: railOpacity,
+            child: IgnorePointer(
+              ignoring: railOpacity < 0.5,
+              child: _NavRow(
+                t: t,
+                labelOpacity: 0,
+                icon: Symbols.settings_rounded,
+                label: settingsLabel,
+                selected: settingsSelected,
+                onTap: onSettings!,
+              ),
+            ),
           ),
         ),
       ),
@@ -371,19 +425,20 @@ class KinoraSidebar extends StatelessWidget {
               ),
             ),
           ),
-          IgnorePointer(
-            ignoring: labelOpacity < 0.5,
-            child: Opacity(
-              opacity: labelOpacity,
-              child: _IconButton(
-                icon: Symbols.settings_rounded,
-                label: settingsLabel,
-                onTap: onSettings,
-                circle: true,
-                selected: settingsSelected,
+          if (onSettings != null)
+            IgnorePointer(
+              ignoring: labelOpacity < 0.5,
+              child: Opacity(
+                opacity: labelOpacity,
+                child: _IconButton(
+                  icon: Symbols.settings_rounded,
+                  label: settingsLabel,
+                  onTap: onSettings!,
+                  circle: true,
+                  selected: settingsSelected,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

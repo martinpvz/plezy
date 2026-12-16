@@ -241,6 +241,7 @@ class _StillImageState extends State<StillImage> {
             colorFilter: filter,
             fit: widget.fit,
             alignment: widget.alignment,
+            textDirection: Directionality.of(context),
             filterQuality: widget.filterQuality,
           )
         : RawImage(
@@ -276,6 +277,7 @@ class _FilteredImage extends LeafRenderObjectWidget {
     required this.colorFilter,
     required this.fit,
     required this.alignment,
+    required this.textDirection,
     required this.filterQuality,
   });
 
@@ -287,6 +289,7 @@ class _FilteredImage extends LeafRenderObjectWidget {
   final ColorFilter colorFilter;
   final BoxFit? fit;
   final AlignmentGeometry alignment;
+  final TextDirection textDirection;
   final FilterQuality filterQuality;
 
   @override
@@ -358,7 +361,7 @@ class _RenderFilteredImage extends RenderBox {
       opacity: w.opacity?.value ?? 1.0,
       colorFilter: w.colorFilter,
       fit: w.fit,
-      alignment: w.alignment.resolve(TextDirection.ltr),
+      alignment: w.alignment.resolve(w.textDirection),
       filterQuality: w.filterQuality,
     );
   }

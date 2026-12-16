@@ -14,6 +14,7 @@ import '../../providers/libraries_provider.dart';
 import '../tokens.dart';
 import 'content_navigator.dart';
 import 'desktop_shell.dart';
+import 'geometry.dart';
 import 'sidebar.dart';
 
 /// Tabs the desktop sidebar lists as destinations, in order: the Kinora bar's
@@ -57,6 +58,7 @@ class KinoraDesktopMainShell extends StatelessWidget {
     required this.selectedLibraryKey,
     required this.onSelectTab,
     required this.onSelectLibrary,
+    this.onProfile,
     this.accessory,
     this.onContentCovered,
     this.onContentUncovered,
@@ -68,6 +70,9 @@ class KinoraDesktopMainShell extends StatelessWidget {
   final String? selectedLibraryKey;
   final ValueChanged<NavigationTabId> onSelectTab;
   final ValueChanged<String> onSelectLibrary;
+
+  /// The profile block at the bottom of the sidebar (switch profile).
+  final VoidCallback? onProfile;
 
   /// Pill floating at the bottom centre of the content (offline reconnect).
   final Widget? accessory;
@@ -104,11 +109,15 @@ class KinoraDesktopMainShell extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 content,
-                Positioned(
-                  left: MediaQuery.paddingOf(context).left,
-                  right: 0,
-                  bottom: 24,
-                  child: Center(child: accessory),
+                // Inside the shell body: clears the sidebar through the padding
+                // the shell injects (the outer context's is 0).
+                Builder(
+                  builder: (context) => PositionedDirectional(
+                    start: kinoraSidebarInset(context),
+                    end: 0,
+                    bottom: 24,
+                    child: Center(child: accessory),
+                  ),
                 ),
               ],
             ),
@@ -137,7 +146,7 @@ class KinoraDesktopMainShell extends StatelessWidget {
                 KinoraContentNavigator.popToRoot();
                 onSelectTab(NavigationTabId.search);
               }
-            : () {},
+            : null,
         searchSelected: currentTab == NavigationTabId.search,
         searchHint: searchHint,
         onSettings: hasSettings
@@ -145,7 +154,8 @@ class KinoraDesktopMainShell extends StatelessWidget {
                 KinoraContentNavigator.popToRoot();
                 onSelectTab(NavigationTabId.settings);
               }
-            : () {},
+            : null,
+        onProfile: onProfile,
         settingsSelected: currentTab == NavigationTabId.settings,
         avatar: profile == null
             ? const ColoredBox(

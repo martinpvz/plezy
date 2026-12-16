@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import '../desktop/geometry.dart';
 import 'package:flutter/services.dart';
@@ -40,14 +38,30 @@ double kinoraSettingsColumnWidth(BuildContext context) {
   return kinoraTablet(context) ? width.clamp(0.0, KTablet.contentMaxWidth).toDouble() : width;
 }
 
-/// Space each side of the centred settings column: 0 on phones.
+/// Space each side of the centred settings column: 0 on phones. Centres the
+/// column in the whole width; on desktop use [kinoraSettingsGutters], which
+/// centres it in the width the sidebar leaves free.
 double kinoraSettingsGutter(BuildContext context) {
   if (!kinoraTablet(context)) return 0;
-  final gutter = ((MediaQuery.sizeOf(context).width - KTablet.contentMaxWidth) / 2)
-      .clamp(0.0, double.infinity)
-      .toDouble();
-  // Desktop: never under the sidebar.
-  return math.max(gutter, kinoraSidebarInset(context));
+  return ((MediaQuery.sizeOf(context).width - KTablet.contentMaxWidth) / 2).clamp(0.0, double.infinity).toDouble();
+}
+
+/// Left / right space of the settings column. Off desktop it is
+/// [kinoraSettingsGutter] on both sides. On desktop the column is centred in
+/// the width the sidebar leaves free (width - [kinoraSidebarInset]) and always
+/// clears the sidebar, whatever the window size (also under the tablet
+/// breakpoint, where the centred margin is 0).
+EdgeInsets kinoraSettingsGutters(BuildContext context) {
+  final inset = kinoraSidebarInset(context);
+  if (inset == 0) {
+    final gutter = kinoraSettingsGutter(context);
+    return EdgeInsets.symmetric(horizontal: gutter);
+  }
+  final free = MediaQuery.sizeOf(context).width - inset;
+  final centred = kinoraTablet(context) ? ((free - KTablet.contentMaxWidth) / 2).clamp(0.0, double.infinity) : 0.0;
+  return Directionality.of(context) == TextDirection.rtl
+      ? EdgeInsets.only(left: centred.toDouble(), right: inset + centred)
+      : EdgeInsets.only(left: inset + centred, right: centred.toDouble());
 }
 
 /// Measurements and colours of the canvas `.grp/.row/.ic/.gh` classes.
@@ -826,14 +840,14 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
     if (kinoraTvLayout(context)) return _buildTv(context);
     final top = MediaQuery.paddingOf(context).top;
     final barTop = top + 6;
-    final gutter = kinoraSettingsGutter(context);
+    final gutters = kinoraSettingsGutters(context);
     // Tablets: every sliver sits in the centred column; the scroll view (and
     // its scroll region) still spans the screen. Phones: gutter is 0, the
     // slivers are used as they are.
-    Widget columned(Widget sliver) => gutter == 0
+    Widget columned(Widget sliver) => gutters == EdgeInsets.zero
         ? sliver
         : SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: gutter),
+            padding: EdgeInsets.only(left: gutters.left, right: gutters.right),
             sliver: sliver,
           );
     return Focus(
@@ -857,7 +871,7 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
               SafeArea(
                 top: false,
                 bottom: false,
-                // Desktop: the gutter already clears the sidebar.
+                // Desktop: the gutters already clear the sidebar.
                 left: !kinoraDesktop(context),
                 right: !kinoraDesktop(context),
                 // Glass inside the list stays flat (no backdrop reads while
@@ -867,7 +881,12 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
                     controller: _controller,
                     slivers: [
                       SliverPadding(
-                        padding: EdgeInsets.fromLTRB(20 + gutter, barTop + _barHeight + 4, 20 + gutter, 18),
+                        padding: EdgeInsets.fromLTRB(
+                          20 + gutters.left,
+                          barTop + _barHeight + 4,
+                          20 + gutters.right,
+                          18,
+                        ),
                         sliver: SliverToBoxAdapter(
                           child: Semantics(
                             header: true,
@@ -911,8 +930,8 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
                 ),
               ),
               Positioned(
-                left: 18 + gutter,
-                right: 18 + gutter,
+                left: 18 + gutters.left,
+                right: 18 + gutters.right,
                 top: barTop,
                 height: _barHeight,
                 // Flat glass: the bar sits on a black page under a dark scrim,

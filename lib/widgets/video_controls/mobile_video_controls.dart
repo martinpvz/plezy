@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import '../../kinora/player/scrubber.dart';
 import '../../kinora/player/transport_buttons.dart';
 import '../../kinora/player/volume_capsule.dart';
 import '../../media/media_item.dart';
+import '../../services/fullscreen_state_manager.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_source_info.dart';
 import '../../models/livetv_capture_buffer.dart';
@@ -286,6 +288,13 @@ class MobileVideoControlsState extends State<MobileVideoControls>
       _stripAnim.reverse();
     }
 
+    // The desktop episodes panel is the strip's twin: when the chrome lets go
+    // of the strip (it hid), the panel goes with it, or it would stay up with
+    // the chrome's hold released (wheel = volume, Esc = leave the player).
+    if (chromeController?.contentStripVisible == false && _episodesOpen && mounted) {
+      setState(() => _episodesOpen = false);
+    }
+
     if (!controlsVisible && wasControlsVisible && _stripVisible) {
       // Just notify parent that strip is no longer active — don't animate,
       // let the overlay fade out with the strip still showing.
@@ -474,8 +483,24 @@ class MobileVideoControlsState extends State<MobileVideoControls>
       bottom: false,
       left: false,
       right: false,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(side, m.topInset, side, 0),
+      child: ListenableBuilder(
+        // macOS windowed: the traffic lights sit where the close button starts.
+        listenable: FullscreenStateManager(),
+        builder: (context, child) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            side +
+                (widget.desktop
+                    ? KPlayerMetrics.lightsInset(
+                        macOS: Platform.isMacOS,
+                        fullscreen: FullscreenStateManager().isFullscreen,
+                      )
+                    : 0),
+            m.topInset,
+            side,
+            0,
+          ),
+          child: child,
+        ),
         child: PlayerRevealMotion(
           offset: const Offset(0, -12),
           child: Row(

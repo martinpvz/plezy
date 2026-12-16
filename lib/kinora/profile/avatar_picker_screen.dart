@@ -616,7 +616,7 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
     // Tablets: header and Save sit in the centred 680 column; rows run edge to edge.
-    final gutter = kinoraSettingsGutter(context);
+    final gutters = kinoraSettingsGutters(context);
     final accountLabel = accountPhotoLabel(widget.profile, derivedUrl);
     final draftName = avatarKeyName(_draft) ?? accountLabel;
 
@@ -630,7 +630,7 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
         child: Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(18 + gutter, top + 10, 18 + gutter, 0),
+              padding: EdgeInsets.fromLTRB(18 + gutters.left, top + 10, 18 + gutters.right, 0),
               child: Row(
                 children: [
                   const KGlassBackButton(),
@@ -705,7 +705,7 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(20 + gutter, 8, 20 + gutter, bottom + 14),
+              padding: EdgeInsets.fromLTRB(20 + gutters.left, 8, 20 + gutters.right, bottom + 14),
               child: SizedBox(
                 width: double.infinity,
                 child: KWhiteButton(

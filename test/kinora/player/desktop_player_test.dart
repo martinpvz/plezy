@@ -386,6 +386,22 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('the episodes panel goes when the chrome lets go of the strip (hide)', (tester) async {
+    await pumpControls(tester, queue: true);
+    await tester.tap(find.text('Episodes'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlayerEpisodesPanel), findsOneWidget);
+
+    chrome.hide(ignoreHolds: true);
+    expect(chrome.contentStripVisible, isFalse);
+    // The mouse comes back during the fade-out: the chrome is up again and
+    // the panel must not have survived with its hold released.
+    chrome.show(restartAutoHide: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(PlayerEpisodesPanel), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('chrome under the episodes panel fades out while it is open', (tester) async {
     await pumpControls(tester, queue: true);
     final volumeCapsule = find.byType(PlayerVolumeCapsule);

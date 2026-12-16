@@ -893,6 +893,8 @@ class _LibrariesScreenState extends State<LibrariesScreen>
   /// "Series") while it stands for a single library, the library on screen
   /// when there are several of that kind to switch between.
   String _kinoraTitleText(List<MediaLibrary> visibleLibraries, MediaLibrary? selectedLibrary) {
+    // The Libraries tab (kind null) is named after the library on screen.
+    if (selectedLibrary != null && widget.libraryKind == null) return selectedLibrary.title;
     if (selectedLibrary == null || visibleLibraries.length < 2) return _screenTitle;
     return selectedLibrary.title;
   }
@@ -1043,7 +1045,9 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     // Kinora phones: an iOS large title with the tab selector under it, on
     // the same inset as the content, instead of Plezy's toolbar.
     // (Plezy's own Libraries page keeps its toolbar and server-aware picker.)
-    final kinoraPhone = kind != null && !useSideNavigation && kinoraPhoneLayout(context);
+    // The desktop sidebar opens a library on the Libraries tab (kind null):
+    // it wears the Kinora toolbar too.
+    final kinoraPhone = (kind != null || kinoraDesktop(context)) && !useSideNavigation && kinoraPhoneLayout(context);
     final currentTabIndex = _visibleTabs.isEmpty ? 0 : tabController.index.clamp(0, _visibleTabs.length - 1).toInt();
     final currentTabType = _visibleTabs.isEmpty ? null : _visibleTabs[currentTabIndex];
     final useTvRecommendedBackdrop = PlatformDetector.isTV() && currentTabType == LibraryTabType.recommended;

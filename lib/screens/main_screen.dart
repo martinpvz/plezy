@@ -2402,6 +2402,10 @@ class _MainScreenState extends State<MainScreen>
                 selectedLibraryKey: _selectedLibraryGlobalKey,
                 onSelectTab: _selectTab,
                 onSelectLibrary: _selectLibrary,
+                onProfile: () => Navigator.of(
+                  context,
+                  rootNavigator: true,
+                ).push(MaterialPageRoute(builder: (_) => const ProfileSwitchScreen())),
                 accessory: _isOffline ? _buildReconnectPill() : null,
                 onContentCovered: didPushNext,
                 onContentUncovered: didPopNext,

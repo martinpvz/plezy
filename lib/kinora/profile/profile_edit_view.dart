@@ -70,7 +70,7 @@ class KProfileEditView extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final gutter = kinoraSettingsGutter(context);
+    final gutters = kinoraSettingsGutters(context);
     final isLocal = profile.isLocal;
     final pinOn = profile.isPinProtected;
 
@@ -80,7 +80,7 @@ class KProfileEditView extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(10 + gutter, top + 8, 16 + gutter, 4),
+              padding: EdgeInsets.fromLTRB(10 + gutters.left, top + 8, 16 + gutters.right, 4),
               child: SizedBox(
                 height: 44,
                 child: Row(
@@ -119,7 +119,7 @@ class KProfileEditView extends StatelessWidget {
             Expanded(
               child: SingleChildScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, bottom + 32),
+                padding: EdgeInsets.fromLTRB(gutters.left, 0, gutters.right, bottom + 32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
