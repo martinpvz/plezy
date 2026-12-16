@@ -23,6 +23,21 @@ bool kinoraPhoneLayout(BuildContext context) {
 @visibleForTesting
 bool? debugKinoraPhoneLayoutOverride;
 
+/// Whether this is the Kinora desktop app: a macOS, Windows or Linux window
+/// (never a TV). The desktop reuses the Kinora touch design tuned like a
+/// tablet, with a floating glass sidebar instead of the tab bar and mouse /
+/// keyboard affordances on top. Code behind this check never runs on phones,
+/// tablets or TVs, so those stay pixel-identical.
+bool kinoraDesktop(BuildContext context) {
+  final override = debugKinoraDesktopOverride;
+  if (override != null) return override;
+  return PlatformDetector.isDesktopOS() && !PlatformDetector.isTV();
+}
+
+/// Test-only override for [kinoraDesktop].
+@visibleForTesting
+bool? debugKinoraDesktopOverride;
+
 /// Whether the Kinora phone layout applies on a tablet-sized window: shortest
 /// side of at least [ScreenBreakpoints.mobile] (iPad, Android tablets,
 /// unfolded foldables). Phones are never a tablet, so code behind this check
