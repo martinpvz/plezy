@@ -11,11 +11,12 @@ sealed class BufferRange with _$BufferRange {
 final RegExp _httpStatusPattern = RegExp(r'\b(?:HTTP error |Response code: )(\d{3})\b');
 
 /// Server statuses that end playback outright: nothing client-side recovers a
-/// refusal of this account or connection, a transcoding-limit rejection, or a
+/// refusal of this account or connection, a transcoding-limit rejection (500, or
+/// Plex's 509 "insufficient bandwidth" for a direct play), or a
 /// file the server cannot read. Everything else is transient — notably 503,
 /// which the reconnect path retries mid-stream (#1520) and the player screen's
 /// open-phase watchdog bounds at open time instead of latching here (#1830).
-const Set<int> fatalPlaybackHttpStatuses = {403, 404, 500};
+const Set<int> fatalPlaybackHttpStatuses = {403, 404, 500, 509};
 
 /// The native player core failed to come up. Carries no message: the UI
 /// owns the wording so `lib/mpv` stays free of user-facing copy.
@@ -34,7 +35,7 @@ sealed class PlayerError with _$PlayerError {
 
   const factory PlayerError(String message, {String? cause}) = _PlayerError;
 
-  /// Cause tag for a server-side HTTP 500 — shared-user bandwidth or
+  /// Cause tag for a server-side HTTP 500 or 509 — shared-user bandwidth or
   /// transcoding limit rejection set by the server owner.
   static const String serverHttp500 = 'server-http-500';
 

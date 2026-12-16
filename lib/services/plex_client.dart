@@ -32,6 +32,7 @@ import '../utils/external_ids.dart';
 import 'bif_thumbnail_service.dart';
 import 'file_info_parser.dart';
 import 'download_artwork_helpers.dart';
+import 'plex_auth_service.dart' show PlexNetworkClass;
 import 'settings_service.dart';
 import 'library_query_translator.dart';
 import 'scrub_preview_source.dart';
@@ -381,6 +382,9 @@ class _PlexMediaProviderState {
 mixin _PlexClientInternals on MediaServerCacheMixin {
   FailoverHttpClient get _http;
 
+  /// The transcoder `location` for the endpoint in use (`wan` or `lan`).
+  String get transcodeLocation;
+
   Future<MediaServerResponse> _getWithFailover(
     String path, {
     Map<String, dynamic>? queryParameters,
@@ -466,6 +470,20 @@ class PlexClient
   /// credentials: it rejects a Home or shared user's server [config] token.
   @override
   String? plexAccountToken;
+
+  /// Classifies the endpoint in use (set by the owning [MultiServerManager],
+  /// which knows the server's published connections). Null classifies as
+  /// unknown, i.e. `lan`.
+  PlexNetworkClass Function(String url)? networkClassOf;
+
+  /// The transcoder's `location` for the endpoint in use: `wan` on a remote or
+  /// relay endpoint, else `lan`. A server applies its remote bandwidth limit
+  /// to `wan` sessions only, so a hard-coded `lan` mislabels remote playback.
+  @override
+  String get transcodeLocation => switch (networkClassOf?.call(_http.baseUrl)) {
+    PlexNetworkClass.remote || PlexNetworkClass.relay => 'wan',
+    _ => 'lan',
+  };
 
   Object _authenticationSessionId = Object();
 
@@ -3209,7 +3227,7 @@ class PlexClient
       'directStream': isOriginal ? '1' : '0',
       'subtitleSize': '100',
       'audioBoost': '100',
-      'location': 'lan',
+      'location': transcodeLocation,
       'addDebugOverlay': '0',
       'autoAdjustQuality': '0',
       // The preset's resolution/quality caps ride as plain query params — the

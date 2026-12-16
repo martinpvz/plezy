@@ -1309,7 +1309,8 @@ class ExoPlayerCore(private val activity: Activity) :
     val httpStatus = resolveHttpStatus(error, causeChain)
     val statusCause = when (httpStatus) {
       // Shared-user bandwidth/transcoding limit rejection set by the server owner.
-      500 -> "server-http-500"
+      // 509 is Plex's "insufficient bandwidth" for a direct play.
+      500, 509 -> "server-http-500"
       // The server resolved the item but cannot read the file behind it.
       404 -> "server-http-404"
       else -> null

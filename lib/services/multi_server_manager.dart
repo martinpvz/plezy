@@ -555,7 +555,9 @@ class MultiServerManager {
     final account = _plexAccountByServer[serverId];
     client
       ..plexAccountId = account?.id
-      ..plexAccountToken = account?.token;
+      ..plexAccountToken = account?.token
+      // Read the live server so a profile refresh that rotates relay URIs is seen.
+      ..networkClassOf = (url) => (_plexServers[serverId] ?? server).networkClassForUrl(url);
 
     // Save the initial endpoint (relay is refused — see _savePreferredEndpoint)
     await _savePreferredEndpoint(ServerId(serverId), storage, baseUrl, capturedServer: server);

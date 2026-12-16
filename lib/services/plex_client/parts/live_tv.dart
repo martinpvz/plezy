@@ -746,7 +746,7 @@ mixin _PlexLiveTvClientMethods on _PlexClientInternals implements LiveTvSupport,
         'directStream': directStream ? '1' : '0',
         'subtitleSize': '100',
         'audioBoost': '100',
-        'location': 'lan',
+        'location': transcodeLocation,
         'addDebugOverlay': '0',
         'autoAdjustQuality': '0',
         // Resolution/quality caps ride as plain query params alongside the

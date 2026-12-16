@@ -18,6 +18,7 @@ import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/services/subtitle_preference.dart';
 import 'package:plezy/services/playback_initialization_types.dart';
 import 'package:plezy/services/plex_api_cache.dart';
+import 'package:plezy/services/plex_auth_service.dart' show PlexNetworkClass;
 import 'package:plezy/services/plex_client.dart';
 import 'package:plezy/utils/active_client_scope.dart';
 
@@ -1092,6 +1093,30 @@ void main() {
 
     expect(params['subtitles'], 'none');
     expect(params.containsKey('subtitleStreamID'), isFalse);
+  });
+
+  test('transcode location follows the endpoint in use: wan for remote and relay, lan otherwise', () {
+    final client = makeClient((_) async => http.Response('not used', 500));
+    addTearDown(client.close);
+
+    Map<String, String> params() => client.buildTranscodeParamsForTesting(
+      ratingKey: '42',
+      mediaIndex: 0,
+      preset: TranscodeQualityPreset.p720_3mbps,
+      sessionIdentifier: 'session-id',
+      transcodeSessionId: 'transcode-id',
+    );
+
+    expect(params()['location'], 'lan', reason: 'no classifier means unknown');
+    for (final (networkClass, location) in [
+      (PlexNetworkClass.remote, 'wan'),
+      (PlexNetworkClass.relay, 'wan'),
+      (PlexNetworkClass.local, 'lan'),
+      (PlexNetworkClass.unknown, 'lan'),
+    ]) {
+      client.networkClassOf = (_) => networkClass;
+      expect(params()['location'], location, reason: networkClass.name);
+    }
   });
 
   test('no burn keeps the per-preset directPlay/directStream pinning', () {

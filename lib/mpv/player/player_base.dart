@@ -1622,7 +1622,7 @@ abstract class PlayerBase with PlayerStreamControllersMixin implements Player {
       PlayerLog(level: PlayerLogLevel.warn, prefix: 'ffmpeg', text: 'https: HTTP error $status Simulated'),
     );
     final cause = switch (status) {
-      500 => PlayerError.serverHttp500,
+      500 || 509 => PlayerError.serverHttp500,
       404 => PlayerError.serverHttp404,
       503 => PlayerError.serverHttp503,
       _ => null,

@@ -9,7 +9,7 @@ enum PlaybackFailureAction {
   /// Server refused this account or connection with HTTP 403.
   playbackNotAllowedDialog,
 
-  /// Server rejected the session with HTTP 500 — a bandwidth/transcoding limit.
+  /// Server rejected the session with HTTP 500 or 509 — a bandwidth/transcoding limit.
   serverLimitDialog,
 
   /// Server could not read the file behind the item (HTTP 404).
@@ -45,7 +45,7 @@ enum PlaybackFailureAction {
 /// (#2510), while live TV has no observed 403 cause worth abandoning the bounded
 /// ladder for. It outranks every other status latched on the same open — until
 /// the server lets this account stream, what it says about the file or session
-/// is moot. 500 stays terminal for both — a limit rejection is not something a
+/// is moot. 500 and 509 (Plex's "insufficient bandwidth" for a direct play) stay terminal for both — a limit rejection is not something a
 /// retry clears. 503 arrives only as the open-phase watchdog's cause tag (it
 /// never latches into [fatalHttpStatuses]); by then the reconnect loop has had
 /// its chances, so on-demand playback surfaces it while live TV keeps its
@@ -71,7 +71,7 @@ PlaybackFailureAction resolvePlaybackFailureAction({
 
   if (!isLive && fatalHttpStatuses.contains(403)) return PlaybackFailureAction.playbackNotAllowedDialog;
 
-  if (cause == PlayerError.serverHttp500 || fatalHttpStatuses.contains(500)) {
+  if (cause == PlayerError.serverHttp500 || fatalHttpStatuses.contains(500) || fatalHttpStatuses.contains(509)) {
     return PlaybackFailureAction.serverLimitDialog;
   }
 

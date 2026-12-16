@@ -82,6 +82,15 @@ void main() {
     });
   });
 
+  group('HTTP 509', () {
+    test('is the server limit, like 500, and outranks a 404', () {
+      expect(resolve(statuses: {509}), PlaybackFailureAction.serverLimitDialog);
+      expect(resolve(statuses: {509}, isLive: true), PlaybackFailureAction.serverLimitDialog);
+      expect(resolve(statuses: {404, 509}), PlaybackFailureAction.serverLimitDialog);
+      expect(fatalPlaybackHttpStatuses.contains(509), isTrue);
+    });
+  });
+
   group('HTTP 503', () {
     test('the open-phase watchdog tag is terminal for on-demand playback', () {
       // The tag only exists once the watchdog has already waited out the
