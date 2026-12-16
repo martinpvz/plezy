@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'desktop/geometry.dart';
+import 'phone_layout.dart';
 import 'package:flutter/material.dart';
 
 import 'fades.dart';
@@ -28,7 +30,8 @@ class KLargeTitleHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
+    // Desktop: no status bar, so the title gets room from the window's top.
+    final top = MediaQuery.paddingOf(context).top + (kinoraDesktop(context) ? 28 : 0);
     return Padding(
       padding: EdgeInsets.only(top: top + 4, bottom: 10),
       child: Column(
@@ -39,7 +42,10 @@ class KLargeTitleHeader extends StatelessWidget {
             height: titleRowHeight,
             child: Padding(
               // The actions are icon buttons with their own 8 px of padding.
-              padding: EdgeInsetsDirectional.only(start: KSpace.screenH, end: trailing == null ? KSpace.screenH : 8),
+              padding: EdgeInsetsDirectional.only(
+                start: KSpace.screenH + kinoraSidebarInset(context),
+                end: trailing == null ? KSpace.screenH : 8,
+              ),
               child: Row(
                 children: [
                   Expanded(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../kinora/desktop/geometry.dart';
 import '../../../focus/input_mode_tracker.dart';
 import '../../../media/media_item.dart';
 import '../../../mixins/grid_focus_node_mixin.dart';
@@ -132,7 +133,8 @@ abstract class PaginatedCardGridTabState<T extends Object, W extends BaseLibrary
     // Kinora phones: on the page inset, like every other library section
     // (cards pad themselves by 3).
     final side = kinoraPhoneLayout(context) ? KSpace.screenH - 3 : null;
-    return base.copyWith(top: base.top + _focusDecorationPadding, left: side, right: side);
+    final left = side == null ? null : side + kinoraSidebarInset(context);
+    return base.copyWith(top: base.top + _focusDecorationPadding, left: left, right: side);
   }
 
   Widget _buildItemsSliver(ViewMode viewMode, int density, {required bool fullCardLayout}) {

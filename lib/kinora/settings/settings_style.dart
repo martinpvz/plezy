@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import '../desktop/geometry.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -19,7 +22,8 @@ import 'tv_settings.dart';
 /// iOS inset-grouped settings look (docs/design/Ajustes.dc.html) for the phone
 /// layout. TV and desktop keep the M3E settings widgets untouched; every
 /// shared settings widget checks [useKinoraSettings] and branches.
-bool useKinoraSettings(BuildContext context) => PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive();
+bool useKinoraSettings(BuildContext context) =>
+    (PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive()) || kinoraDesktop(context);
 
 /// Whether the shared settings widgets (rows, groups, headers, switches, the
 /// page scaffold) draw the Kinora look: phones (iOS inset groups) and TVs (the
@@ -39,7 +43,11 @@ double kinoraSettingsColumnWidth(BuildContext context) {
 /// Space each side of the centred settings column: 0 on phones.
 double kinoraSettingsGutter(BuildContext context) {
   if (!kinoraTablet(context)) return 0;
-  return ((MediaQuery.sizeOf(context).width - KTablet.contentMaxWidth) / 2).clamp(0.0, double.infinity).toDouble();
+  final gutter = ((MediaQuery.sizeOf(context).width - KTablet.contentMaxWidth) / 2)
+      .clamp(0.0, double.infinity)
+      .toDouble();
+  // Desktop: never under the sidebar.
+  return math.max(gutter, kinoraSidebarInset(context));
 }
 
 /// Measurements and colours of the canvas `.grp/.row/.ic/.gh` classes.
@@ -849,6 +857,9 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
               SafeArea(
                 top: false,
                 bottom: false,
+                // Desktop: the gutter already clears the sidebar.
+                left: !kinoraDesktop(context),
+                right: !kinoraDesktop(context),
                 // Glass inside the list stays flat (no backdrop reads while
                 // scrolling); the floating bar below keeps real glass.
                 child: FlatGlassScope(
@@ -911,7 +922,8 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
                 child: FlatGlassScope(
                   child: Row(
                     children: [
-                      if (widget.showBackButton)
+                      // Desktop: Settings is a tab of the shell, nothing to go back to.
+                      if (widget.showBackButton && (!kinoraDesktop(context) || Navigator.of(context).canPop()))
                         KGlassBackButton(onPressed: widget.onBackPressed)
                       else
                         const SizedBox(width: 42),

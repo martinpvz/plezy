@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../kinora/desktop/geometry.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
@@ -1035,7 +1036,8 @@ class _LibrariesScreenState extends State<LibrariesScreen>
       return _buildKinoraTv(context, visibleLibraries, isLoadingLibraries, librariesErrorMessage);
     }
 
-    final useSideNavigation = PlatformDetector.shouldUseSideNavigation(context);
+    // The Kinora desktop lays out like the tablet (sidebar aside): no rail-style toolbar.
+    final useSideNavigation = PlatformDetector.shouldUseSideNavigation(context) && !kinoraDesktop(context);
     final showMobileTabsRow = selectedLibrary != null && !useSideNavigation;
     // Kinora phones: an iOS large title with the tab selector under it, on
     // the same inset as the content, instead of Plezy's toolbar.
@@ -1175,7 +1177,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
                 bottom: false,
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+                  padding: EdgeInsets.fromLTRB(KSpace.screenH + kinoraSidebarInset(context), 0, KSpace.screenH, 0),
                   child: tabChips(),
                 ),
               ),

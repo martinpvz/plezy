@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../kinora/desktop/geometry.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -116,7 +117,7 @@ class _LibraryGenresTabState extends BaseLibraryTabState<LibraryGenre, LibraryGe
           SliverOverlapInjector(handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context)),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(
-              kinoraPhoneLayout(context) ? KSpace.screenH : _horizontalInset,
+              kinoraPhoneLayout(context) ? KSpace.screenH + kinoraSidebarInset(context) : _horizontalInset,
               _focusDecorationPadding,
               kinoraPhoneLayout(context) ? KSpace.screenH : _horizontalInset,
               16,

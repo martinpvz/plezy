@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../kinora/desktop/geometry.dart';
 import '../../media/ids.dart';
 
 import 'package:flutter/foundation.dart';
@@ -888,7 +889,16 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   @override
   Widget build(BuildContext context) {
     if (kinoraTvLayout(context)) return _buildKinoraTv();
-    if (kinoraPhoneLayout(context)) return _buildPhone();
+    if (kinoraPhoneLayout(context)) {
+      // Desktop: the page starts after the glass sidebar.
+      final inset = kinoraSidebarInset(context);
+      return inset == 0
+          ? _buildPhone()
+          : Padding(
+              padding: EdgeInsetsDirectional.only(start: inset),
+              child: _buildPhone(),
+            );
+    }
     final useSideNav = PlatformDetector.shouldUseSideNavigation(context);
 
     final isRecordings = _currentTab == LiveTvTab.recordings;

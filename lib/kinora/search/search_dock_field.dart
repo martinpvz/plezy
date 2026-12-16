@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../desktop/geometry.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../kinora.dart';
@@ -167,7 +168,17 @@ class _KSearchDockFieldState extends State<KSearchDockField> with SingleTickerPr
     // its Search circle sit, so the morph lines up).
     var start = KSearchDockMetrics.left;
     var end = KSearchDockMetrics.edge;
-    if (kinoraTablet(context)) {
+    double? sideStartOverride;
+    if (kinoraDesktop(context)) {
+      // No tab bar to morph from: a capped field centred in what the sidebar
+      // leaves, at the bottom.
+      final inset = kinoraSidebarInset(context);
+      final available = MediaQuery.sizeOf(context).width - inset - sides.right;
+      final width = (available - 2 * KSpace.screenH).clamp(0.0, KTablet.searchFieldMaxWidth);
+      start = (available - width) / 2;
+      end = start;
+      sideStartOverride = inset;
+    } else if (kinoraTablet(context)) {
       final available = MediaQuery.sizeOf(context).width - sides.left - sides.right;
       final inset = KShellGeometry.searchDockInset(context, available);
       start = inset + KSearchDockMetrics.circle + KSearchDockMetrics.gap;
@@ -185,7 +196,7 @@ class _KSearchDockFieldState extends State<KSearchDockField> with SingleTickerPr
           child: child,
         );
         return PositionedDirectional(
-          start: start + sideStart,
+          start: start + (sideStartOverride ?? sideStart),
           end: end + sideEnd,
           bottom: barBottom,
           height: KSearchDockMetrics.height,

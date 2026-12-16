@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../kinora/desktop/geometry.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -733,31 +734,35 @@ class _SearchScreenState extends State<SearchScreen>
       body: Stack(
         children: [
           Positioned.fill(
-            child: ScrollEdgeFade(
-              top: topInset + 56,
-              bottom: 150,
-              child: CustomScrollView(
-                primary: false,
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      // Title baseline ≈ the canvas' 108px content top.
-                      padding: EdgeInsets.fromLTRB(KSpace.screenH, topInset + 14, KSpace.screenH, 14),
-                      child: Semantics(header: true, child: Text(t.common.search, style: KText.largeTitle)),
-                    ),
-                  ),
-                  ..._buildPhoneContent(context, libraries),
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      // Clears the bar, or the field riding the keyboard.
-                      height: math.max(
-                        kinoraTabBarClearance(context),
-                        KSearchDockMetrics.height + KSearchDockMetrics.bottom + 16,
+            // Desktop: the page starts after the glass sidebar.
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(start: kinoraSidebarInset(context)),
+              child: ScrollEdgeFade(
+                top: topInset + 56,
+                bottom: 150,
+                child: CustomScrollView(
+                  primary: false,
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        // Title baseline ≈ the canvas' 108px content top.
+                        padding: EdgeInsets.fromLTRB(KSpace.screenH, topInset + 14, KSpace.screenH, 14),
+                        child: Semantics(header: true, child: Text(t.common.search, style: KText.largeTitle)),
                       ),
                     ),
-                  ),
-                ],
+                    ..._buildPhoneContent(context, libraries),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        // Clears the bar, or the field riding the keyboard.
+                        height: math.max(
+                          kinoraTabBarClearance(context),
+                          KSearchDockMetrics.height + KSearchDockMetrics.bottom + 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

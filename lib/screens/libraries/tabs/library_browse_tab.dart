@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../kinora/desktop/geometry.dart';
 import '../../../media/ids.dart';
 
 import 'package:flutter/foundation.dart';
@@ -2159,12 +2160,13 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
     // Kinora phones: the grid starts on the page inset, like the hub rows of
     // the Recommended tab and the header above (cards pad themselves by 3).
     final sidePadding = kinoraPhoneLayout(context) ? KSpace.screenH - 3 : 8.0;
+    final startPadding = sidePadding + (kinoraPhoneLayout(context) ? kinoraSidebarInset(context) : 0);
     return MediaCardSliverLayout(
       findChildIndexCallback: (key) => _loadedIndexOfId((key as ValueKey<String>).value),
       viewMode: viewMode,
       itemCount: itemCount,
       density: libraryDensity,
-      padding: EdgeInsets.fromLTRB(sidePadding, topPadding, hasAlphaBarReservation ? rightPadding : sidePadding, 8),
+      padding: EdgeInsets.fromLTRB(startPadding, topPadding, hasAlphaBarReservation ? rightPadding : sidePadding, 8),
       useWideAspectRatio: useWideRatio,
       shape: browseShape,
       fullBleedImage: useFullCardLayout,
