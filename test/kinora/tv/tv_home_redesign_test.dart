@@ -371,13 +371,22 @@ void main() {
       expect(dim(), findsOneWidget, reason: 'the unfocused card of the active row dims, the focused one does not');
     });
 
-    testWidgets('follow backdrop uses alpha-feathered ShaderMask with zero blur filters', (tester) async {
+    testWidgets('follow backdrop is one baked bitmap: no masks, blurs or fades', (tester) async {
       await pumpHome(tester, onDeck: [_item('Hero0', summary: 'Resumen')]);
-      final shaders = find.descendant(
-        of: find.byType(KTvFollowBackdrop),
-        matching: find.byWidgetPredicate((w) => w is ShaderMask && w.blendMode == BlendMode.dstIn),
-      );
-      expect(shaders, findsNWidgets(2));
+      home(tester).focusInitial();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(KinoraTvHomeState.followDebounce);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump();
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      }
+      await tester.pump();
+      final inside = find.descendant(of: find.byType(KTvFollowBackdrop), matching: find.byType(RawImage));
+      expect(inside, findsOneWidget, reason: 'once baked the backdrop paints a single RawImage');
+      for (final type in [ShaderMask, BackdropFilter, ImageFiltered, FadeTransition]) {
+        expect(find.descendant(of: find.byType(KTvFollowBackdrop), matching: find.byType(type)), findsNothing);
+      }
       expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
       expect(find.byType(ImageFiltered, skipOffstage: false), findsNothing);
     });
@@ -387,7 +396,10 @@ void main() {
         id: 'xmas',
         title: 'Especial de Navidad',
         type: 'movie',
-        items: [_item('Xmas0', summary: 'Navidad cero'), _item('Xmas1', summary: 'Navidad uno')],
+        items: [
+          _item('Xmas0', summary: 'Navidad cero'),
+          _item('Xmas1', summary: 'Navidad uno'),
+        ],
         size: 12,
       );
       await pumpHome(tester, onDeck: [_item('Hero0')], hubs: [seasonal]);

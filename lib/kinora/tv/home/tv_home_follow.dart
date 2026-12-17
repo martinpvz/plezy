@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,10 +9,10 @@ import '../../../media/media_item.dart';
 import '../../../media/media_server_client.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
-import '../../home/image_slot.dart';
 import '../../motion.dart';
-import '../tv_perf.dart';
 import '../../tokens.dart';
+import '../tv_baked_art.dart';
+import '../tv_perf.dart';
 import '../tv_tokens.dart';
 import 'tv_ambient_palette.dart';
 import 'tv_title_block.dart';
@@ -53,41 +55,68 @@ class KTvFollowBackdrop extends StatefulWidget {
   State<KTvFollowBackdrop> createState() => _KTvFollowBackdropState();
 }
 
-class _KTvFollowBackdropState extends State<KTvFollowBackdrop> with SingleTickerProviderStateMixin {
-  /// Oldest first; the last one is on top. The ones under it stay painted
-  /// until a newer image replaces them, so a slow image never flashes blank.
-  final List<(int, MediaItem)> _layers = [];
-  int _nextLayer = 0;
-  static const int _maxLayers = 3;
+/// Test hook: the artwork of a followed path (replaces the server image).
+@visibleForTesting
+ImageProvider? Function(String path)? kTvFollowDebugArtProvider;
 
-  /// What each layer paints, to drop its decode when the page is covered.
-  final Map<int, KImageSlot> _slots = {};
+/// How many follow backdrops have been baked (tests).
+@visibleForTesting
+int kTvFollowDebugBakes = 0;
+
+/// The widest the baked backdrop is. The photo source is 960 px wide and the
+/// rest is soft gradients, so nothing is lost below 1920.
+const double _kBakeCapWidth = 1280;
+
+/// `a * b`, repainting its listener when either changes (no widget rebuild).
+class _Product extends Animation<double>
+    with AnimationLazyListenerMixin, AnimationLocalListenersMixin, AnimationLocalStatusListenersMixin {
+  _Product(this.a, this.b);
+
+  final Animation<double> a;
+  final Animation<double> b;
+
+  @override
+  double get value => a.value * b.value;
+
+  @override
+  AnimationStatus get status => b.status;
+
+  @override
+  void didStartListening() {
+    a.addListener(notifyListeners);
+    b.addListener(notifyListeners);
+    b.addStatusListener(notifyStatusListeners);
+  }
+
+  @override
+  void didStopListening() {
+    a.removeListener(notifyListeners);
+    b.removeListener(notifyListeners);
+    b.removeStatusListener(notifyStatusListeners);
+  }
+}
+
+class _KTvFollowBackdropState extends State<KTvFollowBackdrop> with SingleTickerProviderStateMixin {
+  /// The bake on show, and the one crossfading in over it (opacity by paint
+  /// alpha: no layer). Steady state is [_base] alone.
+  ui.Image? _base;
+  ui.Image? _incoming;
+  late final AnimationController _fade = AnimationController(vsync: this)..addStatusListener(_onFadeStatus);
+  late final Animation<double> _incomingOpacity = _Product(widget.visible, _fade);
+
+  Size _size = Size.zero;
+  String? _wanted;
+  int _gen = 0;
+  ImageProvider? _provider;
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
   ValueListenable<TickerModeData>? _tickerMode;
   bool _covered = false;
-
-  late final AnimationController _ambientController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 450),
-    value: 1,
-  );
-  late final CurvedAnimation _ambientAnim = CurvedAnimation(
-    parent: _ambientController,
-    curve: Curves.easeOutCubic,
-  );
-  KTvAmbientColors _fromColors = KTvAmbientColors.neutral;
-  KTvAmbientColors _toColors = KTvAmbientColors.neutral;
-  String? _ambientPath;
-  int _ambientGen = 0;
-  ImageStream? _ambientStream;
-  ImageStreamListener? _ambientListener;
-  bool _initializedAmbient = false;
 
   @override
   void initState() {
     super.initState();
     widget.item.addListener(_onItem);
-    final item = widget.item.value;
-    if (item != null) _layers.add((_nextLayer++, item));
   }
 
   @override
@@ -98,30 +127,6 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> with SingleTicker
       _tickerMode?.removeListener(_onTickerMode);
       _tickerMode = tickers..addListener(_onTickerMode);
     }
-    if (!_initializedAmbient) {
-      _initializedAmbient = true;
-      _syncAmbient(widget.item.value);
-    }
-  }
-
-  /// A page pushed over the Home (a title's detail) is about to decode its own
-  /// backdrop: the followed ones go from the image cache now, and come back
-  /// (one decode) when the Home does.
-  void _onTickerMode() {
-    final covered = !(_tickerMode?.value.enabled ?? true);
-    if (covered == _covered) return;
-    _covered = covered;
-    if (covered) {
-      _clearAmbientStream();
-      if (!KTvPerf.tight) return;
-      KTvPerf.evict([for (final slot in _slots.values) slot.current]);
-      _slots.clear();
-      setState(_layers.clear);
-    } else if (_layers.isEmpty && widget.item.value != null) {
-      final item = widget.item.value!;
-      setState(() => _layers.add((_nextLayer++, item)));
-      _syncAmbient(item);
-    }
   }
 
   @override
@@ -130,250 +135,311 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> with SingleTicker
     if (!identical(old.item, widget.item)) {
       old.item.removeListener(_onItem);
       widget.item.addListener(_onItem);
-      _syncAmbient(widget.item.value);
+      _sync(widget.item.value);
     }
   }
 
   @override
   void dispose() {
-    _clearAmbientStream();
-    _ambientAnim.dispose();
-    _ambientController.dispose();
+    _gen++;
+    _clearStream();
     widget.item.removeListener(_onItem);
     _tickerMode?.removeListener(_onTickerMode);
-    KTvPerf.evict([for (final slot in _slots.values) slot.current]);
+    _fade.dispose();
+    _base?.dispose();
+    _incoming?.dispose();
+    _base = _incoming = null;
+    KTvPerf.evict([_provider]);
     super.dispose();
   }
 
-  void _clearAmbientStream() {
-    final stream = _ambientStream;
-    final listener = _ambientListener;
+  /// A page pushed over the Home (a title's detail) is about to decode its own
+  /// backdrop: ours go now (a tight device), and one is baked again when the
+  /// Home returns.
+  void _onTickerMode() {
+    final covered = !(_tickerMode?.value.enabled ?? true);
+    if (covered == _covered) return;
+    _covered = covered;
+    if (covered) {
+      _gen++;
+      _clearStream();
+      if (!KTvPerf.tight) return;
+      KTvPerf.evict([_provider]);
+      _provider = null;
+      _wanted = null;
+      _fade.stop();
+      setState(_dropBakes);
+    } else if (_base == null) {
+      _sync(widget.item.value);
+    }
+  }
+
+  void _dropBakes() {
+    _base?.dispose();
+    _incoming?.dispose();
+    _base = _incoming = null;
+  }
+
+  void _clearStream() {
+    final stream = _stream;
+    final listener = _listener;
     if (stream != null && listener != null) stream.removeListener(listener);
-    _ambientStream = null;
-    _ambientListener = null;
+    _stream = null;
+    _listener = null;
   }
 
-  void _animateColorsTo(KTvAmbientColors next) {
-    if (!mounted) return;
-    final current = KTvAmbientColors.lerp(_fromColors, _toColors, _ambientAnim.value);
-    if (current == next && _toColors == next) return;
-    _fromColors = current;
-    _toColors = next;
-    final duration = KMotion.d(context, const Duration(milliseconds: 450));
-    if (duration == Duration.zero) {
-      _ambientController.value = 1;
-    } else {
-      _ambientController.duration = duration;
-      unawaited(_ambientController.forward(from: 0));
-    }
-  }
+  void _onItem() => _sync(widget.item.value);
 
-  void _syncAmbient(MediaItem? item) {
-    _clearAmbientStream();
-    final gen = ++_ambientGen;
-    if (item == null) {
-      _ambientPath = null;
-      _animateColorsTo(KTvAmbientColors.neutral);
-      return;
-    }
+  static String? _pathOf(MediaItem item) {
     final paths = item.heroArtCandidates(containerAspectRatio: 16 / 9);
-    final path = paths.isNotEmpty ? paths.first : item.thumbPath;
-    if (path == null || path.isEmpty) {
-      _ambientPath = null;
-      _animateColorsTo(KTvAmbientColors.neutral);
-      return;
-    }
-    if (path == _ambientPath) return;
-    _ambientPath = path;
+    return paths.isNotEmpty ? paths.first : item.thumbPath;
+  }
 
-    final cached = KTvAmbientPalette.cached(path);
-    if (cached != null) {
-      _animateColorsTo(cached);
+  /// Follows [item]: its artwork is resolved, its palette extracted and the
+  /// whole backdrop baked, then crossfaded in.
+  void _sync(MediaItem? item) {
+    if (item == null) return; // the layer fades out as a whole
+    if (_size.isEmpty || _covered) return; // started when laid out / uncovered
+    final path = _pathOf(item) ?? '';
+    if (path == _wanted) return;
+    _wanted = path;
+    final gen = ++_gen;
+    _clearStream();
+    // Fully hidden: start over, nothing of the last visit should show.
+    if (widget.visible.value == 0 && (_base != null || _incoming != null)) {
+      _fade.stop();
+      if (KTvPerf.tight) KTvPerf.evict([_provider]);
+      setState(_dropBakes);
+    }
+    final old = _provider;
+    _provider = null;
+    if (path.isEmpty) {
+      unawaited(_bake(gen, path, null));
       return;
     }
-    final provider = OptimizedMediaImage.serverImageProvider(
-      context,
-      client: widget.clientFor(item),
-      imagePath: path,
-      width: kTvFollowBackdropRequest.width,
-      height: kTvFollowBackdropRequest.height,
-      imageType: ImageType.art,
-    );
+    final provider =
+        kTvFollowDebugArtProvider?.call(path) ??
+        OptimizedMediaImage.serverImageProvider(
+          context,
+          client: widget.clientFor(item),
+          imagePath: path,
+          width: kTvFollowBackdropRequest.width,
+          height: kTvFollowBackdropRequest.height,
+          imageType: ImageType.art,
+        );
     if (provider == null) {
-      _animateColorsTo(KTvAmbientColors.neutral);
+      unawaited(_bake(gen, path, null));
       return;
     }
+    _provider = provider;
+    if (KTvPerf.tight && old != provider) KTvPerf.evict([old]);
     final stream = provider.resolve(createLocalImageConfiguration(context));
     late final ImageStreamListener listener;
     listener = ImageStreamListener(
       (info, _) {
-        _clearAmbientStream();
-        if (!mounted || gen != _ambientGen) return;
-        final clone = info.image.clone();
-        unawaited(
-          KTvAmbientPalette.extract(path, clone).then((colors) {
-            if (!mounted || gen != _ambientGen) return;
-            _animateColorsTo(colors);
-          }),
-        );
+        _clearStream();
+        if (!mounted || gen != _gen) return;
+        unawaited(_bake(gen, path, info.image.clone()));
       },
       onError: (_, _) {
-        _clearAmbientStream();
-        if (mounted && gen == _ambientGen) _animateColorsTo(KTvAmbientColors.neutral);
+        _clearStream();
+        if (mounted && gen == _gen) unawaited(_bake(gen, path, null));
       },
     );
-    _ambientStream = stream;
-    _ambientListener = listener;
+    _stream = stream;
+    _listener = listener;
     stream.addListener(listener);
   }
 
-  void _onItem() {
-    final item = widget.item.value;
-    if (item == null) {
-      _syncAmbient(null);
-      return; // the layer fades out as a whole
+  /// Palette + composite for [photo] (owned: disposed here), then shown.
+  Future<void> _bake(int gen, String path, ui.Image? photo) async {
+    ui.Image? baked;
+    try {
+      var colors = KTvAmbientColors.neutral;
+      if (photo != null) {
+        colors = KTvAmbientPalette.cached(path) ?? await KTvAmbientPalette.extract(path, photo.clone());
+      }
+      if (!mounted || gen != _gen) return;
+      final ratio = KTvBake.ratioFor(context, _size, capWidth: _kBakeCapWidth);
+      baked = await _render(_size, ratio, colors, photo);
+      kTvFollowDebugBakes++;
+    } catch (_) {
+      // Keeps what is on show.
+    } finally {
+      photo?.dispose();
     }
-    _syncAmbient(item);
-    if (_layers.isNotEmpty && _layers.last.$2.globalKey == item.globalKey) return;
+    if (baked == null) return;
+    if (!mounted || gen != _gen) {
+      baked.dispose();
+      return;
+    }
+    _show(baked);
+  }
+
+  void _show(ui.Image next) {
+    final duration = KMotion.d(context, const Duration(milliseconds: 450));
     setState(() {
-      // Fully hidden: start over, nothing of the last visit should show.
-      if (widget.visible.value == 0) {
-        if (KTvPerf.tight) KTvPerf.evict([for (final slot in _slots.values) slot.current]);
-        _slots.clear();
-        _layers.clear();
+      if (_base == null || duration == Duration.zero) {
+        _fade.stop();
+        _dropBakes();
+        _base = next;
+        return;
       }
-      _layers.add((_nextLayer++, item));
-      while (_layers.length > _maxLayers) {
-        final gone = _slots.remove(_layers.removeAt(0).$1);
-        if (KTvPerf.tight) KTvPerf.evict([gone?.current]);
+      // A crossfade still running lands at once under the newer one.
+      if (_incoming != null) {
+        _base?.dispose();
+        _base = _incoming;
       }
+      _incoming = next;
+      _fade.duration = duration;
+      unawaited(_fade.forward(from: 0));
     });
   }
 
-  Widget _image(int id, MediaItem item) {
-    final paths = item.heroArtCandidates(containerAspectRatio: 16 / 9);
-    final path = paths.isNotEmpty ? paths.first : item.thumbPath;
-    return OptimizedMediaImage(
-      key: ValueKey(id),
-      client: widget.clientFor(item),
-      imagePath: path,
-      width: kTvFollowBackdropRequest.width,
-      height: kTvFollowBackdropRequest.height,
-      imageType: ImageType.art,
-      heroImageSlot: _slots.putIfAbsent(id, KImageSlot.new),
-      fadeInDuration: KMotion.d(context, const Duration(milliseconds: 350)),
-      placeholder: (_, _) => const SizedBox.shrink(),
-      errorWidget: (_, _, _) => const SizedBox.shrink(),
-    );
+  void _onFadeStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || _incoming == null) return;
+    setState(() {
+      _base?.dispose();
+      _base = _incoming;
+      _incoming = null;
+    });
   }
 
-  Widget _ambientWashLayer() => RepaintBoundary(
-    child: AnimatedBuilder(
-      animation: _ambientAnim,
-      builder: (context, _) {
-        final c = KTvAmbientColors.lerp(_fromColors, _toColors, _ambientAnim.value);
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: [c.primary, c.secondary, c.deep, KColors.bg],
-                  stops: const [0.0, 0.42, 0.78, 1.0],
-                ),
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(-0.65, -0.55),
-                  radius: 1.15,
-                  colors: [c.primary.withValues(alpha: 0.52), const Color(0x00000000)],
-                ),
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0.45, 0.55),
-                  radius: 1.0,
-                  colors: [c.secondary.withValues(alpha: 0.42), const Color(0x00000000)],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    ),
-  );
+  /// The whole backdrop in one bitmap: ambient wash, the title's photo
+  /// feathered (alpha, offline) into it, then the legibility scrims.
+  static Future<ui.Image> _render(Size logical, double ratio, KTvAmbientColors c, ui.Image? photo) async {
+    final width = math.max(1, (logical.width * ratio).round());
+    final height = math.max(1, (logical.height * ratio).round());
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(width / logical.width, height / logical.height);
+    final full = Offset.zero & logical;
+    void fill(Rect rect, Gradient gradient, [BlendMode mode = BlendMode.srcOver, Rect? paintRect]) => canvas.drawRect(
+      paintRect ?? rect,
+      Paint()
+        ..shader = gradient.createShader(rect, textDirection: TextDirection.ltr)
+        ..blendMode = mode,
+    );
+
+    // 1. Ambient wash.
+    fill(
+      full,
+      LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: [c.primary, c.secondary, c.deep, KColors.bg],
+        stops: const [0.0, 0.42, 0.78, 1.0],
+      ),
+    );
+    fill(
+      full,
+      RadialGradient(
+        center: const Alignment(-0.65, -0.55),
+        radius: 1.15,
+        colors: [c.primary.withValues(alpha: 0.52), const Color(0x00000000)],
+      ),
+    );
+    fill(
+      full,
+      RadialGradient(
+        center: const Alignment(0.45, 0.55),
+        radius: 1.0,
+        colors: [c.secondary.withValues(alpha: 0.42), const Color(0x00000000)],
+      ),
+    );
+
+    // 2. Photo, top right, feathered with dstIn inside its own layer.
+    if (photo != null) {
+      final box = Rect.fromLTWH(logical.width - kTvFollowBackdropW, 0, kTvFollowBackdropW, kTvFollowBackdropH);
+      // The box's edges fall between bitmap pixels at the bake's scale: the
+      // masks overreach them (their gradients clamp: clear past the left and
+      // bottom edges), so no anti-aliased sliver of the photo stays unmasked.
+      final reach = box.inflate(4);
+      canvas.saveLayer(reach, Paint());
+      // Cover-fitted like the live image was: a photo whose shape is not the
+      // box's is cropped, never stretched.
+      paintImage(
+        canvas: canvas,
+        rect: box,
+        image: photo,
+        fit: BoxFit.cover,
+        alignment: Alignment.center,
+        filterQuality: FilterQuality.medium,
+      );
+      fill(
+        box,
+        const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFFFFF), Color(0xE6FFFFFF), Color(0x4DFFFFFF), Color(0x00FFFFFF)],
+          stops: [0.0, 0.40, 0.74, 0.98],
+        ),
+        BlendMode.dstIn,
+        reach,
+      );
+      fill(
+        box,
+        const LinearGradient(
+          colors: [Color(0x00FFFFFF), Color(0x33FFFFFF), Color(0xCCFFFFFF), Color(0xFFFFFFFF)],
+          stops: [0.0, 0.18, 0.46, 0.72],
+        ),
+        BlendMode.dstIn,
+        reach,
+      );
+      canvas.restore();
+    }
+
+    // 3. Legibility scrims: the left title header and the lower rows.
+    fill(
+      full,
+      const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0x00000000), Color(0x38000000), Color(0x8A000000)],
+        stops: [0.0, 0.52, 1.0],
+      ),
+    );
+    fill(
+      full,
+      const LinearGradient(colors: [Color(0x59000000), Color(0x26000000), Color(0x00000000)], stops: [0.0, 0.34, 0.58]),
+    );
+
+    final picture = recorder.endRecording();
+    try {
+      return await picture.toImage(width, height);
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  Widget _raw(ui.Image image, Animation<double> opacity) =>
+      RawImage(image: image, fit: BoxFit.fill, filterQuality: FilterQuality.low, isAntiAlias: false, opacity: opacity);
 
   @override
   Widget build(BuildContext context) {
     return Positioned.fill(
       child: IgnorePointer(
-        child: FadeTransition(
-          opacity: widget.visible,
-          child: RepaintBoundary(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // 1. Full-screen Plex-style ambient colour wash sampled from the art.
-                _ambientWashLayer(),
-                // 2. Larger top-right corner photo, alpha-feathered so its edges
-                //    dissolve smoothly into the coloured wash with no visible box.
-                Positioned(
-                  right: 0,
-                  top: 0,
-                  width: kTvFollowBackdropW,
-                  height: kTvFollowBackdropH,
-                  child: RepaintBoundary(
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (bounds) => const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFFFFFFFF), Color(0xE6FFFFFF), Color(0x4DFFFFFF), Color(0x00FFFFFF)],
-                        stops: [0.0, 0.40, 0.74, 0.98],
-                      ).createShader(bounds),
-                      child: ShaderMask(
-                        blendMode: BlendMode.dstIn,
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [Color(0x00FFFFFF), Color(0x33FFFFFF), Color(0xCCFFFFFF), Color(0xFFFFFFFF)],
-                          stops: [0.0, 0.18, 0.46, 0.72],
-                        ).createShader(bounds),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [for (final (id, item) in _layers) _image(id, item)],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // 3. Gentle legibility scrims over the coloured wash: keeps the
-                //    left title header and the lower rows razor-sharp.
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x00000000), Color(0x38000000), Color(0x8A000000)],
-                      stops: [0.0, 0.52, 1.0],
-                    ),
-                  ),
-                ),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0x59000000), Color(0x26000000), Color(0x00000000)],
-                      stops: [0.0, 0.34, 0.58],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final size = constraints.biggest;
+            if (size != _size && size.isFinite && !size.isEmpty) {
+              _size = size;
+              // A new canvas size: bake again (the next frame; never during build).
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                _wanted = null;
+                _sync(widget.item.value);
+              });
+            }
+            final base = _base;
+            final incoming = _incoming;
+            if (base == null) return const SizedBox.shrink();
+            return RepaintBoundary(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [_raw(base, widget.visible), if (incoming != null) _raw(incoming, _incomingOpacity)],
+              ),
+            );
+          },
         ),
       ),
     );
