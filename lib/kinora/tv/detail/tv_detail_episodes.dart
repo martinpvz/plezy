@@ -62,6 +62,14 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
   bool _focusedInitial = false;
   int? _lastSeason;
 
+  /// Whether the episodes were on screen at the last build: their arrival
+  /// (a slow first load, a season picked from the row) places focus again.
+  bool _wasReady = false;
+
+  /// Focus left the tabs for an episode of the old season, whose row is
+  /// swapped for the new one's: focus lands on the new row once it loads.
+  bool _refocusEpisodes = false;
+
   @override
   void initState() {
     super.initState();
@@ -138,8 +146,31 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
   void _flushSeason() {
     final pending = _shownSeason;
     if (_seasonTimer?.isActive ?? false) {
+      if (pending != null && pending != widget.detail.value.selectedSeason) _refocusEpisodes = true;
       if (pending != null) _selectSeason(pending);
     }
+  }
+
+  /// The episode row just appeared: focus it if nothing on the page holds focus yet.
+  void _onEpisodesReady() {
+    if (!mounted) return;
+    if (!_focusedInitial) {
+      _focusInitial();
+      return;
+    }
+    if (!_refocusEpisodes) return;
+    if (_epsRow.focusAt(0)) {
+      _refocusEpisodes = false;
+      return;
+    }
+    // The row builds its cards a frame later.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted || !_refocusEpisodes) return;
+        _refocusEpisodes = false;
+        if (!_epsRow.focusAt(0)) _tabsRow.focusAt(widget.detail.value.selectedSeason);
+      })
+      ..scheduleFrame();
   }
 
   @override
@@ -164,6 +195,8 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
         final ready = !d.episodesLoading && episodes != null && episodes.isNotEmpty;
         _tabsRow.count = d.seasons.length;
         if (!ready) _epsRow.count = 0;
+        if (ready && !_wasReady) WidgetsBinding.instance.addPostFrameCallback((_) => _onEpisodesReady());
+        _wasReady = ready;
         _nav.targets = [_tabsRow, _epsRow];
         final size = MediaQuery.sizeOf(context);
         return ColoredBox(

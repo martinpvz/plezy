@@ -117,11 +117,15 @@ class KTvHero extends StatelessWidget {
                     count: itemCount,
                     pageIndex: pageIndex,
                     progress: progress,
-                    onSelect: (i) => controller.animateToPage(
-                      i,
-                      duration: KMotion.d(context, const Duration(milliseconds: 600)),
-                      curve: Curves.easeInOutCubicEmphasized,
-                    ),
+                    onSelect: (i) {
+                      final duration = KMotion.d(context, const Duration(milliseconds: 600));
+                      // Reduced motion gives a zero duration, which animateToPage asserts against.
+                      if (duration == Duration.zero) {
+                        controller.jumpToPage(i);
+                      } else {
+                        controller.animateToPage(i, duration: duration, curve: Curves.easeInOutCubicEmphasized);
+                      }
+                    },
                   ),
                 ),
               ),

@@ -131,6 +131,7 @@ Widget _show({
   ValueChanged<int>? onSelectSeason,
   String? nextEpisodeId = 'e2',
   bool loading = false,
+  int selectedSeason = 0,
 }) {
   return KinoraTvDetail(
     item: testMediaItem(id: 'show', kind: MediaKind.show, title: 'Marea Alta', serverId: 's1', durationMs: 45 * 60000),
@@ -144,7 +145,7 @@ Widget _show({
       KTvSeasonOption(label: 'Temporada 1', count: '6 episodios', episodes: 6),
       KTvSeasonOption(label: 'Temporada 2', count: '10 episodios', episodes: 10),
     ],
-    selectedSeason: 0,
+    selectedSeason: selectedSeason,
     onSelectSeason: onSelectSeason,
     episodes: loading ? null : (episodes ?? _episodes()),
     episodesLoading: loading,
@@ -688,6 +689,53 @@ void main() {
     testWidgets('a watched episode wears its check', (tester) async {
       await openEpisodes(tester, _show(episodes: _episodes(watchedFirst: true)));
       expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
+    });
+
+    testWidgets('Down before a season tab settles: focus lands on the new season once it loads', (tester) async {
+      final state = ValueNotifier<(int, bool)>((0, false));
+      addTearDown(state.dispose);
+      await openEpisodes(
+        tester,
+        ValueListenableBuilder<(int, bool)>(
+          valueListenable: state,
+          builder: (context, s, _) =>
+              _show(selectedSeason: s.$1, loading: s.$2, onSelectSeason: (i) => state.value = (i, true)),
+        ),
+      );
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'episodes-tabs[0]');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 60));
+      // Down lands on the old season's row, which picks season 2 and loads it.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(state.value, (1, true));
+      await tester.pump(const Duration(milliseconds: 500));
+      state.value = (1, false);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(_focusLabel(), 'episodes[0]');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('episodes that arrive late still take the focus', (tester) async {
+      final loading = ValueNotifier<bool>(true);
+      addTearDown(loading.dispose);
+      await openEpisodes(
+        tester,
+        ValueListenableBuilder<bool>(
+          valueListenable: loading,
+          builder: (context, l, _) => _show(loading: l),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 3));
+      loading.value = false;
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      // The tab took focus while loading; the arrival does not pull it away.
+      expect(_focusLabel(), 'episodes-tabs[0]');
     });
 
     testWidgets('while the season loads, a placeholder; focus is on its tab', (tester) async {

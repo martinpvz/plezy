@@ -151,9 +151,10 @@ extension _VideoPlayerDisplayMatchingMethods on VideoPlayerScreenState {
         // serve both rather than committing a resolution-only mode early.
         if (player!.detectsFpsAfterRender && _frameRate.retries < 10) {
           _frameRate.retries++;
-          Future.delayed(const Duration(milliseconds: 500), () {
-            if (mounted && player != null) _applyFrameRateMatching();
-          });
+          // Awaited, so the caller (and the autoplay intro's dissolve) waits
+          // for the switch that follows detection.
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          if (mounted && player != null) await _applyFrameRateMatching();
           return;
         }
       }

@@ -121,7 +121,10 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
     if (_displayModeService != null) {
       await _applyDisplayModeMatching();
     }
-    // Display switches are done: the intro's dissolve may start now.
+    // Display switches are done: the intro's dissolve may start now. The
+    // switch can take seconds, long enough for the viewer to leave
+    // (stale() no longer fits: the frame is marked rendered by now).
+    if (!mounted || _shuttingDown || player != currentPlayer) return;
     _introReady.value = true;
   }
 
