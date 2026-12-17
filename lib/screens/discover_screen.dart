@@ -72,6 +72,7 @@ import '../widgets/tv_browse_rail.dart';
 import '../kinora/tv/home/tv_channels.dart';
 import '../kinora/tv/home/tv_home.dart';
 import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_perf.dart';
 import '../kinora/tv/tv_tokens.dart';
 import '../widgets/tv_spotlight_scaffold.dart';
 import '../mixins/refreshable.dart';
@@ -1326,6 +1327,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     if (kinoraTv != _kinoraTv) _kinoraTv = kinoraTv;
     // Only the phone and the Kinora TV layouts show the Top 10 row; on any
     // other layout it is not fetched at all.
+    if (kinoraTv && KTvPerf.tight) _discover.top10.firstRefreshDelay = KTvPerf.top10Delay;
     _discover.top10.enabled = kinoraTv || useKinoraPhoneLayout(context);
     if (kinoraTv) return _buildKinoraTvContent(context);
 

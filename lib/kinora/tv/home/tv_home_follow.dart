@@ -5,7 +5,9 @@ import '../../../media/media_item.dart';
 import '../../../media/media_server_client.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
+import '../../home/image_slot.dart';
 import '../../motion.dart';
+import '../tv_perf.dart';
 import '../../tokens.dart';
 import '../tv_tokens.dart';
 import 'tv_title_block.dart';
@@ -55,12 +57,44 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> {
   int _nextLayer = 0;
   static const int _maxLayers = 3;
 
+  /// What each layer paints, to drop its decode when the page is covered.
+  final Map<int, KImageSlot> _slots = {};
+  ValueListenable<TickerModeData>? _tickerMode;
+  bool _covered = false;
+
   @override
   void initState() {
     super.initState();
     widget.item.addListener(_onItem);
     final item = widget.item.value;
     if (item != null) _layers.add((_nextLayer++, item));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tickers = TickerMode.getValuesNotifier(context);
+    if (!identical(tickers, _tickerMode)) {
+      _tickerMode?.removeListener(_onTickerMode);
+      _tickerMode = tickers..addListener(_onTickerMode);
+    }
+  }
+
+  /// A page pushed over the Home (a title's detail) is about to decode its own
+  /// backdrop: the followed ones go from the image cache now, and come back
+  /// (one decode) when the Home does.
+  void _onTickerMode() {
+    final covered = !(_tickerMode?.value.enabled ?? true);
+    if (covered == _covered) return;
+    _covered = covered;
+    if (covered) {
+      if (!KTvPerf.tight) return;
+      KTvPerf.evict([for (final slot in _slots.values) slot.current]);
+      _slots.clear();
+      setState(_layers.clear);
+    } else if (_layers.isEmpty && widget.item.value != null) {
+      setState(() => _layers.add((_nextLayer++, widget.item.value!)));
+    }
   }
 
   @override
@@ -75,6 +109,8 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> {
   @override
   void dispose() {
     widget.item.removeListener(_onItem);
+    _tickerMode?.removeListener(_onTickerMode);
+    KTvPerf.evict([for (final slot in _slots.values) slot.current]);
     super.dispose();
   }
 
@@ -84,10 +120,15 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> {
     if (_layers.isNotEmpty && _layers.last.$2.globalKey == item.globalKey) return;
     setState(() {
       // Fully hidden: start over, nothing of the last visit should show.
-      if (widget.visible.value == 0) _layers.clear();
+      if (widget.visible.value == 0) {
+        if (KTvPerf.tight) KTvPerf.evict([for (final slot in _slots.values) slot.current]);
+        _slots.clear();
+        _layers.clear();
+      }
       _layers.add((_nextLayer++, item));
       while (_layers.length > _maxLayers) {
-        _layers.removeAt(0);
+        final gone = _slots.remove(_layers.removeAt(0).$1);
+        if (KTvPerf.tight) KTvPerf.evict([gone?.current]);
       }
     });
   }
@@ -102,6 +143,7 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> {
       width: kTvFollowBackdropRequest.width,
       height: kTvFollowBackdropRequest.height,
       imageType: ImageType.art,
+      heroImageSlot: _slots.putIfAbsent(id, KImageSlot.new),
       fadeInDuration: KMotion.d(context, const Duration(milliseconds: 350)),
       placeholder: (_, _) => const SizedBox.shrink(),
       errorWidget: (_, _, _) => const SizedBox.shrink(),

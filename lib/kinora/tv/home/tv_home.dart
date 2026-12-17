@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 
 import '../../../focus/dpad_navigator.dart';
@@ -15,11 +14,13 @@ import '../../../media/media_server_client.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../home/featured_collection.dart';
+import '../../home/image_slot.dart';
 import '../../home/top10.dart';
 import '../../motion.dart';
 import '../../tokens.dart';
 import '../tv_chrome.dart';
 import '../tv_focus.dart';
+import '../tv_perf.dart';
 import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
 import 'tv_featured_collection.dart';
@@ -152,7 +153,7 @@ class _HeroTarget implements KTvFocusTarget {
   }
 }
 
-class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderStateMixin {
+class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderStateMixin, StagedReveal<KinoraTvHome> {
   final ScrollController _scroll = ScrollController();
   final PageController _heroPages = PageController();
   final ValueNotifier<int> _heroIndex = ValueNotifier<int>(0);
@@ -188,6 +189,9 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
   late final AppLifecycleListener _lifecycle;
   Duration _heroElapsed = Duration.zero;
   ValueListenable<TickerModeData>? _tickerMode;
+
+  /// The providers of the hero's slides, to drop their artwork with the page.
+  final Map<int, KImageSlot> _heroSlots = {};
   static const Duration _tick = Duration(milliseconds: 250);
 
   bool get _hasHero => widget.showHero && widget.onDeck.isNotEmpty;
@@ -254,6 +258,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
     _heroAction.dispose();
     _heroPages.dispose();
     _scroll.dispose();
+    KTvPerf.evict([for (final slot in _heroSlots.values) slot.current]);
     super.dispose();
   }
 
@@ -485,10 +490,40 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
       width: artSize.width,
       height: artSize.height,
       imageType: ImageType.art,
+      heroImageSlot: _heroSlots.putIfAbsent(index, KImageSlot.new),
       fadeInDuration: const Duration(milliseconds: 200),
       placeholder: (_, _) => const ColoredBox(color: KColors.surface),
       errorWidget: (_, _, _) => const ColoredBox(color: KColors.surface),
     );
+  }
+
+  Widget? _heroWidget;
+  List<Object?>? _heroInputs;
+
+  /// The hero, rebuilt only when what it shows changes: the Discover screen
+  /// rebuilds this page for every provider notification (a watch state after
+  /// a pop, a refresh), and the hero's pages are the costliest widgets above
+  /// the rows.
+  Widget _cachedHero(BuildContext context) {
+    final top10 = widget.top10;
+    final inputs = <Object?>[
+      kinoraTvHeroHeight(MediaQuery.sizeOf(context)),
+      Localizations.localeOf(context),
+      top10 != null && top10.visible,
+      ...widget.onDeck,
+      ...?top10?.items,
+    ];
+    final cached = _heroWidget;
+    final old = _heroInputs;
+    if (cached != null && old != null && old.length == inputs.length) {
+      var same = true;
+      for (var i = 0; i < inputs.length && same; i++) {
+        same = identical(inputs[i], old[i]) || inputs[i] == old[i];
+      }
+      if (same) return cached;
+    }
+    _heroInputs = inputs;
+    return _heroWidget = _buildHero(context);
   }
 
   Widget _buildHero(BuildContext context) {
@@ -683,9 +718,43 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
     return specs;
   }
 
+  /// What the rows are drawn from. The page rebuilds for reasons the rows do
+  /// not care about (the Discover screen notifies on every provider change,
+  /// including the ones that follow a pop); while this stays equal the list
+  /// does not rebuild a single row.
+  List<Object?> _rowsSignature(
+    List<(String, KTvFocusTarget, WidgetBuilder)> specs,
+    int shown, {
+    required double rowTop,
+  }) {
+    final top10 = widget.top10;
+    return [
+      shown,
+      rowTop,
+      widget.continueWatchingTitle,
+      widget.onExploreHub == null,
+      widget.featuredBuilder == null,
+      widget.channelsBuilder == null,
+      top10 != null && top10.visible,
+      top10?.recent,
+      for (final spec in specs) spec.$1,
+      ...widget.onDeck,
+      ...?top10?.items,
+      for (final hub in widget.hubs) ...[hub, hub.items],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final specs = _rowSpecs();
+    // Data lands: on the reduced tier the rows build a few at a time over the
+    // next frames, never the whole page in one.
+    final shown = revealCount(
+      specs.length,
+      initial: KTvPerf.initialRows,
+      perFrame: KTvPerf.rowsPerFrame,
+      enabled: KTvPerf.tight,
+    );
     _nav.targets = [if (_hasHero) _heroTarget, for (final spec in specs) spec.$2];
     final top = _hasHero ? null : const SizedBox(height: KTv.barReserve);
     // The host-owned rows (featured, channels) are always in [specs] but can
@@ -699,9 +768,9 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
     final noData = !hasContent && !widget.loading && widget.errorMessage == null;
     final scroll = CustomScrollView(
       controller: _scroll,
-      scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
+      scrollCacheExtent: KTvPerf.pageCacheExtent(),
       slivers: [
-        SliverToBoxAdapter(child: _hasHero ? _buildHero(context) : top),
+        SliverToBoxAdapter(child: _hasHero ? _cachedHero(context) : top),
         if (widget.loading && !hasContent)
           const SliverToBoxAdapter(
             child: Column(
@@ -715,7 +784,8 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
           SliverToBoxAdapter(child: _buildEmpty(context))
         else
           SliverList(
-            delegate: SliverChildBuilderDelegate(
+            delegate: _RowsDelegate(
+              signature: _rowsSignature(specs, shown, rowTop: _hasHero ? kTvFollowRowTop : KTv.rowScrollTop),
               (context, i) => RepaintBoundary(
                 key: ValueKey(specs[i].$1),
                 child: _RowTrack(
@@ -724,11 +794,11 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
                   child: Builder(builder: specs[i].$3),
                 ),
               ),
-              childCount: specs.length,
+              childCount: shown,
               findChildIndexCallback: (key) {
                 final id = (key as ValueKey<String>).value;
                 final index = specs.indexWhere((s) => s.$1 == id);
-                return index < 0 ? null : index;
+                return index < 0 || index >= shown ? null : index;
               },
             ),
           ),
@@ -849,5 +919,27 @@ class _RowTrackState extends State<_RowTrack> {
       },
       child: KTvRowActive(active: _active, child: widget.child),
     );
+  }
+}
+
+/// A row list that rebuilds its rows only when what they are drawn from
+/// changes ([signature]); [SliverChildBuilderDelegate] otherwise rebuilds every
+/// built row on each rebuild of its parent.
+class _RowsDelegate extends SliverChildBuilderDelegate {
+  _RowsDelegate(super.builder, {required this.signature, super.childCount, super.findChildIndexCallback});
+
+  final List<Object?> signature;
+
+  @override
+  bool shouldRebuild(covariant _RowsDelegate oldDelegate) {
+    final a = signature;
+    final b = oldDelegate.signature;
+    if (a.length != b.length) return true;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (!identical(x, y) && x != y) return true;
+    }
+    return false;
   }
 }

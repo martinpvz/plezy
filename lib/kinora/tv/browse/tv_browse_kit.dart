@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 
 import '../../../focus/dpad_navigator.dart';
 import '../../motion.dart';
 import '../../tokens.dart';
 import '../tv_focus.dart';
+import '../tv_perf.dart';
 import '../tv_tokens.dart';
 
 /// Where the page content of a TV browse tab starts (the mockups' 348 px,
@@ -217,10 +217,11 @@ class KTvFocusGrid extends StatefulWidget {
   State<KTvFocusGrid> createState() => KTvFocusGridState();
 }
 
-class KTvFocusGridState extends State<KTvFocusGrid> {
+class KTvFocusGridState extends State<KTvFocusGrid> with StagedReveal<KTvFocusGrid> {
   final ScrollController _scroll = ScrollController();
   final Map<int, FocusNode> _nodes = {};
   int _last = 0;
+  bool _nearEndScheduled = false;
 
   FocusNode _node(int index) => _nodes.putIfAbsent(index, () => FocusNode(debugLabel: 'ktv-grid[$index]'));
 
@@ -256,6 +257,12 @@ class KTvFocusGridState extends State<KTvFocusGrid> {
     if (node.context != null && node.canRequestFocus) {
       node.requestFocus();
       return true;
+    }
+    // A cell the staged reveal has not built yet: build up to its row now.
+    final needed = (index ~/ widget.columns + 1) * widget.columns;
+    if (needed > _shown) {
+      revealAtLeast(needed);
+      setState(() {});
     }
     if (tries >= 4 || !_scroll.hasClients) return false;
     final row = index ~/ widget.columns;
@@ -320,13 +327,23 @@ class KTvFocusGridState extends State<KTvFocusGrid> {
     );
   }
 
+  int _shown = 0;
+
   @override
   Widget build(BuildContext context) {
     final count = widget.itemCount;
+    // First load of a big grid: rows are built over the next frames, not all
+    // the ones the cache extent reaches in one (reduced tier only).
+    final shown = _shown = revealCount(
+      count,
+      initial: widget.columns * 2,
+      perFrame: widget.columns,
+      enabled: KTvPerf.tight,
+    );
     return CustomScrollView(
       controller: _scroll,
       clipBehavior: Clip.hardEdge,
-      scrollCacheExtent: ScrollCacheExtent.pixels(widget.cellHeight * 2),
+      scrollCacheExtent: KTvPerf.gridCacheExtent(widget.cellHeight),
       slivers: [
         if (widget.header != null) SliverToBoxAdapter(child: widget.header),
         SliverPadding(
@@ -340,9 +357,12 @@ class KTvFocusGridState extends State<KTvFocusGrid> {
             ),
             delegate: SliverChildBuilderDelegate(
               (context, index) {
-                if (widget.onNearEnd != null && index >= count - widget.columns * 2) {
+                if (widget.onNearEnd != null && index >= count - widget.columns * 2 && !_nearEndScheduled) {
+                  // Once per frame, however many cells of the last rows built.
+                  _nearEndScheduled = true;
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) widget.onNearEnd!();
+                    _nearEndScheduled = false;
+                    if (mounted) widget.onNearEnd?.call();
                   });
                 }
                 // The cell's own context: the builder's `context` is the whole
@@ -358,7 +378,9 @@ class KTvFocusGridState extends State<KTvFocusGrid> {
                   ),
                 );
               },
-              childCount: count,
+              childCount: shown,
+              // Cards are their own repaint boundary (see KTvFocusable).
+              addRepaintBoundaries: !KTvPerf.tight,
               addAutomaticKeepAlives: false,
               addSemanticIndexes: false,
             ),
@@ -366,6 +388,49 @@ class KTvFocusGridState extends State<KTvFocusGrid> {
         ),
         if (widget.footer != null) SliverToBoxAdapter(child: widget.footer),
       ],
+    );
+  }
+}
+
+/// A vertical list of rows (the Explore and Recommended views) that builds
+/// them lazily and, on the reduced tier, adds the rows of a freshly loaded
+/// list a few per frame ([KTvPerf.initialRows] first) instead of every row the
+/// first layout reaches.
+class KTvStagedList extends StatefulWidget {
+  const KTvStagedList({
+    super.key,
+    required this.controller,
+    required this.itemCount,
+    required this.itemBuilder,
+    this.padding,
+  });
+
+  final ScrollController controller;
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  State<KTvStagedList> createState() => _KTvStagedListState();
+}
+
+class _KTvStagedListState extends State<KTvStagedList> with StagedReveal<KTvStagedList> {
+  @override
+  Widget build(BuildContext context) {
+    final shown = revealCount(
+      widget.itemCount,
+      initial: KTvPerf.initialRows,
+      perFrame: KTvPerf.rowsPerFrame,
+      enabled: KTvPerf.tight,
+    );
+    return ListView.builder(
+      controller: widget.controller,
+      clipBehavior: Clip.hardEdge,
+      padding: widget.padding,
+      addAutomaticKeepAlives: false,
+      scrollCacheExtent: KTvPerf.pageCacheExtent(),
+      itemCount: shown,
+      itemBuilder: widget.itemBuilder,
     );
   }
 }

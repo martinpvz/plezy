@@ -219,6 +219,12 @@ class DevicePerformance {
     applyImageCacheBudget();
   }
 
+  /// The image cache of a TV on the reduced tier: a screen of cards and a
+  /// couple of backdrops (a 1.7 GB Fire TV shares its RAM with the video
+  /// decoder and Skia), not every page seen since launch.
+  static const int tvReducedImageCacheBytes = 64 << 20;
+  static const int tvReducedImageCacheEntries = 300;
+
   /// Flutter image-cache budget per platform/tier — kept modest to leave
   /// headroom for Skia decode buffers.
   static void applyImageCacheBudget() {
@@ -231,8 +237,8 @@ class DevicePerformance {
       // Tiles decode at full TV DPR even on this tier (#2020), so the byte
       // budget matches the TV baseline. The display budget factor is pinned
       // to 1.0 here, keeping the ceiling fixed.
-      cache.maximumSize = 400;
-      cache.maximumSizeBytes = 64 << 20; // 64MB
+      cache.maximumSize = PlatformDetector.isTV() ? tvReducedImageCacheEntries : 400;
+      cache.maximumSizeBytes = tvReducedImageCacheBytes; // 64MB
     } else if (PlatformDetector.isTV()) {
       // TV boxes share limited RAM with 4K video decode buffers. The byte
       // budget follows the display budget: 4K-surface artwork carries up to

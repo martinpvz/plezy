@@ -275,6 +275,12 @@ class KTop10Controller extends ChangeNotifier {
   /// A refresh was asked for while the row was not wanted.
   bool _owed = false;
 
+  /// How long the first refresh waits (zero: it starts at once). A slow TV
+  /// holds it back past the first Home frames: the ranking reads several
+  /// pages of play history per server and parses them on the UI isolate.
+  Duration firstRefreshDelay = Duration.zero;
+  bool _delayed = false;
+
   /// Whether this platform shows the row. Where it does not (desktop, car head
   /// units) nothing is fetched at all; a refresh asked for meanwhile is done
   /// when the row is first wanted.
@@ -305,6 +311,11 @@ class KTop10Controller extends ChangeNotifier {
     _owed = false;
     final generation = ++_generation;
     try {
+      if (!_delayed) {
+        _delayed = true;
+        if (firstRefreshDelay > Duration.zero) await Future<void>.delayed(firstRefreshDelay);
+        if (_disposed || generation != _generation) return;
+      }
       final next = await fetch();
       if (_disposed || generation != _generation) return;
       if (_recent == next.recent && _sameRanking(_items, next.items)) return;

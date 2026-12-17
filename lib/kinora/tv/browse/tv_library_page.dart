@@ -439,11 +439,9 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     final source = _controller.source;
     _nav.targets = [for (final hub in hubs) _rowFocus(hub.id)];
     _nav.onTopBoundary = _focusChips;
-    return ListView.builder(
+    return KTvStagedList(
       controller: _hubScroll,
-      clipBehavior: Clip.hardEdge,
       padding: const EdgeInsets.only(bottom: KTv.padV * 2),
-      addAutomaticKeepAlives: false,
       itemCount: hubs.length,
       itemBuilder: (context, index) {
         final hub = hubs[index];

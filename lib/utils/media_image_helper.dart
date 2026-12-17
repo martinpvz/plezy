@@ -5,6 +5,7 @@ import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/widgets.dart';
 
+import '../kinora/tv/tv_layout.dart' show isKinoraTvLook;
 import '../media/media_item.dart';
 import '../media/media_server_client.dart';
 import '../services/device_performance.dart';
@@ -55,6 +56,12 @@ class MediaImageHelper {
 
   /// Minimum DPR for TV to ensure sharp artwork on large screens
   static const double _tvMinDpr = 2.0;
+
+  /// The same floor on the reduced tier of the Kinora TV look. Its canvas reports the real
+  /// density (1.0 on a 1080p panel), so the 2x floor made every card decode and
+  /// fetch four times the pixels it shows; 1.25 keeps the 1.06 focus scale
+  /// sharp and quarters the decode memory of a 1080p Fire TV.
+  static const double tvReducedMinDpr = 1.25;
 
   /// Peak artwork supersample: the fetch and decode carry this multiple of the
   /// pixels the artwork paints into.
@@ -146,7 +153,9 @@ class MediaImageHelper {
     } catch (_) {
       dpr = reportedDpr;
     }
-    if (PlatformDetector.isTV()) dpr = max(dpr, _tvMinDpr);
+    if (PlatformDetector.isTV()) {
+      dpr = max(dpr, DevicePerformance.isReduced && isKinoraTvLook ? tvReducedMinDpr : _tvMinDpr);
+    }
     return dpr;
   }
 
