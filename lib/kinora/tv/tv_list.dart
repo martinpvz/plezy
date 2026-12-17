@@ -36,27 +36,50 @@ class KTvRowFocused extends InheritedWidget {
 /// A rounded group of rows with hairlines between them (the panel's
 /// `rgba(255,255,255,.07)` card, or the settings' `#1c1c1e` one).
 class KTvListGroup extends StatelessWidget {
-  const KTvListGroup({super.key, required this.children, this.color = KTvList.panelGroup});
+  const KTvListGroup({
+    super.key,
+    required this.children,
+    this.color = KTvList.panelGroup,
+    this.radius = KTvList.radius,
+    this.separator = KTvList.separator,
+    this.border,
+  });
 
   final List<Widget> children;
   final Color color;
+  final double radius;
+  final Color separator;
+
+  /// A 1 px line round the card (the settings' translucent groups).
+  final Color? border;
 
   @override
   Widget build(BuildContext context) {
+    final shape = BorderRadius.all(Radius.circular(radius));
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) SizedBox(height: 1, child: ColoredBox(color: separator)),
+          children[i],
+        ],
+      ],
+    );
     return ClipRRect(
-      borderRadius: const BorderRadius.all(Radius.circular(KTvList.radius)),
+      borderRadius: shape,
       child: ColoredBox(
         color: color,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const SizedBox(height: 1, child: ColoredBox(color: KTvList.separator)),
-              children[i],
-            ],
-          ],
-        ),
+        child: border == null
+            ? body
+            : DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: shape,
+                  border: Border.fromBorderSide(BorderSide(color: border!)),
+                ),
+                child: body,
+              ),
       ),
     );
   }

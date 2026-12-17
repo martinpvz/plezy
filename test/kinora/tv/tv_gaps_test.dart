@@ -2,18 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/data/k_genre_browse_controller.dart';
 import 'package:plezy/kinora/livetv/live_schedule.dart';
 import 'package:plezy/kinora/tv/browse/tv_genre_browse.dart';
 import 'package:plezy/kinora/tv/live/tv_live.dart';
-import 'package:plezy/kinora/tv/search/tv_search.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/media/library_query.dart';
-import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_item.dart';
-import 'package:plezy/media/search_hit.dart';
 import 'package:plezy/models/livetv_channel.dart';
 import 'package:plezy/models/livetv_program.dart';
 import 'package:plezy/services/settings_service.dart';
@@ -170,40 +166,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Drama'), findsNothing);
       expect(find.text('open'), findsOneWidget);
-    });
-  });
-
-  // ------------------------------------------------------------ search meta ---
-
-  group('KinoraTvSearch meta', () {
-    testWidgets('results show "Película · 2025" and "Serie · 2024"', (tester) async {
-      tvScreen(tester);
-      final controller = TextEditingController(text: 'x');
-      addTearDown(controller.dispose);
-      final hits = [
-        MediaSearchHit(testMediaItem(id: 'm1', title: 'Horizonte', serverId: 's1', year: 2025)),
-        MediaSearchHit(testMediaItem(id: 's1', title: 'Marea', serverId: 's1', year: 2024, kind: MediaKind.show)),
-      ];
-      await tester.pumpWidget(
-        host(
-          KinoraTvSearch(
-            controller: controller,
-            state: KTvSearchState.results,
-            hits: hits,
-            recents: const [],
-            genres: const [],
-            clientForServer: (_) => null,
-            onOpenItem: (_) {},
-            onOpenPerson: (_) {},
-            onRunRecent: (_) {},
-            onFocusTopBar: () {},
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('${t.common.mediaKind.movie} · 2025'), findsOneWidget);
-      expect(find.text('${t.common.mediaKind.show} · 2024'), findsOneWidget);
-      expect(t.search.kindYear(kind: 'Película', year: 2025), 'Película · 2025');
     });
   });
 

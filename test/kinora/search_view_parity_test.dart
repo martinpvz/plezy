@@ -258,13 +258,13 @@ void main() {
             'Alba oculta alb',
             'Bruma alb',
             'Serie alb',
-            t.libraries.groupings.movies,
-            t.libraries.groupings.shows,
+            // The TV shows one poster grid: no section titles.
+            if (view == _View.phone) ...[t.libraries.groupings.movies, t.libraries.groupings.shows],
           ])
             '$title:${find.text(title).evaluate().length}',
         ];
       });
-      agree(seen);
+      expect(seen[_View.tv], seen[_View.phone]!.take(4).toList(), reason: 'the TV shows the same hits');
       expect(seen[_View.phone], everyElement(endsWith(':1')), reason: 'every hit and section title, once');
     });
 

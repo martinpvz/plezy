@@ -69,6 +69,8 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$kinoraMenu$es kinoraMenu = _Translations$kinoraMenu$es._(_root);
 	@override late final _Translations$tvHome$es tvHome = _Translations$tvHome$es._(_root);
 	@override late final _Translations$kinoraHome$es kinoraHome = _Translations$kinoraHome$es._(_root);
+	@override late final _Translations$tvSearch$es tvSearch = _Translations$tvSearch$es._(_root);
+	@override late final _Translations$tvSettings$es tvSettings = _Translations$tvSettings$es._(_root);
 	@override late final _Translations$kinoraChannels$es kinoraChannels = _Translations$kinoraChannels$es._(_root);
 	@override late final _Translations$tvDetail$es tvDetail = _Translations$tvDetail$es._(_root);
 	@override late final _Translations$kinoraDetail$es kinoraDetail = _Translations$kinoraDetail$es._(_root);
@@ -1462,6 +1464,31 @@ class _Translations$kinoraHome$es extends Translations$kinoraHome$en {
 	@override String get top10Subtitle => 'Lo más visto';
 	@override String get top10SubtitleMonth => 'Lo más visto este mes';
 	@override String get featuredRowSubtitle => 'Colección destacada';
+}
+
+// Path: tvSearch
+class _Translations$tvSearch$es extends Translations$tvSearch$en {
+	_Translations$tvSearch$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String resultsFor({required Object query}) => 'Resultados para “${query}”';
+	@override String get recentlyAddedTitle => 'Agregado recientemente';
+	@override String get addedFeminine => 'Recién agregada';
+	@override String get addedMasculine => 'Recién agregado';
+	@override String get space => 'Espacio';
+}
+
+// Path: tvSettings
+class _Translations$tvSettings$es extends Translations$tvSettings$en {
+	_Translations$tvSettings$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get switchProfile => 'Cambiar perfil';
+	@override String serverName({required Object name}) => 'Servidor: ${name}';
 }
 
 // Path: kinoraChannels
@@ -5073,6 +5100,13 @@ extension on TranslationsEs {
 			'kinoraHome.top10Subtitle' => 'Lo más visto',
 			'kinoraHome.top10SubtitleMonth' => 'Lo más visto este mes',
 			'kinoraHome.featuredRowSubtitle' => 'Colección destacada',
+			'tvSearch.resultsFor' => ({required Object query}) => 'Resultados para “${query}”',
+			'tvSearch.recentlyAddedTitle' => 'Agregado recientemente',
+			'tvSearch.addedFeminine' => 'Recién agregada',
+			'tvSearch.addedMasculine' => 'Recién agregado',
+			'tvSearch.space' => 'Espacio',
+			'tvSettings.switchProfile' => 'Cambiar perfil',
+			'tvSettings.serverName' => ({required Object name}) => 'Servidor: ${name}',
 			'kinoraChannels.title' => 'Canales',
 			'kinoraChannels.subtitle' => 'Tu servidor, ordenado por servicio de origen',
 			'kinoraChannels.recentlyAdded' => 'Recién agregado',
@@ -5333,6 +5367,8 @@ extension on TranslationsEs {
 			'navigation.explore' => 'Explorar',
 			'navigation.movies' => 'Películas',
 			'navigation.shows' => 'Series',
+			_ => null,
+		} ?? switch (path) {
 			'navigation.tv' => 'TV',
 			'navigation.hideSidebar' => 'Ocultar barra lateral',
 			'navigation.showSidebar' => 'Mostrar barra lateral',
@@ -5340,8 +5376,6 @@ extension on TranslationsEs {
 			'explore.selectSource' => 'Seleccionar fuente',
 			'explore.rows.watchlist' => 'Lista de seguimiento',
 			'explore.rows.recommendedMovies' => 'Películas recomendadas',
-			_ => null,
-		} ?? switch (path) {
 			'explore.rows.recommendedShows' => 'Series recomendadas',
 			'explore.rows.trendingMovies' => 'Películas en tendencia',
 			'explore.rows.trendingShows' => 'Series en tendencia',
@@ -5847,6 +5881,8 @@ extension on TranslationsEs {
 			'downloads.allEpisodes' => 'Todos los episodios',
 			'downloads.unwatchedOnly' => 'Solo no vistos',
 			'downloads.nextNUnwatched' => ({required Object count}) => 'Próximos ${count} no vistos',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.customAmount' => 'Cantidad personalizada...',
 			'downloads.includeSpecials' => 'Incluir especiales',
 			'downloads.howManyEpisodes' => '¿Cuántos episodios?',
@@ -5854,8 +5890,6 @@ extension on TranslationsEs {
 			'downloads.keepSynced' => 'Mantener sincronizado',
 			'downloads.downloadOnce' => 'Descargar una vez',
 			'downloads.keepNUnwatched' => ({required Object count}) => 'Mantener ${count} no vistos',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.editSyncRule' => 'Editar regla de sincronización',
 			'downloads.removeSyncRule' => 'Eliminar regla de sincronización',
 			'downloads.removeSyncRuleConfirm' => ({required Object title}) => '¿Dejar de sincronizar "${title}"? Los episodios descargados se conservarán.',
@@ -6361,6 +6395,8 @@ extension on TranslationsEs {
 			'welcome.owned' => 'Propio',
 			'welcome.shared' => 'Compartido',
 			'welcome.privacyNote' => 'Kinora se conecta directo a tu servidor. Tus datos no pasan por nosotros.',
+			_ => null,
+		} ?? switch (path) {
 			'welcome.jellyfinCardTitle' => 'Jellyfin o Emby',
 			'welcome.jellyfinInstructions' => 'Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect.',
 			'welcome.serverAddress' => 'Dirección del servidor',

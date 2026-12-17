@@ -18,10 +18,12 @@ import '../kinora/search/kinora_phone.dart';
 import '../kinora/search/search_dock_field.dart';
 import '../kinora/search/search_result_sections.dart';
 import '../kinora/tv/search/tv_search.dart';
+import '../kinora/tv/search/tv_search_recent.dart';
 import '../kinora/tv/tv_layout.dart';
 import '../kinora/tv/tv_tokens.dart';
 import '../utils/media_navigation_helper.dart';
 import '../media/ids.dart';
+import '../media/media_hub.dart';
 import '../media/media_item.dart';
 import '../media/media_kind.dart';
 import '../media/media_item_merge.dart';
@@ -30,6 +32,7 @@ import '../media/search_hit.dart';
 import '../mixins/debounced_media_search.dart';
 import '../mixins/mounted_set_state_mixin.dart';
 import '../mixins/refreshable.dart';
+import '../providers/discover_provider.dart';
 import '../providers/hidden_libraries_provider.dart';
 import '../providers/libraries_provider.dart';
 import '../providers/multi_server_provider.dart';
@@ -660,6 +663,7 @@ class _SearchScreenState extends State<SearchScreen>
             state: state,
             hits: searchResults,
             recents: _explore.recents,
+            recentItems: _tvRecentItems(context),
             genres: [
               for (final (index, entry) in genres.indexed)
                 KTvSearchGenre(
@@ -692,6 +696,15 @@ class _SearchScreenState extends State<SearchScreen>
   // ---------------------------------------------------------------------------
   // Kinora phone layout
   // ---------------------------------------------------------------------------
+
+  /// The default grid of the TV search: the Home's recently added hubs.
+  List<MediaItem> _tvRecentItems(BuildContext context) {
+    try {
+      return kTvRecentlyAdded(context.select<DiscoverProvider, List<MediaHub>>((discover) => discover.hubs));
+    } on ProviderNotFoundException {
+      return const [];
+    }
+  }
 
   void _runRecentSearch(String query) {
     searchController.text = query;

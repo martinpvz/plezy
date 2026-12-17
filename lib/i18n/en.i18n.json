@@ -1392,6 +1392,17 @@
     "top10SubtitleMonth": "Most watched this month",
     "featuredRowSubtitle": "Featured collection"
   },
+  "tvSearch": {
+    "resultsFor": "Results for “${query}”",
+    "recentlyAddedTitle": "Added recently",
+    "addedFeminine": "Recently added",
+    "addedMasculine": "Recently added",
+    "space": "Space"
+  },
+  "tvSettings": {
+    "switchProfile": "Switch profile",
+    "serverName": "Server: ${name}"
+  },
   "kinoraChannels": {
     "title": "Channels",
     "subtitle": "Your server, sorted by where it comes from",

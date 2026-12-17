@@ -12,22 +12,43 @@ import '../../../media/search_hit.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/placeholder_container.dart';
+import '../../loader.dart';
 import '../../search/search_result_sections.dart';
 import '../../tokens.dart';
+import '../browse/tv_browse_kit.dart';
 import '../home/tv_rows.dart';
 import '../tv_focus.dart';
 import '../tv_tokens.dart';
-import '../../loader.dart';
 
-/// The on-screen keys of the TV search, row by row: 36 keys in six columns
-/// (A to Z with the Ñ, then 1 to 9), then 0, space and delete.
-const String kTvKeyboardLetters = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ123456789';
+/// The on-screen keys of the TV search, row by row after the Space / Delete
+/// row: a to z with the ñ, then the digits, six to a row.
+const String kTvKeyboardLetters = 'abcdefghijklmnñopqrstuvwxyz1234567890';
 
-/// A genre tile of the empty search (the screen opens its titles on select).
+/// How recent an item's `addedAt` must be to wear the "Recién agregado" chip.
+const Duration kTvSearchRecentWindow = Duration(days: 14);
+
+/// The label chip over a result's poster: "Recién agregada/o" when the item was
+/// added to the server within [kTvSearchRecentWindow], otherwise null (a chip
+/// only ever comes from real data).
+String? kTvSearchChip(MediaItem item, {DateTime? now}) {
+  final added = item.addedAt;
+  if (added == null || added <= 0) return null;
+  final ms = added < 100000000000 ? added * 1000 : added;
+  final age = (now ?? DateTime.now()).difference(DateTime.fromMillisecondsSinceEpoch(ms));
+  if (age.isNegative || age >= kTvSearchRecentWindow) return null;
+  return switch (item.kind) {
+    MediaKind.movie || MediaKind.show || MediaKind.season => t.tvSearch.addedFeminine,
+    _ => t.tvSearch.addedMasculine,
+  };
+}
+
+/// A genre shortcut of the empty search (the screen opens its titles on select).
 class KTvSearchGenre {
   const KTvSearchGenre({required this.title, required this.colors, required this.onSelect});
 
   final String title;
+
+  /// Unused by the minimal list; kept so callers keep their palette.
   final (Color, Color) colors;
   final VoidCallback onSelect;
 }
@@ -48,12 +69,13 @@ class _KeyDef {
   double get center => x + width / 2;
 }
 
-/// The keyboard of the TV search: a 6 column grid of keys on the left, the
-/// Kinora look (96 x 80 keys, 18 px corners), moved with the D-pad.
+/// The keyboard of the TV search: a 6 column grid, Space and Delete as two
+/// wide keys on top, then the letters and the digits. The focused key is solid
+/// white with dark text and a slight scale.
 ///
 /// Left / Right walk a row (Left from the first key stays), Up from the top
-/// row is [onUp], Right from the end of a row is [onRight] (into the results),
-/// Select presses the key.
+/// row is [onUp], Down from the last row is [onDown], Right from the end of a
+/// row is [onRight] (into the results), Select presses the key.
 class KTvKeyboard extends StatefulWidget {
   const KTvKeyboard({
     super.key,
@@ -61,6 +83,7 @@ class KTvKeyboard extends StatefulWidget {
     required this.onSpace,
     required this.onDelete,
     required this.onUp,
+    required this.onDown,
     required this.onRight,
   });
 
@@ -68,12 +91,13 @@ class KTvKeyboard extends StatefulWidget {
   final VoidCallback onSpace;
   final VoidCallback onDelete;
   final VoidCallback onUp;
+  final VoidCallback onDown;
   final VoidCallback onRight;
 
-  static const double keyW = 96;
-  static const double keyH = 80;
-  static const double gap = 12;
-  static const double width = 6 * keyW + 5 * gap;
+  static const double width = 480;
+  static const double keyH = 58;
+  static const double gap = 8;
+  static const double keyW = (width - 5 * gap) / 6;
 
   @override
   State<KTvKeyboard> createState() => KTvKeyboardState();
@@ -85,22 +109,21 @@ class KTvKeyboardState extends State<KTvKeyboard> {
     for (var r = 0; r < _rows.length; r++)
       [for (var c = 0; c < _rows[r].length; c++) FocusNode(debugLabel: 'ktv-key-$r-$c')],
   ];
-  int _lastRow = 0;
+  // The first visit lands on the first letter, under Space.
+  int _lastRow = 1;
   int _lastCol = 0;
 
   static List<List<_KeyDef>> _layout() {
     const step = KTvKeyboard.keyW + KTvKeyboard.gap;
+    const wide = 3 * KTvKeyboard.keyW + 2 * KTvKeyboard.gap;
     final letters = kTvKeyboardLetters.split('');
-    final rows = <List<_KeyDef>>[];
+    final rows = <List<_KeyDef>>[
+      [const _KeyDef(_KeyKind.space, '', 0, wide), const _KeyDef(_KeyKind.delete, '', 3 * step, wide)],
+    ];
     for (var i = 0; i < letters.length; i += 6) {
       final slice = letters.sublist(i, i + 6 > letters.length ? letters.length : i + 6);
       rows.add([for (var c = 0; c < slice.length; c++) _KeyDef(_KeyKind.char, slice[c], c * step, KTvKeyboard.keyW)]);
     }
-    rows.add([
-      const _KeyDef(_KeyKind.char, '0', 0, KTvKeyboard.keyW),
-      const _KeyDef(_KeyKind.space, '', step, 312),
-      const _KeyDef(_KeyKind.delete, '', step + 312 + KTvKeyboard.gap, 204),
-    ]);
     return rows;
   }
 
@@ -116,7 +139,7 @@ class KTvKeyboardState extends State<KTvKeyboard> {
 
   bool get hasFocus => _nodes.any((row) => row.any((node) => node.hasFocus));
 
-  /// Focuses the key focus rested on last (the A on the first visit).
+  /// Focuses the key focus rested on last (the first letter on the first visit).
   void focusInitial() => _nodes[_lastRow][_lastCol].requestFocus();
 
   /// Focuses the last key of the row focus rested on.
@@ -125,10 +148,13 @@ class KTvKeyboardState extends State<KTvKeyboard> {
     _nodes[row][_rows[row].length - 1].requestFocus();
   }
 
+  /// Focuses the first key of the bottom row.
+  void focusBottom() => _nodes.last.first.requestFocus();
+
   void _press(_KeyDef key) {
     switch (key.kind) {
       case _KeyKind.char:
-        widget.onChar(key.label.toLowerCase());
+        widget.onChar(key.label);
       case _KeyKind.space:
         widget.onSpace();
       case _KeyKind.delete:
@@ -156,7 +182,9 @@ class KTvKeyboardState extends State<KTvKeyboard> {
       final to = r + (key == LogicalKeyboardKey.arrowUp ? -1 : 1);
       if (to < 0) {
         widget.onUp();
-      } else if (to < _rows.length) {
+      } else if (to >= _rows.length) {
+        widget.onDown();
+      } else {
         // The key of the next row nearest to this one's centre.
         final center = row[c].center;
         var best = 0;
@@ -227,15 +255,17 @@ class _KeyCapState extends State<_KeyCap> {
 
   @override
   Widget build(BuildContext context) {
-    final fg = _focused ? const Color(0xFF000000) : KColors.text;
+    final fg = _focused ? const Color(0xFF000000) : const Color(0xEBFFFFFF);
     final def = widget.def;
     return KTvFocusable(
       focusNode: widget.node,
       scrollIntoView: false,
-      borderRadius: BorderRadius.circular(18),
+      ring: false,
+      scale: 1.1,
+      borderRadius: BorderRadius.circular(12),
       semanticLabel: switch (def.kind) {
         _KeyKind.char => def.label,
-        _KeyKind.space => '␣',
+        _KeyKind.space => t.tvSearch.space,
         _KeyKind.delete => t.common.delete,
       },
       onSelect: widget.onPress,
@@ -246,17 +276,17 @@ class _KeyCapState extends State<_KeyCap> {
       },
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: _focused ? const Color(0xFFFFFFFF) : const Color(0x1FFFFFFF),
-          borderRadius: BorderRadius.circular(18),
+          color: _focused ? const Color(0xFFFFFFFF) : const Color(0x1AFFFFFF),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Center(
           child: switch (def.kind) {
-            _KeyKind.delete => Icon(Symbols.backspace_rounded, size: 32, color: fg),
-            _KeyKind.space => Icon(Symbols.space_bar_rounded, size: 36, color: fg),
+            _KeyKind.delete => Icon(Symbols.backspace_rounded, size: 30, color: fg),
+            _KeyKind.space => Icon(Symbols.space_bar_rounded, size: 34, color: fg),
             _KeyKind.char => Text(
               def.label,
               maxLines: 1,
-              style: KText.button.copyWith(fontSize: 32, fontWeight: FontWeight.w600, color: fg, height: 1),
+              style: KText.button.copyWith(fontSize: 26, fontWeight: FontWeight.w600, color: fg, height: 1),
             ),
           },
         ),
@@ -265,35 +295,30 @@ class _KeyCapState extends State<_KeyCap> {
   }
 }
 
-/// One row of the results panel: a title over a horizontal shelf.
-class _PanelRow {
-  const _PanelRow({
-    required this.id,
-    required this.title,
-    required this.count,
-    required this.height,
-    required this.builder,
-  });
+/// One entry of the shortcut list under the keyboard (a genre or a recent search).
+class _ListEntry {
+  const _ListEntry(this.label, this.onSelect, {this.icon});
 
-  final String id;
-  final String title;
-  final int count;
-  final double height;
-  final Widget Function(BuildContext context, int index) builder;
+  final String label;
+  final VoidCallback onSelect;
+  final IconData? icon;
 }
 
-/// The Buscar page of the Kinora TV design (1920 x 1080): the query field on
-/// top, the on-screen keyboard on the left, and on the right the recent
-/// searches and genre tiles (empty query) or the results by kind and the
-/// people.
+enum _CardShape { poster, square, wide }
+
+/// The Buscar page of the Kinora TV design (1920 x 1080): the query field and
+/// the on-screen keyboard on the left, under them a list of genre shortcuts
+/// (or the recent searches), and on the right a large poster grid: the results
+/// for the query, or what was added recently while the query is empty.
 ///
 /// Data-less: [controller] is the screen's search field (the screen's
 /// debounced search listens to it), the rest is what the screen found. Typing
 /// on a keyboard attached to the TV works too while the page has focus.
 ///
 /// D-pad: Up from the keyboard goes to the top bar ([onFocusTopBar]), Right
-/// from a row's last key goes into the results, Left from a result's first
-/// card goes back to the keys. Drawn at canvas size: put it in a [KTvCanvas].
+/// from a row's last key (or from a shortcut) goes into the results, Left from
+/// a result's first column goes back to the keys. Drawn at canvas size: put it
+/// in a [KTvCanvas].
 class KinoraTvSearch extends StatefulWidget {
   const KinoraTvSearch({
     super.key,
@@ -307,6 +332,7 @@ class KinoraTvSearch extends StatefulWidget {
     required this.onOpenPerson,
     required this.onRunRecent,
     required this.onFocusTopBar,
+    this.recentItems = const [],
   });
 
   final TextEditingController controller;
@@ -314,6 +340,9 @@ class KinoraTvSearch extends StatefulWidget {
   final List<SearchHit> hits;
   final List<String> recents;
   final List<KTvSearchGenre> genres;
+
+  /// What the server added lately: the default grid of the empty search.
+  final List<MediaItem> recentItems;
   final MediaServerClient? Function(String? serverId) clientForServer;
   final void Function(MediaItem item) onOpenItem;
   final void Function(MediaPerson person) onOpenPerson;
@@ -326,49 +355,40 @@ class KinoraTvSearch extends StatefulWidget {
 
 class KinoraTvSearchState extends State<KinoraTvSearch> {
   static const int _maxLength = 60;
+  static const int _columns = 5;
+  static const int _maxRecents = 3;
+  static const double _leftW = KTvKeyboard.width;
+  static const double _top = 136;
+  static const double _paneLeft = 588;
+  static const double _cardW = 231;
+  static const double _cardH = 347;
+  static const double _captionH = 38;
+  static const double _gridGapX = 18;
+  static const double _gridGapY = 26;
+  static const double _peopleExtent = 232;
 
   final GlobalKey<KTvKeyboardState> _keyboard = GlobalKey();
-  final KTvNav _nav = KTvNav();
-  final Map<String, KTvRowFocus> _rows = {};
-  final ScrollController _scroll = ScrollController();
-
-  KTvRowFocus _rowFocus(String id) => _rows.putIfAbsent(id, () => KTvRowFocus(debugLabel: 'search-$id'));
-
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_onText);
-    _nav.onTopBoundary = widget.onFocusTopBar;
-    _nav.nudge = _nudge;
-  }
-
-  @override
-  void didUpdateWidget(KinoraTvSearch oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.controller, widget.controller)) {
-      oldWidget.controller.removeListener(_onText);
-      widget.controller.addListener(_onText);
-    }
-    _nav.onTopBoundary = widget.onFocusTopBar;
-  }
+  final GlobalKey<KTvFocusGridState> _grid = GlobalKey();
+  final List<FocusNode> _listNodes = [];
+  final List<FocusNode> _personNodes = [];
+  int _people = 0;
 
   @override
   void dispose() {
-    widget.controller.removeListener(_onText);
-    for (final row in _rows.values) {
-      row.dispose();
+    for (final node in _listNodes) {
+      node.dispose();
     }
-    _scroll.dispose();
+    for (final node in _personNodes) {
+      node.dispose();
+    }
     super.dispose();
   }
 
-  void _onText() {
-    if (mounted) setState(() {});
-  }
-
-  void _nudge(int dir) {
-    if (!_scroll.hasClients) return;
-    _scroll.jumpTo((_scroll.offset + dir * 400).clamp(0.0, _scroll.position.maxScrollExtent));
+  static void _sync(List<FocusNode> nodes, int count, String label) {
+    while (nodes.length < count) {
+      nodes.add(FocusNode(debugLabel: '$label[${nodes.length}]'));
+    }
+    // Never shrunk: a node may still sit under a widget that is leaving.
   }
 
   // ----------------------------------------------------------------- focus ---
@@ -382,12 +402,19 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
   }
 
   /// Whether the D-pad is anywhere on the page.
-  bool get hasFocus => (_keyboard.currentState?.hasFocus ?? false) || _rows.values.any((row) => row.hasFocus);
+  bool get hasFocus =>
+      (_keyboard.currentState?.hasFocus ?? false) ||
+      (_grid.currentState?.hasFocus ?? false) ||
+      _listNodes.any((n) => n.hasFocus) ||
+      _personNodes.any((n) => n.hasFocus);
 
   void _focusResults() {
-    for (final target in _nav.targets) {
-      if (target.canFocus && target.requestFocus()) return;
-    }
+    if (_grid.currentState?.focusInitial() ?? false) return;
+    if (_people > 0) _personNodes.first.requestFocus();
+  }
+
+  void _focusList() {
+    if (_entries().isNotEmpty) _listNodes.first.requestFocus();
   }
 
   // ----------------------------------------------------------------- typing ---
@@ -432,61 +459,126 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
 
   // ------------------------------------------------------------------ build ---
 
-  Widget _field(BuildContext context) {
-    final text = widget.controller.text;
-    return Positioned(
-      left: KTv.padH,
-      right: KTv.padH,
-      top: 150,
-      height: 88,
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: const Color(0xBF3C3C42), borderRadius: BorderRadius.circular(44)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 36),
-          child: Row(
-            children: [
-              const Icon(Symbols.search_rounded, size: 40, color: KColors.textSecondary),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        text.isEmpty ? t.search.hint : text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KText.body.copyWith(
-                          fontSize: 36,
-                          fontWeight: FontWeight.w500,
-                          color: text.isEmpty ? const Color(0x73FFFFFF) : KColors.text,
+  Widget _field() {
+    // Only the field repaints while typing: the grid is not rebuilt.
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: widget.controller,
+      builder: (context, value, _) {
+        final text = value.text;
+        return SizedBox(
+          height: 68,
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: const Color(0x1FFFFFFF), borderRadius: BorderRadius.circular(34)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Row(
+                children: [
+                  const Icon(Symbols.search_rounded, size: 30, color: Color(0xB3FFFFFF)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            text.isEmpty ? t.search.hint : text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: KText.body.copyWith(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w600,
+                              color: text.isEmpty ? const Color(0x73FFFFFF) : KColors.text,
+                            ),
+                          ),
+                        ),
+                        Container(width: 3, height: 32, margin: const EdgeInsets.only(left: 3), color: KColors.text),
+                      ],
+                    ),
+                  ),
+                  if (text.isNotEmpty)
+                    GestureDetector(
+                      onTap: () => _setText(''),
+                      child: Semantics(
+                        button: true,
+                        label: t.common.clear,
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(color: Color(0x40FFFFFF), shape: BoxShape.circle),
+                          child: SizedBox.square(
+                            dimension: 40,
+                            child: Icon(Symbols.close_rounded, size: 24, color: KColors.text),
+                          ),
                         ),
                       ),
                     ),
-                    Container(width: 3, height: 42, margin: const EdgeInsets.only(left: 3), color: KColors.text),
-                  ],
-                ),
+                ],
               ),
-              if (text.isNotEmpty)
-                GestureDetector(
-                  onTap: () => _setText(''),
-                  child: Semantics(
-                    button: true,
-                    label: t.common.clear,
-                    child: const DecoratedBox(
-                      decoration: BoxDecoration(color: Color(0x40FFFFFF), shape: BoxShape.circle),
-                      child: SizedBox.square(
-                        dimension: 48,
-                        child: Icon(Symbols.close_rounded, size: 28, color: KColors.text),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
-        ),
+        );
+      },
+    );
+  }
+
+  List<_ListEntry> _entries() {
+    // The latest searches first (a few), then the genres.
+    return [
+      for (final q in widget.recents.take(_maxRecents))
+        _ListEntry(q, () => widget.onRunRecent(q), icon: Symbols.history_rounded),
+      for (final g in widget.genres) _ListEntry(g.title, g.onSelect),
+    ];
+  }
+
+  Widget _shortcuts() {
+    final entries = _entries();
+    _sync(_listNodes, entries.length, 'ktv-search-list');
+    if (entries.isEmpty) return const SizedBox.shrink();
+    return ListView.builder(
+      clipBehavior: Clip.hardEdge,
+      padding: const EdgeInsets.only(top: 8, bottom: KTv.padV),
+      addAutomaticKeepAlives: false,
+      itemCount: entries.length,
+      itemBuilder: (context, i) => _ShortcutButton(
+        label: entries[i].label,
+        icon: entries[i].icon,
+        node: _listNodes[i],
+        onSelect: entries[i].onSelect,
+        onKey: (event) {
+          if (!event.isActionable) return KeyEventResult.ignored;
+          final key = event.logicalKey;
+          if (key == LogicalKeyboardKey.arrowUp) {
+            if (i == 0) {
+              _keyboard.currentState?.focusBottom();
+            } else {
+              _listNodes[i - 1].requestFocus();
+            }
+            return KeyEventResult.handled;
+          }
+          if (key == LogicalKeyboardKey.arrowDown) {
+            if (i < entries.length - 1) _listNodes[i + 1].requestFocus();
+            return KeyEventResult.handled;
+          }
+          if (key == LogicalKeyboardKey.arrowRight) {
+            _focusResults();
+            return KeyEventResult.handled;
+          }
+          if (key == LogicalKeyboardKey.arrowLeft) return KeyEventResult.handled;
+          return KeyEventResult.ignored;
+        },
       ),
     );
   }
+
+  Widget _heading(String text) => SizedBox(
+    height: 44,
+    child: Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: KText.section.copyWith(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.4),
+      ),
+    ),
+  );
 
   Widget _message(String title, [String? subtitle]) => Padding(
     padding: const EdgeInsets.only(top: 120),
@@ -510,95 +602,80 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
     ),
   );
 
-  KeyEventResult _firstCardKey(KeyEvent event, int index) {
-    // Left from a row's first card returns to the keys (the row traps the key).
-    if (index == 0 && event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-      _keyboard.currentState?.focusRowEnd();
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
-  List<_PanelRow> _panelRows() {
-    switch (widget.state) {
-      case KTvSearchState.empty:
-        return [
-          if (widget.recents.isNotEmpty)
-            _PanelRow(
-              id: 'recents',
-              title: t.search.recentSearches,
-              count: widget.recents.length,
-              height: 56,
-              builder: (context, i) => _RecentChip(
-                label: widget.recents[i],
-                index: i,
-                onSelect: () => widget.onRunRecent(widget.recents[i]),
-                onKey: (event) => _firstCardKey(event, i),
-              ),
-            ),
-          if (widget.genres.isNotEmpty)
-            _PanelRow(
-              id: 'genres',
-              title: t.search.exploreServer,
-              count: widget.genres.length,
-              height: 130,
-              builder: (context, i) =>
-                  _GenreTile(genre: widget.genres[i], index: i, onKey: (event) => _firstCardKey(event, i)),
-            ),
-        ];
-      case KTvSearchState.results:
-        final rows = <_PanelRow>[];
-        for (final section in groupSearchHits(widget.hits)) {
-          switch (section) {
-            case KMediaSection(:final kind, :final items):
-              final shape = _shapeOf(kind);
-              rows.add(
-                _PanelRow(
-                  id: 'kind:${kind.id}',
-                  title: kSearchKindLabel(kind),
-                  count: items.length,
-                  height: shape.height,
-                  builder: (context, i) => _ResultCard(
-                    item: items[i],
-                    index: i,
-                    shape: shape,
-                    client: widget.clientForServer(items[i].serverId),
-                    onSelect: () => widget.onOpenItem(items[i]),
-                    onKey: (event) => _firstCardKey(event, i),
-                  ),
-                ),
-              );
-            case KPeopleSection(:final people):
-              rows.add(
-                _PanelRow(
-                  id: 'people',
-                  title: t.search.people,
-                  count: people.length,
-                  height: 130 + 12 + 28,
-                  builder: (context, i) => _PersonCard(
-                    person: people[i],
-                    index: i,
-                    client: widget.clientForServer(people[i].serverId.value),
-                    onSelect: () => widget.onOpenPerson(people[i]),
-                    onKey: (event) => _firstCardKey(event, i),
-                  ),
-                ),
-              );
-          }
-        }
-        return rows;
-      default:
-        return const [];
-    }
-  }
-
   _CardShape _shapeOf(MediaKind kind) => switch (kind) {
     MediaKind.episode || MediaKind.clip => _CardShape.wide,
     MediaKind.artist || MediaKind.album || MediaKind.track || MediaKind.photo => _CardShape.square,
     _ => _CardShape.poster,
   };
 
-  Widget _panel(BuildContext context) {
+  KeyEventResult _leftEdgeKey(KeyEvent event, int index) {
+    // Left from the first column returns to the keys (the grid traps the key).
+    if (index % _columns == 0 && event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      _keyboard.currentState?.focusRowEnd();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// The title grid, with the people (when there are any) above its first row.
+  Widget _grid5(List<MediaItem> items, List<MediaPerson> people) {
+    _sync(_personNodes, people.length, 'ktv-search-person');
+    _people = people.length;
+    return KTvFocusGrid(
+      key: _grid,
+      itemCount: items.length,
+      columns: _columns,
+      cellHeight: _cardH + _captionH,
+      crossSpacing: _gridGapX,
+      mainSpacing: _gridGapY,
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, KTv.padV),
+      onTopBoundary: () {
+        if (_people > 0) {
+          _personNodes.first.requestFocus();
+        } else {
+          widget.onFocusTopBar();
+        }
+      },
+      headerExtent: people.isEmpty ? 0 : _peopleExtent,
+      header: people.isEmpty
+          ? null
+          : _PeopleShelf(
+              people: people,
+              nodes: _personNodes.sublist(0, people.length),
+              clientForServer: widget.clientForServer,
+              onOpen: widget.onOpenPerson,
+              onLeftEdge: () => _keyboard.currentState?.focusRowEnd(),
+              onUp: widget.onFocusTopBar,
+              onDown: () => _grid.currentState?.focusInitial(),
+            ),
+      itemBuilder: (context, index, node) {
+        final item = items[index];
+        return Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: (_, event) => _leftEdgeKey(event, index),
+          child: _ResultCard(
+            item: item,
+            node: node,
+            shape: _shapeOf(item.kind),
+            client: widget.clientForServer(item.serverId),
+            chip: kTvSearchChip(item),
+            onSelect: () => widget.onOpenItem(item),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _gridWith(Widget heading, Widget grid) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      heading,
+      Expanded(child: grid),
+    ],
+  );
+
+  Widget _panel() {
     switch (widget.state) {
       case KTvSearchState.searching:
         return const Padding(
@@ -609,59 +686,32 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
         return _message(t.explore.searchFailed);
       case KTvSearchState.none:
         return _message(t.messages.noResultsFound, t.search.tryDifferentTerm);
-      case KTvSearchState.empty || KTvSearchState.results:
-        break;
-    }
-    final rows = _panelRows();
-    if (rows.isEmpty) return _message(t.search.searchYourMedia, t.search.enterTitleActorOrKeyword);
-    _nav.targets = [for (final row in rows) _rowFocus(row.id)];
-    return ListView.builder(
-      controller: _scroll,
-      clipBehavior: Clip.hardEdge,
-      padding: const EdgeInsets.only(bottom: KTv.padV),
-      addAutomaticKeepAlives: false,
-      itemCount: rows.length,
-      itemBuilder: (context, index) {
-        final row = rows[index];
-        final focus = _rowFocus(row.id);
-        focus.count = row.count;
-        return KTvRowHost(
-          key: ValueKey(row.id),
-          focus: focus,
-          nav: _nav,
-          child: Padding(
-            padding: EdgeInsets.only(top: index == 0 ? 0 : 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: 20),
-                  child: Text(
-                    row.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KText.section.copyWith(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.4),
-                  ),
-                ),
-                SizedBox(
-                  height: row.height + 2 * KTv.focusBleed,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    clipBehavior: Clip.none,
-                    addAutomaticKeepAlives: false,
-                    addSemanticIndexes: false,
-                    padding: const EdgeInsets.fromLTRB(20, KTv.focusBleed, 0, KTv.focusBleed),
-                    itemCount: row.count,
-                    itemBuilder: (context, i) =>
-                        Padding(padding: const EdgeInsets.only(right: 24), child: row.builder(context, i)),
-                  ),
-                ),
-              ],
-            ),
+      case KTvSearchState.empty:
+        if (widget.recentItems.isEmpty) {
+          _people = 0;
+          return _message(t.search.searchYourMedia, t.search.enterTitleActorOrKeyword);
+        }
+        return _gridWith(_heading(t.tvSearch.recentlyAddedTitle), _grid5(widget.recentItems, const []));
+      case KTvSearchState.results:
+        final items = <MediaItem>[];
+        final people = <MediaPerson>[];
+        for (final section in groupSearchHits(widget.hits)) {
+          switch (section) {
+            case KMediaSection(items: final found):
+              items.addAll(found);
+            case KPeopleSection(people: final found):
+              people.addAll(found);
+          }
+        }
+        return _gridWith(
+          // Only the heading follows the typing.
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: widget.controller,
+            builder: (context, value, _) => _heading(t.tvSearch.resultsFor(query: value.text.trim())),
           ),
+          _grid5(items, people),
         );
-      },
-    );
+    }
   }
 
   @override
@@ -675,20 +725,30 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
         height: KTv.designHeight,
         child: Stack(
           children: [
-            _field(context),
             Positioned(
               left: KTv.padH,
-              top: 280,
-              child: KTvKeyboard(
-                key: _keyboard,
-                onChar: _type,
-                onSpace: () => _type(' '),
-                onDelete: _backspace,
-                onUp: widget.onFocusTopBar,
-                onRight: _focusResults,
+              top: _top,
+              width: _leftW,
+              bottom: 0,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _field(),
+                  const SizedBox(height: 22),
+                  KTvKeyboard(
+                    key: _keyboard,
+                    onChar: _type,
+                    onSpace: () => _type(' '),
+                    onDelete: _backspace,
+                    onUp: widget.onFocusTopBar,
+                    onDown: _focusList,
+                    onRight: _focusResults,
+                  ),
+                  Expanded(child: _shortcuts()),
+                ],
               ),
             ),
-            Positioned(left: 760, top: 280, right: KTv.padH, bottom: 0, child: _panel(context)),
+            Positioned(left: _paneLeft, top: _top, right: KTv.padH, bottom: 0, child: _panel()),
           ],
         ),
       ),
@@ -696,191 +756,79 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
   }
 }
 
-class _RecentChip extends StatelessWidget {
-  const _RecentChip({required this.label, required this.index, required this.onSelect, required this.onKey});
-
-  final String label;
-  final int index;
-  final VoidCallback onSelect;
-  final KeyEventResult Function(KeyEvent event) onKey;
-
-  @override
-  Widget build(BuildContext context) {
-    return KTvFocusable(
-      index: index,
-      borderRadius: BorderRadius.circular(28),
-      semanticLabel: label,
-      onSelect: onSelect,
-      onKeyEvent: (_, event) => onKey(event),
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: const Color(0x1FFFFFFF), borderRadius: BorderRadius.circular(28)),
-        child: SizedBox(
-          height: 56,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 26),
-            child: Center(
-              child: Text(
-                label,
-                maxLines: 1,
-                style: KText.button.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GenreTile extends StatelessWidget {
-  const _GenreTile({required this.genre, required this.index, required this.onKey});
-
-  final KTvSearchGenre genre;
-  final int index;
-  final KeyEventResult Function(KeyEvent event) onKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final (light, dark) = genre.colors;
-    return KTvFocusable(
-      index: index,
-      borderRadius: BorderRadius.circular(18),
-      semanticLabel: genre.title,
-      onSelect: genre.onSelect,
-      onKeyEvent: (_, event) => onKey(event),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(
-            begin: const Alignment(-0.6, -1),
-            end: const Alignment(0.6, 1),
-            colors: [light, dark],
-          ),
-        ),
-        child: SizedBox(
-          width: 280,
-          height: 130,
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: Text(
-                genre.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: KText.section.copyWith(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.5),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-enum _CardShape {
-  poster(200, 300),
-  square(200, 200),
-  wide(320, 180);
-
-  const _CardShape(this.width, this.height);
-  final double width;
-  final double height;
-}
-
-class _ResultCard extends StatelessWidget {
-  const _ResultCard({
-    required this.item,
-    required this.index,
-    required this.shape,
-    required this.client,
+/// One line of the shortcut list: dim text at rest, a white pill with dark
+/// text focused.
+class _ShortcutButton extends StatefulWidget {
+  const _ShortcutButton({
+    required this.label,
+    required this.node,
     required this.onSelect,
     required this.onKey,
+    this.icon,
   });
 
-  final MediaItem item;
-  final int index;
-  final _CardShape shape;
-  final MediaServerClient? client;
+  final String label;
+  final IconData? icon;
+  final FocusNode node;
   final VoidCallback onSelect;
   final KeyEventResult Function(KeyEvent event) onKey;
 
   @override
+  State<_ShortcutButton> createState() => _ShortcutButtonState();
+}
+
+class _ShortcutButtonState extends State<_ShortcutButton> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(KTv.posterRadius);
-    final art = kinoraTvArtwork(item, wide: shape == _CardShape.wide);
-    final year = item.year;
-    final meta = year != null && (item.kind == MediaKind.movie || item.kind == MediaKind.show)
-        ? t.search.kindYear(kind: item.kind.label, year: year)
-        : year?.toString() ?? item.displaySubtitle;
-    return KTvFocusable(
-      index: index,
-      borderRadius: radius,
-      semanticLabel: item.displayTitle,
-      onSelect: onSelect,
-      onKeyEvent: (_, event) => onKey(event),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: SizedBox(
-          width: shape.width,
-          height: shape.height,
-          child: Stack(
-            fit: StackFit.expand,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: KTvFocusable(
+        focusNode: widget.node,
+        ring: false,
+        shadow: false,
+        scrollIntoView: false,
+        scale: 1.03,
+        borderRadius: BorderRadius.circular(12),
+        semanticLabel: widget.label,
+        onSelect: widget.onSelect,
+        onKeyEvent: (_, event) => widget.onKey(event),
+        onFocusChange: (focused) {
+          setState(() => _focused = focused);
+          if (focused && mounted) {
+            Scrollable.ensureVisible(
+              context,
+              alignment: 0.5,
+              duration: const Duration(milliseconds: 120),
+              curve: Curves.easeOut,
+            );
+          }
+        },
+        child: Container(
+          height: 50,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: _focused ? const Color(0xFFFFFFFF) : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
             children: [
-              RepaintBoundary(
-                child: OptimizedMediaImage(
-                  client: client,
-                  imagePath: art.path,
-                  width: shape.width,
-                  height: shape.height,
-                  imageType: art.type,
-                  fadeInDuration: const Duration(milliseconds: 120),
-                  placeholder: (_, _) => const PlaceholderContainer(),
-                  errorWidget: (_, _, _) => const PlaceholderContainer(),
-                ),
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0.5, 1],
-                    colors: [Color(0x00000000), Color(0xD9000000)],
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 14,
-                right: 14,
-                bottom: 14,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.displayTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: KText.section.copyWith(fontSize: 21, fontWeight: FontWeight.w700, height: 1.1),
-                    ),
-                    if (meta != null && meta.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          meta,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: KText.callout.copyWith(fontSize: 16, color: KColors.textSecondary),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: radius,
-                    border: const Border.fromBorderSide(BorderSide(color: KColors.hairline)),
+              if (widget.icon != null) ...[
+                Icon(widget.icon, size: 26, color: _focused ? const Color(0xFF000000) : const Color(0x99FFFFFF)),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                    color: _focused ? const Color(0xFF000000) : const Color(0xCCFFFFFF),
                   ),
                 ),
               ),
@@ -892,45 +840,274 @@ class _ResultCard extends StatelessWidget {
   }
 }
 
+/// A result: the poster (decoded at the size it is shown) with its label chip,
+/// the title under it. The title brightens once the card has focus.
+class _ResultCard extends StatelessWidget {
+  const _ResultCard({
+    required this.item,
+    required this.node,
+    required this.shape,
+    required this.client,
+    required this.chip,
+    required this.onSelect,
+  });
+
+  final MediaItem item;
+  final FocusNode node;
+  final _CardShape shape;
+  final MediaServerClient? client;
+  final String? chip;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    const w = KinoraTvSearchState._cardW;
+    const h = KinoraTvSearchState._cardH;
+    final radius = BorderRadius.circular(KTv.posterRadius);
+    final art = kinoraTvArtwork(item, wide: shape == _CardShape.wide);
+    final (imageW, imageH) = switch (shape) {
+      _CardShape.poster => (w, h),
+      _CardShape.square => (w, w),
+      _CardShape.wide => (w, (w * 9 / 16).roundToDouble()),
+    };
+    return SizedBox(
+      width: w,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          KTvFocusable(
+            focusNode: node,
+            scrollIntoView: false,
+            borderRadius: radius,
+            semanticLabel: item.displayTitle,
+            onSelect: onSelect,
+            child: ClipRRect(
+              borderRadius: radius,
+              child: SizedBox(
+                width: w,
+                height: h,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    const ColoredBox(color: KColors.surface),
+                    Center(
+                      child: SizedBox(
+                        width: imageW,
+                        height: imageH,
+                        child: OptimizedMediaImage(
+                          client: client,
+                          imagePath: art.path,
+                          width: imageW,
+                          height: imageH,
+                          imageType: shape == _CardShape.square ? ImageType.square : art.type,
+                          fadeInDuration: const Duration(milliseconds: 120),
+                          placeholder: (_, _) => const PlaceholderContainer(),
+                          errorWidget: (_, _, _) => const PlaceholderContainer(),
+                        ),
+                      ),
+                    ),
+                    if (chip != null) Positioned(left: 8, right: 8, bottom: 10, child: Center(child: _Chip(chip!))),
+                    IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: radius,
+                          border: const Border.fromBorderSide(BorderSide(color: KColors.hairline)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ListenableBuilder(
+            listenable: node,
+            builder: (context, _) => Text(
+              item.displayTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: KText.callout.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+                height: 1.2,
+                color: node.hasFocus ? KColors.text : KColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The light label over the bottom of a poster.
+class _Chip extends StatelessWidget {
+  const _Chip(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(color: const Color(0xEBFFFFFF), borderRadius: BorderRadius.circular(9)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF000000),
+            height: 1.1,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The people the search found, a horizontal shelf above the first grid row.
+class _PeopleShelf extends StatelessWidget {
+  const _PeopleShelf({
+    required this.people,
+    required this.nodes,
+    required this.clientForServer,
+    required this.onOpen,
+    required this.onLeftEdge,
+    required this.onUp,
+    required this.onDown,
+  });
+
+  final List<MediaPerson> people;
+  final List<FocusNode> nodes;
+  final MediaServerClient? Function(String? serverId) clientForServer;
+  final void Function(MediaPerson person) onOpen;
+  final VoidCallback onLeftEdge;
+  final VoidCallback onUp;
+  final VoidCallback onDown;
+
+  KeyEventResult _onKey(int i, KeyEvent event) {
+    if (!event.isActionable) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      if (i == 0) {
+        onLeftEdge();
+      } else {
+        nodes[i - 1].requestFocus();
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      if (i < nodes.length - 1) nodes[i + 1].requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      onUp();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      onDown();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: KinoraTvSearchState._peopleExtent,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 0, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              t.search.people,
+              style: KText.section.copyWith(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+            ),
+            const SizedBox(height: 14),
+            Expanded(
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                addAutomaticKeepAlives: false,
+                itemCount: people.length,
+                itemBuilder: (context, i) => Padding(
+                  padding: const EdgeInsets.only(right: 22),
+                  child: _PersonCard(
+                    person: people[i],
+                    node: nodes[i],
+                    client: clientForServer(people[i].serverId.value),
+                    onSelect: () => onOpen(people[i]),
+                    onKey: (event) => _onKey(i, event),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PersonCard extends StatelessWidget {
   const _PersonCard({
     required this.person,
-    required this.index,
+    required this.node,
     required this.client,
     required this.onSelect,
     required this.onKey,
   });
 
   final MediaPerson person;
-  final int index;
+  final FocusNode node;
   final MediaServerClient? client;
   final VoidCallback onSelect;
   final KeyEventResult Function(KeyEvent event) onKey;
 
+  static const double _photo = 104;
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 150,
+      width: 128,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           KTvFocusable(
-            index: index,
+            focusNode: node,
+            scrollIntoView: false,
             scale: 1.1,
-            borderRadius: BorderRadius.circular(65),
+            borderRadius: BorderRadius.circular(_photo / 2),
             semanticLabel: person.name,
             onSelect: onSelect,
             onKeyEvent: (_, event) => onKey(event),
+            onFocusChange: (focused) {
+              if (focused) {
+                // The shelf sits above the first row: bring the grid's top back.
+                Scrollable.ensureVisible(
+                  node.context ?? context,
+                  alignment: 0.2,
+                  duration: const Duration(milliseconds: 150),
+                  curve: Curves.easeOut,
+                );
+              }
+            },
             child: ClipOval(
               child: SizedBox.square(
-                dimension: 130,
+                dimension: _photo,
                 child: ColoredBox(
                   color: KColors.surface,
                   child: OptimizedMediaImage(
                     client: client,
                     imagePath: person.thumbPath,
-                    width: 130,
-                    height: 130,
+                    width: _photo,
+                    height: _photo,
                     fit: BoxFit.cover,
                     fallbackIcon: Symbols.person_rounded,
                     imageType: ImageType.avatar,
@@ -939,7 +1116,7 @@ class _PersonCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             person.name,
             maxLines: 1,

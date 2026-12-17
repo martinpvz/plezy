@@ -55,6 +55,7 @@ import '../../kinora/tokens.dart';
 import '../../kinora/settings/settings_style.dart';
 import '../../kinora/settings/settings_profile_card.dart';
 import '../../kinora/settings/tv_settings.dart';
+import '../../kinora/settings/tv_settings_profile.dart';
 import '../../kinora/tv/tv_layout.dart';
 import '../../widgets/system_bottom_inset.dart';
 import '../../profiles/active_profile_provider.dart';
@@ -214,6 +215,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
       return KinoraTvSettings(
         title: t.settings.title,
         sections: _tvSections(hasLibraries: hasLibraries),
+        profileBuilder: (context, node, onKey) => KTvSettingsProfileCard(node: node, onKey: onKey),
       );
     }
     if (kinoraDesktop(sheetContext)) {

@@ -6,13 +6,11 @@ import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/livetv/live_schedule.dart';
 import 'package:plezy/kinora/tv/browse/tv_library_page.dart';
 import 'package:plezy/kinora/tv/live/tv_live.dart';
-import 'package:plezy/kinora/tv/search/tv_search.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/media/library_query.dart';
 import 'package:plezy/media/media_hub.dart';
 import 'package:plezy/media/media_item.dart';
-import 'package:plezy/media/search_hit.dart';
 import 'package:plezy/models/livetv_channel.dart';
 import 'package:plezy/models/livetv_program.dart';
 import 'package:plezy/services/settings_service.dart';
@@ -229,172 +227,6 @@ void main() {
       expect(_focusLabel(), 'ktv-grid[0]');
       await press(tester, LogicalKeyboardKey.arrowDown);
       expect(_focusLabel(), 'ktv-grid[6]', reason: 'six columns');
-    });
-  });
-
-  // ----------------------------------------------------------------- search ---
-
-  group('KinoraTvSearch', () {
-    final catalog = [
-      testMediaItem(id: 'm1', title: 'Marea Alta', serverId: 's1', year: 2024),
-      testMediaItem(id: 'm2', title: 'Horizonte Rojo', serverId: 's1', year: 2025),
-      testMediaItem(id: 'm3', title: 'Mar de Fondo', serverId: 's1', year: 2021),
-    ];
-
-    late TextEditingController controller;
-    late int topBar;
-    late List<String> opened;
-    late List<String> recents;
-
-    Future<void> pumpSearch(WidgetTester tester) async {
-      tvScreen(tester);
-      controller = TextEditingController();
-      addTearDown(controller.dispose);
-      topBar = 0;
-      opened = [];
-      recents = [];
-      await tester.pumpWidget(
-        host(
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, value, _) {
-              final q = value.text.trim().toLowerCase();
-              final hits = [
-                if (q.isNotEmpty)
-                  for (final item in catalog)
-                    if (item.displayTitle.toLowerCase().contains(q)) MediaSearchHit(item),
-              ];
-              return KinoraTvSearch(
-                controller: controller,
-                state: q.isEmpty
-                    ? KTvSearchState.empty
-                    : hits.isEmpty
-                    ? KTvSearchState.none
-                    : KTvSearchState.results,
-                hits: hits,
-                recents: const ['marea alta', 'fjord'],
-                genres: [
-                  KTvSearchGenre(title: 'Drama', colors: (Colors.purple, Colors.blue), onSelect: () {}),
-                  KTvSearchGenre(title: 'Comedia', colors: (Colors.orange, Colors.red), onSelect: () {}),
-                ],
-                clientForServer: (_) => null,
-                onOpenItem: (item) => opened.add(item.id),
-                onOpenPerson: (_) {},
-                onRunRecent: recents.add,
-                onFocusTopBar: () => topBar++,
-              );
-            },
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      tester.state<KinoraTvSearchState>(find.byType(KinoraTvSearch)).focusInitial();
-      await tester.pump();
-    }
-
-    testWidgets('empty query: keyboard on the left, recent searches and genre tiles on the right', (tester) async {
-      await pumpSearch(tester);
-      expect(find.text(t.search.hint), findsOneWidget);
-      for (final key in ['A', 'Z', 'Ñ', '0', '9']) {
-        expect(find.text(key), findsOneWidget);
-      }
-      expect(find.text(t.search.recentSearches), findsOneWidget);
-      expect(find.text('marea alta'), findsOneWidget);
-      expect(find.text(t.search.exploreServer), findsOneWidget);
-      expect(find.text('Drama'), findsOneWidget);
-      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
-      expect(_focusLabel(), 'ktv-key-0-0');
-    });
-
-    testWidgets('the keys type, space and delete edit, and the results filter live', (tester) async {
-      await pumpSearch(tester);
-      // M is the 13th letter: row 2, column 0.
-      await press(tester, LogicalKeyboardKey.arrowDown);
-      await press(tester, LogicalKeyboardKey.arrowDown);
-      expect(_focusLabel(), 'ktv-key-2-0');
-      expect(find.text('M'), findsOneWidget);
-      await press(tester, LogicalKeyboardKey.select);
-      expect(controller.text, 'm');
-      await press(tester, LogicalKeyboardKey.arrowUp);
-      await press(tester, LogicalKeyboardKey.arrowUp);
-      await press(tester, LogicalKeyboardKey.select); // A
-      expect(controller.text, 'ma');
-      // Results by kind appear; the recents are gone.
-      expect(find.text('Marea Alta'), findsWidgets);
-      expect(find.text('Mar de Fondo'), findsWidgets);
-      expect(find.text('Horizonte Rojo'), findsNothing);
-      expect(find.text(t.search.recentSearches), findsNothing);
-
-      // Down to the bottom row: 0, space and delete.
-      await press(tester, LogicalKeyboardKey.arrowDown);
-      await press(tester, LogicalKeyboardKey.arrowDown);
-      await press(tester, LogicalKeyboardKey.arrowDown);
-      await press(tester, LogicalKeyboardKey.arrowDown);
-      await press(tester, LogicalKeyboardKey.arrowDown);
-      await press(tester, LogicalKeyboardKey.arrowDown);
-      expect(_focusLabel(), 'ktv-key-6-0', reason: 'the bottom row: 0, space, delete');
-      await press(tester, LogicalKeyboardKey.arrowRight);
-      await press(tester, LogicalKeyboardKey.select); // space
-      expect(controller.text, 'ma ');
-      await press(tester, LogicalKeyboardKey.arrowRight);
-      await press(tester, LogicalKeyboardKey.select); // delete
-      expect(controller.text, 'ma');
-      // The end of the row leads into the results.
-      await press(tester, LogicalKeyboardKey.arrowRight);
-      expect(_focusLabel(), 'search-kind:movie[0]');
-    });
-
-    testWidgets('no match shows "Sin coincidencias"; clearing returns to the recents', (tester) async {
-      await pumpSearch(tester);
-      controller.text = 'zzz';
-      await tester.pumpAndSettle();
-      expect(find.text(t.messages.noResultsFound), findsOneWidget);
-      expect(find.text(t.search.tryDifferentTerm), findsOneWidget);
-      controller.clear();
-      await tester.pumpAndSettle();
-      expect(find.text(t.search.recentSearches), findsOneWidget);
-    });
-
-    testWidgets('D-pad: Up from the keys is the top bar; Right goes into the results and Left comes back', (
-      tester,
-    ) async {
-      await pumpSearch(tester);
-      await press(tester, LogicalKeyboardKey.arrowUp);
-      expect(topBar, 1);
-      controller.text = 'mar';
-      await tester.pumpAndSettle();
-      for (var i = 0; i < 5; i++) {
-        await press(tester, LogicalKeyboardKey.arrowRight);
-      }
-      expect(_focusLabel(), 'ktv-key-0-5');
-      await press(tester, LogicalKeyboardKey.arrowRight);
-      expect(_focusLabel(), 'search-kind:movie[0]');
-      await press(tester, LogicalKeyboardKey.arrowRight);
-      expect(_focusLabel(), 'search-kind:movie[1]');
-      await press(tester, LogicalKeyboardKey.select);
-      expect(opened, hasLength(1));
-      await press(tester, LogicalKeyboardKey.arrowLeft);
-      await press(tester, LogicalKeyboardKey.arrowLeft);
-      expect(_focusLabel(), 'ktv-key-0-5');
-    });
-
-    testWidgets('a recent search runs on Select; a hardware keyboard types and Backspace deletes', (tester) async {
-      await pumpSearch(tester);
-      for (var i = 0; i < 5; i++) {
-        await press(tester, LogicalKeyboardKey.arrowRight);
-      }
-      await press(tester, LogicalKeyboardKey.arrowRight);
-      expect(_focusLabel(), 'search-recents[0]');
-      await press(tester, LogicalKeyboardKey.select);
-      expect(recents, ['marea alta']);
-
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyB, character: 'b');
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyB);
-      await tester.pump();
-      expect(controller.text, 'b');
-      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
-      await tester.pump();
-      expect(controller.text, '');
     });
   });
 

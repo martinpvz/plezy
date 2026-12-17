@@ -190,7 +190,13 @@ class KTvFocusGrid extends StatefulWidget {
     this.onNearEnd,
     this.padding = const EdgeInsets.fromLTRB(KTv.padH, KTv.focusBleed, KTv.padH, KTv.padV),
     this.footer,
+    this.header,
+    this.headerExtent = 0,
   });
+
+  /// Scrolls with the cells, above the first row (a [headerExtent] tall).
+  final Widget? header;
+  final double headerExtent;
 
   final int itemCount;
   final int columns;
@@ -239,7 +245,8 @@ class KTvFocusGridState extends State<KTvFocusGrid> {
     super.dispose();
   }
 
-  double _rowOffset(int row) => widget.padding.top + row * (widget.cellHeight + widget.mainSpacing);
+  double _rowOffset(int row) =>
+      widget.headerExtent + widget.padding.top + row * (widget.cellHeight + widget.mainSpacing);
 
   /// Focuses cell [index], scrolling its row in first when the sliver has not
   /// built it. True when focus moved (now or in the next frames).
@@ -321,6 +328,7 @@ class KTvFocusGridState extends State<KTvFocusGrid> {
       clipBehavior: Clip.hardEdge,
       scrollCacheExtent: ScrollCacheExtent.pixels(widget.cellHeight * 2),
       slivers: [
+        if (widget.header != null) SliverToBoxAdapter(child: widget.header),
         SliverPadding(
           padding: widget.padding,
           sliver: SliverGrid(

@@ -70,6 +70,8 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$kinoraMenu$en kinoraMenu = Translations$kinoraMenu$en.internal(_root);
 	late final Translations$tvHome$en tvHome = Translations$tvHome$en.internal(_root);
 	late final Translations$kinoraHome$en kinoraHome = Translations$kinoraHome$en.internal(_root);
+	late final Translations$tvSearch$en tvSearch = Translations$tvSearch$en.internal(_root);
+	late final Translations$tvSettings$en tvSettings = Translations$tvSettings$en.internal(_root);
 	late final Translations$kinoraChannels$en kinoraChannels = Translations$kinoraChannels$en.internal(_root);
 	late final Translations$tvDetail$en tvDetail = Translations$tvDetail$en.internal(_root);
 	late final Translations$kinoraDetail$en kinoraDetail = Translations$kinoraDetail$en.internal(_root);
@@ -3605,6 +3607,45 @@ class Translations$kinoraHome$en {
 
 	/// en: 'Featured collection'
 	String get featuredRowSubtitle => 'Featured collection';
+}
+
+// Path: tvSearch
+class Translations$tvSearch$en {
+	Translations$tvSearch$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Results for “${query}”'
+	String resultsFor({required Object query}) => 'Results for “${query}”';
+
+	/// en: 'Added recently'
+	String get recentlyAddedTitle => 'Added recently';
+
+	/// en: 'Recently added'
+	String get addedFeminine => 'Recently added';
+
+	/// en: 'Recently added'
+	String get addedMasculine => 'Recently added';
+
+	/// en: 'Space'
+	String get space => 'Space';
+}
+
+// Path: tvSettings
+class Translations$tvSettings$en {
+	Translations$tvSettings$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Switch profile'
+	String get switchProfile => 'Switch profile';
+
+	/// en: 'Server: ${name}'
+	String serverName({required Object name}) => 'Server: ${name}';
 }
 
 // Path: kinoraChannels
@@ -10311,6 +10352,13 @@ extension on Translations {
 			'kinoraHome.top10Subtitle' => 'Most watched',
 			'kinoraHome.top10SubtitleMonth' => 'Most watched this month',
 			'kinoraHome.featuredRowSubtitle' => 'Featured collection',
+			'tvSearch.resultsFor' => ({required Object query}) => 'Results for “${query}”',
+			'tvSearch.recentlyAddedTitle' => 'Added recently',
+			'tvSearch.addedFeminine' => 'Recently added',
+			'tvSearch.addedMasculine' => 'Recently added',
+			'tvSearch.space' => 'Space',
+			'tvSettings.switchProfile' => 'Switch profile',
+			'tvSettings.serverName' => ({required Object name}) => 'Server: ${name}',
 			'kinoraChannels.title' => 'Channels',
 			'kinoraChannels.subtitle' => 'Your server, sorted by where it comes from',
 			'kinoraChannels.recentlyAdded' => 'Recently Added',
@@ -10566,6 +10614,8 @@ extension on Translations {
 			'startup.previousFailureTitle' => 'Kinora failed to start last time',
 			'licenses.relatedPackages' => 'Related Packages',
 			'licenses.license' => 'License',
+			_ => null,
+		} ?? switch (path) {
 			'licenses.licenseNumber' => ({required Object number}) => 'License ${number}',
 			'licenses.licensesCount' => ({required Object count}) => '${count} licenses',
 			'navigation.libraries' => 'Libraries',
@@ -10573,8 +10623,6 @@ extension on Translations {
 			'navigation.liveTv' => 'Live TV',
 			'navigation.explore' => 'Explore',
 			'navigation.movies' => 'Movies',
-			_ => null,
-		} ?? switch (path) {
 			'navigation.shows' => 'Shows',
 			'navigation.tv' => 'TV',
 			'navigation.hideSidebar' => 'Hide sidebar',
@@ -11080,6 +11128,8 @@ extension on Translations {
 			'downloads.downloadingTooltip' => 'Downloading...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Downloading ${files}',
 			'downloads.noDownloadsTree' => 'No downloads',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.pauseAll' => 'Pause all',
 			'downloads.resumeAll' => 'Resume all',
 			'downloads.retryAll' => 'Retry all',
@@ -11087,8 +11137,6 @@ extension on Translations {
 			'downloads.deleteAll' => 'Delete all',
 			'downloads.selectVersion' => 'Select Version',
 			'downloads.allEpisodes' => 'All episodes',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.unwatchedOnly' => 'Unwatched only',
 			'downloads.nextNUnwatched' => ({required Object count}) => 'Next ${count} unwatched',
 			'downloads.customAmount' => 'Custom amount...',
@@ -11594,6 +11642,8 @@ extension on Translations {
 			'deepLinks.showProfileLink' => 'Show profile link',
 			'deepLinks.dialogTitle' => 'Link',
 			'deepLinks.showHint' => 'Opening this link plays the next episode. Add &mode=shuffle to play the show on shuffle.',
+			_ => null,
+		} ?? switch (path) {
 			'deepLinks.movieHint' => 'Opening this link plays the movie.',
 			'deepLinks.episodeHint' => 'Opening this link plays this episode.',
 			'deepLinks.profileHint' => 'Opening this link switches to this profile.',
@@ -11601,8 +11651,6 @@ extension on Translations {
 			'deepLinks.copy' => 'Copy',
 			'deepLinks.copied' => 'Link copied',
 			'welcome.tagline' => 'Your movies and shows,\nlike at the cinema.',
-			_ => null,
-		} ?? switch (path) {
 			'welcome.subtitle' => 'Connect your server and enjoy your library anywhere.',
 			'welcome.getStarted' => 'Get started',
 			'welcome.worksWith' => 'Works with',

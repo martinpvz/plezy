@@ -37,6 +37,42 @@ class KTvSettingsSection {
   final WidgetBuilder builder;
 }
 
+/// The look of the TV settings pane (Ajustes.dc.html): translucent rounded
+/// cards of 84 px rows, and the coloured squares of the section list.
+abstract final class KTvSettingsPane {
+  static const double rowHeight = 84;
+  static const double groupRadius = 24;
+  static const Color groupFill = Color(0x12FFFFFF);
+  static const Color groupBorder = Color(0x14FFFFFF);
+  static const Color separator = Color(0x12FFFFFF);
+
+  /// The grey square of a section with no colour of its own.
+  static const Color defaultIconColor = Color(0xFF8E8E93);
+
+  /// The colour of each section's square (iOS Settings style), by section id.
+  static const Map<String, Color> iconColors = {
+    'general': Color(0xFF8E8E93),
+    'appearance': Color(0xFF5E5CE6),
+    'playback': Color(0xFFFF453A),
+    'libraries': Color(0xFFBF5AF2),
+    'services': Color(0xFFFF9F0A),
+    'connections': Color(0xFF30B0C7),
+    'downloads': Color(0xFF32ADE6),
+    'controls': Color(0xFF34C759),
+    'backup': Color(0xFFAC8E68),
+    'advanced': Color(0xFF636366),
+    'updates': Color(0xFFFF375F),
+    'about': Color(0xFF0A84FF),
+  };
+
+  static Color iconColor(String sectionId) => iconColors[sectionId] ?? defaultIconColor;
+}
+
+/// Builds the profile card at the top of the TV settings list. [node] and
+/// [onKey] are the list's: the card takes the D-pad like a list entry.
+typedef KTvSettingsProfileBuilder =
+    Widget Function(BuildContext context, FocusNode node, FocusOnKeyEventCallback onKey);
+
 /// Marks the subtree as hosted in the right pane of the TV settings: the
 /// settings scaffolds (`SettingsPage`, `FocusedScrollScaffold`) then build
 /// only their slivers, with no canvas, title, back handling or scaffold of
@@ -104,11 +140,15 @@ class KinoraTvSettings extends StatefulWidget {
     super.key,
     required this.title,
     required this.sections,
+    this.profileBuilder,
     this.restDuration = const Duration(milliseconds: 180),
   });
 
   final String title;
   final List<KTvSettingsSection> sections;
+
+  /// The profile card between the title and the section list (none when null).
+  final KTvSettingsProfileBuilder? profileBuilder;
 
   /// How long focus rests on a section before its page replaces the current one.
   final Duration restDuration;
@@ -118,11 +158,12 @@ class KinoraTvSettings extends StatefulWidget {
 }
 
 class _KinoraTvSettingsState extends State<KinoraTvSettings> {
-  static const double _navWidth = 520;
-  static const double _paneLeft = 680;
+  static const double _navWidth = 560;
+  static const double _paneLeft = 740;
 
   final FocusScopeNode _pane = FocusScopeNode(debugLabel: 'ktv-settings-pane');
   final List<FocusNode> _navNodes = [];
+  final FocusNode _profileNode = FocusNode(debugLabel: 'ktv-settings-profile');
   Timer? _rest;
   int _selected = 0;
   int _focused = 0;
@@ -160,6 +201,7 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
   void dispose() {
     _rest?.cancel();
     _pane.dispose();
+    _profileNode.dispose();
     for (final node in _navNodes) {
       node.dispose();
     }
@@ -183,7 +225,28 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
 
   void _moveNav(int index, int delta) {
     final to = index + delta;
-    if (to >= 0 && to < _navNodes.length) _navNodes[to].requestFocus();
+    if (to < 0) {
+      // Above the first section: the profile card, when there is one.
+      if (_profileNode.context != null) _profileNode.requestFocus();
+      return;
+    }
+    if (to < _navNodes.length) _navNodes[to].requestFocus();
+  }
+
+  KeyEventResult _onProfileKey(FocusNode node, KeyEvent event) {
+    if (!event.isActionable) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key.isDownKey) {
+      if (_navNodes.isNotEmpty) _navNodes[_selected.clamp(0, _navNodes.length - 1)].requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (key.isRightKey) {
+      _enterPane();
+      return KeyEventResult.handled;
+    }
+    // The card is the top-left corner: Up and Left have nowhere to go.
+    if (key.isUpKey || key.isLeftKey) return KeyEventResult.handled;
+    return KeyEventResult.ignored;
   }
 
   void _enterPane([int tries = 0]) {
@@ -284,6 +347,11 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
                     padding: const EdgeInsets.only(bottom: 40),
                     child: Column(
                       children: [
+                        if (widget.profileBuilder != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: widget.profileBuilder!(context, _profileNode, _onProfileKey),
+                          ),
                         for (var i = 0; i < widget.sections.length; i++)
                           _NavItem(
                             key: ValueKey(widget.sections[i].id),
@@ -304,7 +372,7 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
               Positioned(
                 left: _paneLeft,
                 top: 52,
-                width: 1160,
+                width: 1100,
                 bottom: 0,
                 child: FocusScope(
                   node: _pane,
@@ -317,7 +385,7 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
                         SizedBox(
                           height: 70,
                           child: Padding(
-                            padding: const EdgeInsets.only(left: 14),
+                            padding: const EdgeInsets.only(left: 30),
                             child: Text(
                               section.label,
                               maxLines: 1,
@@ -464,36 +532,48 @@ class _NavItemState extends State<_NavItem> {
   @override
   Widget build(BuildContext context) {
     final on = _focused;
-    final fg = on ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
+    final fg = on ? const Color(0xFF000000) : const Color(0xD9FFFFFF);
     final bg = on ? const Color(0xFFFFFFFF) : (widget.selected ? const Color(0x24FFFFFF) : const Color(0x00000000));
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 6),
       child: KTvFocusable(
         focusNode: widget.node,
         autofocus: widget.autofocus,
         ring: false,
         shadow: false,
         scrollIntoView: false,
-        scale: 1.04,
-        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        scale: 1.03,
+        borderRadius: const BorderRadius.all(Radius.circular(18)),
         semanticLabel: widget.section.label,
         onSelect: widget.onEnter,
         onFocusChange: _onFocusChange,
         onKeyEvent: _onKey,
         child: Container(
-          height: 68,
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          decoration: BoxDecoration(color: bg, borderRadius: const BorderRadius.all(Radius.circular(16))),
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(color: bg, borderRadius: const BorderRadius.all(Radius.circular(18))),
           child: Row(
             children: [
-              Opacity(opacity: 0.85, child: AppIcon(widget.section.icon, size: 30, weight: 400, fill: 0, color: fg)),
-              const SizedBox(width: 20),
+              // The section's coloured square, iOS Settings style.
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: KTvSettingsPane.iconColor(widget.section.id),
+                  borderRadius: const BorderRadius.all(Radius.circular(11)),
+                ),
+                child: SizedBox.square(
+                  dimension: 40,
+                  child: Center(
+                    child: AppIcon(widget.section.icon, size: 26, weight: 500, fill: 0, color: const Color(0xFFFFFFFF)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 18),
               Expanded(
                 child: Text(
                   widget.section.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 27, fontWeight: FontWeight.w600, color: fg),
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 24, fontWeight: FontWeight.w600, color: fg),
                 ),
               ),
             ],
