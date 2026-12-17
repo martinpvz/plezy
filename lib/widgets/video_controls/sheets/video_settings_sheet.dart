@@ -50,6 +50,12 @@ import '../../../i18n/strings.g.dart';
 import 'base_video_control_sheet.dart';
 import 'version_quality_sheet.dart';
 import '../../../kinora/loader.dart';
+import '../../../kinora/tv/player/tv_settings_panel.dart';
+import '../../../kinora/tv/tv_layout.dart';
+import '../../../kinora/tv/tv_list.dart';
+import '../../../models/transcode_quality_preset.dart';
+
+part '../../../kinora/tv/player/video_settings_tv.dart';
 
 enum _SettingsView {
   menu,
@@ -259,6 +265,14 @@ class _SettingsToggleItemState extends State<_SettingsToggleItem> {
       builder: (context, value, _) {
         final displayedValue = _pendingValue ?? value;
         final isPending = _pendingValue != null;
+        if (kinoraTvLayout(context)) {
+          // Kinora TV: a row of the panel; the description is dropped.
+          return KTvSettingRow(
+            label: widget.title,
+            toggle: displayedValue,
+            onSelect: isPending ? null : () => _write(!displayedValue),
+          );
+        }
         return FocusableListTile(
           leading: AppIcon(widget.icon, fill: 1, color: displayedValue ? Colors.amber : tokens(context).textMuted),
           title: Text(widget.title),
@@ -368,6 +382,8 @@ class VideoSettingsSheet extends StatefulWidget {
 
 class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
   late _SettingsView _currentView = widget.startOnSpeed ? _SettingsView.speed : _SettingsView.menu;
+  // Kinora TV: the menu row to put focus back on when a sub-page goes Back.
+  _SettingsView? _tvReturnTo;
   late int _audioSyncOffset;
   late int _subtitleSyncOffset;
   late double _zoomScale;
@@ -1147,32 +1163,45 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
     return playerRate;
   }
 
+  static const _speeds = <double>[
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    2.25,
+    2.5,
+    2.75,
+    3.0,
+    3.5,
+    4.0,
+    4.5,
+    5.0,
+    6.0,
+    7.0,
+    maximumPlaybackRate,
+  ];
+
+  static const _zoomPresets = [0.5, 0.75, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2.0];
+
+  Future<void> _selectSpeed(double speed) async {
+    await (_state.onRateRequested ?? widget.player.setRate)(speed);
+    // Save at the configured persistence scope (global by default).
+    await ScopedPlayerPrefs.write(ScopedPlayerPrefs.playbackSpeed, _state.metadata, speed);
+    if (mounted) {
+      OverlaySheetController.of(context).close(); // Close sheet after selection
+    }
+  }
+
   Widget _buildSpeedView() {
     return StreamBuilder<double>(
       stream: widget.player.streams.rate,
       initialData: widget.player.state.rate,
       builder: (context, snapshot) {
         final currentRate = _displayedRate(snapshot.data ?? 1.0);
-        const speeds = <double>[
-          0.5,
-          0.75,
-          1.0,
-          1.25,
-          1.5,
-          1.75,
-          2.0,
-          2.25,
-          2.5,
-          2.75,
-          3.0,
-          3.5,
-          4.0,
-          4.5,
-          5.0,
-          6.0,
-          7.0,
-          maximumPlaybackRate,
-        ];
+        const speeds = _speeds;
 
         return ListView.builder(
           shrinkWrap: true,
@@ -1186,14 +1215,7 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
             return FocusableListTile(
               title: Text(label, style: TextStyle(color: isSelected ? primary : null)),
               trailing: isSelected ? AppIcon(Symbols.check_rounded, fill: 1, color: primary) : null,
-              onTap: () async {
-                await (_state.onRateRequested ?? widget.player.setRate)(speed);
-                // Save at the configured persistence scope (global by default).
-                await ScopedPlayerPrefs.write(ScopedPlayerPrefs.playbackSpeed, _state.metadata, speed);
-                if (context.mounted) {
-                  OverlaySheetController.of(context).close(); // Close sheet after selection
-                }
-              },
+              onTap: () => _selectSpeed(speed),
             );
           },
         );
@@ -1202,7 +1224,7 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
   }
 
   Widget _buildZoomView() {
-    const zoomPresets = [0.5, 0.75, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2.0];
+    const zoomPresets = _zoomPresets;
     final primary = Theme.of(context).colorScheme.primary;
 
     return ListView(
@@ -1410,23 +1432,25 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
                   ],
                 ],
               ),
-              onTap: () async {
-                // Disable ambient lighting when selecting a shader
-                if (preset.type != ShaderPresetType.none && _state.isAmbientLightingEnabled) {
-                  _state.onToggleAmbientLighting?.call();
-                }
-                await _state.shaderService!.applyPreset(preset);
-                await ScopedPlayerPrefs.write(ScopedPlayerPrefs.shaderPreset, _state.metadata, preset.id);
-                shaderProvider.setCurrentPreset(preset);
-                if (!context.mounted) return;
-                _state.onShaderChanged?.call();
-                OverlaySheetController.of(context).close();
-              },
+              onTap: () => _selectShader(shaderProvider, preset),
             );
           },
         );
       },
     );
+  }
+
+  Future<void> _selectShader(ShaderProvider shaderProvider, ShaderPreset preset) async {
+    // Disable ambient lighting when selecting a shader
+    if (preset.type != ShaderPresetType.none && _state.isAmbientLightingEnabled) {
+      _state.onToggleAmbientLighting?.call();
+    }
+    await _state.shaderService!.applyPreset(preset);
+    await ScopedPlayerPrefs.write(ScopedPlayerPrefs.shaderPreset, _state.metadata, preset.id);
+    shaderProvider.setCurrentPreset(preset);
+    if (!mounted) return;
+    _state.onShaderChanged?.call();
+    OverlaySheetController.of(context).close();
   }
 
   Future<void> _importCustomShader(ShaderProvider shaderProvider) async {
@@ -1532,6 +1556,8 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // Kinora TV: the side panel of the audio / subtitles menu.
+    if (kinoraTvLayout(context)) return _buildTvPanel();
     final sleepTimer = SleepTimerService();
     final isShaderActive = _state.shaderService != null && _state.shaderService!.currentPreset.isEnabled;
     final isZoomActive = (_zoomScale - 1.0).abs() > 0.0001;
