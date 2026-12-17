@@ -662,8 +662,8 @@ class Translations$settings$en {
 	/// en: 'Autoplay content on TV'
 	String get tvDetailAutoplayContent => 'Autoplay content on TV';
 
-	/// en: 'Starts the movie or episode a few seconds after opening a title, and fades the page into it. Replaces trailer autoplay.'
-	String get tvDetailAutoplayContentDescription => 'Starts the movie or episode a few seconds after opening a title, and fades the page into it. Replaces trailer autoplay.';
+	/// en: 'Starts the movie or episode as soon as you open a title, and fades the page away into it. Replaces trailer autoplay.'
+	String get tvDetailAutoplayContentDescription => 'Starts the movie or episode as soon as you open a title, and fades the page away into it. Replaces trailer autoplay.';
 
 	/// en: 'Always'
 	String get trailerAutoplayAlways => 'Always';
@@ -9113,7 +9113,7 @@ extension on Translations {
 			'settings.episodeDetails' => 'Open Details',
 			'settings.trailerAutoplay' => 'Autoplay trailers',
 			'settings.tvDetailAutoplayContent' => 'Autoplay content on TV',
-			'settings.tvDetailAutoplayContentDescription' => 'Starts the movie or episode a few seconds after opening a title, and fades the page into it. Replaces trailer autoplay.',
+			'settings.tvDetailAutoplayContentDescription' => 'Starts the movie or episode as soon as you open a title, and fades the page away into it. Replaces trailer autoplay.',
 			'settings.trailerAutoplayAlways' => 'Always',
 			'settings.trailerAutoplayWifiOnly' => 'Wi-Fi only',
 			'settings.trailerAutoplayNever' => 'Never',

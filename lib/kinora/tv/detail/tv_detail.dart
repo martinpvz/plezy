@@ -15,6 +15,7 @@ import '../../../media/media_server_client.dart';
 import '../../../screens/video_player/player_intro.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
+import '../../home/image_slot.dart';
 import '../../detail/detail_info.dart';
 import '../../detail/playback_choice.dart';
 import '../../motion.dart';
@@ -90,7 +91,7 @@ class KinoraTvDetail extends StatefulWidget {
     this.onAutoPlay,
     this.playbackChoice,
     this.autoPlayReady = false,
-    this.autoPlayDelay = const Duration(milliseconds: 2500),
+    this.artworkWait = const Duration(milliseconds: 1500),
   });
 
   final MediaItem item;
@@ -175,8 +176,9 @@ class KinoraTvDetail extends StatefulWidget {
   /// the round quality button after Play and its side panel. Null: no button.
   final KPlaybackChoice? playbackChoice;
 
-  /// Idle time on the settled page before [onAutoPlay] runs.
-  final Duration autoPlayDelay;
+  /// The longest [onAutoPlay] waits for the hero artwork to load before the
+  /// stills are captured; it starts anyway after that.
+  final Duration artworkWait;
 
   @override
   State<KinoraTvDetail> createState() => KinoraTvDetailState();
@@ -254,17 +256,30 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
   /// Armed until the page has autoplayed or the visit was cancelled: one
   /// attempt per page visit, never again after coming back from the player.
   bool _autoPlayArmed = true;
+
+  /// The launch is under way (waiting for the artwork / capturing): a press,
+  /// a choice or a scroll in this window still cancels it.
+  bool _autoPlayFiring = false;
   Timer? _autoPlayTimer;
   final GlobalKey _backdropKey = GlobalKey(debugLabel: 'ktv-detail-backdrop');
   final GlobalKey _foregroundKey = GlobalKey(debugLabel: 'ktv-detail-foreground');
+  final KImageSlot _artwork = KImageSlot();
   final FocusNode _guard = FocusNode(debugLabel: 'ktv-detail-guard', canRequestFocus: false, skipTraversal: true);
 
-  /// (Re)starts the idle countdown when the page may autoplay; stops it otherwise.
+  /// Where the hero artwork's provider lands once built (see [_awaitArtwork]).
+  @visibleForTesting
+  KImageSlot get artworkSlot => _artwork;
+
+  bool get _autoPlayPending => _autoPlayTimer != null || _autoPlayFiring;
+
+  /// Starts the launch as soon as the page may autoplay (settled, usable, not
+  /// cancelled); stops a countdown that no longer applies.
   void _syncAutoPlay() {
+    if (_autoPlayFiring) return;
     _autoPlayTimer?.cancel();
     _autoPlayTimer = null;
     if (!_autoPlayArmed || widget.onAutoPlay == null || !widget.autoPlayReady) return;
-    _autoPlayTimer = Timer(widget.autoPlayDelay, () => unawaited(_fireAutoPlay()));
+    _autoPlayTimer = Timer(Duration.zero, () => unawaited(_fireAutoPlay()));
   }
 
   AppLifecycleListener? _lifecycle;
@@ -276,15 +291,10 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
   }
 
   bool _onAnyKey(KeyEvent event) {
-    // Idle based: a press on the page pushes the start back (a global handler,
-    // since the focused button consumes the key before any ancestor sees it).
-    // Keys meant for another route (a menu, the player) never re-arm it.
-    if (event is! KeyDownEvent || _autoPlayTimer == null) return false;
-    if (ModalRoute.of(context)?.isCurrent == false || !_guard.hasFocus) {
-      _cancelAutoPlay();
-    } else {
-      _syncAutoPlay();
-    }
+    // Any press while the launch is pending is the viewer taking the page:
+    // leave it alone (a global handler, since the focused button consumes the
+    // key before any ancestor sees it).
+    if (event is KeyDownEvent && _autoPlayPending && _autoPlayArmed) _cancelAutoPlay();
     return false;
   }
 
@@ -299,30 +309,91 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     if (state != AppLifecycleState.resumed) _cancelAutoPlay();
   }
 
-  Future<void> _fireAutoPlay() async {
+  /// Focus left the page while the launch waits: a menu, panel or route took it.
+  void _onGuardFocus() {
+    if (!_guard.hasFocus && _autoPlayFiring && _autoPlayArmed) _cancelAutoPlay();
+  }
+
+  bool get _pageOwnsFocus => ModalRoute.of(context)?.isCurrent != false && _guard.hasFocus;
+
+  /// Resolves once the hero artwork has loaded, or after [KinoraTvDetail.artworkWait]
+  /// (also when there is nothing to wait for: no artwork, or none that can load).
+  Future<void> _awaitArtwork() async {
+    final provider = _artwork.current;
+    if (provider == null) return;
+    final done = Completer<bool>();
+    final stream = provider.resolve(createLocalImageConfiguration(context));
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, synchronous) {
+        if (!done.isCompleted) done.complete(synchronous);
+      },
+      onError: (_, _) {
+        if (!done.isCompleted) done.complete(true);
+      },
+    );
+    stream.addListener(listener);
+    try {
+      final synchronous = await done.future.timeout(widget.artworkWait, onTimeout: () => true);
+      // Loaded just now: the widget's own fade-in is still running.
+      if (!synchronous) await Future<void>.delayed(const Duration(milliseconds: 260));
+    } finally {
+      stream.removeListener(listener);
+    }
+  }
+
+  Future<void> _fireAutoPlay({int focusRetries = 0}) async {
     _autoPlayTimer = null;
     final play = widget.onAutoPlay;
     if (!mounted || !_autoPlayArmed || play == null || !widget.autoPlayReady) return;
     final scrolled = _scroll.hasClients && _scroll.offset > 1;
-    // A panel, menu or dialog owns the focus / the route, or the user went
-    // down into the rows: leave the page alone for the rest of the visit.
-    if (ModalRoute.of(context)?.isCurrent == false || !_guard.hasFocus || scrolled) {
+    if (ModalRoute.of(context)?.isCurrent == false || scrolled) {
       _cancelAutoPlay();
       return;
     }
-    _cancelAutoPlay();
-    final intro = await _captureIntro();
-    final scrolledSince = _scroll.hasClients && _scroll.offset > 1;
-    if (!mounted || ModalRoute.of(context)?.isCurrent == false || !_guard.hasFocus || scrolledSince) {
-      intro?.dispose();
+    // The page's focus lands a frame after it settles; a panel or menu that
+    // owns it instead cancels the visit.
+    if (!_guard.hasFocus) {
+      if (focusRetries >= 10) {
+        _cancelAutoPlay();
+        return;
+      }
+      _autoPlayTimer = Timer(
+        const Duration(milliseconds: 50),
+        () => unawaited(_fireAutoPlay(focusRetries: focusRetries + 1)),
+      );
       return;
     }
+    _autoPlayFiring = true;
+    _guard.addListener(_onGuardFocus);
+    PlayerIntro? intro;
     try {
+      await _awaitArtwork();
+      if (!mounted || !_autoPlayArmed || !_pageOwnsFocus || (_scroll.hasClients && _scroll.offset > 1)) return;
+      intro = await _captureIntro();
+      if (!mounted || !_autoPlayArmed || !_pageOwnsFocus || (_scroll.hasClients && _scroll.offset > 1)) {
+        intro?.dispose();
+        return;
+      }
+      // One attempt per visit: never again after coming back from the player.
+      _cancelAutoPlay();
       await play(intro);
     } finally {
+      _autoPlayFiring = false;
+      if (mounted) _guard.removeListener(_onGuardFocus);
       // The player disposes its stills; this covers a launch that never opened one.
+      final leftEarly = intro?.leftEarly ?? false;
       intro?.dispose();
+      // Left during the intro: the viewer is back on the page and Play is where they expect to be.
+      if (leftEarly) _focusPlayWhenBack();
     }
+  }
+
+  void _focusPlayWhenBack() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      focusInitial();
+    });
   }
 
   /// Stills of the hero: artwork with its scrims, and the logo / text / buttons.
@@ -513,6 +584,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
     // Requested at the size it is shown: the canvas' 1920 x height.
     return OptimizedMediaImage(
       client: widget.client,
+      heroImageSlot: _artwork,
       imagePath: paths.first,
       width: size.width,
       height: size.height,

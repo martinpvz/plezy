@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,7 @@ import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_side_panel.dart';
 import 'package:plezy/media/media_hub.dart';
 import 'package:plezy/media/media_kind.dart';
+import 'package:plezy/screens/video_player/player_intro.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/widgets/media_action_sheet.dart';
@@ -146,7 +148,12 @@ Widget _fullShow() {
   );
 }
 
-Widget _autoDetail({required List<Object?> calls, bool ready = true, bool enabled = true, Duration? delay}) {
+Widget _autoDetail({
+  required List<Object?> calls,
+  bool ready = true,
+  bool enabled = true,
+  void Function(PlayerIntro? intro)? onLaunch,
+}) {
   return KinoraTvDetail(
     item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
     client: null,
@@ -158,14 +165,41 @@ Widget _autoDetail({required List<Object?> calls, bool ready = true, bool enable
     actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {})],
     cast: [for (var i = 0; i < 14; i++) KTvCastEntry(name: 'Actor $i', role: 'Rol')],
     autoPlayReady: ready,
-    autoPlayDelay: delay ?? const Duration(seconds: 4),
     onAutoPlay: enabled
         ? (intro) async {
             calls.add(intro);
+            onLaunch?.call(intro);
             intro?.dispose();
           }
         : null,
   );
+}
+
+/// An artwork that loads only when the test says so.
+class _GatedImage extends ImageProvider<_GatedImage> {
+  final Completer<ImageInfo> gate = Completer<ImageInfo>();
+
+  @override
+  Future<_GatedImage> obtainKey(ImageConfiguration configuration) => SynchronousFuture<_GatedImage>(this);
+
+  @override
+  ImageStreamCompleter loadImage(_GatedImage key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(gate.future);
+}
+
+/// Mounts the page not ready, hands it an artwork that has not loaded, then
+/// marks it ready: the launch is now waiting for the artwork.
+Future<_GatedImage> _holdArtwork(WidgetTester tester, Widget Function(bool ready) build) async {
+  await _pump(tester, build(false));
+  final gate = _GatedImage();
+  tester.state<KinoraTvDetailState>(find.byType(KinoraTvDetail)).artworkSlot.current = gate;
+  await _pump(tester, build(true));
+  return gate;
+}
+
+Future<void> _loadArtwork(WidgetTester tester, _GatedImage gate) async {
+  final image = await tester.runAsync(createTestImage);
+  gate.gate.complete(ImageInfo(image: image!));
 }
 
 /// The timer fires, the stills are captured on the real clock, the launch runs.
@@ -174,7 +208,7 @@ Future<void> _settleAutoPlay(WidgetTester tester) async {
   await tester.pump();
 }
 
-Widget _choiceDetail(KPlaybackChoice choice, {List<Object?>? calls}) {
+Widget _choiceDetail(KPlaybackChoice choice, {List<Object?>? calls, bool ready = true}) {
   return KinoraTvDetail(
     item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
     client: null,
@@ -185,8 +219,7 @@ Widget _choiceDetail(KPlaybackChoice choice, {List<Object?>? calls}) {
     synopsis: _long,
     actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {})],
     playbackChoice: choice,
-    autoPlayReady: calls != null,
-    autoPlayDelay: const Duration(seconds: 4),
+    autoPlayReady: calls != null && ready,
     onAutoPlay: calls == null
         ? null
         : (intro) async {
@@ -587,34 +620,54 @@ void main() {
   });
 
   group('content autoplay', () {
-    testWidgets('fires once after the idle time, only once per visit', (tester) async {
+    testWidgets('starts right after the page settles (no idle wait), once per visit', (tester) async {
       final calls = <Object?>[];
       await _pump(tester, _autoDetail(calls: calls));
-      await tester.pump(const Duration(milliseconds: 3700));
-      expect(calls, isEmpty);
-      await tester.pump(const Duration(milliseconds: 200));
       await _settleAutoPlay(tester);
       expect(calls, hasLength(1));
+      expect(calls.single, isNotNull, reason: 'the stills were captured');
       await tester.pump(const Duration(seconds: 20));
       await _settleAutoPlay(tester);
       expect(calls, hasLength(1));
     });
 
-    testWidgets('a key press restarts the countdown', (tester) async {
+    testWidgets('waits for the hero artwork, then starts once it has loaded', (tester) async {
       final calls = <Object?>[];
-      await _pump(tester, _autoDetail(calls: calls));
-      await tester.pump(const Duration(seconds: 3));
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pump(const Duration(seconds: 3));
+      final gate = await _holdArtwork(tester, (ready) => _autoDetail(calls: calls, ready: ready));
+      await tester.pump(const Duration(milliseconds: 1000));
+      await _settleAutoPlay(tester);
       expect(calls, isEmpty);
-      await tester.pump(const Duration(milliseconds: 1200));
+
+      await _loadArtwork(tester, gate);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 300)); // its fade-in
       await _settleAutoPlay(tester);
       expect(calls, hasLength(1));
     });
 
+    testWidgets('an artwork that never loads delays it by the cap, no more', (tester) async {
+      final calls = <Object?>[];
+      await _holdArtwork(tester, (ready) => _autoDetail(calls: calls, ready: ready));
+      await tester.pump(const Duration(milliseconds: 1300));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty);
+      await tester.pump(const Duration(milliseconds: 400));
+      await _settleAutoPlay(tester);
+      expect(calls, hasLength(1));
+    });
+
+    testWidgets('a key press while it waits for the artwork cancels it', (tester) async {
+      final calls = <Object?>[];
+      await _holdArtwork(tester, (ready) => _autoDetail(calls: calls, ready: ready));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(seconds: 10));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty);
+    });
+
     testWidgets('scrolling down into the rows cancels it', (tester) async {
       final calls = <Object?>[];
-      await _pump(tester, _autoDetail(calls: calls));
+      await _holdArtwork(tester, (ready) => _autoDetail(calls: calls, ready: ready));
       await _key(tester, LogicalKeyboardKey.arrowDown, 3);
       await tester.pump(const Duration(seconds: 10));
       await _settleAutoPlay(tester);
@@ -623,7 +676,7 @@ void main() {
 
     testWidgets('opening the synopsis panel cancels it', (tester) async {
       final calls = <Object?>[];
-      await _pump(tester, _autoDetail(calls: calls));
+      await _holdArtwork(tester, (ready) => _autoDetail(calls: calls, ready: ready));
       await _key(tester, LogicalKeyboardKey.arrowDown);
       await _key(tester, LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
@@ -634,14 +687,15 @@ void main() {
 
     testWidgets('choosing a button on the page (Play, an action) cancels it', (tester) async {
       final calls = <Object?>[];
-      await _pump(tester, _autoDetail(calls: calls));
+      Widget build(bool ready) => _autoDetail(calls: calls, ready: ready);
+      await _holdArtwork(tester, build);
       await _key(tester, LogicalKeyboardKey.select); // Play
       await tester.pump(const Duration(seconds: 10));
       await _settleAutoPlay(tester);
       expect(calls, isEmpty);
 
       await _pump(tester, const SizedBox.shrink());
-      await _pump(tester, _autoDetail(calls: calls));
+      await _holdArtwork(tester, build);
       await _key(tester, LogicalKeyboardKey.arrowRight);
       await _key(tester, LogicalKeyboardKey.select); // Visto
       await tester.pump(const Duration(seconds: 10));
@@ -649,10 +703,9 @@ void main() {
       expect(calls, isEmpty);
     });
 
-    testWidgets('keys pressed on a route above the page never re-arm it for the way back', (tester) async {
+    testWidgets('a route above the page cancels it for the way back', (tester) async {
       final calls = <Object?>[];
-      await _pump(tester, _autoDetail(calls: calls));
-      await tester.pump(const Duration(seconds: 1));
+      await _holdArtwork(tester, (ready) => _autoDetail(calls: calls, ready: ready));
       final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
       unawaited(
         navigator.push(
@@ -660,8 +713,6 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pump(const Duration(seconds: 2));
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump(const Duration(milliseconds: 500));
       navigator.pop();
       await tester.pump();
@@ -683,9 +734,30 @@ void main() {
       expect(calls, isEmpty);
 
       await _pump(tester, _autoDetail(calls: calls));
-      await tester.pump(const Duration(seconds: 5));
       await _settleAutoPlay(tester);
       expect(calls, hasLength(1));
+    });
+
+    testWidgets('leaving the player during the intro puts focus back on Play', (tester) async {
+      final calls = <Object?>[];
+      await _pump(
+        tester,
+        _autoDetail(
+          calls: calls,
+          onLaunch: (intro) {
+            intro!.leftEarly = true;
+            FocusManager.instance.primaryFocus?.unfocus();
+          },
+        ),
+      );
+      await _settleAutoPlay(tester);
+      await tester.pump();
+      await tester.pump();
+      expect(calls, hasLength(1));
+      expect(_onPlay(), isTrue);
+      await tester.pump(const Duration(seconds: 10));
+      await _settleAutoPlay(tester);
+      expect(calls, hasLength(1), reason: 'cancelled for the rest of the visit');
     });
   });
 
@@ -736,7 +808,7 @@ void main() {
 
     testWidgets('opening the panel cancels the autoplay', (tester) async {
       final calls = <Object?>[];
-      await _pump(tester, _choiceDetail(_choice(), calls: calls));
+      await _holdArtwork(tester, (ready) => _choiceDetail(_choice(), calls: calls, ready: ready));
       await _key(tester, LogicalKeyboardKey.arrowRight);
       await _key(tester, LogicalKeyboardKey.select);
       await tester.pumpAndSettle();

@@ -19,6 +19,10 @@ class PlayerIntro {
   final ui.Image foreground;
   bool _disposed = false;
 
+  /// Set by the player when the viewer closed it while the stills were still on
+  /// screen (Back or a D-pad press): the page that launched it takes focus back.
+  bool leftEarly = false;
+
   bool get isDisposed => _disposed;
 
   void dispose() {
@@ -29,8 +33,27 @@ class PlayerIntro {
   }
 }
 
-/// How long the dissolve takes once the first frame is on screen.
-const Duration kPlayerIntroDissolve = Duration(milliseconds: 2600);
+/// Total dissolve, from the first frame: the backdrop (artwork and scrims)
+/// cross-fades to the film first, then the foreground (logo, text, buttons)
+/// melts away over what is left, until only the film remains.
+const Duration kPlayerIntroDissolve = Duration(milliseconds: 5000);
+
+/// The backdrop is gone this long after the first frame (ease in-out).
+const Duration kPlayerIntroBackdropFade = Duration(milliseconds: 1400);
+
+/// The foreground starts to fade this long after the first frame and is gone
+/// at [kPlayerIntroDissolve].
+const Duration kPlayerIntroForegroundDelay = Duration(milliseconds: 600);
+
+/// Subtle drift of the foreground while it fades: scale grows by this much.
+const double kPlayerIntroForegroundScale = 0.012;
+
+/// Reduced motion: one plain, short fade of both stills instead.
+const Duration kPlayerIntroReducedDissolve = Duration(milliseconds: 600);
+
+/// Quick fade used when the stills must get out of the way (a failed open, or
+/// the viewer pressed OK / play-pause).
+const Duration kPlayerIntroQuickFade = Duration(milliseconds: 250);
 
 /// Gives up waiting for the first frame after this long, so a stuck open can
 /// never hide the player's own loading / failure surface behind the stills.
@@ -46,6 +69,8 @@ class PlayerIntroOverlay extends StatefulWidget {
     this.failed = false,
     this.dissolve = kPlayerIntroDissolve,
     this.patience = kPlayerIntroPatience,
+    this.skip,
+    this.onDissolved,
   });
 
   final PlayerIntro intro;
@@ -59,31 +84,57 @@ class PlayerIntroOverlay extends StatefulWidget {
   final Duration dissolve;
   final Duration patience;
 
+  /// Notifies when the viewer asks for the film now (OK, play / pause): the
+  /// stills fade out quickly instead of running the slow dissolve.
+  final Listenable? skip;
+
+  /// Called once the stills are gone for good (dissolved, failed or skipped).
+  final VoidCallback? onDissolved;
+
   @override
   State<PlayerIntroOverlay> createState() => _PlayerIntroOverlayState();
 }
 
 class _PlayerIntroOverlayState extends State<PlayerIntroOverlay> with SingleTickerProviderStateMixin {
-  late final AnimationController _reveal = AnimationController(vsync: this, duration: widget.dissolve);
-  late final Animation<double> _foregroundOpacity = ReverseAnimation(
-    CurvedAnimation(
-      parent: _reveal,
-      curve: const Interval(0, 0.5, curve: Curves.easeInOut),
-    ),
+  // `preserve`: the system "no animations" setting would otherwise squash the
+  // reduced-motion fade (a plain, short one, on purpose) down to a blink.
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: widget.dissolve,
+    animationBehavior: AnimationBehavior.preserve,
   );
-  late final Animation<double> _backdropOpacity = ReverseAnimation(
-    CurvedAnimation(
-      parent: _reveal,
-      curve: const Interval(0.3, 1, curve: Curves.easeInOut),
-    ),
+  late Animation<double> _foregroundOpacity = _fade(
+    _interval(widget.dissolve, kPlayerIntroForegroundDelay, widget.dissolve),
   );
+  late Animation<double> _backdropOpacity = _fade(_interval(widget.dissolve, Duration.zero, kPlayerIntroBackdropFade));
+  late final Animation<double> _foregroundScale = Tween<double>(
+    begin: 1,
+    end: 1 + kPlayerIntroForegroundScale,
+  ).animate(CurvedAnimation(parent: _reveal, curve: Curves.easeInOut));
+  late final Animation<Offset> _foregroundDrift = Tween<Offset>(
+    begin: Offset.zero,
+    end: const Offset(0, kPlayerIntroForegroundScale / 2),
+  ).animate(CurvedAnimation(parent: _reveal, curve: Curves.easeInOut));
+  bool _reduced = false;
+
+  Animation<double> _fade(Curve curve) => ReverseAnimation(CurvedAnimation(parent: _reveal, curve: curve));
+
+  static Interval _interval(Duration total, Duration from, Duration to) {
+    final ms = total.inMilliseconds.clamp(1, 1 << 30);
+    return Interval(
+      (from.inMilliseconds / ms).clamp(0.0, 1.0),
+      (to.inMilliseconds / ms).clamp(0.0, 1.0),
+      curve: Curves.easeInOut,
+    );
+  }
+
   Timer? _patience;
-  Timer? _settle;
 
   @override
   void initState() {
     super.initState();
     widget.ready.addListener(_onReady);
+    widget.skip?.addListener(_onSkip);
     _reveal.addStatusListener(_onRevealStatus);
     _patience = Timer(widget.patience, _start);
     // Both read KMotion (a MediaQuery lookup), which initState may not do.
@@ -100,41 +151,51 @@ class _PlayerIntroOverlayState extends State<PlayerIntroOverlay> with SingleTick
     if (widget.failed && !oldWidget.failed) _fail();
   }
 
+  bool get _running => _reveal.isAnimating || _reveal.isCompleted;
+
   void _onReady() {
-    if (!mounted || !widget.ready.value || _settle != null || _reveal.isAnimating || _reveal.isCompleted) return;
-    if (KMotion.reduced(context)) {
-      _start();
-      return;
-    }
-    // A beat on the first frame so the film is really there under the page.
-    _settle = Timer(const Duration(milliseconds: 350), _start);
+    if (!mounted || !widget.ready.value) return;
+    _start();
   }
 
+  /// The first frame is up: backdrop first, then the foreground, over the film.
   void _start() {
     _patience?.cancel();
-    _settle?.cancel();
-    if (!mounted || _reveal.isAnimating || _reveal.isCompleted) return;
+    if (!mounted || _running) return;
     if (KMotion.reduced(context)) {
-      _reveal.value = 1;
+      _plain(kPlayerIntroReducedDissolve);
       return;
     }
     unawaited(_reveal.forward());
   }
 
-  /// Open failed: get out of the way quickly (no first frame is coming).
+  /// One plain fade of both stills over [duration] (reduced motion).
+  void _plain(Duration duration) {
+    _reduced = true;
+    _reveal.duration = duration;
+    _backdropOpacity = _fade(Curves.easeInOut);
+    _foregroundOpacity = _fade(Curves.easeInOut);
+    setState(() {});
+    unawaited(_reveal.forward(from: 0));
+  }
+
+  /// Open failed (no first frame is coming) or the viewer wants the film now:
+  /// get out of the way quickly.
   void _fail() {
     _patience?.cancel();
-    _settle?.cancel();
     if (!mounted || _reveal.isCompleted) return;
     if (KMotion.reduced(context)) {
       _reveal.value = 1;
       return;
     }
-    unawaited(_reveal.animateTo(1, duration: const Duration(milliseconds: 250), curve: Curves.easeOut));
+    unawaited(_reveal.animateTo(1, duration: kPlayerIntroQuickFade, curve: Curves.easeOut));
   }
+
+  void _onSkip() => _fail();
 
   void _onRevealStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed) return;
+    widget.onDissolved?.call();
     // Dissolved: the build below stops painting the stills on this frame, so
     // their textures can go right after it instead of living as long as the film.
     WidgetsBinding.instance.addPostFrameCallback((_) => widget.intro.dispose());
@@ -143,8 +204,8 @@ class _PlayerIntroOverlayState extends State<PlayerIntroOverlay> with SingleTick
   @override
   void dispose() {
     widget.ready.removeListener(_onReady);
+    widget.skip?.removeListener(_onSkip);
     _patience?.cancel();
-    _settle?.cancel();
     _reveal.dispose();
     widget.intro.dispose();
     super.dispose();
@@ -154,6 +215,16 @@ class _PlayerIntroOverlayState extends State<PlayerIntroOverlay> with SingleTick
     opacity: opacity,
     child: RawImage(image: image, fit: BoxFit.fill, filterQuality: FilterQuality.low),
   );
+
+  // A hair of life: the page settles back and down a touch as it melts.
+  Widget _foreground(ui.Image image) {
+    final still = _still(image, _foregroundOpacity);
+    if (_reduced) return still;
+    return SlideTransition(
+      position: _foregroundDrift,
+      child: ScaleTransition(scale: _foregroundScale, child: still),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -167,10 +238,7 @@ class _PlayerIntroOverlayState extends State<PlayerIntroOverlay> with SingleTick
             child: SizedBox.expand(
               child: Stack(
                 fit: StackFit.expand,
-                children: [
-                  _still(widget.intro.backdrop, _backdropOpacity),
-                  _still(widget.intro.foreground, _foregroundOpacity),
-                ],
+                children: [_still(widget.intro.backdrop, _backdropOpacity), _foreground(widget.intro.foreground)],
               ),
             ),
           ),

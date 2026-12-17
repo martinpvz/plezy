@@ -335,7 +335,7 @@ class _Translations$settings$es extends Translations$settings$en {
 	@override String get episodeDetails => 'Abrir detalles';
 	@override String get trailerAutoplay => 'Reproducir tráilers automáticamente';
 	@override String get tvDetailAutoplayContent => 'Reproducir el contenido al abrir un título';
-	@override String get tvDetailAutoplayContentDescription => 'Empieza la película o el episodio unos segundos después de abrir un título y desvanece la página hacia él. Sustituye al tráiler automático.';
+	@override String get tvDetailAutoplayContentDescription => 'Empieza la película o el episodio al abrir un título y desvanece la página hacia ella. Sustituye al tráiler automático.';
 	@override String get trailerAutoplayAlways => 'Siempre';
 	@override String get trailerAutoplayWifiOnly => 'Solo con Wi-Fi';
 	@override String get trailerAutoplayNever => 'Nunca';
@@ -3952,7 +3952,7 @@ extension on TranslationsEs {
 			'settings.episodeDetails' => 'Abrir detalles',
 			'settings.trailerAutoplay' => 'Reproducir tráilers automáticamente',
 			'settings.tvDetailAutoplayContent' => 'Reproducir el contenido al abrir un título',
-			'settings.tvDetailAutoplayContentDescription' => 'Empieza la película o el episodio unos segundos después de abrir un título y desvanece la página hacia él. Sustituye al tráiler automático.',
+			'settings.tvDetailAutoplayContentDescription' => 'Empieza la película o el episodio al abrir un título y desvanece la página hacia ella. Sustituye al tráiler automático.',
 			'settings.trailerAutoplayAlways' => 'Siempre',
 			'settings.trailerAutoplayWifiOnly' => 'Solo con Wi-Fi',
 			'settings.trailerAutoplayNever' => 'Nunca',

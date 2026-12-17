@@ -131,6 +131,7 @@ import '../focus/dpad_navigator.dart';
 import '../focus/focus_navigation_intent.dart';
 import '../focus/key_event_utils.dart';
 import '../focus/transport_keys.dart';
+import '../kinora/resume_progress.dart';
 import '../i18n/strings.g.dart';
 import '../watch_together/providers/watch_together_provider.dart';
 import '../watch_together/models/watch_copy.dart';
@@ -1282,6 +1283,52 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   final FirstFrameGate _firstFrame = FirstFrameGate();
   bool _hasFatalPlaybackError = false;
 
+  // The page's stills over the film (see PlayerIntroOverlay): the overlay
+  // dissolves once the first frame AND its display matching have settled, so a
+  // refresh-rate / resolution switch never eats the dissolve.
+  final ValueNotifier<bool> _introReady = ValueNotifier<bool>(false);
+  final ValueNotifier<int> _introSkip = ValueNotifier<int>(0);
+  bool _introOnScreen = false;
+
+  /// While the stills are up, Back or a D-pad press closes the player and
+  /// hands the viewer back to the page; OK / play-pause ask for the film now.
+  bool _onIntroKey(KeyEvent event) {
+    if (!_introOnScreen || event is! KeyDownEvent || !mounted) return false;
+    if (ModalRoute.of(context)?.isCurrent == false) return false;
+    final key = event.logicalKey;
+    final exits = key.isBackKey || key == LogicalKeyboardKey.escape || key.isDpadDirection;
+    if (exits) {
+      widget.intro?.leftEarly = true;
+      if (key.isBackKey || key == LogicalKeyboardKey.escape) BackKeyCoordinator.markHandled();
+      unawaited(_handleBackButton());
+      return true;
+    }
+    if (key.isSelectKey || key == LogicalKeyboardKey.space || classifyTransportKey(key) != null) {
+      _introSkip.value++;
+    }
+    return false;
+  }
+
+  void _onIntroDissolved() {
+    _introOnScreen = false;
+    HardwareKeyboard.instance.removeHandler(_onIntroKey);
+  }
+
+  /// What the server hears when the viewer leaves during the intro: the film
+  /// did not get a real watch, so below the Kinora "started" threshold
+  /// ([hasMeaningfulProgress]: 60 s or 1 %) the position it opened at is
+  /// reported instead of the few seconds played.
+  Duration? _introExitPosition(Duration? position) {
+    final intro = widget.intro;
+    if (intro == null || !intro.leftEarly) return position;
+    final startMs =
+        (widget.initialPosition ?? Duration(milliseconds: widget.metadata.viewOffsetMs ?? 0)).inMilliseconds;
+    final durationMs = _currentMetadata.durationMs ?? player?.state.duration.inMilliseconds;
+    final current = position ?? player?.state.position;
+    if (current == null || hasMeaningfulProgress(current.inMilliseconds, durationMs)) return position;
+    return Duration(milliseconds: startMs);
+  }
+
   final ValueNotifier<bool> _isExiting = ValueNotifier<bool>(false);
   // An intro hand-off keeps the controls down: the page dissolves into a bare
   // film, and any key brings them up afterwards as usual.
@@ -1324,6 +1371,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     );
     setState(() => _isPlayerInitialized = true);
     _firstFrame.markReady();
+    _introReady.value = true;
   }
 
   @visibleForTesting
@@ -1402,6 +1450,10 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   @override
   void initState() {
     super.initState();
+    if (widget.intro != null) {
+      _introOnScreen = true;
+      HardwareKeyboard.instance.addHandler(_onIntroKey);
+    }
     PlaybackCoordinator.instance.registerVideoSession(
       shutdown: _shutdownVideo,
       stopAndExit: _stopVideoAndExit,
@@ -2470,6 +2522,9 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onIntroKey);
+    _introReady.dispose();
+    _introSkip.dispose();
     PlaybackCoordinator.instance.unregisterVideoSession(
       _shutdownVideo,
       retirement: () async {
@@ -3039,7 +3094,10 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     final tracker = _progressTracker;
     if (tracker == null) return Future<void>.value();
 
-    return tracker.sendStoppedProgressOnce(positionOverride: positionOverride).catchError((Object e, StackTrace st) {
+    return tracker.sendStoppedProgressOnce(positionOverride: _introExitPosition(positionOverride)).catchError((
+      Object e,
+      StackTrace st,
+    ) {
       appLogger.d('Stopped progress flush failed', error: e, stackTrace: st);
     });
   }
@@ -3180,7 +3238,9 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
         Positioned.fill(
           child: PlayerIntroOverlay(
             intro: intro,
-            ready: _firstFrame.uiReady,
+            ready: _introReady,
+            skip: _introSkip,
+            onDissolved: _onIntroDissolved,
             failed: _playbackFailureMessage != null || _playerInitializationError != null,
           ),
         ),

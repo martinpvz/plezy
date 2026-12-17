@@ -236,7 +236,7 @@
     "episodeDetails": "Abrir detalles",
     "trailerAutoplay": "Reproducir tráilers automáticamente",
     "tvDetailAutoplayContent": "Reproducir el contenido al abrir un título",
-    "tvDetailAutoplayContentDescription": "Empieza la película o el episodio unos segundos después de abrir un título y desvanece la página hacia él. Sustituye al tráiler automático.",
+    "tvDetailAutoplayContentDescription": "Empieza la película o el episodio al abrir un título y desvanece la página hacia ella. Sustituye al tráiler automático.",
     "trailerAutoplayAlways": "Siempre",
     "trailerAutoplayWifiOnly": "Solo con Wi-Fi",
     "trailerAutoplayNever": "Nunca",

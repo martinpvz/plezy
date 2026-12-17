@@ -121,6 +121,8 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
     if (_displayModeService != null) {
       await _applyDisplayModeMatching();
     }
+    // Display switches are done: the intro's dissolve may start now.
+    _introReady.value = true;
   }
 
   Future<void> _wirePlayerStreams({
