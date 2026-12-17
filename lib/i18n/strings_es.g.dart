@@ -70,6 +70,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$tvHome$es tvHome = _Translations$tvHome$es._(_root);
 	@override late final _Translations$kinoraHome$es kinoraHome = _Translations$kinoraHome$es._(_root);
 	@override late final _Translations$kinoraChannels$es kinoraChannels = _Translations$kinoraChannels$es._(_root);
+	@override late final _Translations$tvDetail$es tvDetail = _Translations$tvDetail$es._(_root);
 	@override late final _Translations$kinoraDetail$es kinoraDetail = _Translations$kinoraDetail$es._(_root);
 	@override late final _Translations$errors$es errors = _Translations$errors$es._(_root);
 	@override late final _Translations$libraries$es libraries = _Translations$libraries$es._(_root);
@@ -1480,6 +1481,46 @@ class _Translations$kinoraChannels$es extends Translations$kinoraChannels$en {
 		one: '${n} título',
 		other: '${n} títulos',
 	);
+}
+
+// Path: tvDetail
+class _Translations$tvDetail$es extends Translations$tvDetail$en {
+	_Translations$tvDetail$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get resume => 'Continuar';
+	@override String watchEpisode({required Object season, required Object episode}) => 'Ver T${season}: E${episode}';
+	@override String resumeEpisode({required Object season, required Object episode}) => 'Continuar T${season}: E${episode}';
+	@override String get episodesButton => 'Temporadas y episodios';
+	@override String get extrasButton => 'Tráiler y extras';
+	@override String get moreInfoButton => 'Más información';
+	@override String get tabInfo => 'Más info';
+	@override String get tabCast => 'Reparto y créditos';
+	@override String get tabFile => 'Archivo y pistas';
+	@override String get director => 'Dirección';
+	@override String get cast => 'Reparto';
+	@override String get rating => 'Clasificación';
+	@override String get video => 'Video';
+	@override String get audio => 'Audio';
+	@override String get subtitles => 'Subtítulos';
+	@override String get castEmpty => 'No hay información del reparto.';
+	@override String seasonCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n,
+		one: '${n} temporada',
+		other: '${n} temporadas',
+	);
+	@override String episodeCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n,
+		one: '${n} episodio',
+		other: '${n} episodios',
+	);
+	@override String averageDuration({required Object duration}) => '${duration} (duración prom.)';
+	@override String get duration => 'Duración';
+	@override String get remaining => 'Te quedan';
+	@override String episodeShort({required Object season, required Object episode}) => 'T${season} E${episode}';
+	@override String get noEpisodes => 'Todavía no hay episodios.';
+	@override String get trailerKind => 'Tráiler';
+	@override String get extraKind => 'Extra';
 }
 
 // Path: kinoraDetail
@@ -5039,6 +5080,31 @@ extension on TranslationsEs {
 			'kinoraChannels.movies' => 'Películas',
 			'kinoraChannels.shows' => 'Series',
 			'kinoraChannels.titleCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} título', other: '${n} títulos', ), 
+			'tvDetail.resume' => 'Continuar',
+			'tvDetail.watchEpisode' => ({required Object season, required Object episode}) => 'Ver T${season}: E${episode}',
+			'tvDetail.resumeEpisode' => ({required Object season, required Object episode}) => 'Continuar T${season}: E${episode}',
+			'tvDetail.episodesButton' => 'Temporadas y episodios',
+			'tvDetail.extrasButton' => 'Tráiler y extras',
+			'tvDetail.moreInfoButton' => 'Más información',
+			'tvDetail.tabInfo' => 'Más info',
+			'tvDetail.tabCast' => 'Reparto y créditos',
+			'tvDetail.tabFile' => 'Archivo y pistas',
+			'tvDetail.director' => 'Dirección',
+			'tvDetail.cast' => 'Reparto',
+			'tvDetail.rating' => 'Clasificación',
+			'tvDetail.video' => 'Video',
+			'tvDetail.audio' => 'Audio',
+			'tvDetail.subtitles' => 'Subtítulos',
+			'tvDetail.castEmpty' => 'No hay información del reparto.',
+			'tvDetail.seasonCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} temporada', other: '${n} temporadas', ), 
+			'tvDetail.episodeCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} episodio', other: '${n} episodios', ), 
+			'tvDetail.averageDuration' => ({required Object duration}) => '${duration} (duración prom.)',
+			'tvDetail.duration' => 'Duración',
+			'tvDetail.remaining' => 'Te quedan',
+			'tvDetail.episodeShort' => ({required Object season, required Object episode}) => 'T${season} E${episode}',
+			'tvDetail.noEpisodes' => 'Todavía no hay episodios.',
+			'tvDetail.trailerKind' => 'Tráiler',
+			'tvDetail.extraKind' => 'Extra',
 			'kinoraDetail.qualityButton' => ({required Object label}) => 'Calidad: ${label}',
 			'kinoraDetail.playInTitle' => 'Reproducir en…',
 			'kinoraDetail.playInSubtitle' => 'Solo para esta reproducción. Tu ajuste general no cambia.',
@@ -5274,6 +5340,8 @@ extension on TranslationsEs {
 			'explore.selectSource' => 'Seleccionar fuente',
 			'explore.rows.watchlist' => 'Lista de seguimiento',
 			'explore.rows.recommendedMovies' => 'Películas recomendadas',
+			_ => null,
+		} ?? switch (path) {
 			'explore.rows.recommendedShows' => 'Series recomendadas',
 			'explore.rows.trendingMovies' => 'Películas en tendencia',
 			'explore.rows.trendingShows' => 'Series en tendencia',
@@ -5299,8 +5367,6 @@ extension on TranslationsEs {
 			'explore.removedFromWatchlist' => 'Eliminado de la lista de seguimiento',
 			'explore.watchlistUpdateFailed' => 'No se pudo actualizar la lista de seguimiento',
 			'explore.watchlistNoMatch' => 'No se pudo asociar este elemento con una lista de seguimiento',
-			_ => null,
-		} ?? switch (path) {
 			'explore.notInLibrary' => 'No está en tu biblioteca',
 			'explore.inTheseLibraries' => 'En estas bibliotecas',
 			'explore.checkingLibrary' => 'Comprobando tu biblioteca...',
@@ -5788,6 +5854,8 @@ extension on TranslationsEs {
 			'downloads.keepSynced' => 'Mantener sincronizado',
 			'downloads.downloadOnce' => 'Descargar una vez',
 			'downloads.keepNUnwatched' => ({required Object count}) => 'Mantener ${count} no vistos',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.editSyncRule' => 'Editar regla de sincronización',
 			'downloads.removeSyncRule' => 'Eliminar regla de sincronización',
 			'downloads.removeSyncRuleConfirm' => ({required Object title}) => '¿Dejar de sincronizar "${title}"? Los episodios descargados se conservarán.',
@@ -5813,8 +5881,6 @@ extension on TranslationsEs {
 			'downloads.syncRuleOffline' => 'Sin conexión',
 			'downloads.syncRuleSignInRequired' => 'Se requiere iniciar sesión',
 			'downloads.syncRuleAccessDenied' => 'Acceso denegado',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.syncRuleNotAvailableForProfile' => 'No disponible para el perfil actual',
 			'downloads.syncRuleUnknownServer' => 'Servidor desconocido',
 			'downloads.syncRuleListCreated' => 'Regla de sincronización creada',

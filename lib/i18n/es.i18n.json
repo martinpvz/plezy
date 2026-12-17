@@ -1404,6 +1404,39 @@
       "other": "${n} títulos"
     }
   },
+  "tvDetail": {
+    "resume": "Continuar",
+    "watchEpisode": "Ver T${season}: E${episode}",
+    "resumeEpisode": "Continuar T${season}: E${episode}",
+    "episodesButton": "Temporadas y episodios",
+    "extrasButton": "Tráiler y extras",
+    "moreInfoButton": "Más información",
+    "tabInfo": "Más info",
+    "tabCast": "Reparto y créditos",
+    "tabFile": "Archivo y pistas",
+    "director": "Dirección",
+    "cast": "Reparto",
+    "rating": "Clasificación",
+    "video": "Video",
+    "audio": "Audio",
+    "subtitles": "Subtítulos",
+    "castEmpty": "No hay información del reparto.",
+    "seasonCount": {
+      "one": "${n} temporada",
+      "other": "${n} temporadas"
+    },
+    "episodeCount": {
+      "one": "${n} episodio",
+      "other": "${n} episodios"
+    },
+    "averageDuration": "${duration} (duración prom.)",
+    "duration": "Duración",
+    "remaining": "Te quedan",
+    "episodeShort": "T${season} E${episode}",
+    "noEpisodes": "Todavía no hay episodios.",
+    "trailerKind": "Tráiler",
+    "extraKind": "Extra"
+  },
   "kinoraDetail": {
     "qualityButton": "Calidad: ${label}",
     "playInTitle": "Reproducir en…",

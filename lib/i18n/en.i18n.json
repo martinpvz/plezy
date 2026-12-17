@@ -1404,6 +1404,39 @@
       "other": "${n} titles"
     }
   },
+  "tvDetail": {
+    "resume": "Continue",
+    "watchEpisode": "Watch S${season}: E${episode}",
+    "resumeEpisode": "Continue S${season}: E${episode}",
+    "episodesButton": "Seasons and episodes",
+    "extrasButton": "Trailers and extras",
+    "moreInfoButton": "More information",
+    "tabInfo": "More info",
+    "tabCast": "Cast and credits",
+    "tabFile": "File and tracks",
+    "director": "Director",
+    "cast": "Cast",
+    "rating": "Rating",
+    "video": "Video",
+    "audio": "Audio",
+    "subtitles": "Subtitles",
+    "castEmpty": "No cast information.",
+    "seasonCount": {
+      "one": "${n} season",
+      "other": "${n} seasons"
+    },
+    "episodeCount": {
+      "one": "${n} episode",
+      "other": "${n} episodes"
+    },
+    "averageDuration": "${duration} (avg. runtime)",
+    "duration": "Duration",
+    "remaining": "Time left",
+    "episodeShort": "S${season} E${episode}",
+    "noEpisodes": "No episodes yet.",
+    "trailerKind": "Trailer",
+    "extraKind": "Extra"
+  },
   "kinoraDetail": {
     "qualityButton": "Quality: ${label}",
     "playInTitle": "Play in…",

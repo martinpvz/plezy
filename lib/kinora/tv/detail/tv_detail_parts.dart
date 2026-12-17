@@ -61,9 +61,12 @@ class KTvCastEntry {
 
 /// A season of the picker.
 class KTvSeasonOption {
-  const KTvSeasonOption({required this.label, this.count});
+  const KTvSeasonOption({required this.label, this.count, this.episodes});
 
   final String label;
+
+  /// How many episodes it has (for the show's totals); null when unknown.
+  final int? episodes;
 
   /// "8 episodios".
   final String? count;
@@ -140,6 +143,9 @@ class KTvSolidBadge extends StatelessWidget {
     );
   }
 }
+
+/// The outlined Dolby badge ("VISION", "ATMOS").
+Widget kTvDolbyBadge(String caption) => _dolby(caption);
 
 Widget _dolby(String caption) => KTvOutlineBadge(
   caption,
@@ -610,6 +616,10 @@ Widget _stillArt(
     errorWidget: (_, _, _) => fallback,
   );
 }
+
+/// See [_spoilerArt]: a still reduced to colour and light.
+Widget kTvSpoilerArt(BuildContext context, MediaServerClient? client, String? path, ImageType type) =>
+    _spoilerArt(context, client, path, type);
 
 /// A small, smoothly upscaled decode of a still: a hidden spoiler reads as
 /// colour and light only, and costs nothing per frame (same idea as the phone).

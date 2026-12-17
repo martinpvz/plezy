@@ -4,20 +4,23 @@ import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/media/media_item.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
-import 'package:plezy/kinora/detail/detail_info.dart';
 import 'package:plezy/kinora/settings/choice_sheets.dart';
 import 'package:plezy/kinora/detail/detail_traits.dart';
 import 'package:plezy/kinora/detail/playback_choice.dart';
 import 'package:plezy/media/media_version.dart';
 import 'package:plezy/models/transcode_quality_preset.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail.dart';
+import 'package:plezy/kinora/tv/detail/tv_detail_episodes.dart';
+import 'package:plezy/kinora/tv/detail/tv_detail_info.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail_parts.dart';
+import 'package:plezy/kinora/tv/detail/tv_detail_widgets.dart';
 import 'package:plezy/kinora/tv/tv_focus.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_side_panel.dart';
-import 'package:plezy/media/media_hub.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/screens/video_player/player_intro.dart';
 import 'package:plezy/services/settings_service.dart';
@@ -33,7 +36,7 @@ const _long =
     'Una sinopsis muy larga que no cabe en tres lineas. Una sinopsis muy larga que no cabe en tres lineas. '
     'Una sinopsis muy larga que no cabe en tres lineas. Una sinopsis muy larga que no cabe en tres lineas.';
 
-bool _onPlay() => FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<KTvPlayCapsule>() != null;
+bool _onPlay() => FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<KTvPrimaryPill>() != null;
 
 Future<BuildContext> _pump(WidgetTester tester, Widget child) async {
   tester.view.physicalSize = const Size(1920, 1080);
@@ -68,84 +71,94 @@ Future<void> _key(WidgetTester tester, LogicalKeyboardKey key, [int times = 1]) 
   }
 }
 
-Widget _detail({bool show = false, VoidCallback? onBack}) {
-  final episodes = [
-    for (var i = 0; i < 4; i++)
-      testMediaItem(id: 'e$i', kind: MediaKind.episode, title: 'Ep $i', serverId: 's1', index: i + 1),
-  ];
+List<MediaItem> _episodes({bool watchedFirst = false, bool withSummary = false}) => [
+  for (var i = 0; i < 6; i++)
+    testMediaItem(
+      id: 'e$i',
+      kind: MediaKind.episode,
+      title: 'Ep $i',
+      serverId: 's1',
+      index: i + 1,
+      parentIndex: 1,
+      durationMs: 47 * 60000,
+      summary: withSummary ? 'Resumen secreto $i' : null,
+      viewCount: watchedFirst && i == 0 ? 1 : null,
+    ),
+];
+
+/// A movie with everything the page can show.
+Widget _movie({
+  List<Object?>? opened,
+  List<KTvCastEntry>? cast,
+  KMediaTraits traits = const KMediaTraits(
+    is4k: true,
+    dolbyVision: true,
+    atmos: true,
+    videoLabels: ['4K', 'HEVC'],
+    sizeLabel: '12 GB',
+    audioTracks: ['Español (Dolby Atmos, 5.1)'],
+    subtitleTracks: ['Inglés (SDH)'],
+    sdh: true,
+  ),
+  List<MediaItem> extras = const [],
+  double? progress,
+}) {
   return KinoraTvDetail(
-    item: testMediaItem(id: 'm', kind: show ? MediaKind.show : MediaKind.movie, title: 'Fjord', serverId: 's1'),
+    item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
     client: null,
-    kindLabel: show ? 'SERIE' : 'PELICULA',
     playLabel: 'Reproducir',
-    onPlay: () {},
-    onBack: onBack ?? () {},
-    metaLine: '2025 · Drama',
+    onPlay: () => opened?.add('play'),
+    metaParts: const ['Película', 'Drama', '2025', '2 h 8 min'],
+    contentRating: 'PG-13',
+    badges: kTvQualityBadges(traits: traits),
+    traits: traits,
+    progress: progress,
     synopsis: _long,
-    seasons: show ? const [KTvSeasonOption(label: 'Temporada 1'), KTvSeasonOption(label: 'Temporada 2')] : const [],
-    episodes: show ? episodes : null,
-    cast: const [KTvCastEntry(name: 'Ana', role: 'Rol')],
+    directors: const ['Inés Calderón'],
+    actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () => opened?.add('visto'))],
+    extras: extras,
+    onPlayExtra: (extra) => opened?.add(extra.id),
+    cast: cast ?? [for (var i = 0; i < 14; i++) KTvCastEntry(name: 'Actor $i', role: 'Rol $i')],
+  );
+}
+
+/// A show on its second episode, with two seasons.
+Widget _show({
+  List<Object?>? played,
+  List<MediaItem>? episodes,
+  bool hideSpoilers = false,
+  ValueChanged<int>? onSelectSeason,
+  String? nextEpisodeId = 'e2',
+  bool loading = false,
+}) {
+  return KinoraTvDetail(
+    item: testMediaItem(id: 'show', kind: MediaKind.show, title: 'Marea Alta', serverId: 's1', durationMs: 45 * 60000),
+    client: null,
+    playLabel: 'Continuar T1: E3',
+    onPlay: () {},
+    metaParts: const ['Serie', '2025', '2 temporadas'],
+    synopsis: _long,
+    progress: 0.5,
+    seasons: const [
+      KTvSeasonOption(label: 'Temporada 1', count: '6 episodios', episodes: 6),
+      KTvSeasonOption(label: 'Temporada 2', count: '10 episodios', episodes: 10),
+    ],
+    selectedSeason: 0,
+    onSelectSeason: onSelectSeason,
+    episodes: loading ? null : (episodes ?? _episodes()),
+    episodesLoading: loading,
+    nextEpisodeId: nextEpisodeId,
+    hideSpoilers: hideSpoilers,
+    onPlayEpisode: (episode) => played?.add(episode.id),
+    actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {})],
   );
 }
 
 String? _focusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
 
-double _pageOffset(WidgetTester tester) {
-  final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
-  return scrollable.position.pixels;
-}
-
-/// A movie with every lower row: extras, cast (more than fit on screen) and a
-/// related hub.
-Widget _fullMovie({int hubs = 1}) {
-  return KinoraTvDetail(
-    item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
-    client: null,
-    kindLabel: 'PELICULA',
-    playLabel: 'Reproducir',
-    onPlay: () {},
-    onBack: () {},
-    metaLine: '2025 · Drama',
-    synopsis: _long,
-    actions: [
-      KTvDetailAction(icon: Icons.movie, label: 'Trailer', onSelect: () {}),
-      KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {}),
-    ],
-    extras: [for (var i = 0; i < 6; i++) testMediaItem(id: 'x$i', title: 'Extra $i', durationMs: 90000)],
-    cast: [for (var i = 0; i < 14; i++) KTvCastEntry(name: 'Actor $i', role: 'Rol')],
-    related: [
-      for (var h = 0; h < hubs; h++)
-        MediaHub(
-          id: 'h$h',
-          title: 'Mas como esto $h',
-          type: 'movie',
-          items: [for (var i = 0; i < 16; i++) testMediaItem(id: 'r$h-$i', title: 'Rel $i')],
-        ),
-    ],
-  );
-}
-
-Widget _fullShow() {
-  return KinoraTvDetail(
-    item: testMediaItem(id: 'm', kind: MediaKind.show, title: 'Fjord', serverId: 's1'),
-    client: null,
-    kindLabel: 'SERIE',
-    playLabel: 'Reproducir',
-    onPlay: () {},
-    onBack: () {},
-    metaLine: '2025 · Drama',
-    synopsis: _long,
-    actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {})],
-    seasons: const [
-      KTvSeasonOption(label: 'Temporada 1'),
-      KTvSeasonOption(label: 'Temporada 2'),
-    ],
-    episodes: [
-      for (var i = 0; i < 12; i++)
-        testMediaItem(id: 'e$i', kind: MediaKind.episode, title: 'Ep $i', serverId: 's1', index: i + 1),
-    ],
-    cast: [for (var i = 0; i < 14; i++) KTvCastEntry(name: 'Actor $i', role: 'Rol')],
-  );
+bool _onKey(String key) {
+  final button = FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<KTvIconButton>();
+  return button?.key == ValueKey(key);
 }
 
 Widget _autoDetail({
@@ -157,10 +170,8 @@ Widget _autoDetail({
   return KinoraTvDetail(
     item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
     client: null,
-    kindLabel: 'PELICULA',
     playLabel: 'Reproducir',
     onPlay: () {},
-    onBack: () {},
     synopsis: _long,
     actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {})],
     cast: [for (var i = 0; i < 14; i++) KTvCastEntry(name: 'Actor $i', role: 'Rol')],
@@ -212,10 +223,8 @@ Widget _choiceDetail(KPlaybackChoice choice, {List<Object?>? calls, bool ready =
   return KinoraTvDetail(
     item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
     client: null,
-    kindLabel: 'PELICULA',
     playLabel: 'Reproducir',
     onPlay: () {},
-    onBack: () {},
     synopsis: _long,
     actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {})],
     playbackChoice: choice,
@@ -252,84 +261,157 @@ void main() {
     TvDetectionService.debugReset();
   });
 
-  group('KinoraTvDetail', () {
-    testWidgets('renders the hero, starts on play and has no BackdropFilter', (tester) async {
-      await _pump(tester, _detail());
-      expect(find.text('Fjord'), findsWidgets);
-      expect(find.text('Reproducir'), findsOneWidget);
-      expect(_onPlay(), isTrue);
-      expect(find.byType(BackdropFilter), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('D-pad Down leaves the hero for the rows', (tester) async {
-      await _pump(tester, _detail(show: true));
-      expect(_onPlay(), isTrue);
-      for (var i = 0; i < 3; i++) {
-        await _key(tester, LogicalKeyboardKey.arrowDown);
-      }
-      expect(_onPlay(), isFalse);
-      expect(FocusManager.instance.primaryFocus, isNotNull);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('MAS opens the synopsis panel and Back closes only the panel', (tester) async {
-      var backed = 0;
-      await _pump(tester, _detail(onBack: () => backed++));
-      await _key(tester, LogicalKeyboardKey.arrowDown);
-      await _key(tester, LogicalKeyboardKey.select);
-      await tester.pumpAndSettle();
-      expect(find.byType(KTvPanelScaffold), findsOneWidget);
-      await _key(tester, LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.byType(KTvPanelScaffold), findsNothing);
-      expect(backed, 0);
-      expect(find.byType(KinoraTvDetail), findsOneWidget);
-    });
-
-    testWidgets('the season capsule opens the seasons panel; Back closes it', (tester) async {
-      await _pump(tester, _detail(show: true));
-      // play -> MAS -> season capsule
-      await _key(tester, LogicalKeyboardKey.arrowDown);
-      await _key(tester, LogicalKeyboardKey.arrowDown);
-      await _key(tester, LogicalKeyboardKey.select);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('ktv-season-1')), findsOneWidget);
-      await _key(tester, LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('ktv-season-1')), findsNothing);
-    });
-
-    testWidgets('renders bottom infoCards row, opens detail info panel on Select, and stays flat', (tester) async {
+  group('the one-screen page', () {
+    testWidgets('is one screen: title, meta line, badges, synopsis and the buttons, no rows and no scrolling', (
+      tester,
+    ) async {
       await _pump(
         tester,
-        KinoraTvDetail(
-          item: testMediaItem(id: 'm', kind: MediaKind.movie, title: 'Fjord', serverId: 's1'),
-          client: null,
-          kindLabel: 'PELICULA',
-          playLabel: 'Reproducir',
-          onPlay: () {},
-          onBack: () {},
-          metaLine: '2025 · Drama',
-          synopsis: 'Sinopsis corta',
-          infoCards: const [
-            KInfoCardData(title: 'Audio', caption: 'ESPAÑOL · INGLÉS', body: 'Dolby Atmos'),
-            KInfoCardData(title: 'Subtítulos', caption: 'ESPAÑOL', body: 'SDH'),
+        _movie(
+          extras: [
+            testMediaItem(id: 'x0', title: 'Extra 0'),
+            testMediaItem(id: 'x1'),
           ],
         ),
       );
-      await _key(tester, LogicalKeyboardKey.arrowDown);
-      await tester.pumpAndSettle();
-      expect(_focusLabel(), 'info[0]');
-      expect(find.text('Dolby Atmos', skipOffstage: false), findsOneWidget);
-      expect(find.text('SDH', skipOffstage: false), findsOneWidget);
+      expect(find.text('Fjord'), findsWidgets);
+      expect(find.textContaining('Drama'), findsOneWidget);
+      expect(find.textContaining('PG-13'), findsOneWidget);
+      expect(find.text('4K'), findsOneWidget);
+      expect(find.text('ATMOS'), findsOneWidget);
+      expect(find.text('Reproducir'), findsOneWidget);
+      // The synopsis is clamped to three lines.
+      final synopsis = tester.widget<Text>(find.text(_long));
+      expect(synopsis.maxLines, 3);
+      // No rows, no scrolling surface, no blur.
+      expect(find.byType(Scrollable), findsNothing);
+      expect(find.byType(KTvExtraCard), findsNothing);
+      expect(find.byType(KTvCastCard), findsNothing);
+      expect(find.byType(KTvEpisodeCard), findsNothing);
+      expect(find.byType(BackdropFilter), findsNothing);
+      // Everything sits inside the 1080 canvas.
+      final bottom = tester.getRect(find.byType(KTvPrimaryPill)).bottom;
+      expect(bottom, lessThanOrEqualTo(1080));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('starts on the play pill; Up and Down go nowhere', (tester) async {
+      await _pump(tester, _movie());
+      expect(_onPlay(), isTrue);
+      await _key(tester, LogicalKeyboardKey.arrowDown, 2);
+      await _key(tester, LogicalKeyboardKey.arrowUp, 2);
+      expect(_onPlay(), isTrue);
+    });
+
+    testWidgets('the pill carries a thin progress bar only when in progress', (tester) async {
+      await _pump(tester, _movie());
+      expect(
+        find.descendant(of: find.byType(KTvPrimaryPill), matching: find.byType(FractionallySizedBox)),
+        findsNothing,
+      );
+      await _pump(tester, _movie(progress: 0.4));
+      final bar = tester.widget<FractionallySizedBox>(
+        find.descendant(of: find.byType(KTvPrimaryPill), matching: find.byType(FractionallySizedBox)),
+      );
+      expect(bar.widthFactor, 0.4);
+    });
+
+    testWidgets('a button only shows when its data exists (extras, quality)', (tester) async {
+      await _pump(tester, _movie());
+      expect(find.byKey(const ValueKey('ktv-extras-button')), findsNothing);
+      expect(find.byKey(const ValueKey('ktv-quality-button')), findsNothing);
+      expect(find.byKey(const ValueKey('ktv-episodes-button')), findsNothing);
+      expect(find.byKey(const ValueKey('ktv-info-button')), findsOneWidget);
+      await _pump(
+        tester,
+        _movie(
+          extras: [testMediaItem(id: 'x0', title: 'Extra 0')],
+        ),
+      );
+      expect(find.byKey(const ValueKey('ktv-extras-button')), findsOneWidget);
+      await _pump(tester, _show());
+      expect(find.byKey(const ValueKey('ktv-episodes-button')), findsOneWidget);
+    });
+
+    testWidgets('a focused icon button turns into a white circle with its name above it', (tester) async {
+      await _pump(tester, _movie());
+      expect(find.byType(KTvTooltip), findsNothing);
+      await _key(tester, LogicalKeyboardKey.arrowRight); // Visto
+      expect(find.byType(KTvTooltip), findsOneWidget);
+      final tooltip = find.byType(KTvTooltip);
+      expect(find.descendant(of: tooltip, matching: find.text('Visto')), findsOneWidget);
+      // Above the button, centred on it.
+      final button = tester.getRect(find.byType(KTvIconButton).first);
+      final pill = tester.getRect(find.descendant(of: tooltip, matching: find.text('Visto')));
+      expect(pill.bottom, lessThan(button.top));
+      expect((pill.center.dx - button.center.dx).abs(), lessThan(1));
+      // The circle is solid white while focused.
+      final circle = tester.widget<DecoratedBox>(
+        find
+            .descendant(of: find.byType(KTvIconButton).first, matching: find.byType(DecoratedBox))
+            .evaluate()
+            .map((e) => find.byWidget(e.widget))
+            .first,
+      );
+      expect((circle.decoration as BoxDecoration).color, const Color(0xFFFFFFFF));
+      // Moving on takes the tooltip with it.
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      expect(find.descendant(of: find.byType(KTvTooltip), matching: find.text('Visto')), findsNothing);
+      expect(find.text(t.tvDetail.moreInfoButton), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the show row opens with the episodes button first, its tooltip on focus', (tester) async {
+      await _pump(tester, _show());
+      expect(find.text('Continuar T1: E3'), findsOneWidget);
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      expect(_onKey('ktv-episodes-button'), isTrue);
+      expect(find.text(t.tvDetail.episodesButton), findsOneWidget);
+    });
+
+    testWidgets('OK on a round button runs its action', (tester) async {
+      final opened = <Object?>[];
+      await _pump(tester, _movie(opened: opened));
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      await _key(tester, LogicalKeyboardKey.select);
+      expect(opened, ['visto']);
+    });
+
+    testWidgets('trailers and extras: one plays at once, several open a list', (tester) async {
+      final opened = <Object?>[];
+      await _pump(
+        tester,
+        _movie(
+          opened: opened,
+          extras: [testMediaItem(id: 'x0', title: 'Tráiler')],
+        ),
+      );
+      await _key(tester, LogicalKeyboardKey.arrowRight, 2); // Visto, extras
+      expect(_onKey('ktv-extras-button'), isTrue);
+      await _key(tester, LogicalKeyboardKey.select);
+      expect(opened, ['x0']);
+
+      opened.clear();
+      await _pump(tester, const SizedBox.shrink());
+      await _pump(
+        tester,
+        _movie(
+          opened: opened,
+          extras: [
+            testMediaItem(id: 'x0', title: 'Tráiler'),
+            testMediaItem(id: 'x1', title: 'Detrás de cámaras'),
+          ],
+        ),
+      );
+      await _key(tester, LogicalKeyboardKey.arrowRight, 2);
       await _key(tester, LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
       expect(find.byType(KTvPanelScaffold), findsOneWidget);
-      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
-      await _key(tester, LogicalKeyboardKey.escape);
+      expect(find.text('Detrás de cámaras'), findsOneWidget);
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      await _key(tester, LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
-      expect(find.byType(KTvPanelScaffold), findsNothing);
+      expect(opened, ['x1']);
     });
 
     testWidgets('mounts heroTrailerBuilder when provided', (tester) async {
@@ -338,10 +420,8 @@ void main() {
         KinoraTvDetail(
           item: testMediaItem(id: 'm', kind: MediaKind.movie, title: 'Fjord', serverId: 's1'),
           client: null,
-          kindLabel: 'PELICULA',
           playLabel: 'Reproducir',
           onPlay: () {},
-          onBack: () {},
           heroTrailerBuilder: (_, _, _) => const DecoratedBox(
             key: ValueKey('tv-hero-trailer-stub'),
             decoration: BoxDecoration(color: Colors.red),
@@ -351,9 +431,7 @@ void main() {
       expect(find.byKey(const ValueKey('tv-hero-trailer-stub')), findsOneWidget);
       expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
     });
-  });
 
-  group('hero pieces', () {
     testWidgets('badges, scores and ratings keep their own width in the Wrap', (tester) async {
       await _pump(
         tester,
@@ -377,145 +455,193 @@ void main() {
         }
       }
     });
+  });
 
-    testWidgets('extras and episodes carry their words inside the card, like the phone', (tester) async {
-      await _pump(tester, _fullMovie());
+  group('Más información screen', () {
+    Future<void> openInfo(WidgetTester tester, Widget page) async {
+      await _pump(tester, page);
+      await _key(tester, LogicalKeyboardKey.arrowRight, 2); // Visto, info
+      expect(_onKey('ktv-info-button'), isTrue);
+      await _key(tester, LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('has the three tabs; Más info shows the synopsis, direction, cast and rating', (tester) async {
+      await openInfo(tester, _movie());
+      expect(find.byType(KTvInfoScreen), findsOneWidget);
+      expect(find.byType(KinoraTvDetail), findsNothing, reason: 'an opaque screen: the page is not painted');
+      expect(find.text(t.tvDetail.tabInfo), findsOneWidget);
+      expect(find.text(t.tvDetail.tabCast), findsOneWidget);
+      expect(find.text(t.tvDetail.tabFile), findsOneWidget);
+      expect(find.text(_long), findsOneWidget, reason: 'the whole synopsis');
+      expect(find.text('Inés Calderón'), findsOneWidget);
+      expect(find.text('Actor 0, Actor 1, Actor 2, Actor 3'), findsOneWidget);
+      expect(find.text('PG-13'), findsWidgets);
+      expect(find.byType(BackdropFilter), findsNothing);
+      // Focus rests on the first tab.
+      expect(_focusLabel(), 'info-tabs[0]');
+    });
+
+    testWidgets('Left / Right switch the tab: cast photos, then file and tracks', (tester) async {
+      await openInfo(tester, _movie());
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      expect(find.text('Actor 0'), findsOneWidget);
+      expect(find.text('Rol 0'), findsOneWidget);
+      expect(find.text(_long), findsNothing);
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      expect(find.text('Español (Dolby Atmos, 5.1)'), findsOneWidget);
+      expect(find.text('Inglés (SDH)'), findsOneWidget);
+      expect(find.text('HEVC'), findsOneWidget);
+      expect(find.text('12 GB'), findsOneWidget);
+      expect(find.text(t.tvDetail.video), findsOneWidget);
+      expect(find.text(t.tvDetail.audio), findsOneWidget);
+      expect(find.text(t.tvDetail.subtitles), findsOneWidget);
+      await _key(tester, LogicalKeyboardKey.arrowLeft, 2);
+      expect(find.text(_long), findsOneWidget);
+    });
+
+    testWidgets('a tab whose data is missing is not offered', (tester) async {
+      await _pump(
+        tester,
+        KinoraTvDetail(
+          item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
+          client: null,
+          playLabel: 'Reproducir',
+          onPlay: () {},
+          synopsis: 'Corta',
+        ),
+      );
+      await _key(tester, LogicalKeyboardKey.arrowRight); // info
+      await _key(tester, LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(find.text(t.tvDetail.tabInfo), findsOneWidget);
+      expect(find.text(t.tvDetail.tabCast), findsNothing);
+      expect(find.text(t.tvDetail.tabFile), findsNothing);
+      expect(find.text(t.tvDetail.director), findsNothing, reason: 'no data, no label');
+      expect(find.text(t.tvDetail.rating), findsNothing);
+    });
+
+    testWidgets('Down from the cast tab reaches the photos and OK opens the person', (tester) async {
+      final opened = <int>[];
+      await _pump(
+        tester,
+        KinoraTvDetail(
+          item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
+          client: null,
+          playLabel: 'Reproducir',
+          onPlay: () {},
+          cast: const [
+            KTvCastEntry(name: 'Ana', role: 'Rol'),
+            KTvCastEntry(name: 'Beto'),
+          ],
+          onCast: opened.add,
+        ),
+      );
+      await _key(tester, LogicalKeyboardKey.arrowRight); // info
+      await _key(tester, LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      await _key(tester, LogicalKeyboardKey.arrowRight); // cast tab
       await _key(tester, LogicalKeyboardKey.arrowDown);
-      await _key(tester, LogicalKeyboardKey.arrowDown);
-      await tester.pump(const Duration(seconds: 1));
-      final card = find.ancestor(of: find.text('Extra 0'), matching: find.byType(KTvExtraCard));
-      expect(card, findsOneWidget);
-      final cardBox = tester.getRect(card);
-      final title = tester.getRect(find.text('Extra 0'));
-      expect(cardBox.contains(title.center), isTrue);
+      expect(_focusLabel(), 'info-cast[0]');
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      await _key(tester, LogicalKeyboardKey.select);
+      expect(opened, [1]);
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'info-tabs[1]');
+    });
+
+    testWidgets('Back returns to the page with focus on the info button', (tester) async {
+      await openInfo(tester, _movie());
+      await _key(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTvInfoScreen), findsNothing);
+      expect(find.byType(KinoraTvDetail), findsOneWidget);
+      expect(_onKey('ktv-info-button'), isTrue);
     });
   });
 
-  group('D-pad up / down', () {
-    // Walks Down through every row (after moving along each one, so the rows
-    // remember a far card), then Up back to Play. Each step must land on the
-    // neighbouring row, never skip one and never lose focus.
-    Future<void> walk(WidgetTester tester, List<String> rows) async {
-      expect(_onPlay(), isTrue);
-      final seen = <String>[];
-      // Down.
-      for (var i = 0; i < rows.length; i++) {
-        await _key(tester, LogicalKeyboardKey.arrowDown);
-        final label = _focusLabel() ?? 'none';
-        seen.add(label);
-        expect(label, startsWith(rows[i]), reason: 'down step ${i + 1}: $seen');
-        for (var r = 0; r < 7; r++) {
-          await _key(tester, LogicalKeyboardKey.arrowRight);
-        }
-        expect(_focusLabel(), startsWith(rows[i]), reason: 'right in ${rows[i]}');
-      }
-      // Up: the same rows in reverse, the card each row remembered.
-      for (var i = rows.length - 2; i >= 0; i--) {
-        await _key(tester, LogicalKeyboardKey.arrowUp);
-        expect(_focusLabel(), startsWith(rows[i]), reason: 'up to ${rows[i]}');
-      }
-      await _key(tester, LogicalKeyboardKey.arrowUp);
-      expect(_onPlay() || _focusLabel()!.startsWith('actions'), isTrue, reason: 'up to the actions: ${_focusLabel()}');
+  group('Temporadas y episodios screen', () {
+    Future<void> openEpisodes(WidgetTester tester, Widget page) async {
+      await _pump(tester, page);
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      expect(_onKey('ktv-episodes-button'), isTrue);
+      await _key(tester, LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
-      expect(_pageOffset(tester), 0, reason: 'the hero is fully visible again');
-      expect(tester.takeException(), isNull);
     }
 
-    testWidgets('movie: Play -> every row -> back up to Play', (tester) async {
-      await _pump(tester, _fullMovie());
-      await walk(tester, ['more', 'extras', 'cast', 'hub:']);
+    testWidgets('opens on the on-deck episode; the details below follow the focus', (tester) async {
+      await openEpisodes(tester, _show(episodes: _episodes(withSummary: true)));
+      expect(find.byType(KTvEpisodesScreen), findsOneWidget);
+      expect(_focusLabel(), 'episodes[2]');
+      expect(find.text('Marea Alta'), findsOneWidget);
+      // 2 seasons • 16 episodes • 45 min average.
+      expect(find.textContaining(t.tvDetail.seasonCount(n: 2)), findsOneWidget);
+      expect(find.textContaining(t.tvDetail.episodeCount(n: 16)), findsOneWidget);
+      // The focused episode's words below the row.
+      expect(find.text('Ep 2'), findsOneWidget);
+      expect(find.text('Resumen secreto 2'), findsOneWidget);
+      expect(find.text(t.tvDetail.duration), findsOneWidget);
+      // The selected season says how many episodes it has; the other does not.
+      expect(find.text('6 episodios'), findsOneWidget);
+      expect(find.text('10 episodios'), findsNothing);
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      expect(_focusLabel(), 'episodes[3]');
+      expect(find.text('Ep 3'), findsOneWidget);
+      expect(find.text('Resumen secreto 3'), findsOneWidget);
+      expect(find.text('Ep 2'), findsNothing);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('movie with many rows: quick Up presses climb back to Play', (tester) async {
-      await _pump(tester, _fullMovie(hubs: 6));
-      for (var i = 0; i < 9; i++) {
-        await _key(tester, LogicalKeyboardKey.arrowDown);
-      }
-      expect(_focusLabel(), startsWith('hub:'));
-      // Fast presses: a frame or two between them.
-      for (var i = 0; i < 9; i++) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-        await tester.pump(const Duration(milliseconds: 40));
-      }
+    testWidgets('with no episode on deck it opens on the first', (tester) async {
+      await openEpisodes(tester, _show(nextEpisodeId: null));
+      expect(_focusLabel(), 'episodes[0]');
+    });
+
+    testWidgets('OK plays the focused episode', (tester) async {
+      final played = <Object?>[];
+      await openEpisodes(tester, _show(played: played));
+      await _key(tester, LogicalKeyboardKey.select);
+      expect(played, ['e2']);
+    });
+
+    testWidgets('Back returns to the page with focus on the episodes button', (tester) async {
+      await openEpisodes(tester, _show());
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      await _key(tester, LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(_onPlay(), isTrue, reason: 'at ${_focusLabel()}');
-      expect(_pageOffset(tester), 0);
+      expect(find.byType(KTvEpisodesScreen), findsNothing);
+      expect(_onKey('ktv-episodes-button'), isTrue);
     });
 
-    testWidgets('reduced motion (low-memory TVs): Up climbs back to Play and the page returns to the top', (
-      tester,
-    ) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
-        disableAnimations: true,
-      );
-      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-      await _pump(tester, _fullMovie(hubs: 6));
-      for (var i = 0; i < 9; i++) {
-        await _key(tester, LogicalKeyboardKey.arrowDown);
-      }
-      expect(_pageOffset(tester), greaterThan(0));
-      for (var i = 0; i < 9; i++) {
-        await _key(tester, LogicalKeyboardKey.arrowUp);
-      }
-      expect(_onPlay(), isTrue, reason: 'at ${_focusLabel()}');
-      expect(_pageOffset(tester), 0);
-    });
-
-    testWidgets('movie: holding Up (key repeat) climbs back to the actions', (tester) async {
-      await _pump(tester, _fullMovie(hubs: 6));
-      for (var i = 0; i < 9; i++) {
-        await _key(tester, LogicalKeyboardKey.arrowDown);
-      }
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
-      for (var i = 0; i < 60; i++) {
-        await tester.pump(const Duration(milliseconds: 30));
-        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowUp);
-      }
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
-      await tester.pumpAndSettle();
-      expect(_onPlay(), isTrue, reason: 'at ${_focusLabel()}');
-      expect(_pageOffset(tester), 0);
-    });
-
-    testWidgets('one press from Play reaches Back, and Down returns', (tester) async {
-      await _pump(tester, _fullMovie());
-      await _key(tester, LogicalKeyboardKey.arrowDown);
+    testWidgets('a season tab picks its season once the focus rests on it', (tester) async {
+      final picked = <int>[];
+      await openEpisodes(tester, _show(onSelectSeason: picked.add));
       await _key(tester, LogicalKeyboardKey.arrowUp);
-      expect(_onPlay(), isTrue);
-      await _key(tester, LogicalKeyboardKey.arrowUp);
-      expect(_focusLabel(), startsWith('back'));
-      await _key(tester, LogicalKeyboardKey.arrowDown);
-      expect(_onPlay(), isTrue);
+      expect(_focusLabel(), 'episodes-tabs[0]');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(_focusLabel(), 'episodes-tabs[1]');
+      expect(picked, isEmpty, reason: 'a pass over the tab loads nothing');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(picked, [1]);
     });
 
-    testWidgets('Up from the first lower row is never the Back button', (tester) async {
-      await _pump(tester, _fullMovie());
-      for (var i = 0; i < 3; i++) {
-        await _key(tester, LogicalKeyboardKey.arrowDown);
-      }
-      expect(_focusLabel(), startsWith('cast'));
-      for (var i = 0; i < 3; i++) {
-        await _key(tester, LogicalKeyboardKey.arrowUp);
-        expect(_focusLabel(), isNot(startsWith('back')));
-      }
-      expect(_focusLabel(), startsWith('actions'));
+    testWidgets('hide spoilers keeps the synopsis of an unwatched episode back', (tester) async {
+      await openEpisodes(tester, _show(episodes: _episodes(withSummary: true), hideSpoilers: true));
+      expect(find.text('Ep 2'), findsOneWidget);
+      expect(find.text('Resumen secreto 2'), findsNothing);
     });
 
-    testWidgets('a row remembers a far card across a round trip', (tester) async {
-      await _pump(tester, _fullMovie());
-      await _key(tester, LogicalKeyboardKey.arrowDown, 3); // cast
-      for (var i = 0; i < 12; i++) {
-        await _key(tester, LogicalKeyboardKey.arrowRight);
-      }
-      expect(_focusLabel(), 'cast[12]');
-      await _key(tester, LogicalKeyboardKey.arrowDown);
-      await _key(tester, LogicalKeyboardKey.arrowUp);
-      expect(_focusLabel(), 'cast[12]');
+    testWidgets('a watched episode wears its check', (tester) async {
+      await openEpisodes(tester, _show(episodes: _episodes(watchedFirst: true)));
+      expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
     });
 
-    testWidgets('series: Play -> season -> episodes -> cast -> back up to Play', (tester) async {
-      await _pump(tester, _fullShow());
-      await walk(tester, ['more', 'season', 'episodes', 'cast']);
+    testWidgets('while the season loads, a placeholder; focus is on its tab', (tester) async {
+      await openEpisodes(tester, _show(loading: true));
+      await tester.pump(const Duration(seconds: 1));
+      expect(_focusLabel(), 'episodes-tabs[0]');
     });
   });
 
@@ -567,58 +693,6 @@ void main() {
     });
   });
 
-  group('audit follow-ups', () {
-    testWidgets('leaving the page mid-step does not touch its disposed controllers', (tester) async {
-      await _pump(tester, _fullMovie(hubs: 6));
-      for (var i = 0; i < 9; i++) {
-        await _key(tester, LogicalKeyboardKey.arrowDown);
-      }
-      // An Up that has to bring the hero back (several frames), then the page goes away.
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-      await tester.pumpWidget(const SizedBox());
-      for (var i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      expect(tester.takeException(), isNull);
-    });
-
-    for (final scale in [1.0, 1.2, 1.5]) {
-      testWidgets('cast and related captions fit their card at ${scale}x system text', (tester) async {
-        tester.view.physicalSize = const Size(1920, 1080);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        await tester.pumpWidget(
-          MaterialApp(
-            home: MediaQuery(
-              data: MediaQueryData(size: const Size(1920, 1080), textScaler: TextScaler.linear(scale)),
-              child: Scaffold(
-                body: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    KTvCastCard(
-                      entry: const KTvCastEntry(name: 'Nombre Muy Largo De Actor', role: 'Comandante Aranda'),
-                      client: null,
-                      index: 0,
-                      onSelect: () {},
-                    ),
-                    KTvRelatedCard(
-                      item: testMediaItem(id: 'r1', title: 'Película', year: 2024),
-                      client: null,
-                      index: 0,
-                      onSelect: () {},
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-        expect(tester.takeException(), isNull);
-      });
-    }
-  });
-
   group('content autoplay', () {
     testWidgets('starts right after the page settles (no idle wait), once per visit', (tester) async {
       final calls = <Object?>[];
@@ -665,21 +739,44 @@ void main() {
       expect(calls, isEmpty);
     });
 
-    testWidgets('scrolling down into the rows cancels it', (tester) async {
+    testWidgets('opening Más información cancels it', (tester) async {
       final calls = <Object?>[];
       await _holdArtwork(tester, (ready) => _autoDetail(calls: calls, ready: ready));
-      await _key(tester, LogicalKeyboardKey.arrowDown, 3);
+      await _key(tester, LogicalKeyboardKey.arrowRight, 2); // Visto, info
+      await _key(tester, LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTvInfoScreen), findsOneWidget);
       await tester.pump(const Duration(seconds: 10));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty);
+      // ... and for the way back.
+      await _key(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
       await _settleAutoPlay(tester);
       expect(calls, isEmpty);
     });
 
-    testWidgets('opening the synopsis panel cancels it', (tester) async {
+    testWidgets('opening Temporadas y episodios cancels it', (tester) async {
       final calls = <Object?>[];
-      await _holdArtwork(tester, (ready) => _autoDetail(calls: calls, ready: ready));
-      await _key(tester, LogicalKeyboardKey.arrowDown);
+      Widget build(bool ready) => KinoraTvDetail(
+        item: testMediaItem(id: 'show', kind: MediaKind.show, title: 'Marea Alta', serverId: 's1'),
+        client: null,
+        playLabel: 'Continuar T1: E3',
+        onPlay: () {},
+        seasons: const [KTvSeasonOption(label: 'Temporada 1')],
+        episodes: _episodes(),
+        nextEpisodeId: 'e2',
+        autoPlayReady: ready,
+        onAutoPlay: (intro) async {
+          calls.add(intro);
+          intro?.dispose();
+        },
+      );
+      await _holdArtwork(tester, build);
+      await _key(tester, LogicalKeyboardKey.arrowRight);
       await _key(tester, LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
+      expect(find.byType(KTvEpisodesScreen), findsOneWidget);
       await tester.pump(const Duration(seconds: 10));
       await _settleAutoPlay(tester);
       expect(calls, isEmpty);
@@ -773,12 +870,9 @@ void main() {
       expect(find.text('1080p'), findsOneWidget);
       expect(_onPlay(), isTrue);
 
-      await _key(tester, LogicalKeyboardKey.arrowRight);
+      await _key(tester, LogicalKeyboardKey.arrowRight, 2); // Visto, quality
       expect(_onPlay(), isFalse);
-      expect(
-        FocusManager.instance.primaryFocus!.context!.findAncestorWidgetOfExactType<KTvCircleButton>()!.key,
-        const ValueKey('ktv-quality-button'),
-      );
+      expect(_onKey('ktv-quality-button'), isTrue);
 
       await _key(tester, LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
@@ -809,7 +903,7 @@ void main() {
     testWidgets('opening the panel cancels the autoplay', (tester) async {
       final calls = <Object?>[];
       await _holdArtwork(tester, (ready) => _choiceDetail(_choice(), calls: calls, ready: ready));
-      await _key(tester, LogicalKeyboardKey.arrowRight);
+      await _key(tester, LogicalKeyboardKey.arrowRight, 2);
       await _key(tester, LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 10));

@@ -71,6 +71,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$tvHome$en tvHome = Translations$tvHome$en.internal(_root);
 	late final Translations$kinoraHome$en kinoraHome = Translations$kinoraHome$en.internal(_root);
 	late final Translations$kinoraChannels$en kinoraChannels = Translations$kinoraChannels$en.internal(_root);
+	late final Translations$tvDetail$en tvDetail = Translations$tvDetail$en.internal(_root);
 	late final Translations$kinoraDetail$en kinoraDetail = Translations$kinoraDetail$en.internal(_root);
 	late final Translations$errors$en errors = Translations$errors$en.internal(_root);
 	late final Translations$libraries$en libraries = Translations$libraries$en.internal(_root);
@@ -3637,6 +3638,96 @@ class Translations$kinoraChannels$en {
 		one: '${n} title',
 		other: '${n} titles',
 	);
+}
+
+// Path: tvDetail
+class Translations$tvDetail$en {
+	Translations$tvDetail$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Continue'
+	String get resume => 'Continue';
+
+	/// en: 'Watch S${season}: E${episode}'
+	String watchEpisode({required Object season, required Object episode}) => 'Watch S${season}: E${episode}';
+
+	/// en: 'Continue S${season}: E${episode}'
+	String resumeEpisode({required Object season, required Object episode}) => 'Continue S${season}: E${episode}';
+
+	/// en: 'Seasons and episodes'
+	String get episodesButton => 'Seasons and episodes';
+
+	/// en: 'Trailers and extras'
+	String get extrasButton => 'Trailers and extras';
+
+	/// en: 'More information'
+	String get moreInfoButton => 'More information';
+
+	/// en: 'More info'
+	String get tabInfo => 'More info';
+
+	/// en: 'Cast and credits'
+	String get tabCast => 'Cast and credits';
+
+	/// en: 'File and tracks'
+	String get tabFile => 'File and tracks';
+
+	/// en: 'Director'
+	String get director => 'Director';
+
+	/// en: 'Cast'
+	String get cast => 'Cast';
+
+	/// en: 'Rating'
+	String get rating => 'Rating';
+
+	/// en: 'Video'
+	String get video => 'Video';
+
+	/// en: 'Audio'
+	String get audio => 'Audio';
+
+	/// en: 'Subtitles'
+	String get subtitles => 'Subtitles';
+
+	/// en: 'No cast information.'
+	String get castEmpty => 'No cast information.';
+
+	/// en: '(one) {${n} season} (other) {${n} seasons}'
+	String seasonCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} season',
+		other: '${n} seasons',
+	);
+
+	/// en: '(one) {${n} episode} (other) {${n} episodes}'
+	String episodeCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} episode',
+		other: '${n} episodes',
+	);
+
+	/// en: '${duration} (avg. runtime)'
+	String averageDuration({required Object duration}) => '${duration} (avg. runtime)';
+
+	/// en: 'Duration'
+	String get duration => 'Duration';
+
+	/// en: 'Time left'
+	String get remaining => 'Time left';
+
+	/// en: 'S${season} E${episode}'
+	String episodeShort({required Object season, required Object episode}) => 'S${season} E${episode}';
+
+	/// en: 'No episodes yet.'
+	String get noEpisodes => 'No episodes yet.';
+
+	/// en: 'Trailer'
+	String get trailerKind => 'Trailer';
+
+	/// en: 'Extra'
+	String get extraKind => 'Extra';
 }
 
 // Path: kinoraDetail
@@ -10227,6 +10318,31 @@ extension on Translations {
 			'kinoraChannels.movies' => 'Movies',
 			'kinoraChannels.shows' => 'TV Shows',
 			'kinoraChannels.titleCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} title', other: '${n} titles', ), 
+			'tvDetail.resume' => 'Continue',
+			'tvDetail.watchEpisode' => ({required Object season, required Object episode}) => 'Watch S${season}: E${episode}',
+			'tvDetail.resumeEpisode' => ({required Object season, required Object episode}) => 'Continue S${season}: E${episode}',
+			'tvDetail.episodesButton' => 'Seasons and episodes',
+			'tvDetail.extrasButton' => 'Trailers and extras',
+			'tvDetail.moreInfoButton' => 'More information',
+			'tvDetail.tabInfo' => 'More info',
+			'tvDetail.tabCast' => 'Cast and credits',
+			'tvDetail.tabFile' => 'File and tracks',
+			'tvDetail.director' => 'Director',
+			'tvDetail.cast' => 'Cast',
+			'tvDetail.rating' => 'Rating',
+			'tvDetail.video' => 'Video',
+			'tvDetail.audio' => 'Audio',
+			'tvDetail.subtitles' => 'Subtitles',
+			'tvDetail.castEmpty' => 'No cast information.',
+			'tvDetail.seasonCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} season', other: '${n} seasons', ), 
+			'tvDetail.episodeCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} episode', other: '${n} episodes', ), 
+			'tvDetail.averageDuration' => ({required Object duration}) => '${duration} (avg. runtime)',
+			'tvDetail.duration' => 'Duration',
+			'tvDetail.remaining' => 'Time left',
+			'tvDetail.episodeShort' => ({required Object season, required Object episode}) => 'S${season} E${episode}',
+			'tvDetail.noEpisodes' => 'No episodes yet.',
+			'tvDetail.trailerKind' => 'Trailer',
+			'tvDetail.extraKind' => 'Extra',
 			'kinoraDetail.qualityButton' => ({required Object label}) => 'Quality: ${label}',
 			'kinoraDetail.playInTitle' => 'Play in…',
 			'kinoraDetail.playInSubtitle' => 'Just for this playback. Your default setting doesn\'t change.',
@@ -10457,6 +10573,8 @@ extension on Translations {
 			'navigation.liveTv' => 'Live TV',
 			'navigation.explore' => 'Explore',
 			'navigation.movies' => 'Movies',
+			_ => null,
+		} ?? switch (path) {
 			'navigation.shows' => 'Shows',
 			'navigation.tv' => 'TV',
 			'navigation.hideSidebar' => 'Hide sidebar',
@@ -10482,8 +10600,6 @@ extension on Translations {
 			'explore.status.canceled' => 'Canceled',
 			'explore.status.upcoming' => 'Upcoming',
 			'explore.episodeCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} episode', other: '${n} episodes', ), 
-			_ => null,
-		} ?? switch (path) {
 			'explore.cast' => 'Cast',
 			'explore.characters' => 'Characters',
 			'explore.addToWatchlist' => 'Add to Watchlist',
@@ -10971,6 +11087,8 @@ extension on Translations {
 			'downloads.deleteAll' => 'Delete all',
 			'downloads.selectVersion' => 'Select Version',
 			'downloads.allEpisodes' => 'All episodes',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.unwatchedOnly' => 'Unwatched only',
 			'downloads.nextNUnwatched' => ({required Object count}) => 'Next ${count} unwatched',
 			'downloads.customAmount' => 'Custom amount...',
@@ -10996,8 +11114,6 @@ extension on Translations {
 			'downloads.activeSyncRules' => 'Sync rules',
 			'downloads.noSyncRules' => 'No sync rules',
 			'downloads.manageSyncRule' => 'Manage sync',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.editEpisodeCount' => 'Episode count',
 			'downloads.editSyncFilter' => 'Sync filter',
 			'downloads.syncAllItems' => 'Syncing all items',
@@ -11485,6 +11601,8 @@ extension on Translations {
 			'deepLinks.copy' => 'Copy',
 			'deepLinks.copied' => 'Link copied',
 			'welcome.tagline' => 'Your movies and shows,\nlike at the cinema.',
+			_ => null,
+		} ?? switch (path) {
 			'welcome.subtitle' => 'Connect your server and enjoy your library anywhere.',
 			'welcome.getStarted' => 'Get started',
 			'welcome.worksWith' => 'Works with',
