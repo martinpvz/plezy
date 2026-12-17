@@ -76,6 +76,7 @@ void main() {
     List<MediaItem> recentItems = const [],
     List<String> recentSearches = const ['marea alta', 'fjord'],
     bool genres = true,
+    int extraGenres = 0,
   }) async {
     tvScreen(tester);
     controller = TextEditingController();
@@ -113,6 +114,8 @@ void main() {
                     onSelect: () => genresOpened.add('Drama'),
                   ),
                   KTvSearchGenre(title: 'Comedia', colors: (Colors.orange, Colors.red), onSelect: () {}),
+                  for (var i = 0; i < extraGenres; i++)
+                    KTvSearchGenre(title: 'Género $i', colors: (Colors.orange, Colors.red), onSelect: () {}),
                 ],
               ],
               clientForServer: (_) => null,
@@ -222,6 +225,29 @@ void main() {
       await press(tester, LogicalKeyboardKey.arrowUp);
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(_focusLabel(), 'ktv-key-7-0');
+    });
+
+    testWidgets('a long genre list scrolls to keep the focused entry on screen, fading while there is more', (
+      tester,
+    ) async {
+      await pumpSearch(tester, recentSearches: const [], extraGenres: 14);
+      for (var i = 0; i < 7; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(_focusLabel(), 'ktv-search-list[0]');
+      for (var i = 0; i < 15; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(_focusLabel(), 'ktv-search-list[15]');
+      expect(tester.getRect(find.text('Género 13')).bottom, lessThanOrEqualTo(1080));
+      expect(tester.getRect(find.text('Género 13')).top, greaterThan(0));
+      // At the end of the list there is no more to fade towards.
+      expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity).first).opacity, 0);
+      for (var i = 0; i < 8; i++) {
+        await press(tester, LogicalKeyboardKey.arrowUp);
+      }
+      // Scrolled back up: more below, the fade is on.
+      expect(tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity).first).opacity, 1);
     });
 
     testWidgets('empty query with recently added titles shows them under "Agregado recientemente"', (tester) async {

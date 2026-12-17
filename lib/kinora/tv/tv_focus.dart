@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
@@ -403,6 +404,7 @@ class KTvFocusable extends StatefulWidget {
     this.ring = true,
     this.shadow = true,
     this.scrollIntoView = true,
+    this.scrollInset,
     this.onFocusChange,
     this.onKeyEvent,
     this.semanticLabel,
@@ -428,6 +430,11 @@ class KTvFocusable extends StatefulWidget {
   /// Scroll the card into the middle of its row (and the row into view) on
   /// focus. Off outside rows.
   final bool scrollIntoView;
+
+  /// With [scrollIntoView]: instead of centring the card, scroll the row only as far as needed to keep the card
+  /// this far (canvas px) inside both edges of its viewport. A row at its start stays there until a card would
+  /// go past the right side.
+  final double? scrollInset;
   final ValueChanged<bool>? onFocusChange;
 
   /// First look at a key; return [KeyEventResult.handled] to keep it from the
@@ -468,14 +475,33 @@ class _KTvFocusableState extends State<KTvFocusable> {
     final box = context.findRenderObject();
     final position = Scrollable.maybeOf(context, axis: Axis.horizontal)?.position;
     if (box != null && position != null && position.hasViewportDimension) {
-      unawaited(
-        position.ensureVisible(
-          box,
-          alignment: 0.5,
-          duration: KMotion.d(context, KTvKeyRepeat.pick(const Duration(milliseconds: 220), KTvKeyRepeat.fastScroll)),
-          curve: Curves.easeOutCubic,
-        ),
+      final duration = KMotion.d(
+        context,
+        KTvKeyRepeat.pick(const Duration(milliseconds: 220), KTvKeyRepeat.fastScroll),
       );
+      final inset = widget.scrollInset;
+      if (inset == null) {
+        unawaited(position.ensureVisible(box, alignment: 0.5, duration: duration, curve: Curves.easeOutCubic));
+        return;
+      }
+      final viewport = RenderAbstractViewport.maybeOf(box);
+      if (viewport == null) return;
+      final atStart = viewport.getOffsetToReveal(box, 0).offset;
+      final atEnd = viewport.getOffsetToReveal(box, 1).offset;
+      // The offsets that put the card [inset] from the left / right edge; at the right one the card is as far
+      // left as it may be, at the left one as far right.
+      final min = atEnd + inset;
+      final max = atStart - inset;
+      final target = (position.pixels < min ? min : (position.pixels > max ? max : position.pixels)).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      if ((target - position.pixels).abs() < 0.5) return;
+      if (duration <= Duration.zero) {
+        position.jumpTo(target);
+      } else {
+        unawaited(position.animateTo(target, duration: duration, curve: Curves.easeOutCubic));
+      }
     }
   }
 

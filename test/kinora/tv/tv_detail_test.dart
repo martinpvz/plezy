@@ -102,9 +102,10 @@ Widget _movie({
   ),
   List<MediaItem> extras = const [],
   double? progress,
+  String title = 'Fjord',
 }) {
   return KinoraTvDetail(
-    item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
+    item: testMediaItem(id: 'm', title: title, serverId: 's1'),
     client: null,
     playLabel: 'Reproducir',
     onPlay: () => opened?.add('play'),
@@ -293,6 +294,30 @@ void main() {
       final bottom = tester.getRect(find.byType(KTvPrimaryPill)).bottom;
       expect(bottom, lessThanOrEqualTo(1080));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a long text title steps its size down and is never clipped', (tester) async {
+      await _pump(tester, _movie(title: 'Niebla en Puerto Hondo y otras historias del faro'));
+      final title = tester.widget<Text>(find.text('Niebla en Puerto Hondo y otras historias del faro'));
+      expect(title.style!.fontSize, lessThan(104));
+      final box = tester.getRect(find.text('Niebla en Puerto Hondo y otras historias del faro'));
+      // The box is as tall as its lines: nothing cut, and it ends above the meta line.
+      expect(box.height, greaterThanOrEqualTo(title.style!.fontSize!));
+      expect(box.bottom, lessThanOrEqualTo(tester.getRect(find.textContaining('PG-13')).top));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a short title keeps the big size', (tester) async {
+      await _pump(tester, _movie());
+      expect(tester.widget<Text>(find.text('Fjord')).style!.fontSize, 104);
+    });
+
+    testWidgets('the focused icon tooltip floats in the gap, clear of the synopsis', (tester) async {
+      await _pump(tester, _movie());
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      final tooltip = tester.getRect(find.byType(KTvTooltip));
+      final synopsis = tester.getRect(find.text(_long));
+      expect(tooltip.top, greaterThanOrEqualTo(synopsis.bottom));
     });
 
     testWidgets('starts on the play pill; Up and Down go nowhere', (tester) async {
@@ -591,6 +616,33 @@ void main() {
       expect(find.text('Ep 2'), findsNothing);
       expect(find.byType(BackdropFilter), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the episodes row starts at the page padding and only scrolls when a card passes the right side', (
+      tester,
+    ) async {
+      await openEpisodes(tester, _show());
+      expect(_focusLabel(), 'episodes[2]');
+      final row = tester.widget<ListView>(
+        find.descendant(of: find.byType(KTvEpisodesScreen), matching: find.byType(ListView)),
+      );
+      // Episode 3 is on screen with the first one still at the start.
+      expect(row.controller!.offset, 0);
+      await _key(tester, LogicalKeyboardKey.arrowLeft);
+      await _key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(row.controller!.offset, 0);
+      for (var i = 0; i < 4; i++) {
+        await _key(tester, LogicalKeyboardKey.arrowRight);
+      }
+      expect(_focusLabel(), 'episodes[4]');
+      await tester.pumpAndSettle();
+      expect(row.controller!.offset, greaterThan(0));
+      await _key(tester, LogicalKeyboardKey.arrowLeft);
+      await _key(tester, LogicalKeyboardKey.arrowLeft);
+      await _key(tester, LogicalKeyboardKey.arrowLeft);
+      await _key(tester, LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(row.controller!.offset, 0);
     });
 
     testWidgets('with no episode on deck it opens on the first', (tester) async {

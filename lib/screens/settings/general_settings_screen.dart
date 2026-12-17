@@ -78,6 +78,7 @@ class GeneralSettingsScreen extends StatelessWidget {
       leading: const AppIcon(Symbols.language_rounded, fill: 1),
       title: Text(t.settings.language),
       subtitle: Text(_getLanguageDisplayName(LocaleSettings.currentLocale)),
+      tvValue: Text(_getLanguageDisplayName(LocaleSettings.currentLocale)),
       trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
       onTap: () async {
         final picked = await showSelectionDialog<AppLocale>(

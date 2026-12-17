@@ -362,10 +362,11 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
   static const double _paneLeft = 588;
   static const double _cardW = 231;
   static const double _cardH = 347;
-  static const double _captionH = 38;
+  static const double _captionH = 50;
   static const double _gridGapX = 18;
   static const double _gridGapY = 26;
   static const double _peopleExtent = 232;
+  static const double _fadeH = 96;
 
   final GlobalKey<KTvKeyboardState> _keyboard = GlobalKey();
   final GlobalKey<KTvFocusGridState> _grid = GlobalKey();
@@ -373,8 +374,12 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
   final List<FocusNode> _personNodes = [];
   int _people = 0;
 
+  /// Whether the shortcut list has more entries under what is visible (the soft fade at its bottom).
+  final ValueNotifier<bool> _moreBelow = ValueNotifier(false);
+
   @override
   void dispose() {
+    _moreBelow.dispose();
     for (final node in _listNodes) {
       node.dispose();
     }
@@ -531,9 +536,9 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
     final entries = _entries();
     _sync(_listNodes, entries.length, 'ktv-search-list');
     if (entries.isEmpty) return const SizedBox.shrink();
-    return ListView.builder(
+    final list = ListView.builder(
       clipBehavior: Clip.hardEdge,
-      padding: const EdgeInsets.only(top: 8, bottom: KTv.padV),
+      padding: const EdgeInsets.only(top: 8, bottom: _fadeH),
       addAutomaticKeepAlives: false,
       itemCount: entries.length,
       itemBuilder: (context, i) => _ShortcutButton(
@@ -563,6 +568,45 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
           if (key == LogicalKeyboardKey.arrowLeft) return KeyEventResult.handled;
           return KeyEventResult.ignored;
         },
+      ),
+    );
+    bool update(ScrollMetrics m) {
+      _moreBelow.value = m.extentAfter > 1;
+      return false;
+    }
+
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) => update(n.metrics),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) => update(n.metrics),
+        child: Stack(
+          children: [
+            Positioned.fill(child: list),
+            // Soft fade into the page colour while there is more under it (one gradient, no layer to blend).
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: _fadeH,
+              child: IgnorePointer(
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _moreBelow,
+                  builder: (context, more, child) =>
+                      AnimatedOpacity(opacity: more ? 1 : 0, duration: const Duration(milliseconds: 150), child: child),
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x00000000), KColors.bg],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -920,7 +964,8 @@ class _ResultCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          // Clears the focused poster's scale and ring (they grow ~14 px past it).
+          const SizedBox(height: 24),
           ListenableBuilder(
             listenable: node,
             builder: (context, _) => Text(

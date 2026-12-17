@@ -905,7 +905,7 @@ void main() {
       expect(find.text(t.settings.language), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text(t.settings.language), findsNothing);
-      expect(find.text(t.settings.display), findsOneWidget);
+      expect(find.text(t.settings.display.toUpperCase()), findsOneWidget);
       expect(find.byType(BackdropFilter), findsNothing);
     });
 
@@ -913,10 +913,10 @@ void main() {
       await pumpTv(tester);
       await key(tester, LogicalKeyboardKey.arrowDown, ms: 30);
       await key(tester, LogicalKeyboardKey.arrowDown, ms: 30);
-      expect(find.text(t.settings.display), findsNothing, reason: 'Appearance was passed over');
+      expect(find.text(t.settings.display.toUpperCase()), findsNothing, reason: 'Appearance was passed over');
       await tester.pump(const Duration(milliseconds: 400));
       expect(navLabel(), 'ktv-settings-nav[2]');
-      expect(find.text(t.settings.display), findsNothing);
+      expect(find.text(t.settings.display.toUpperCase()), findsNothing);
     });
 
     testWidgets('Right enters the rows, Left returns to the list', (tester) async {
@@ -932,7 +932,7 @@ void main() {
       await pumpTv(tester);
       await key(tester, LogicalKeyboardKey.arrowDown, ms: 20);
       await key(tester, LogicalKeyboardKey.arrowRight);
-      expect(find.text(t.settings.display), findsOneWidget);
+      expect(find.text(t.settings.display.toUpperCase()), findsOneWidget);
       expect(inPane(), isTrue);
     });
 

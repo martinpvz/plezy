@@ -100,8 +100,8 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
       _focusedEp.value = index;
       final scroll = _epsRow.scroll;
       if (scroll.hasClients && index > 0) {
-        // Bring the card into the lazy list (about the middle of the screen).
-        final target = index * _epsRow.slot - (KTv.designWidth / 2 - kTvEpisodeThumbW / 2 - KTv.padH);
+        // Bring the card into the lazy list: only as far as it takes to show it (the row starts at the padding).
+        final target = index * _epsRow.slot + kTvEpisodeThumbW + 2 * KTv.padH - KTv.designWidth;
         scroll.jumpTo(target.clamp(0.0, scroll.position.maxScrollExtent));
       }
       if (_epsRow.focusAt(index)) {
@@ -438,6 +438,8 @@ class _EpisodeThumbState extends State<_EpisodeThumb> {
       index: widget.index,
       scale: 1.08,
       scrollIntoView: true,
+      // Starts at the page padding; scrolls only when the card would pass the right side.
+      scrollInset: KTv.padH,
       borderRadius: const BorderRadius.all(Radius.circular(14)),
       semanticLabel: episode.title ?? episode.displayTitle,
       onSelect: widget.onSelect,

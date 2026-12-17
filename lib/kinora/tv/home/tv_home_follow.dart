@@ -20,12 +20,10 @@ const double kTvFollowBackdropH = 720;
 /// of the pixels to fetch and decode) is worth the softness.
 const Size kTvFollowBackdropRequest = Size(960, 540);
 
-/// How long the top of the page stays out of the rows' way while a title is
-/// followed: the header's room above the focused row.
-const double kTvFollowTop = 390;
-
 /// Where the Home's rows start (from the top of the screen) once focus is in
-/// them, under the info header.
+/// them, under the info header. Everything of the page above this line (the
+/// scrolled hero with its opaque bottom fade, the rows that went by) is clipped
+/// away, so the backdrop flows continuously behind the header and the rows.
 const double kTvFollowRowTop = 420;
 
 /// "The background follows focus": the backdrop of the focused title on the
@@ -229,7 +227,7 @@ class _HeaderBody extends StatelessWidget {
   }
 }
 
-/// Clips away the top [kTvFollowTop] x [amount] of its child: the rows that
+/// Clips away the top [kTvFollowRowTop] x [amount] of its child: the rows that
 /// scrolled above the focused one stay out of the header's way. A rectangle
 /// clip with a hard edge (never a layer to blend), re-clipped only while
 /// [amount] moves.
@@ -251,7 +249,7 @@ class _TopClipper extends CustomClipper<Rect> {
   final Animation<double> amount;
 
   @override
-  Rect getClip(Size size) => Rect.fromLTRB(0, kTvFollowTop * amount.value, size.width, size.height);
+  Rect getClip(Size size) => Rect.fromLTRB(0, kTvFollowRowTop * amount.value, size.width, size.height);
 
   @override
   bool shouldReclip(_TopClipper old) => old.amount != amount;

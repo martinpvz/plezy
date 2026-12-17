@@ -481,21 +481,49 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
 
   // ---------------------------------------------------------------- content ---
 
-  Widget _title() {
-    if (widget.logo != null) return widget.logo!;
-    return Text(
-      widget.item.displayTitle,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 104,
-        fontWeight: FontWeight.w800,
-        height: 1,
-        letterSpacing: -3,
-        color: KColors.text,
-        shadows: [Shadow(color: Color(0x73000000), blurRadius: 30, offset: Offset(0, 6))],
-      ),
+  /// Widest the title may be, and the sizes a text title steps down through.
+  static const double _titleWidth = 900;
+  static const List<double> _titleSizes = [104, 80, 64];
+
+  TextStyle _titleStyle(double size) => TextStyle(
+    fontFamily: 'Inter',
+    fontSize: size,
+    fontWeight: FontWeight.w800,
+    height: 1,
+    letterSpacing: -3,
+    color: KColors.text,
+    shadows: const [Shadow(color: Color(0x73000000), blurRadius: 30, offset: Offset(0, 6))],
+  );
+
+  /// The biggest size of [_titleSizes] at which [title] fits on one line; the
+  /// smallest one (then up to two lines) when none does.
+  double _titleSizeFor(String title, TextScaler scaler, TextDirection direction) {
+    for (final size in _titleSizes) {
+      final painter = TextPainter(
+        text: TextSpan(text: title, style: _titleStyle(size)),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout(maxWidth: _titleWidth);
+      final fits = !painter.didExceedMaxLines;
+      painter.dispose();
+      if (fits) return size;
+    }
+    return _titleSizes.last;
+  }
+
+  Widget _title(BuildContext context) {
+    if (widget.logo != null) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _titleWidth, maxHeight: 190),
+        child: widget.logo!,
+      );
+    }
+    final title = widget.item.displayTitle;
+    final size = _titleSizeFor(title, MediaQuery.textScalerOf(context), Directionality.of(context));
+    return SizedBox(
+      width: _titleWidth,
+      child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _titleStyle(size)),
     );
   }
 
@@ -608,7 +636,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900, maxHeight: 190), child: _title()),
+          _title(context),
           const SizedBox(height: 26),
           _metaLine(),
           if (widget.badges.isNotEmpty) ...[
@@ -633,8 +661,9 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
               ),
             ),
           ],
-          // The ring-less buttons and the pill's ring / scale need a little room; the tooltip floats above.
-          const SizedBox(height: 40),
+          // Room for the focused icon's tooltip (64 high, 12 above the button) plus a breath: it floats in this
+          // gap, never over the synopsis.
+          const SizedBox(height: 100),
           _actionRow(),
         ],
       ),

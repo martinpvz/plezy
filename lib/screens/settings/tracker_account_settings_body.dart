@@ -73,6 +73,7 @@ class TrackerAccountSettingsBody extends StatelessWidget {
                   leading: const AppIcon(Symbols.filter_list_rounded, fill: 1),
                   title: Text(t.services.libraryFilter.title),
                   subtitle: Text(TrackerLibraryFilterScreen.subtitleFor(settings, service)),
+                  tvValue: Text(TrackerLibraryFilterScreen.subtitleFor(settings, service)),
                   trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
                   onTap: () => Navigator.of(
                     context,

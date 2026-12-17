@@ -44,6 +44,10 @@ class FocusableListTile extends StatefulWidget {
 
   final double? minLeadingWidth;
 
+  /// Kinora TV only: the setting's current value, drawn right-aligned next to the chevron on the label's line
+  /// (instead of [subtitle], which the other layouts keep).
+  final Widget? tvValue;
+
   const FocusableListTile({
     super.key,
     this.title,
@@ -61,6 +65,7 @@ class FocusableListTile extends StatefulWidget {
     this.visualDensity = const VisualDensity(vertical: -3),
     this.horizontalTitleGap,
     this.minLeadingWidth,
+    this.tvValue,
   });
 
   @override
@@ -138,7 +143,8 @@ class _FocusableListTileState extends State<FocusableListTile> with FocusableTil
         autofocus: widget.autofocus,
         leading: widget.leading,
         title: widget.title!,
-        subtitle: widget.subtitle,
+        subtitle: widget.tvValue != null ? null : widget.subtitle,
+        value: widget.tvValue,
         trailing: widget.trailing,
         enabled: widget.enabled,
         onTap: widget.onTap,
