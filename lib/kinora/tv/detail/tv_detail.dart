@@ -14,10 +14,13 @@ import '../../../screens/video_player/player_intro.dart';
 import '../../detail/detail_traits.dart';
 import '../../detail/playback_choice.dart';
 import '../../home/image_slot.dart';
+import '../tv_baked_art.dart';
 import '../tv_focus.dart';
+import '../tv_page_route.dart';
 import '../tv_list.dart';
 import '../tv_side_panel.dart';
 import '../tv_skeletons.dart';
+import '../../motion.dart';
 import '../../tokens.dart';
 import '../tv_tokens.dart';
 import 'tv_detail_episodes.dart';
@@ -88,6 +91,7 @@ class KinoraTvDetail extends StatefulWidget {
     this.playbackChoice,
     this.autoPlayReady = false,
     this.artworkWait = const Duration(milliseconds: 1500),
+    this.revealContent = true,
   });
 
   final MediaItem item;
@@ -179,13 +183,20 @@ class KinoraTvDetail extends StatefulWidget {
   /// stills are captured; it starts anyway after that.
   final Duration artworkWait;
 
+  /// False while the route that opened the page is still landing: only the
+  /// backdrop is drawn (the text, the badges and the buttons are not even built,
+  /// so none of their work lands in the transition's frames); true brings them
+  /// in with a short fade of their own small area. Pages built outside a
+  /// transition pass true (the default) and show everything at once.
+  final bool revealContent;
+
   bool get hasEpisodesScreen => seasons.isNotEmpty || directEpisodes;
 
   @override
   State<KinoraTvDetail> createState() => KinoraTvDetailState();
 }
 
-class KinoraTvDetailState extends State<KinoraTvDetail> {
+class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProviderStateMixin {
   final KTvRowFocus _actionsRow = KTvRowFocus(debugLabel: 'actions');
   final KTvNav _nav = KTvNav();
 
@@ -209,7 +220,17 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
   Timer? _autoPlayTimer;
   final GlobalKey _backdropKey = GlobalKey(debugLabel: 'ktv-detail-backdrop');
   final GlobalKey _foregroundKey = GlobalKey(debugLabel: 'ktv-detail-foreground');
+  final GlobalKey<KTvBakedArtState> _bakeKey = GlobalKey<KTvBakedArtState>(debugLabel: 'ktv-detail-bake');
   final KImageSlot _artwork = KImageSlot();
+
+  /// The foreground's own fade (text, badges, buttons): 1 whenever the page is
+  /// not being revealed, so a settled page has no opacity layer at all.
+  late final AnimationController _foregroundFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    value: widget.revealContent ? 1 : 0,
+  );
+  Animation<double>? _routeAnimation;
   final FocusNode _guard = FocusNode(debugLabel: 'ktv-detail-guard', canRequestFocus: false, skipTraversal: true);
 
   /// Where the hero artwork's provider lands once built (see [_awaitArtwork]).
@@ -342,16 +363,26 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
   }
 
   /// Stills of the hero: artwork with its scrims, and the logo / text / buttons.
+  /// The artwork's still is the page's baked backdrop when there is one (a
+  /// clone of the same bitmap: free), otherwise the backdrop layer is rendered.
   Future<PlayerIntro?> _captureIntro() async {
     ui.Image? backdrop;
     ui.Image? foreground;
     try {
-      final back = _backdropKey.currentContext?.findRenderObject();
       final front = _foregroundKey.currentContext?.findRenderObject();
-      if (back is! RenderRepaintBoundary || front is! RenderRepaintBoundary) return null;
+      if (front is! RenderRepaintBoundary) return null;
       // Canvas pixels at most: what the TV actually shows, never a 4K copy.
       final ratio = MediaQuery.devicePixelRatioOf(context).clamp(0.5, 1.0);
-      backdrop = await back.toImage(pixelRatio: ratio);
+      final bake = _bakeKey.currentState;
+      if (bake != null) {
+        await bake.whenBaked();
+        backdrop = bake.image?.clone();
+      }
+      if (backdrop == null) {
+        final back = _backdropKey.currentContext?.findRenderObject();
+        if (back is! RenderRepaintBoundary) return null;
+        backdrop = await back.toImage(pixelRatio: ratio);
+      }
       foreground = await front.toImage(pixelRatio: ratio);
       return PlayerIntro(backdrop: backdrop, foreground: foreground);
     } catch (_) {
@@ -372,8 +403,34 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = KTvRouteRevealScope.maybeOf(context)?.route;
+    if (!identical(route, _routeAnimation)) {
+      _routeAnimation?.removeStatusListener(_onRouteStatus);
+      _routeAnimation = route?..addStatusListener(_onRouteStatus);
+    }
+  }
+
+  /// Going back: the text leaves at once, the backdrop with the route.
+  void _onRouteStatus(AnimationStatus status) {
+    if (status == AnimationStatus.reverse && mounted) {
+      _foregroundFade.animateBack(0, duration: KMotion.d(context, const Duration(milliseconds: 100)));
+    }
+  }
+
+  @override
   void didUpdateWidget(KinoraTvDetail oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!oldWidget.revealContent && widget.revealContent) {
+      if (KMotion.reduced(context)) {
+        _foregroundFade.value = 1;
+      } else {
+        unawaited(_foregroundFade.forward(from: 0));
+      }
+    } else if (oldWidget.revealContent && !widget.revealContent) {
+      _foregroundFade.value = 0;
+    }
     if (oldWidget.autoPlayReady != widget.autoPlayReady ||
         (oldWidget.onAutoPlay == null) != (widget.onAutoPlay == null)) {
       _syncAutoPlay();
@@ -390,6 +447,8 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
 
   @override
   void dispose() {
+    _routeAnimation?.removeStatusListener(_onRouteStatus);
+    _foregroundFade.dispose();
     HardwareKeyboard.instance.removeHandler(_onAnyKey);
     _lifecycle?.dispose();
     _autoPlayTimer?.cancel();
@@ -674,9 +733,10 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     _nav.targets = [_actionsRow];
+    final trailer = widget.heroTrailerBuilder;
     return Focus(
       focusNode: _guard,
-      child: ColoredBox(
+      child: KTvRevealBackground(
         color: KColors.bg,
         child: SizedBox(
           width: size.width,
@@ -684,29 +744,41 @@ class KinoraTvDetailState extends State<KinoraTvDetail> {
           child: Stack(
             fit: StackFit.expand,
             children: [
+              // Artwork and scrims: one baked bitmap once the artwork has loaded, so a button's focus
+              // does not recomposite a full-screen image and two full-screen gradients every frame.
               RepaintBoundary(
                 key: _backdropKey,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    kTvDetailBackdrop(
+                    kTvDetailBakedBackdrop(
+                      key: _bakeKey,
                       item: widget.item,
                       client: widget.client,
                       size: size,
                       backdropPath: widget.backdropPath,
                       slot: _artwork,
+                      // A trailer plays between the artwork and the scrims: live layers.
+                      scrims: trailer == null ? kTvDetailScrims : const [],
+                      enabled: trailer == null,
                     ),
-                    if (widget.heroTrailerBuilder != null) widget.heroTrailerBuilder!(context, _scroll, size.height),
-                    const KTvDetailScrim(),
+                    if (trailer != null) ...[trailer(context, _scroll, size.height), const KTvDetailScrim()],
                   ],
                 ),
               ),
-              RepaintBoundary(
-                key: _foregroundKey,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  fit: StackFit.expand,
-                  children: [Positioned(left: 96, bottom: 100, child: _content())],
+              // The fade only wraps the foreground while it runs: an Opacity keeps an offscreen layer even at
+              // full opacity, so a settled page has none (the keyed boundary carries its state across the swap).
+              AnimatedBuilder(
+                animation: _foregroundFade,
+                builder: (context, child) =>
+                    _foregroundFade.value >= 1 ? child! : Opacity(opacity: _foregroundFade.value, child: child),
+                child: RepaintBoundary(
+                  key: _foregroundKey,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    fit: StackFit.expand,
+                    children: [if (widget.revealContent) Positioned(left: 96, bottom: 100, child: _content())],
+                  ),
                 ),
               ),
             ],

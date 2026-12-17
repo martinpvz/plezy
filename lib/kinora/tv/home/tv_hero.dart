@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -6,11 +8,12 @@ import '../../../i18n/strings.g.dart';
 import '../../../media/media_item.dart';
 import '../../../media/media_server_client.dart';
 import '../../../widgets/app_icon.dart';
-import '../../../widgets/hero_carousel_backdrop.dart';
+import '../../../widgets/hero_carousel_backdrop.dart' show HeroBackdropBuilder;
 import '../../../media/media_item_types.dart';
 import '../../motion.dart';
 import '../../resume_progress.dart';
 import '../../tokens.dart';
+import '../tv_baked_art.dart';
 import '../tv_tokens.dart';
 import 'tv_home_info.dart';
 import 'tv_title_block.dart';
@@ -45,34 +48,29 @@ class KTvHero extends StatelessWidget {
   final IndexedWidgetBuilder pageBuilder;
   final ValueChanged<int> onPageChanged;
 
-  static const _scrimLeft = DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        colors: [Color(0xEB000000), Color(0x9E000000), Color(0x00000000)],
-        stops: [0, 0.3, 0.62],
-      ),
-    ),
-  );
-  static const _scrimTop = DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
+  /// The left scrim, the top shade and the fade into the page: baked into each
+  /// slide's artwork (see [KTvBakedArt]).
+  static const List<KTvScrim> scrims = [
+    KTvScrim(LinearGradient(colors: [Color(0xEB000000), Color(0x9E000000), Color(0x00000000)], stops: [0, 0.3, 0.62])),
+    KTvScrim(
+      LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [Color(0x8C000000), Color(0x00000000)],
         stops: [0, 0.18],
       ),
     ),
-  );
-  static const _fadeBottom = DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
+    // Reaches 1 px past the bottom: no seam against the page.
+    KTvScrim(
+      LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [Color(0x00000000), Color(0x00000000), KColors.bg],
         stops: [0, 0.6, 1],
       ),
+      bleedBottom: 1,
     ),
-  );
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -84,29 +82,22 @@ class KTvHero extends StatelessWidget {
           children: [
             Positioned.fill(
               child: IgnorePointer(
-                // Artwork and scrims: painted once per slide, not per frame
-                // of the fades and the bars above them.
+                // Artwork and scrims: one baked bitmap per slide (the crossfade fades the incoming one over the
+                // opaque outgoing one by paint alpha), painted once, not per frame of the bars above.
                 child: RepaintBoundary(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ClipRect(
-                        child: ValueListenableBuilder<int>(
-                          valueListenable: pageIndex,
-                          builder: (context, index, _) => HeroCarouselBackdrop(
-                            controller: controller,
-                            currentIndex: index,
-                            itemCount: itemCount,
-                            drift: false,
-                            backdropBuilder: artworkBuilder,
-                          ),
+                  child: ClipRect(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => ValueListenableBuilder<int>(
+                        valueListenable: pageIndex,
+                        builder: (context, index, _) => _HeroArt(
+                          controller: controller,
+                          currentIndex: index,
+                          itemCount: itemCount,
+                          size: constraints.biggest,
+                          artworkBuilder: artworkBuilder,
                         ),
                       ),
-                      _scrimLeft,
-                      _scrimTop,
-                      // Reaches 1 px past the bottom: no seam against the page.
-                      const Positioned(left: 0, right: 0, top: 0, bottom: -1, child: _fadeBottom),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -137,6 +128,63 @@ class KTvHero extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The hero's artwork layer: the settled slide and its neighbours (already
+/// decoded and baked when a swipe starts), crossfaded by the page position.
+///
+/// Ascending index order: the later slide always paints over the earlier one,
+/// so each fade runs over an opaque image (one translucent layer at most, and a
+/// baked slide fades by paint alpha, no layer) and never dips toward the page
+/// background mid-swipe.
+class _HeroArt extends StatelessWidget {
+  const _HeroArt({
+    required this.controller,
+    required this.currentIndex,
+    required this.itemCount,
+    required this.size,
+    required this.artworkBuilder,
+  });
+
+  final PageController controller;
+  final int currentIndex;
+  final int itemCount;
+  final Size size;
+  final HeroBackdropBuilder artworkBuilder;
+
+  double _page(int settled) =>
+      (controller.hasClients && controller.positions.length == 1 && controller.position.hasContentDimensions
+          ? controller.page
+          : null) ??
+      settled.toDouble();
+
+  @override
+  Widget build(BuildContext context) {
+    if (itemCount <= 0 || size.isEmpty) return const SizedBox.shrink();
+    final last = itemCount - 1;
+    final current = currentIndex.clamp(0, last);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (var index = math.max(0, current - 1); index <= math.min(last, current + 1); index++)
+          KTvBakedArt(
+            key: ValueKey<int>(index),
+            size: size,
+            art: artworkBuilder(context, index, index == current, size),
+            scrims: KTvHero.scrims,
+            fadeOn: controller,
+            opacityOf: () {
+              final offset = index - _page(current);
+              return offset <= -1 || offset >= 1
+                  ? 0.0
+                  : offset <= 0
+                  ? 1.0
+                  : 1.0 - offset;
+            },
+          ),
+      ],
     );
   }
 }

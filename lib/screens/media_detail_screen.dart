@@ -373,8 +373,11 @@ PageRoute<bool> mediaDetailRoute({
   // TV: fade + slight scale (cheap, no blur); opaque so the covered route
   // stops painting once it settles. The detail screen paints a full-screen
   // opaque background immediately, and the video player route is itself
-  // opaque and never sits below a detail route.
-  return KTvPageRoute<bool>(builder: (_) => page);
+  // opaque and never sits below a detail route. The Kinora TV page fades its
+  // own background and backdrop by paint alpha instead (an opacity + scale
+  // layer over the whole page is what a stick GPU cannot afford while the page
+  // is being built).
+  return KTvPageRoute<bool>(builder: (_) => page, selfRevealing: isKinoraTvLook);
 }
 
 class _MediaDetailScreenState extends State<MediaDetailScreen>
@@ -447,6 +450,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   // still warms the rows' artwork before the reveal.
   bool _tvDetailRouteSettled = false;
   Animation<double>? _tvDetailRouteAnimation;
+  // Keeps the Kinora TV page's state across the staged build (backdrop only) and the full one.
+  final GlobalKey<KinoraTvDetailState> _tvDetailPageKey = GlobalKey<KinoraTvDetailState>(debugLabel: 'ktv-detail-page');
 
   // Kinora phone: whether the card -> detail flight has landed. Until then the
   // page stays cheap: the hero shows the card's already-decoded artwork, the

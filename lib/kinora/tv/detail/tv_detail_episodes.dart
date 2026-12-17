@@ -171,15 +171,13 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              kTvDetailSoftBackdrop(context, d.item, d.client, backdropPath: d.backdropPath),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xB8050607), Color(0xE6050607)],
-                  ),
-                ),
+              kTvDetailSoftBackdrop(
+                context,
+                d.item,
+                d.client,
+                size: size,
+                backdropPath: d.backdropPath,
+                scrims: kTvEpisodesScrims,
               ),
               SizedBox(
                 width: size.width,

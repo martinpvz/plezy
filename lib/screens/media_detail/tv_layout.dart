@@ -12,7 +12,8 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
       child: Focus(
         onKeyEvent: _handleMediaDetailBackKey,
         child: Scaffold(
-          backgroundColor: KColors.bg,
+          // The page paints its own background (it fades in with the route, see KTvRevealBackground).
+          backgroundColor: Colors.transparent,
           // Below the host: the ⋯ actions panel needs it.
           body: Builder(
             builder: (context) => KTvCanvas(
@@ -28,6 +29,19 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
   }
 
   Widget _tvDetailContent(BuildContext context, MediaItem metadata) {
+    // The route is still landing: the backdrop only. The stream, badge and button work below, and
+    // everything that rebuilds it on a data arrival, waits for the route to settle instead of landing in
+    // the transition's frames; the page's state (and its baked backdrop) carries over by its key.
+    if (!_tvDetailRouteSettled) {
+      return KinoraTvDetail(
+        key: _tvDetailPageKey,
+        item: metadata,
+        client: _getArtworkMediaClient(context),
+        playLabel: '',
+        onPlay: () {},
+        revealContent: false,
+      );
+    }
     final loading = _isLoadingMetadata;
     final source = _phoneMediaSource(context, metadata);
     final traits = KMediaTraits.of(source);
@@ -162,6 +176,7 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
                 ?moreAction,
               ];
               return KinoraTvDetail(
+                key: _tvDetailPageKey,
                 item: metadata,
                 client: client,
                 clientFor: (_) => mediaClient,

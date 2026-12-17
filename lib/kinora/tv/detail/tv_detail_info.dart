@@ -75,16 +75,12 @@ class _KTvInfoScreenState extends State<KTvInfoScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              kTvDetailBackdrop(item: d.item, client: d.client, size: size, backdropPath: d.backdropPath),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [Color(0xE0000000), Color(0xB3000000), Color(0x40000000), Color(0x26000000)],
-                    stops: [0, 0.4, 0.75, 1],
-                  ),
-                ),
+              kTvDetailBakedBackdrop(
+                item: d.item,
+                client: d.client,
+                size: size,
+                backdropPath: d.backdropPath,
+                scrims: kTvInfoScrims,
               ),
               Positioned(
                 left: 96,

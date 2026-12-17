@@ -9,6 +9,7 @@ import '../../../widgets/app_icon.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../home/image_slot.dart';
 import '../../motion.dart';
+import '../tv_baked_art.dart';
 import '../tv_focus.dart';
 import '../../tokens.dart';
 import '../tv_tokens.dart';
@@ -21,6 +22,11 @@ const TextStyle _inter = TextStyle(fontFamily: 'Inter', color: Color(0xFFFFFFFF)
 
 // --------------------------------------------------------------- backdrop ---
 
+/// Tests: gives the backdrop artwork a provider of its own (nothing in a test
+/// answers a server URL). Receives the artwork path.
+@visibleForTesting
+ImageProvider? Function(String path)? kTvDetailDebugArtProvider;
+
 /// The item's full-bleed artwork at the size it is drawn (the canvas'), or a
 /// flat surface when there is none. [slot] gets the provider (the page waits
 /// on it before autoplaying).
@@ -30,30 +36,83 @@ Widget kTvDetailBackdrop({
   required Size size,
   String? backdropPath,
   KImageSlot? slot,
+}) => _backdropArt(item: item, client: client, size: size, backdropPath: backdropPath, slot: slot).$1;
+
+const Alignment _backdropAlignment = Alignment(0, -0.4);
+
+/// The artwork widget and, for tests, the source it is baked from.
+(Widget, KTvArtSource?) _backdropArt({
+  required MediaItem item,
+  required MediaServerClient? client,
+  required Size size,
+  String? backdropPath,
+  KImageSlot? slot,
 }) {
   final paths = backdropPath != null
       ? [backdropPath]
       : item.heroArtCandidates(containerAspectRatio: size.width / size.height);
-  if (paths.isEmpty) return const ColoredBox(color: KColors.surface);
-  return OptimizedMediaImage(
-    client: client,
-    heroImageSlot: slot,
-    imagePath: paths.first,
-    width: size.width,
-    height: size.height,
-    imageType: ImageType.art,
-    alignment: const Alignment(0, -0.4),
-    fadeInDuration: const Duration(milliseconds: 200),
-    placeholder: (_, _) => const ColoredBox(color: KColors.surface),
-    errorWidget: (_, _, _) => const ColoredBox(color: KColors.surface),
+  if (paths.isEmpty) return (const ColoredBox(color: KColors.surface), null);
+  final debug = kTvDetailDebugArtProvider?.call(paths.first);
+  if (debug != null) {
+    slot?.current = debug;
+    return (
+      Image(image: debug, fit: BoxFit.cover, alignment: _backdropAlignment, gaplessPlayback: true),
+      KTvArtSource(provider: debug, alignment: _backdropAlignment, quality: FilterQuality.low),
+    );
+  }
+  return (
+    OptimizedMediaImage(
+      client: client,
+      heroImageSlot: slot,
+      imagePath: paths.first,
+      width: size.width,
+      height: size.height,
+      imageType: ImageType.art,
+      alignment: _backdropAlignment,
+      fadeInDuration: const Duration(milliseconds: 200),
+      placeholder: (_, _) => const ColoredBox(color: KColors.surface),
+      errorWidget: (_, _, _) => const ColoredBox(color: KColors.surface),
+    ),
+    null,
   );
 }
 
+/// [kTvDetailBackdrop] with its [scrims], baked into one bitmap once the artwork
+/// has loaded (see [KTvBakedArt]). [enabled] false (a trailer plays over it)
+/// keeps the live layers.
+Widget kTvDetailBakedBackdrop({
+  Key? key,
+  required MediaItem item,
+  required MediaServerClient? client,
+  required Size size,
+  required List<KTvScrim> scrims,
+  String? backdropPath,
+  KImageSlot? slot,
+  bool enabled = true,
+}) {
+  final (art, source) = _backdropArt(item: item, client: client, size: size, backdropPath: backdropPath, slot: slot);
+  return KTvBakedArt(key: key, size: size, art: art, source: source, scrims: scrims, enabled: enabled);
+}
+
 /// A tiny decode of the artwork stretched over the screen: reads as colour and
-/// light, "blurred" without a blur filter (which would run every frame).
-Widget kTvDetailSoftBackdrop(BuildContext context, MediaItem item, MediaServerClient? client, {String? backdropPath}) {
+/// light, "blurred" without a blur filter (which would run every frame). Baked
+/// with its [scrims] at a few hundred pixels wide: the source is 64 pixels, so
+/// nothing is lost, and the bitmap stays under a megabyte.
+Widget kTvDetailSoftBackdrop(
+  BuildContext context,
+  MediaItem item,
+  MediaServerClient? client, {
+  required Size size,
+  required List<KTvScrim> scrims,
+  String? backdropPath,
+}) {
   final path = backdropPath ?? item.heroArtCandidates(containerAspectRatio: 16 / 9).firstOrNull;
-  if (path == null) return const ColoredBox(color: KColors.surface);
+  Widget flat() => KTvBakedArt(
+    size: size,
+    art: const ColoredBox(color: KColors.surface),
+    scrims: scrims,
+  );
+  if (path == null) return flat();
   final url = MediaImageHelper.getOptimizedImageUrl(
     client: client,
     thumbPath: path,
@@ -62,47 +121,79 @@ Widget kTvDetailSoftBackdrop(BuildContext context, MediaItem item, MediaServerCl
     pixelRatio: 1,
     imageType: ImageType.art,
   );
-  if (url.isEmpty) return const ColoredBox(color: KColors.surface);
-  return Image(
-    image: MediaImageHelper.serverArtworkProvider(imageUrl: url, memWidth: 64, memHeight: 36),
-    fit: BoxFit.cover,
-    filterQuality: FilterQuality.low,
-    gaplessPlayback: true,
-    excludeFromSemantics: true,
-    errorBuilder: (_, _, _) => const ColoredBox(color: KColors.surface),
+  if (url.isEmpty) return flat();
+  final provider = MediaImageHelper.serverArtworkProvider(imageUrl: url, memWidth: 64, memHeight: 36);
+  return KTvBakedArt(
+    size: size,
+    capWidth: 480,
+    scrims: scrims,
+    source: KTvArtSource(provider: provider, quality: FilterQuality.low),
+    art: Image(
+      image: provider,
+      fit: BoxFit.cover,
+      filterQuality: FilterQuality.low,
+      gaplessPlayback: true,
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => const ColoredBox(color: KColors.surface),
+    ),
   );
 }
 
-/// Dark scrims for the main page: only the left and the bottom, so the words
-/// read and the rest of the artwork stays clear.
+/// The main page's scrims: only the left and the bottom, so the words read and
+/// the rest of the artwork stays clear.
+const List<KTvScrim> kTvDetailScrims = [
+  KTvScrim(
+    LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [Color(0xC7000000), Color(0x6B000000), Color(0x00000000)],
+      stops: [0, 0.32, 0.6],
+    ),
+  ),
+  KTvScrim(
+    LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0x00000000), Color(0x00000000), Color(0xB8000000)],
+      stops: [0, 0.45, 1],
+    ),
+  ),
+];
+
+/// Más información: a heavier left scrim under the tabs and the text.
+const List<KTvScrim> kTvInfoScrims = [
+  KTvScrim(
+    LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [Color(0xE0000000), Color(0xB3000000), Color(0x40000000), Color(0x26000000)],
+      stops: [0, 0.4, 0.75, 1],
+    ),
+  ),
+];
+
+/// Temporadas y episodios: an even dark wash over the soft artwork.
+const List<KTvScrim> kTvEpisodesScrims = [
+  KTvScrim(
+    LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0xB8050607), Color(0xE6050607)],
+    ),
+  ),
+];
+
+/// The live form of [kTvDetailScrims] (for layers that cannot be baked: a
+/// trailer plays under them).
 class KTvDetailScrim extends StatelessWidget {
   const KTvDetailScrim({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const Stack(
+    return Stack(
       fit: StackFit.expand,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [Color(0xC7000000), Color(0x6B000000), Color(0x00000000)],
-              stops: [0, 0.32, 0.6],
-            ),
-          ),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00000000), Color(0x00000000), Color(0xB8000000)],
-              stops: [0, 0.45, 1],
-            ),
-          ),
-        ),
+        for (final scrim in kTvDetailScrims) DecoratedBox(decoration: BoxDecoration(gradient: scrim.gradient)),
       ],
     );
   }
