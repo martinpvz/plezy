@@ -448,6 +448,35 @@ void main() {
       ]);
     });
 
+    test('a slow logo lookup does not hold the hubs back, and still fills the cache', () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      PlexApiCache.initialize(db);
+      addTearDown(db.close);
+
+      final slowLogo = Completer<void>();
+      final httpClient = _SequenceClient([
+        (_) async => _jsonResponse(_continueWatchingEpisodePayload()),
+        (_) async {
+          await slowLogo.future;
+          return _jsonResponse(_showWithLogoPayload());
+        },
+        (_) async => _jsonResponse(_continueWatchingEpisodePayload()),
+      ]);
+      final client = _continueWatchingTestClient(httpClient);
+      addTearDown(client.close);
+
+      final started = DateTime.now();
+      final first = await client.fetchGlobalHubs(limit: 10);
+      expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 3)));
+      expect(first.single.items.single.clearLogoPath, isNull);
+
+      slowLogo.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final second = await client.fetchGlobalHubs(limit: 10);
+      expect(second.single.items.single.clearLogoPath, '/library/metadata/show-1/clearLogo/123');
+      expect(httpClient.requests.map((r) => r.url.path).toList(), ['/hubs', '/library/metadata/show-1', '/hubs']);
+    });
+
     test('fetchItemsByIds and fetchLibraryPagedContent preserve Image clearLogo from metadata JSON', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       PlexApiCache.initialize(db);

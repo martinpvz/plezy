@@ -499,6 +499,9 @@ class PlexClient
   final String? serverName;
 
   static const int _maxLogoCacheEntries = 500;
+
+  /// How long a hub fetch waits for its missing clear logos before showing without them.
+  static const Duration _hubLogoBudget = Duration(milliseconds: 1500);
   final LinkedHashMap<String, String?> _logoCache = LinkedHashMap<String, String?>();
 
   void _rememberLogo(String? ratingKey, String? logo) {
@@ -1832,10 +1835,7 @@ class PlexClient
       for (var start = 0; start < keys.length; start += chunkSize) {
         final end = start + chunkSize > keys.length ? keys.length : start + chunkSize;
         final chunk = keys.sublist(start, end);
-        final response = await _getWithFailover(
-          '/library/metadata/${chunk.join(',')}',
-          allowEndpointFailover: false,
-        );
+        final response = await _getWithFailover('/library/metadata/${chunk.join(',')}', allowEndpointFailover: false);
         if (response.statusCode != 200) continue;
         final metadata = _getMediaContainer(response)?['Metadata'] as List? ?? const [];
         final logosByKey = <String, String>{};
@@ -2700,7 +2700,10 @@ class PlexClient
           filter: filter,
         ),
       );
-      return backfillLogos ? await _backfillHubLogos(hubs) : hubs;
+      if (!backfillLogos) return hubs;
+      // The rows wait for this: past a short budget they show with what they
+      // have, and the lookup still lands in the logo cache for the next refresh.
+      return await _backfillHubLogos(hubs).timeout(_hubLogoBudget, onTimeout: () => hubs);
     } catch (e) {
       diagnostics?.recordFailure(e);
       appLogger.e('Failed to get $failureLabel: $e');
