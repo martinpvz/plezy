@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
@@ -7,12 +8,15 @@ import '../../../media/media_server_client.dart';
 import '../../../services/settings_service.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
+import '../../../widgets/media_progress_bar.dart';
 import '../../../widgets/placeholder_container.dart';
 import '../../home/card_overlays.dart';
 import '../../home/top10_row.dart';
+import '../../resume_progress.dart';
 import '../../tokens.dart';
 import '../tv_focus.dart';
 import '../tv_tokens.dart';
+import 'tv_home_info.dart';
 
 /// The title (and quiet subtitle) over a row, as in the TV design: 32 / 700
 /// white, 20 at 55 % under it, on the page's side padding.
@@ -55,6 +59,22 @@ class KTvSectionTitle extends StatelessWidget {
   }
 }
 
+/// Tells the cards of a row whether the row holds the D-pad: the Home puts one
+/// above each of its rows, and a card with no focus of its own dims a little
+/// while its row is the active one. A page without it (the detail page) draws
+/// no dimming.
+class KTvRowActive extends InheritedWidget {
+  const KTvRowActive({super.key, required this.active, required super.child});
+
+  final ValueListenable<bool> active;
+
+  static ValueListenable<bool>? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<KTvRowActive>()?.active;
+
+  @override
+  bool updateShouldNotify(KTvRowActive oldWidget) => active != oldWidget.active;
+}
+
 /// One horizontal row of the TV Home: a [KTvSectionTitle] over a lazily built
 /// list whose cards are [KTvFocusable]s (give each its `index`).
 ///
@@ -75,6 +95,7 @@ class KTvCardRow extends StatelessWidget {
     this.itemExtent,
     this.topGap = KTv.sectionGap,
     this.captionHeight = 0,
+    this.scrollTop = KTv.rowScrollTop,
   });
 
   final KTvRowFocus focus;
@@ -91,6 +112,10 @@ class KTvCardRow extends StatelessWidget {
   /// Extra height under the cards for a caption ([KTvMediaCard.label]).
   final double captionHeight;
 
+  /// Where the row starts on screen once focus scrolls it into view; see
+  /// [KTvRowHost.scrollTop].
+  final double scrollTop;
+
   /// Builds card [index]; the row pads it with the gap on its right.
   final IndexedWidgetBuilder itemBuilder;
 
@@ -102,6 +127,7 @@ class KTvCardRow extends StatelessWidget {
     return KTvRowHost(
       focus: focus,
       nav: nav,
+      scrollTop: scrollTop,
       child: Padding(
         padding: EdgeInsets.only(top: (topGap - KTv.focusBleed).clamp(0, double.infinity)),
         child: Column(
@@ -174,6 +200,8 @@ class KTvMediaCard extends StatelessWidget {
     this.width,
     this.height,
     this.label = false,
+    this.onFocused,
+    this.continueCaption = false,
   });
 
   final MediaItem item;
@@ -197,6 +225,13 @@ class KTvMediaCard extends StatelessWidget {
   /// Wide card of Continue Watching: title, progress and "Siguiente episodio".
   final bool continueOverlay;
 
+  /// The card gained focus: the Home follows it with its header and backdrop.
+  final ValueChanged<MediaItem>? onFocused;
+
+  /// Wide Continue Watching card of the TV Home: the progress bar inside the
+  /// artwork's bottom and, under it, the title with "T1 · E3 · Quedan 21 min".
+  final bool continueCaption;
+
   @override
   Widget build(BuildContext context) {
     final width = this.width ?? (wide ? KTv.wideCardW : KTv.posterW);
@@ -214,6 +249,11 @@ class KTvMediaCard extends StatelessWidget {
       borderRadius: radius,
       semanticLabel: item.displayTitle,
       onSelect: onSelect,
+      onFocusChange: onFocused == null
+          ? null
+          : (focused) {
+              if (focused) onFocused!(item);
+            },
       child: ClipRRect(
         borderRadius: radius,
         child: SizedBox(
@@ -234,13 +274,24 @@ class KTvMediaCard extends StatelessWidget {
                 placeholder: (_, _) => const PlaceholderContainer(),
                 errorWidget: (_, _, _) => const PlaceholderContainer(),
               ),
-              if (continueOverlay)
+              if (continueCaption)
+                Positioned.fill(child: _ContinueProgress(item: item))
+              else if (continueOverlay)
                 Positioned.fill(
                   child: KContinueCardOverlay(item: item, scale: scale),
                 )
               else
                 Positioned.fill(
                   child: KCardWatchOverlay(item: item, wide: wide, scale: scale),
+                ),
+              // The other cards of the active row step back a little: a dark
+              // tint over the card, so no layer is blended.
+              if (index != null || focusNode != null)
+                Positioned.fill(
+                  child: _CardDim(
+                    node: focusNode ?? KTvRowScope.maybeOf(context)?.focus.nodeAt(index!),
+                    radius: radius,
+                  ),
                 ),
               IgnorePointer(
                 child: DecoratedBox(
@@ -255,7 +306,7 @@ class KTvMediaCard extends StatelessWidget {
         ),
       ),
     );
-    if (!label) return card;
+    if (!label && !continueCaption) return card;
     return SizedBox(
       width: width,
       child: Column(
@@ -264,7 +315,10 @@ class KTvMediaCard extends StatelessWidget {
         children: [
           card,
           const SizedBox(height: KTv.captionGap),
-          _CardCaption(item: item, node: focusNode, row: index),
+          if (continueCaption)
+            _ContinueCaption(item: item, node: focusNode, row: index)
+          else
+            _CardCaption(item: item, node: focusNode, row: index),
         ],
       ),
     );
@@ -302,6 +356,114 @@ class _CardCaption extends StatelessWidget {
   }
 }
 
+/// The dark tint over a card of the active row that does not have focus
+/// (about the mockup's 75 % opacity over the dark page). Listens to the card's
+/// node and the row's flag only, so a focus move rebuilds two small boxes.
+class _CardDim extends StatelessWidget {
+  const _CardDim({required this.node, required this.radius});
+
+  final FocusNode? node;
+  final BorderRadius radius;
+
+  static const Color tint = Color(0x40000000);
+
+  @override
+  Widget build(BuildContext context) {
+    final active = KTvRowActive.maybeOf(context);
+    final node = this.node;
+    if (active == null || node == null) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: ListenableBuilder(
+        listenable: Listenable.merge([active, node]),
+        builder: (context, _) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: active.value && !node.hasFocus ? tint : const Color(0x00000000),
+            borderRadius: radius,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Inside a Continue Watching card (Inicio2.dc.html): a soft fade at the
+/// bottom and the progress bar over it, nothing else. An unstarted episode
+/// (the next one) has no bar.
+class _ContinueProgress extends StatelessWidget {
+  const _ContinueProgress({required this.item});
+
+  final MediaItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = item.durationMs;
+    if (!item.hasResumeProgress || duration == null || duration <= 0) return const SizedBox.shrink();
+    final progress = ((item.viewOffsetMs ?? 0) / duration).clamp(0.03, 1.0);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x00000000), Color(0x00000000), Color(0xA6000000)],
+              stops: [0, 0.62, 1],
+            ),
+          ),
+        ),
+        Positioned(left: 20, right: 20, bottom: 18, child: KProgressBar(value: progress, height: 6)),
+      ],
+    );
+  }
+}
+
+/// The two lines under a Continue Watching card: the title and "T1 · E3 ·
+/// Quedan 21 min" / "Quedan 48 min". Bright once the card has focus, dim
+/// otherwise; listens to the card's node only.
+class _ContinueCaption extends StatelessWidget {
+  const _ContinueCaption({required this.item, this.node, this.row});
+
+  final MediaItem item;
+  final FocusNode? node;
+  final int? row;
+
+  @override
+  Widget build(BuildContext context) {
+    final focusNode = node ?? (row == null ? null : KTvRowScope.maybeOf(context)?.focus.nodeAt(row!));
+    final caption = KTvHomeInfo.continueCaption(item);
+    Widget lines(bool focused) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          caption.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: KText.callout.copyWith(
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+            height: 1.2,
+            color: focused ? KColors.text : const Color(0xB3FFFFFF),
+          ),
+        ),
+        if (caption.detail != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              caption.detail!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: KText.callout.copyWith(fontSize: 18, height: 1.2, color: const Color(0x99FFFFFF)),
+            ),
+          ),
+      ],
+    );
+    if (focusNode == null) return lines(false);
+    return ListenableBuilder(listenable: focusNode, builder: (context, _) => lines(focusNode.hasFocus));
+  }
+}
+
 /// One Top 10 slot: the big outlined rank number with the poster over its
 /// right side ([KTop10Rank] at the TV's size), the poster a [KTvMediaCard].
 class KTvTop10Item extends StatelessWidget {
@@ -312,6 +474,7 @@ class KTvTop10Item extends StatelessWidget {
     required this.rank,
     required this.index,
     required this.onSelect,
+    this.onFocused,
   });
 
   final MediaItem item;
@@ -319,6 +482,7 @@ class KTvTop10Item extends StatelessWidget {
   final int rank;
   final int index;
   final VoidCallback onSelect;
+  final ValueChanged<MediaItem>? onFocused;
 
   /// How far the poster covers the number's right side.
   static const double overlap = 40;
@@ -359,6 +523,7 @@ class KTvTop10Item extends StatelessWidget {
                 width: KTv.rowPosterW,
                 height: KTv.rowPosterH,
                 onSelect: onSelect,
+                onFocused: onFocused,
               ),
             ),
           ),

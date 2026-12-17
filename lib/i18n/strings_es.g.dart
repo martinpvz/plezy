@@ -67,6 +67,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$accountPreferences$es accountPreferences = _Translations$accountPreferences$es._(_root);
 	@override late final _Translations$discover$es discover = _Translations$discover$es._(_root);
 	@override late final _Translations$kinoraMenu$es kinoraMenu = _Translations$kinoraMenu$es._(_root);
+	@override late final _Translations$tvHome$es tvHome = _Translations$tvHome$es._(_root);
 	@override late final _Translations$kinoraHome$es kinoraHome = _Translations$kinoraHome$es._(_root);
 	@override late final _Translations$kinoraChannels$es kinoraChannels = _Translations$kinoraChannels$es._(_root);
 	@override late final _Translations$kinoraDetail$es kinoraDetail = _Translations$kinoraDetail$es._(_root);
@@ -1415,6 +1416,26 @@ class _Translations$kinoraMenu$es extends Translations$kinoraMenu$en {
 	@override String get download => 'Descargar';
 	@override String get version => 'Versión';
 	@override String get manage => 'Administrar';
+}
+
+// Path: tvHome
+class _Translations$tvHome$es extends Translations$tvHome$en {
+	_Translations$tvHome$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get moreInfo => 'Más información';
+	@override String get eyebrowNew => 'NUEVA EN TU SERVIDOR';
+	@override String get eyebrowNewEpisode => 'NUEVO EPISODIO';
+	@override String get eyebrowContinue => 'SEGUIR VIENDO';
+	@override String get tagNew => 'Recién agregada';
+	@override String get tagNewEpisode => 'Nuevo episodio';
+	@override String tagRank({required Object rank}) => 'N.º ${rank} en tu servidor';
+	@override String episodeShort({required Object season, required Object episode}) => 'T${season} · E${episode}';
+	@override String timeLeft({required Object time}) => 'Quedan ${time}';
+	@override String minutes({required Object minutes}) => '${minutes} min';
+	@override String hoursMinutes({required Object hours, required Object minutes}) => '${hours} h ${minutes} min';
 }
 
 // Path: kinoraHome
@@ -4987,6 +5008,17 @@ extension on TranslationsEs {
 			'kinoraMenu.download' => 'Descargar',
 			'kinoraMenu.version' => 'Versión',
 			'kinoraMenu.manage' => 'Administrar',
+			'tvHome.moreInfo' => 'Más información',
+			'tvHome.eyebrowNew' => 'NUEVA EN TU SERVIDOR',
+			'tvHome.eyebrowNewEpisode' => 'NUEVO EPISODIO',
+			'tvHome.eyebrowContinue' => 'SEGUIR VIENDO',
+			'tvHome.tagNew' => 'Recién agregada',
+			'tvHome.tagNewEpisode' => 'Nuevo episodio',
+			'tvHome.tagRank' => ({required Object rank}) => 'N.º ${rank} en tu servidor',
+			'tvHome.episodeShort' => ({required Object season, required Object episode}) => 'T${season} · E${episode}',
+			'tvHome.timeLeft' => ({required Object time}) => 'Quedan ${time}',
+			'tvHome.minutes' => ({required Object minutes}) => '${minutes} min',
+			'tvHome.hoursMinutes' => ({required Object hours, required Object minutes}) => '${hours} h ${minutes} min',
 			'kinoraHome.featuredCollection' => 'Colección destacada',
 			'kinoraHome.exploreAll' => 'Explorar todo',
 			'kinoraHome.seasonalCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} título de tu servidor.', other: '${n} películas y especiales de tu servidor.', ), 
@@ -5267,6 +5299,8 @@ extension on TranslationsEs {
 			'explore.removedFromWatchlist' => 'Eliminado de la lista de seguimiento',
 			'explore.watchlistUpdateFailed' => 'No se pudo actualizar la lista de seguimiento',
 			'explore.watchlistNoMatch' => 'No se pudo asociar este elemento con una lista de seguimiento',
+			_ => null,
+		} ?? switch (path) {
 			'explore.notInLibrary' => 'No está en tu biblioteca',
 			'explore.inTheseLibraries' => 'En estas bibliotecas',
 			'explore.checkingLibrary' => 'Comprobando tu biblioteca...',
@@ -5278,8 +5312,6 @@ extension on TranslationsEs {
 			'explore.searchPrompt' => ({required Object source}) => 'Busca películas y series en ${source}.',
 			'explore.searchFailed' => 'La búsqueda falló. Comprueba tu conexión e inténtalo de nuevo.',
 			'explore.badge.rankPopular' => ({required Object n}) => '#${n} más popular',
-			_ => null,
-		} ?? switch (path) {
 			'explore.badge.rankAiring' => ({required Object n}) => '#${n} en emisión',
 			'explore.badge.rankRated' => ({required Object n}) => '#${n} puntuado',
 			'explore.badge.rankTrending' => ({required Object n}) => '#${n} en tendencia',
@@ -5781,6 +5813,8 @@ extension on TranslationsEs {
 			'downloads.syncRuleOffline' => 'Sin conexión',
 			'downloads.syncRuleSignInRequired' => 'Se requiere iniciar sesión',
 			'downloads.syncRuleAccessDenied' => 'Acceso denegado',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.syncRuleNotAvailableForProfile' => 'No disponible para el perfil actual',
 			'downloads.syncRuleUnknownServer' => 'Servidor desconocido',
 			'downloads.syncRuleListCreated' => 'Regla de sincronización creada',
@@ -5792,8 +5826,6 @@ extension on TranslationsEs {
 			'downloads.backgroundWarning.sheetIntro' => 'Android impide que Kinora descargue de forma fiable en segundo plano.',
 			'downloads.backgroundWarning.sheetIntroDegraded' => 'Tu dispositivo limita cuándo puede descargar Kinora en segundo plano.',
 			'downloads.backgroundWarning.reasonBackgroundRestricted' => 'El uso en segundo plano de Kinora está restringido. Configura el uso de batería o en segundo plano como "Sin restricciones".',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.backgroundWarning.reasonStandbyRestricted' => 'Android ha puesto a Kinora en un estado de espera restringido. Configura el uso de batería como "Sin restricciones".',
 			'downloads.backgroundWarning.reasonDownloadChannelBlocked' => 'Las notificaciones de descargas están desactivadas, por lo que el progreso y los controles podrían no estar disponibles.',
 			'downloads.backgroundWarning.reasonNotificationsDisabled' => 'Las notificaciones están desactivadas. En Android 13 o versiones posteriores, son necesarias para las descargas largas en segundo plano.',

@@ -15,14 +15,17 @@ import '../../../media/media_server_client.dart';
 import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../home/featured_collection.dart';
-import '../../home/home_hero.dart';
 import '../../home/top10.dart';
 import '../../motion.dart';
 import '../../tokens.dart';
+import '../tv_chrome.dart';
 import '../tv_focus.dart';
 import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
 import 'tv_featured_collection.dart';
+import 'tv_hero.dart';
+import 'tv_home_follow.dart';
+import 'tv_home_info.dart';
 import 'tv_rows.dart';
 
 /// Builds a row of the TV Home that the screen owns the data of (the featured
@@ -45,9 +48,16 @@ typedef KTvHomeRowBuilder = Widget Function(BuildContext context, ScrollControll
 /// shell's: it takes focus to the top bar. Drawn at canvas size: put it in a
 /// [KTvCanvas].
 ///
+/// Two states, both on one page. With the hero focused the page is the hero
+/// (Main.dc.html): left-aligned block, buttons that give way to tags while the
+/// top bar has focus. With focus in the rows the page scrolls so the focused
+/// row sits under an info header of the focused title, whose backdrop follows
+/// focus on the right (Inicio2.dc.html) and the top bar slides away.
+///
 /// Performance: no blur anywhere, no parallax, no drift (the hero crossfades),
 /// artwork requested at the size shown, rows built lazily, and every
-/// repainting layer (page dots, trailer video) in its own boundary.
+/// repainting layer (pager bars, trailer video, the followed backdrop) in its
+/// own boundary. Following focus is debounced and cross-fades by opacity.
 class KinoraTvHome extends StatefulWidget {
   const KinoraTvHome({
     super.key,
@@ -142,19 +152,36 @@ class _HeroTarget implements KTvFocusTarget {
   }
 }
 
-class KinoraTvHomeState extends State<KinoraTvHome> {
+class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderStateMixin {
   final ScrollController _scroll = ScrollController();
   final PageController _heroPages = PageController();
   final ValueNotifier<int> _heroIndex = ValueNotifier<int>(0);
   final ValueNotifier<double> _heroProgress = ValueNotifier<double>(0);
   final ValueNotifier<bool> _heroFocused = ValueNotifier<bool>(false);
   final ValueNotifier<int> _heroAction = ValueNotifier<int>(0);
-  late final Listenable _heroListenables = Listenable.merge([_heroFocused, _heroAction]);
+  late final Listenable _heroListenables = Listenable.merge([_heroFocused, _heroAction, KTvChrome.barFocused]);
   final FocusNode _heroNode = FocusNode(debugLabel: 'ktv-home-hero');
   final KTvNav _nav = KTvNav();
   final Map<String, KTvRowFocus> _rows = {};
   late final _HeroTarget _heroTarget = _HeroTarget(_heroNode, () => _hasHero);
   final FocusNode _retryNode = FocusNode(debugLabel: 'ktv-home-retry');
+
+  /// The title the header and the backdrop show while focus is in the rows
+  /// (debounced), and what is waiting to become it.
+  final ValueNotifier<MediaItem?> _follow = ValueNotifier<MediaItem?>(null);
+  Timer? _followTimer;
+
+  /// 0 (hero state) to 1 (rows state): the header and backdrop opacity, and
+  /// how much of the page's top is clipped away.
+  late final AnimationController _info = AnimationController(vsync: this);
+  bool _homeHasFocus = false;
+  bool _inRows = false;
+
+  /// Rows whose cards report the item they are on (the others follow nothing).
+  final Set<String> _followRows = {};
+
+  /// A focus move rests this long before the header and backdrop follow it.
+  static const Duration followDebounce = Duration(milliseconds: 250);
 
   Timer? _heroTimer;
   bool _inForeground = true;
@@ -212,6 +239,10 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     _tickerMode?.removeListener(_onTickerMode);
     widget.top10?.removeListener(_onTop10);
     _heroNode.removeListener(_onHeroFocus);
+    _followTimer?.cancel();
+    if (KTvChrome.barAway.value) KTvChrome.clearBarAwaySoon();
+    _follow.dispose();
+    _info.dispose();
     _heroNode.dispose();
     _retryNode.dispose();
     for (final row in _rows.values) {
@@ -293,8 +324,64 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
   /// Index of the hero's slide.
   int get heroIndex => _heroIndex.value;
 
+  /// The page is in its rows state when the D-pad is in a row (not on the
+  /// hero, not on Retry, not off the page).
+  void _syncMode() {
+    final inRows = _homeHasFocus && !_heroNode.hasFocus && !_retryNode.hasFocus;
+    if (inRows == _inRows) return;
+    _inRows = inRows;
+    final away = inRows && _hasHero;
+    if (KTvChrome.barAway.value != away) KTvChrome.barAway.value = away;
+    if (!inRows) {
+      _followTimer?.cancel();
+      _follow.value = null;
+    }
+    _updateInfo();
+  }
+
+  void _updateInfo() {
+    if (!mounted) return;
+    final target = _hasHero && _inRows && _follow.value != null ? 1.0 : 0.0;
+    if (_info.value == target && !_info.isAnimating) return;
+    final duration = KMotion.d(context, const Duration(milliseconds: 250));
+    if (duration == Duration.zero) {
+      _info.value = target;
+    } else {
+      unawaited(_info.animateTo(target, duration: duration, curve: Curves.easeOut));
+    }
+  }
+
+  /// A card of a row has focus (null: a row with nothing to follow). The
+  /// first title shows at once; the next ones once focus has rested a moment,
+  /// so holding the D-pad does not decode a backdrop per card.
+  void _setFollow(MediaItem? item) {
+    _followTimer?.cancel();
+    _followTimer = null;
+    final current = _follow.value;
+    if (item == null || current == null || current.globalKey == item.globalKey || KMotion.reduced(context)) {
+      _applyFollow(item);
+      return;
+    }
+    _followTimer = Timer(followDebounce, () => _applyFollow(item));
+  }
+
+  void _applyFollow(MediaItem? item) {
+    if (!mounted) return;
+    _follow.value = item;
+    _updateInfo();
+  }
+
+  /// The title the header and backdrop follow right now (tests).
+  @visibleForTesting
+  MediaItem? get followed => _follow.value;
+
+  void _onRowFocus(String id, bool focused) {
+    if (focused && !_followRows.contains(id)) _setFollow(null);
+  }
+
   void _onHeroFocus() {
     final focused = _heroNode.hasFocus;
+    _syncMode();
     if (_heroFocused.value != focused) _heroFocused.value = focused;
     if (_heroAction.value != 0) _heroAction.value = 0;
     if (focused && _scroll.hasClients && _scroll.offset > 0) {
@@ -410,14 +497,12 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     return Focus(
       focusNode: _heroNode,
       onKeyEvent: _onHeroKey,
-      child: KinoraHomeHero(
-        tv: true,
+      child: KTvHero(
         itemCount: items.length,
         height: height,
         controller: _heroPages,
         pageIndex: _heroIndex,
-        indicatorProgress: _heroProgress,
-        scrollController: _scroll,
+        progress: _heroProgress,
         artworkBuilder: _heroArtwork,
         onPageChanged: (index) {
           if (index < 0 || index >= items.length) return;
@@ -426,21 +511,24 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
           _heroElapsed = Duration.zero;
           _heroProgress.value = 0;
         },
-        onTouchStart: () {},
-        onTouchEnd: () {},
         pageBuilder: (context, index) {
           final item = items[index];
           return ListenableBuilder(
             listenable: _heroListenables,
-            builder: (context, _) => KinoraHeroPage(
-              item: widget.resolveItem?.call(context, item) ?? item,
-              client: widget.clientFor(item),
-              tv: true,
-              tvFocused: _heroFocused.value,
-              tvFocusedAction: _heroAction.value,
-              onPlay: () => widget.onPlay(item),
-              onOpen: () => widget.onOpen(item),
-            ),
+            builder: (context, _) {
+              final fresh = widget.resolveItem?.call(context, item) ?? item;
+              final top10 = widget.top10;
+              return KTvHeroPage(
+                item: fresh,
+                client: widget.clientFor(item),
+                focused: _heroFocused.value,
+                focusedAction: _heroAction.value,
+                barFocused: KTvChrome.barFocused.value,
+                rank: top10 != null && top10.visible ? KTvHomeInfo.rankIn(item, top10.items) : null,
+                onPlay: () => widget.onPlay(item),
+                onOpen: () => widget.onOpen(item),
+              );
+            },
           );
         },
       ),
@@ -449,10 +537,18 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
 
   // ------------------------------------------------------------------ rows ---
 
+  /// Under a Continue Watching card: the gap, the title and the detail line.
+  static const double _continueCaptionHeight = 76;
+
   /// Row builders in page order, with the focus target of each.
   List<(String, KTvFocusTarget, WidgetBuilder)> _rowSpecs() {
     final specs = <(String, KTvFocusTarget, WidgetBuilder)>[];
-    void add(String id, WidgetBuilder builder) => specs.add((id, _rowFocus(id), builder));
+    _followRows.clear();
+    final rowTop = _hasHero ? kTvFollowRowTop : KTv.rowScrollTop;
+    void add(String id, WidgetBuilder builder, {bool follows = false}) {
+      specs.add((id, _rowFocus(id), builder));
+      if (follows) _followRows.add(id);
+    }
 
     if (widget.onDeck.isNotEmpty) {
       add('continue_watching', (context) {
@@ -465,6 +561,8 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
           itemCount: items.length,
           cardHeight: KTv.rowWideH,
           itemExtent: KTv.rowWideW,
+          captionHeight: _continueCaptionHeight,
+          scrollTop: rowTop,
           itemBuilder: (context, i) => KTvMediaCard(
             item: items[i],
             client: widget.clientFor(items[i]),
@@ -472,11 +570,12 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
             width: KTv.rowWideW,
             height: KTv.rowWideH,
             wide: true,
-            continueOverlay: true,
+            continueCaption: true,
+            onFocused: _setFollow,
             onSelect: () => widget.onOpen(items[i]),
           ),
         );
-      });
+      }, follows: true);
     }
     final top10 = widget.top10;
     if (top10 != null && top10.visible) {
@@ -489,15 +588,17 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
           subtitle: top10.recent ? t.kinoraHome.top10SubtitleMonth : t.kinoraHome.top10Subtitle,
           itemCount: items.length,
           cardHeight: KTv.rowPosterH,
+          scrollTop: rowTop,
           itemBuilder: (context, i) => KTvTop10Item(
             item: items[i],
             client: widget.clientFor(items[i]),
             rank: i + 1,
             index: i,
+            onFocused: _setFollow,
             onSelect: () => widget.onOpen(items[i]),
           ),
         );
-      });
+      }, follows: true);
     }
     final featured = widget.featuredBuilder;
     if (featured != null) {
@@ -558,6 +659,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
           cardHeight: wide ? KTv.rowWideH : KTv.rowPosterH,
           itemExtent: wide ? KTv.rowWideW : KTv.rowPosterW,
           captionHeight: wide ? 0 : KTv.captionHeight,
+          scrollTop: rowTop,
           itemBuilder: (context, i) => KTvMediaCard(
             item: items[i],
             client: widget.clientFor(items[i]),
@@ -566,10 +668,11 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
             height: wide ? KTv.rowWideH : KTv.rowPosterH,
             wide: wide,
             label: !wide,
+            onFocused: _setFollow,
             onSelect: () => widget.onOpen(items[i]),
           ),
         );
-      });
+      }, follows: true);
     }
     if (channelsAt == visibleHubs.length) addChannels();
     // Rows that left take their focus memory with them.
@@ -594,41 +697,62 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
     // Nothing to show from the server: the host rows (which may be empty
     // themselves) are followed by the "no content" line, never a blank page.
     final noData = !hasContent && !widget.loading && widget.errorMessage == null;
-    return ColoredBox(
-      color: KColors.bg,
-      child: CustomScrollView(
-        controller: _scroll,
-        scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
-        slivers: [
-          SliverToBoxAdapter(child: _hasHero ? _buildHero(context) : top),
-          if (widget.loading && !hasContent)
-            const SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [KTvRowSkeleton(wide: true, topGap: 10), KTvRowSkeleton(hasCaption: true)],
-              ),
-            )
-          else if (widget.errorMessage != null && !hasContent)
-            SliverToBoxAdapter(child: _buildError(context))
-          else if (specs.isEmpty && !widget.loading)
-            SliverToBoxAdapter(child: _buildEmpty(context))
-          else
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, i) => RepaintBoundary(
-                  key: ValueKey(specs[i].$1),
+    final scroll = CustomScrollView(
+      controller: _scroll,
+      scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
+      slivers: [
+        SliverToBoxAdapter(child: _hasHero ? _buildHero(context) : top),
+        if (widget.loading && !hasContent)
+          const SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [KTvRowSkeleton(wide: true, topGap: 10), KTvRowSkeleton(hasCaption: true)],
+            ),
+          )
+        else if (widget.errorMessage != null && !hasContent)
+          SliverToBoxAdapter(child: _buildError(context))
+        else if (specs.isEmpty && !widget.loading)
+          SliverToBoxAdapter(child: _buildEmpty(context))
+        else
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, i) => RepaintBoundary(
+                key: ValueKey(specs[i].$1),
+                child: _RowTrack(
+                  id: specs[i].$1,
+                  onFocus: _onRowFocus,
                   child: Builder(builder: specs[i].$3),
                 ),
-                childCount: specs.length,
-                findChildIndexCallback: (key) {
-                  final id = (key as ValueKey<String>).value;
-                  final index = specs.indexWhere((s) => s.$1 == id);
-                  return index < 0 ? null : index;
-                },
               ),
+              childCount: specs.length,
+              findChildIndexCallback: (key) {
+                final id = (key as ValueKey<String>).value;
+                final index = specs.indexWhere((s) => s.$1 == id);
+                return index < 0 ? null : index;
+              },
             ),
-          if (noData && specs.isNotEmpty) SliverToBoxAdapter(child: _buildEmpty(context)),
-          const SliverToBoxAdapter(child: SizedBox(height: 120)),
+          ),
+        if (noData && specs.isNotEmpty) SliverToBoxAdapter(child: _buildEmpty(context)),
+        const SliverToBoxAdapter(child: SizedBox(height: 120)),
+      ],
+    );
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) {
+        _homeHasFocus = focused;
+        _syncMode();
+      },
+      child: Stack(
+        children: [
+          const Positioned.fill(child: ColoredBox(color: KColors.bg)),
+          // Under the page: the followed title's backdrop. The page is
+          // transparent between its rows, so it shows through behind them.
+          if (_hasHero) KTvFollowBackdrop(item: _follow, visible: _info, clientFor: widget.clientFor),
+          Positioned.fill(
+            child: KTvTopClip(amount: _info, child: scroll),
+          ),
+          if (_hasHero) KTvFollowHeader(item: _follow, visible: _info, clientFor: widget.clientFor),
         ],
       ),
     );
@@ -687,6 +811,43 @@ class KinoraTvHomeState extends State<KinoraTvHome> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Tracks whether the D-pad is in one row of the Home: the cards read it to
+/// dim while their row is the active one ([KTvRowActive]), and the Home hears
+/// it for rows that follow nothing (the featured trailers, the channels).
+class _RowTrack extends StatefulWidget {
+  const _RowTrack({required this.id, required this.onFocus, required this.child});
+
+  final String id;
+  final void Function(String id, bool focused) onFocus;
+  final Widget child;
+
+  @override
+  State<_RowTrack> createState() => _RowTrackState();
+}
+
+class _RowTrackState extends State<_RowTrack> {
+  final ValueNotifier<bool> _active = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _active.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) {
+        _active.value = focused;
+        widget.onFocus(widget.id, focused);
+      },
+      child: KTvRowActive(active: _active, child: widget.child),
     );
   }
 }

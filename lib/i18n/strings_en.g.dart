@@ -68,6 +68,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$accountPreferences$en accountPreferences = Translations$accountPreferences$en.internal(_root);
 	late final Translations$discover$en discover = Translations$discover$en.internal(_root);
 	late final Translations$kinoraMenu$en kinoraMenu = Translations$kinoraMenu$en.internal(_root);
+	late final Translations$tvHome$en tvHome = Translations$tvHome$en.internal(_root);
 	late final Translations$kinoraHome$en kinoraHome = Translations$kinoraHome$en.internal(_root);
 	late final Translations$kinoraChannels$en kinoraChannels = Translations$kinoraChannels$en.internal(_root);
 	late final Translations$kinoraDetail$en kinoraDetail = Translations$kinoraDetail$en.internal(_root);
@@ -3510,6 +3511,48 @@ class Translations$kinoraMenu$en {
 
 	/// en: 'Manage'
 	String get manage => 'Manage';
+}
+
+// Path: tvHome
+class Translations$tvHome$en {
+	Translations$tvHome$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'More info'
+	String get moreInfo => 'More info';
+
+	/// en: 'NEW ON YOUR SERVER'
+	String get eyebrowNew => 'NEW ON YOUR SERVER';
+
+	/// en: 'NEW EPISODE'
+	String get eyebrowNewEpisode => 'NEW EPISODE';
+
+	/// en: 'CONTINUE WATCHING'
+	String get eyebrowContinue => 'CONTINUE WATCHING';
+
+	/// en: 'Recently added'
+	String get tagNew => 'Recently added';
+
+	/// en: 'New episode'
+	String get tagNewEpisode => 'New episode';
+
+	/// en: 'No. ${rank} on your server'
+	String tagRank({required Object rank}) => 'No. ${rank} on your server';
+
+	/// en: 'S${season} · E${episode}'
+	String episodeShort({required Object season, required Object episode}) => 'S${season} · E${episode}';
+
+	/// en: '${time} left'
+	String timeLeft({required Object time}) => '${time} left';
+
+	/// en: '${minutes} min'
+	String minutes({required Object minutes}) => '${minutes} min';
+
+	/// en: '${hours} h ${minutes} min'
+	String hoursMinutes({required Object hours, required Object minutes}) => '${hours} h ${minutes} min';
 }
 
 // Path: kinoraHome
@@ -10153,6 +10196,17 @@ extension on Translations {
 			'kinoraMenu.download' => 'Download',
 			'kinoraMenu.version' => 'Version',
 			'kinoraMenu.manage' => 'Manage',
+			'tvHome.moreInfo' => 'More info',
+			'tvHome.eyebrowNew' => 'NEW ON YOUR SERVER',
+			'tvHome.eyebrowNewEpisode' => 'NEW EPISODE',
+			'tvHome.eyebrowContinue' => 'CONTINUE WATCHING',
+			'tvHome.tagNew' => 'Recently added',
+			'tvHome.tagNewEpisode' => 'New episode',
+			'tvHome.tagRank' => ({required Object rank}) => 'No. ${rank} on your server',
+			'tvHome.episodeShort' => ({required Object season, required Object episode}) => 'S${season} · E${episode}',
+			'tvHome.timeLeft' => ({required Object time}) => '${time} left',
+			'tvHome.minutes' => ({required Object minutes}) => '${minutes} min',
+			'tvHome.hoursMinutes' => ({required Object hours, required Object minutes}) => '${hours} h ${minutes} min',
 			'kinoraHome.featuredCollection' => 'Featured Collection',
 			'kinoraHome.exploreAll' => 'Explore All',
 			'kinoraHome.seasonalCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} title from your server.', other: '${n} movies and specials from your server.', ), 
@@ -10428,6 +10482,8 @@ extension on Translations {
 			'explore.status.canceled' => 'Canceled',
 			'explore.status.upcoming' => 'Upcoming',
 			'explore.episodeCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} episode', other: '${n} episodes', ), 
+			_ => null,
+		} ?? switch (path) {
 			'explore.cast' => 'Cast',
 			'explore.characters' => 'Characters',
 			'explore.addToWatchlist' => 'Add to Watchlist',
@@ -10439,8 +10495,6 @@ extension on Translations {
 			'explore.notInLibrary' => 'Not in your library',
 			'explore.inTheseLibraries' => 'In these libraries',
 			'explore.checkingLibrary' => 'Checking your library...',
-			_ => null,
-		} ?? switch (path) {
 			'explore.libraryCheckFailed' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Couldn\'t check ${n} server', other: 'Couldn\'t check ${n} servers', ), 
 			'explore.emptyTitle' => 'Nothing here yet',
 			'explore.emptyMessage' => ({required Object source}) => 'Rows from ${source} will appear here once they have content.',
@@ -10942,6 +10996,8 @@ extension on Translations {
 			'downloads.activeSyncRules' => 'Sync rules',
 			'downloads.noSyncRules' => 'No sync rules',
 			'downloads.manageSyncRule' => 'Manage sync',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.editEpisodeCount' => 'Episode count',
 			'downloads.editSyncFilter' => 'Sync filter',
 			'downloads.syncAllItems' => 'Syncing all items',
@@ -10953,8 +11009,6 @@ extension on Translations {
 			'downloads.syncRuleAccessDenied' => 'Access denied',
 			'downloads.syncRuleNotAvailableForProfile' => 'Not available for current profile',
 			'downloads.syncRuleUnknownServer' => 'Unknown server',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.syncRuleListCreated' => 'Sync rule created',
 			'downloads.backgroundWarning.bannerBlocked' => 'Downloads will stop when you leave the app',
 			'downloads.backgroundWarning.bannerDegraded' => 'Background downloads may be limited',

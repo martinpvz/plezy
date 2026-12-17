@@ -1361,6 +1361,19 @@
     "version": "Versión",
     "manage": "Administrar"
   },
+  "tvHome": {
+    "moreInfo": "Más información",
+    "eyebrowNew": "NUEVA EN TU SERVIDOR",
+    "eyebrowNewEpisode": "NUEVO EPISODIO",
+    "eyebrowContinue": "SEGUIR VIENDO",
+    "tagNew": "Recién agregada",
+    "tagNewEpisode": "Nuevo episodio",
+    "tagRank": "N.º ${rank} en tu servidor",
+    "episodeShort": "T${season} · E${episode}",
+    "timeLeft": "Quedan ${time}",
+    "minutes": "${minutes} min",
+    "hoursMinutes": "${hours} h ${minutes} min"
+  },
   "kinoraHome": {
     "featuredCollection": "Colección destacada",
     "exploreAll": "Explorar todo",

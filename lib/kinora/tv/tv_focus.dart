@@ -293,11 +293,22 @@ class _FocusScaleState extends State<_FocusScale> with SingleTickerProviderState
 /// scrolls the page so the row sits under the top bar when a card in it gains
 /// focus.
 class KTvRowHost extends StatefulWidget {
-  const KTvRowHost({super.key, required this.focus, required this.nav, required this.child});
+  const KTvRowHost({
+    super.key,
+    required this.focus,
+    required this.nav,
+    required this.child,
+    this.scrollTop = KTv.rowScrollTop,
+  });
 
   final KTvRowFocus focus;
   final KTvNav nav;
   final Widget child;
+
+  /// Where the row starts, from the top of the screen, once it is scrolled
+  /// into view ([KTv.rowScrollTop]: just under the bar). The Home's rows sit
+  /// lower, under the info header of the focused title.
+  final double scrollTop;
 
   @override
   State<KTvRowHost> createState() => _KTvRowHostState();
@@ -335,7 +346,7 @@ class _KTvRowHostState extends State<KTvRowHost> {
     // [KTv.rowScrollTop] is measured from the top of the screen. A list that
     // starts lower (Películas / Series under the title and chips, Buscar under
     // the bar) only needs what is left of that gap, and at least the focus bleed.
-    final gap = math.max(KTv.focusBleed, KTv.rowScrollTop - _viewportTop(position));
+    final gap = math.max(KTv.focusBleed, widget.scrollTop - _viewportTop(position));
     final free = position.viewportDimension - (box is RenderBox ? box.size.height : 0);
     final alignment = free > 0 ? (gap / free).clamp(0.0, 1.0) : 0.0;
     unawaited(
