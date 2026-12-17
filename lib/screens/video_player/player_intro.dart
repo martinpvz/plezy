@@ -43,13 +43,10 @@ const Duration kPlayerIntroBackdropFade = Duration(milliseconds: 1400);
 
 /// The foreground starts to fade this long after the first frame and is gone
 /// at [kPlayerIntroDissolve].
-const Duration kPlayerIntroForegroundDelay = Duration(milliseconds: 600);
+const Duration kPlayerIntroForegroundDelay = Duration(milliseconds: 1000);
 
 /// Subtle drift of the foreground while it fades: scale grows by this much.
 const double kPlayerIntroForegroundScale = 0.012;
-
-/// Reduced motion: one plain, short fade of both stills instead.
-const Duration kPlayerIntroReducedDissolve = Duration(milliseconds: 600);
 
 /// Quick fade used when the stills must get out of the way (a failed open, or
 /// the viewer pressed OK / play-pause).
@@ -96,17 +93,19 @@ class PlayerIntroOverlay extends StatefulWidget {
 }
 
 class _PlayerIntroOverlayState extends State<PlayerIntroOverlay> with SingleTickerProviderStateMixin {
-  // `preserve`: the system "no animations" setting would otherwise squash the
-  // reduced-motion fade (a plain, short one, on purpose) down to a blink.
+  // `preserve`: keep the gradual dissolve visible even when system animations
+  // are disabled; reduced motion only drops the scale/slide drift.
   late final AnimationController _reveal = AnimationController(
     vsync: this,
     duration: widget.dissolve,
     animationBehavior: AnimationBehavior.preserve,
   );
-  late Animation<double> _foregroundOpacity = _fade(
+  late final Animation<double> _foregroundOpacity = _fade(
     _interval(widget.dissolve, kPlayerIntroForegroundDelay, widget.dissolve),
   );
-  late Animation<double> _backdropOpacity = _fade(_interval(widget.dissolve, Duration.zero, kPlayerIntroBackdropFade));
+  late final Animation<double> _backdropOpacity = _fade(
+    _interval(widget.dissolve, Duration.zero, kPlayerIntroBackdropFade),
+  );
   late final Animation<double> _foregroundScale = Tween<double>(
     begin: 1,
     end: 1 + kPlayerIntroForegroundScale,
@@ -163,20 +162,11 @@ class _PlayerIntroOverlayState extends State<PlayerIntroOverlay> with SingleTick
     _patience?.cancel();
     if (!mounted || _running) return;
     if (KMotion.reduced(context)) {
-      _plain(kPlayerIntroReducedDissolve);
-      return;
+      // Reduced motion disables the scale/slide drift on the foreground,
+      // not the gradual staggered opacity dissolve.
+      setState(() => _reduced = true);
     }
     unawaited(_reveal.forward());
-  }
-
-  /// One plain fade of both stills over [duration] (reduced motion).
-  void _plain(Duration duration) {
-    _reduced = true;
-    _reveal.duration = duration;
-    _backdropOpacity = _fade(Curves.easeInOut);
-    _foregroundOpacity = _fade(Curves.easeInOut);
-    setState(() {});
-    unawaited(_reveal.forward(from: 0));
   }
 
   /// Open failed (no first frame is coming) or the viewer wants the film now:

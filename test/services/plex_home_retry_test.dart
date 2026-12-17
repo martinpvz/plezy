@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:plezy/database/app_database.dart';
+import 'package:plezy/media/library_query.dart';
+import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/models/plex/plex_config.dart';
 import 'package:plezy/services/plex_api_cache.dart';
 import 'package:plezy/services/plex_client.dart';
@@ -410,6 +412,63 @@ void main() {
       expect(items[0].clearLogoPath, '/library/metadata/show-1/clearLogo/123');
       expect(items[1].clearLogoPath, '/library/metadata/show-2/clearLogo/456');
       expect(httpClient.requests.map((r) => r.url.path), ['/hubs', '/library/metadata/show-1,show-2']);
+    });
+
+    test('global hubs backfill missing episode logos, cache the owner logo, and retry after 500', () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      PlexApiCache.initialize(db);
+      addTearDown(db.close);
+
+      // 1) Transient 500 must NOT poison the session cache; next refresh must retry.
+      final retryClient = _SequenceClient([
+        (_) async => _jsonResponse(_continueWatchingEpisodePayload()),
+        (_) async => http.StreamedResponse(Stream.value(utf8.encode('err')), 500),
+        (_) async => _jsonResponse(_continueWatchingEpisodePayload()),
+        (_) async => _jsonResponse(_showWithLogoPayload()),
+        (_) async => _jsonResponse(_continueWatchingEpisodePayload()),
+      ]);
+      final client = _continueWatchingTestClient(retryClient);
+      addTearDown(client.close);
+
+      final first = await client.fetchGlobalHubs(limit: 10);
+      expect(first.single.items.single.clearLogoPath, isNull);
+
+      final second = await client.fetchGlobalHubs(limit: 10);
+      expect(second.single.items.single.clearLogoPath, '/library/metadata/show-1/clearLogo/123');
+
+      // Third fetch hits session _logoCache with zero extra /library/metadata calls.
+      final third = await client.fetchGlobalHubs(limit: 10);
+      expect(third.single.items.single.clearLogoPath, '/library/metadata/show-1/clearLogo/123');
+      expect(retryClient.requests.map((r) => r.url.path).toList(), [
+        '/hubs',
+        '/library/metadata/show-1',
+        '/hubs',
+        '/library/metadata/show-1',
+        '/hubs',
+      ]);
+    });
+
+    test('fetchItemsByIds and fetchLibraryPagedContent preserve Image clearLogo from metadata JSON', () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      PlexApiCache.initialize(db);
+      addTearDown(db.close);
+
+      final httpClient = _SequenceClient([
+        (_) async => _jsonResponse(_showWithLogoPayload()),
+        (_) async => _jsonResponse(_showWithLogoPayload()),
+      ]);
+      final client = _continueWatchingTestClient(httpClient);
+      addTearDown(client.close);
+
+      final byId = await client.fetchItemsByIds(['show-1']);
+      expect(byId.single.clearLogoPath, '/library/metadata/show-1/clearLogo/123');
+
+      final page = await client.fetchLibraryPagedContent(
+        '2',
+        query: LibraryQuery(kind: MediaKind.show, limit: 10),
+        libraryKind: MediaKind.show,
+      );
+      expect(page.items.single.clearLogoPath, '/library/metadata/show-1/clearLogo/123');
     });
   });
 }

@@ -411,7 +411,7 @@ mixin _PlexLiveTvClientMethods on _PlexClientInternals implements LiveTvSupport,
   /// Parse a single metadata item into a [LiveTvHubEntry], or null if parsing fails.
   LiveTvHubEntry? _parseLiveTvHubEntry(Map<String, dynamic> itemJson, String providerIdentifier) {
     try {
-      final dto = PlexMetadataDto.fromJson(itemJson).copyWith(serverId: serverId, serverName: serverName);
+      final dto = PlexMetadataDto.fromJsonWithImages(itemJson).copyWith(serverId: serverId, serverName: serverName);
       final metadata = PlexMappers.mediaItem(dto);
       final program = LiveTvProgram.fromJson(
         itemJson,

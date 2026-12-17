@@ -1,8 +1,43 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/detail/detail_trailer.dart';
 import 'package:plezy/mpv/mpv.dart';
 import 'package:plezy/services/playback_coordinator.dart';
+
+class _TestTrailerPlayer implements KTrailerPlayer {
+  final ValueNotifier<KTrailerPlayback> _playback = ValueNotifier(const KTrailerPlayback());
+  bool disposed = false;
+
+  @override
+  ValueListenable<KTrailerPlayback> get playback => _playback;
+
+  @override
+  Future<void> prepare() async {}
+
+  @override
+  Future<void> play() async {}
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> setVolume(double volume) async {}
+
+  @override
+  Future<void> seekTo(Duration position) async {}
+
+  @override
+  Widget buildView() => const SizedBox.shrink();
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+    _playback.dispose();
+  }
+}
 
 void main() {
   test('stale video release preserves the active owner and waits for its stop', () async {
@@ -221,5 +256,15 @@ void main() {
     coordinator.unregisterVideoSession(activeOwner, retirement: retirement.future);
     expect(coordinator.hasVideoSession, isTrue);
     expect(coordinator.videoPlayerState, isNull, reason: 'a retiring session reports no player');
+  });
+
+  testWidgets('claimVideo flushes pending deferred trailer releases before player startup', (tester) async {
+    final coordinator = PlaybackCoordinator.instance;
+    final trailer = _TestTrailerPlayer();
+    KTrailerRelease.whenQuiet(trailer);
+    expect(trailer.disposed, isFalse);
+
+    await coordinator.claimVideo();
+    expect(trailer.disposed, isTrue);
   });
 }

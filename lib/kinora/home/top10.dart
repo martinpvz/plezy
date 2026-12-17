@@ -250,7 +250,41 @@ class KTop10 {
         }(),
     ]);
     if (attempts > 0 && failures == attempts) throw StateError('Top 10: every library failed');
-    return select([for (final page in pages) ...page]);
+    final ranked = select([for (final page in pages) ...page]);
+    final missingByServer = <String, List<String>>{};
+    for (final item in ranked) {
+      final serverId = item.serverId;
+      if (serverId == null || (item.clearLogoPath != null && item.clearLogoPath!.isNotEmpty)) continue;
+      missingByServer.putIfAbsent(serverId, () => []).add(item.id);
+    }
+    if (missingByServer.isEmpty) return ranked;
+
+    final fetchedByKey = <(String, String), MediaItem>{};
+    await Future.wait([
+      for (final entry in missingByServer.entries)
+        () async {
+          final client = clientFor(entry.key);
+          if (client == null) return;
+          try {
+            for (final item in await client.fetchItemsByIds(entry.value)) {
+              fetchedByKey[(entry.key, item.id)] = item;
+            }
+          } catch (e) {
+            appLogger.d('Top 10: clearLogos for ${entry.key} unavailable', error: e);
+          }
+        }(),
+    ]);
+    if (fetchedByKey.isEmpty) return ranked;
+    return [
+      for (final item in ranked)
+        if ((item.clearLogoPath == null || item.clearLogoPath!.isEmpty) && item.serverId != null)
+          if (fetchedByKey[(item.serverId!, item.id)]?.clearLogoPath case final logo? when logo.isNotEmpty)
+            item.copyWith(clearLogoPath: logo)
+          else
+            item
+        else
+          item,
+    ];
   }
 }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -10,16 +12,18 @@ import '../../motion.dart';
 import '../tv_perf.dart';
 import '../../tokens.dart';
 import '../tv_tokens.dart';
+import 'tv_ambient_palette.dart';
 import 'tv_title_block.dart';
 
-/// Where the focused title's backdrop is drawn (Inicio2.dc.html): the right
-/// 1280 x 720 of the screen.
-const double kTvFollowBackdropW = 1280;
-const double kTvFollowBackdropH = 720;
+/// Where the focused title's corner artwork is anchored: slightly larger than
+/// 1280 x 720 so it fills more of the upper-right stage while seamlessly
+/// feathering into the full-screen ambient colour wash underneath.
+const double kTvFollowBackdropW = 1408;
+const double kTvFollowBackdropH = 792;
 
 /// The backdrop is requested at this size and scaled up to
-/// [kTvFollowBackdropW]: it sits behind gradients, so the saving (about 45 %
-/// of the pixels to fetch and decode) is worth the softness.
+/// [kTvFollowBackdropW]: its edges are feathered over an ambient colour wash,
+/// so the 45% memory saving stays crisp for low-RAM TVs.
 const Size kTvFollowBackdropRequest = Size(960, 540);
 
 /// Where the Home's rows start (from the top of the screen) once focus is in
@@ -28,14 +32,13 @@ const Size kTvFollowBackdropRequest = Size(960, 540);
 /// away, so the backdrop flows continuously behind the header and the rows.
 const double kTvFollowRowTop = 420;
 
-/// "The background follows focus": the backdrop of the focused title on the
-/// right of the page, melting into the page colour on its left and under it.
+/// "The background follows focus": Plex-style full-screen ambient colour wash
+/// sampled from the focused title's artwork, paired with the larger top-right
+/// corner photo seamlessly alpha-feathered into the wash (zero live blur).
 ///
-/// Cheap by construction: the layer is one repaint boundary, the fade of the
-/// whole layer is an opacity, and a change of title only mounts another image
-/// above the last ones (which fades in by itself once decoded; nothing is
-/// blended while it loads). The callers debounce [item], so rapid D-pad
-/// scrolling never decodes a backdrop per card.
+/// Cheap by construction: no [BackdropFilter] anywhere; colour extraction uses
+/// a 16 x 9 downsample cached in an LRU table; the callers debounce [item] so
+/// rapid D-pad scrolling never decodes a backdrop per card.
 class KTvFollowBackdrop extends StatefulWidget {
   const KTvFollowBackdrop({super.key, required this.item, required this.visible, required this.clientFor});
 
@@ -50,7 +53,7 @@ class KTvFollowBackdrop extends StatefulWidget {
   State<KTvFollowBackdrop> createState() => _KTvFollowBackdropState();
 }
 
-class _KTvFollowBackdropState extends State<KTvFollowBackdrop> {
+class _KTvFollowBackdropState extends State<KTvFollowBackdrop> with SingleTickerProviderStateMixin {
   /// Oldest first; the last one is on top. The ones under it stay painted
   /// until a newer image replaces them, so a slow image never flashes blank.
   final List<(int, MediaItem)> _layers = [];
@@ -61,6 +64,23 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> {
   final Map<int, KImageSlot> _slots = {};
   ValueListenable<TickerModeData>? _tickerMode;
   bool _covered = false;
+
+  late final AnimationController _ambientController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 450),
+    value: 1,
+  );
+  late final CurvedAnimation _ambientAnim = CurvedAnimation(
+    parent: _ambientController,
+    curve: Curves.easeOutCubic,
+  );
+  KTvAmbientColors _fromColors = KTvAmbientColors.neutral;
+  KTvAmbientColors _toColors = KTvAmbientColors.neutral;
+  String? _ambientPath;
+  int _ambientGen = 0;
+  ImageStream? _ambientStream;
+  ImageStreamListener? _ambientListener;
+  bool _initializedAmbient = false;
 
   @override
   void initState() {
@@ -78,6 +98,10 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> {
       _tickerMode?.removeListener(_onTickerMode);
       _tickerMode = tickers..addListener(_onTickerMode);
     }
+    if (!_initializedAmbient) {
+      _initializedAmbient = true;
+      _syncAmbient(widget.item.value);
+    }
   }
 
   /// A page pushed over the Home (a title's detail) is about to decode its own
@@ -88,12 +112,15 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> {
     if (covered == _covered) return;
     _covered = covered;
     if (covered) {
+      _clearAmbientStream();
       if (!KTvPerf.tight) return;
       KTvPerf.evict([for (final slot in _slots.values) slot.current]);
       _slots.clear();
       setState(_layers.clear);
     } else if (_layers.isEmpty && widget.item.value != null) {
-      setState(() => _layers.add((_nextLayer++, widget.item.value!)));
+      final item = widget.item.value!;
+      setState(() => _layers.add((_nextLayer++, item)));
+      _syncAmbient(item);
     }
   }
 
@@ -103,20 +130,110 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> {
     if (!identical(old.item, widget.item)) {
       old.item.removeListener(_onItem);
       widget.item.addListener(_onItem);
+      _syncAmbient(widget.item.value);
     }
   }
 
   @override
   void dispose() {
+    _clearAmbientStream();
+    _ambientAnim.dispose();
+    _ambientController.dispose();
     widget.item.removeListener(_onItem);
     _tickerMode?.removeListener(_onTickerMode);
     KTvPerf.evict([for (final slot in _slots.values) slot.current]);
     super.dispose();
   }
 
+  void _clearAmbientStream() {
+    final stream = _ambientStream;
+    final listener = _ambientListener;
+    if (stream != null && listener != null) stream.removeListener(listener);
+    _ambientStream = null;
+    _ambientListener = null;
+  }
+
+  void _animateColorsTo(KTvAmbientColors next) {
+    if (!mounted) return;
+    final current = KTvAmbientColors.lerp(_fromColors, _toColors, _ambientAnim.value);
+    if (current == next && _toColors == next) return;
+    _fromColors = current;
+    _toColors = next;
+    final duration = KMotion.d(context, const Duration(milliseconds: 450));
+    if (duration == Duration.zero) {
+      _ambientController.value = 1;
+    } else {
+      _ambientController.duration = duration;
+      unawaited(_ambientController.forward(from: 0));
+    }
+  }
+
+  void _syncAmbient(MediaItem? item) {
+    _clearAmbientStream();
+    final gen = ++_ambientGen;
+    if (item == null) {
+      _ambientPath = null;
+      _animateColorsTo(KTvAmbientColors.neutral);
+      return;
+    }
+    final paths = item.heroArtCandidates(containerAspectRatio: 16 / 9);
+    final path = paths.isNotEmpty ? paths.first : item.thumbPath;
+    if (path == null || path.isEmpty) {
+      _ambientPath = null;
+      _animateColorsTo(KTvAmbientColors.neutral);
+      return;
+    }
+    if (path == _ambientPath) return;
+    _ambientPath = path;
+
+    final cached = KTvAmbientPalette.cached(path);
+    if (cached != null) {
+      _animateColorsTo(cached);
+      return;
+    }
+    final provider = OptimizedMediaImage.serverImageProvider(
+      context,
+      client: widget.clientFor(item),
+      imagePath: path,
+      width: kTvFollowBackdropRequest.width,
+      height: kTvFollowBackdropRequest.height,
+      imageType: ImageType.art,
+    );
+    if (provider == null) {
+      _animateColorsTo(KTvAmbientColors.neutral);
+      return;
+    }
+    final stream = provider.resolve(createLocalImageConfiguration(context));
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, _) {
+        _clearAmbientStream();
+        if (!mounted || gen != _ambientGen) return;
+        final clone = info.image.clone();
+        unawaited(
+          KTvAmbientPalette.extract(path, clone).then((colors) {
+            if (!mounted || gen != _ambientGen) return;
+            _animateColorsTo(colors);
+          }),
+        );
+      },
+      onError: (_, _) {
+        _clearAmbientStream();
+        if (mounted && gen == _ambientGen) _animateColorsTo(KTvAmbientColors.neutral);
+      },
+    );
+    _ambientStream = stream;
+    _ambientListener = listener;
+    stream.addListener(listener);
+  }
+
   void _onItem() {
     final item = widget.item.value;
-    if (item == null) return; // the layer fades out as a whole
+    if (item == null) {
+      _syncAmbient(null);
+      return; // the layer fades out as a whole
+    }
+    _syncAmbient(item);
     if (_layers.isNotEmpty && _layers.last.$2.globalKey == item.globalKey) return;
     setState(() {
       // Fully hidden: start over, nothing of the last visit should show.
@@ -150,6 +267,48 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> {
     );
   }
 
+  Widget _ambientWashLayer() => RepaintBoundary(
+    child: AnimatedBuilder(
+      animation: _ambientAnim,
+      builder: (context, _) {
+        final c = KTvAmbientColors.lerp(_fromColors, _toColors, _ambientAnim.value);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [c.primary, c.secondary, c.deep, KColors.bg],
+                  stops: const [0.0, 0.42, 0.78, 1.0],
+                ),
+              ),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(-0.65, -0.55),
+                  radius: 1.15,
+                  colors: [c.primary.withValues(alpha: 0.52), const Color(0x00000000)],
+                ),
+              ),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0.45, 0.55),
+                  radius: 1.0,
+                  colors: [c.secondary.withValues(alpha: 0.42), const Color(0x00000000)],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Positioned.fill(
@@ -158,38 +317,58 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> {
           opacity: widget.visible,
           child: RepaintBoundary(
             child: Stack(
+              fit: StackFit.expand,
               children: [
+                // 1. Full-screen Plex-style ambient colour wash sampled from the art.
+                _ambientWashLayer(),
+                // 2. Larger top-right corner photo, alpha-feathered so its edges
+                //    dissolve smoothly into the coloured wash with no visible box.
                 Positioned(
                   right: 0,
                   top: 0,
                   width: kTvFollowBackdropW,
                   height: kTvFollowBackdropH,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      for (final (id, item) in _layers) _image(id, item),
-                      // Left: opaque page colour, clear by 60 %; bottom: clear
-                      // until 45 %, the page colour by the end. Same hues as
-                      // the page, so no band shows against it.
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [KColors.bg, KColors.bg, Color(0x8C000000), Color(0x00000000)],
-                            stops: [0, 0.03, 0.32, 0.6],
-                          ),
+                  child: RepaintBoundary(
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (bounds) => const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFFFFFFF), Color(0xE6FFFFFF), Color(0x4DFFFFFF), Color(0x00FFFFFF)],
+                        stops: [0.0, 0.40, 0.74, 0.98],
+                      ).createShader(bounds),
+                      child: ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [Color(0x00FFFFFF), Color(0x33FFFFFF), Color(0xCCFFFFFF), Color(0xFFFFFFFF)],
+                          stops: [0.0, 0.18, 0.46, 0.72],
+                        ).createShader(bounds),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [for (final (id, item) in _layers) _image(id, item)],
                         ),
                       ),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0x00000000), KColors.bg],
-                            stops: [0.45, 0.98],
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
+                  ),
+                ),
+                // 3. Gentle legibility scrims over the coloured wash: keeps the
+                //    left title header and the lower rows razor-sharp.
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00000000), Color(0x38000000), Color(0x8A000000)],
+                      stops: [0.0, 0.52, 1.0],
+                    ),
+                  ),
+                ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0x59000000), Color(0x26000000), Color(0x00000000)],
+                      stops: [0.0, 0.34, 0.58],
+                    ),
                   ),
                 ),
               ],

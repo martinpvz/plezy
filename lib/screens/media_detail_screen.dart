@@ -120,6 +120,7 @@ import '../kinora/resume_progress.dart';
 import '../kinora/detail/detail.dart';
 import '../kinora/detail/playback_choice.dart';
 import '../kinora/detail/theme_music_host.dart';
+import '../kinora/home/image_slot.dart';
 import '../services/theme_music/theme_music_controller.dart';
 import '../kinora/tv/detail/tv_detail.dart';
 import '../kinora/tv/detail/tv_detail_parts.dart';
@@ -497,6 +498,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   /// The clear-logo URL [_warmPhoneHeroLogo] last asked for.
   String? _phoneWarmedLogoUrl;
+
+  /// The clear-logo URL and provider slot for the Kinora TV detail hero.
+  String? _tvWarmedLogoUrl;
+  final KImageSlot _tvDetailLogoSlot = KImageSlot();
 
   /// The episodes the phone season row last showed, and their season: kept on
   /// screen (dimmed) while another season loads, so the row never collapses.
@@ -1082,6 +1087,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     _trackTvDetailRouteSettled(route);
     _trackPhoneRouteSettled(route);
     _warmPhoneHeroLogo(_fullMetadata ?? _metadata);
+    _warmTvHeroLogo(_fullMetadata ?? _metadata);
     if (route is! PageRoute<dynamic>) return;
     if (route == _route && routeObserver == _routeObserver) return;
     _routeObserver?.unsubscribe(this);
@@ -1939,7 +1945,13 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         final serverId = _metadata.serverId;
         final serverName = _metadata.serverName;
         final base = _withFallbackLibrary(
-          source.copyWith(serverId: serverId ?? source.serverId, serverName: serverName ?? source.serverName),
+          source.copyWith(
+            serverId: serverId ?? source.serverId,
+            serverName: serverName ?? source.serverName,
+            clearLogoPath: (source.clearLogoPath != null && source.clearLogoPath!.isNotEmpty)
+                ? source.clearLogoPath
+                : _metadata.clearLogoPath,
+          ),
           _metadata,
         );
         final onDeckWithServerId = onDeckEpisode == null
@@ -1960,7 +1972,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         // Not inline: publish can run inside initState (a cached or
         // synchronous lookup), where the layout check may not read inherited
         // widgets yet.
-        WidgetsBinding.instance.addPostFrameCallback((_) => _warmPhoneHeroLogo(base));
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _warmPhoneHeroLogo(base);
+          _warmTvHeroLogo(base);
+        });
         return base;
       }
 
@@ -4456,6 +4471,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     required Widget Function(BuildContext context, String title) titleBuilder,
     Alignment alignment = Alignment.centerLeft,
     bool overDarkArtwork = false,
+    KImageSlot? logoSlot,
   }) {
     Widget titleFallback(BuildContext context) => titleBuilder(context, metadata.displayTitle);
     final fallbackWidth = ClearLogoImage.fallbackWidthFor(logoWidth: width, available: availableWidth);
@@ -4468,13 +4484,14 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         ? null
         : logoToneTargetFor(surface: theme.scaffoldBackgroundColor, foreground: theme.colorScheme.onSurface);
 
-    if (metadata.clearLogoPath == null) {
+    final logoPath = metadata.clearLogoPath;
+    if (logoPath == null || logoPath.isEmpty) {
       return SizedBox(width: fallbackWidth, height: height, child: titleFallback(context));
     }
 
     final localArtwork = _buildOfflineArtworkIfAvailable(
       context,
-      artworkPaths: [metadata.clearLogoPath],
+      artworkPaths: [logoPath],
       width: width,
       height: height,
       fit: BoxFit.contain,
@@ -4482,9 +4499,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       imageType: ImageType.heroLogo,
       logoToneTarget: logoToneTarget,
       logoToneRemapMixed: false,
-      // Both replace the image under Align's loose constraints below, so they
+      placeholder: (_, _) => const SizedBox.shrink(),
+      // Replaces the image under Align's loose constraints below, so it can
       // take the whole title slot rather than the logo's.
-      placeholder: (context, url) => SizedBox.expand(child: titleFallback(context)),
       errorWidget: (context, url, error) => SizedBox.expand(child: titleFallback(context)),
     );
     if (localArtwork != null) {
@@ -4497,12 +4514,13 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
     return ClearLogoImage(
       client: _getArtworkMediaClient(context),
-      logoPath: metadata.clearLogoPath,
+      logoPath: logoPath,
       width: width,
       height: height,
       fallbackWidth: fallbackWidth,
       logoToneTarget: logoToneTarget,
       alignment: alignment,
+      imageSlot: logoSlot,
       fallbackBuilder: titleFallback,
     );
   }

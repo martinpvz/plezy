@@ -60,6 +60,7 @@ class KinoraTvDetail extends StatefulWidget {
     required this.playLabel,
     required this.onPlay,
     this.logo,
+    this.logoSlot,
     this.metaParts = const [],
     this.contentRating,
     this.badges = const [],
@@ -99,6 +100,9 @@ class KinoraTvDetail extends StatefulWidget {
 
   /// The clear logo (or the title as a [Widget]); null draws the title in big bold type.
   final Widget? logo;
+
+  /// Optional image slot for [logo], awaited with artwork before autoplay capture.
+  final KImageSlot? logoSlot;
 
   /// "Película", "Misterio", "2024", "2 h 08 min": joined with bullets.
   final List<String> metaParts;
@@ -283,10 +287,10 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
 
   bool get _pageOwnsFocus => ModalRoute.of(context)?.isCurrent != false && _guard.hasFocus;
 
-  /// Resolves once the hero artwork has loaded, or after [KinoraTvDetail.artworkWait]
-  /// (also when there is nothing to wait for: no artwork, or none that can load).
-  Future<void> _awaitArtwork() async {
-    final provider = _artwork.current;
+  /// Resolves once [slot]'s image has loaded (and finished its fade-in), or
+  /// after [KinoraTvDetail.artworkWait]. Resolves immediately when null/empty.
+  Future<void> _awaitImageSlot(KImageSlot? slot) async {
+    final provider = slot?.current;
     if (provider == null) return;
     final done = Completer<bool>();
     final stream = provider.resolve(createLocalImageConfiguration(context));
@@ -306,6 +310,27 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
       if (!synchronous) await Future<void>.delayed(const Duration(milliseconds: 260));
     } finally {
       stream.removeListener(listener);
+    }
+  }
+
+  /// Resolves once the hero artwork has loaded, or after [KinoraTvDetail.artworkWait].
+  Future<void> _awaitArtwork() => _awaitImageSlot(_artwork);
+
+  /// Waits until the foreground fade-in (title/logo/buttons) reaches 100%
+  /// opacity so the captured intro still never freezes half-faded controls.
+  Future<void> _awaitForegroundReveal() async {
+    if (!mounted || _foregroundFade.value >= 1.0) return;
+    final done = Completer<void>();
+    void onFade() {
+      if (_foregroundFade.value >= 1.0 && !done.isCompleted) done.complete();
+    }
+
+    _foregroundFade.addListener(onFade);
+    try {
+      if (_foregroundFade.value >= 1.0 && !done.isCompleted) done.complete();
+      await done.future.timeout(const Duration(milliseconds: 300), onTimeout: () {});
+    } finally {
+      if (mounted) _foregroundFade.removeListener(onFade);
     }
   }
 
@@ -334,7 +359,11 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
     _guard.addListener(_onGuardFocus);
     PlayerIntro? intro;
     try {
-      await _awaitArtwork();
+      await Future.wait([
+        _awaitArtwork(),
+        if (widget.logoSlot != null) _awaitImageSlot(widget.logoSlot),
+        _awaitForegroundReveal(),
+      ]);
       if (!mounted || !_autoPlayArmed || !_pageOwnsFocus) return;
       intro = await _captureIntro();
       if (!mounted || !_autoPlayArmed || !_pageOwnsFocus) {

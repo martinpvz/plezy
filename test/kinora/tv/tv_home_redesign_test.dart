@@ -370,5 +370,44 @@ void main() {
       await tester.pumpAndSettle();
       expect(dim(), findsOneWidget, reason: 'the unfocused card of the active row dims, the focused one does not');
     });
+
+    testWidgets('follow backdrop uses alpha-feathered ShaderMask with zero blur filters', (tester) async {
+      await pumpHome(tester, onDeck: [_item('Hero0', summary: 'Resumen')]);
+      final shaders = find.descendant(
+        of: find.byType(KTvFollowBackdrop),
+        matching: find.byWidgetPredicate((w) => w is ShaderMask && w.blendMode == BlendMode.dstIn),
+      );
+      expect(shaders, findsNWidgets(2));
+      expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+      expect(find.byType(ImageFiltered, skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('seasonal collection participates in follow-focus and keeps top bar hidden', (tester) async {
+      final seasonal = MediaHub(
+        id: 'xmas',
+        title: 'Especial de Navidad',
+        type: 'movie',
+        items: [_item('Xmas0', summary: 'Navidad cero'), _item('Xmas1', summary: 'Navidad uno')],
+        size: 12,
+      );
+      await pumpHome(tester, onDeck: [_item('Hero0')], hubs: [seasonal]);
+      home(tester).focusInitial();
+      await tester.pump();
+
+      // Arrow down: Continue Watching -> Top 10 -> Seasonal Featured Collection.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(KinoraTvHomeState.followDebounce);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(KinoraTvHomeState.followDebounce);
+      await tester.pumpAndSettle();
+
+      expect(find.text(t.kinoraHome.featuredCollection.toUpperCase()), findsOneWidget);
+      expect(home(tester).followed?.id, 'Xmas0');
+      expect(inHeader('Navidad cero'), findsOneWidget);
+      expect(KTvChrome.barAway.value, isTrue);
+    });
   });
 }

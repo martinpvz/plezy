@@ -11,6 +11,7 @@ import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/settings/choice_sheets.dart';
 import 'package:plezy/kinora/detail/detail_traits.dart';
 import 'package:plezy/kinora/detail/playback_choice.dart';
+import 'package:plezy/kinora/home/image_slot.dart';
 import 'package:plezy/media/media_version.dart';
 import 'package:plezy/models/transcode_quality_preset.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail.dart';
@@ -815,6 +816,38 @@ void main() {
       await _loadArtwork(tester, gate);
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 300)); // its fade-in
+      await _settleAutoPlay(tester);
+      expect(calls, hasLength(1));
+    });
+
+    testWidgets('waits for logoSlot before capturing intro stills', (tester) async {
+      final calls = <Object?>[];
+      final logoSlot = KImageSlot();
+      final logoGate = _GatedImage();
+      logoSlot.current = logoGate;
+      Widget build(bool ready) => KinoraTvDetail(
+        item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
+        client: null,
+        logoSlot: logoSlot,
+        playLabel: 'Reproducir',
+        onPlay: () {},
+        synopsis: _long,
+        actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () {})],
+        autoPlayReady: ready,
+        onAutoPlay: (intro) async {
+          calls.add(intro);
+          intro?.dispose();
+        },
+      );
+      await _pump(tester, build(false));
+      await _pump(tester, build(true));
+      await tester.pump(const Duration(milliseconds: 1000));
+      await _settleAutoPlay(tester);
+      expect(calls, isEmpty, reason: 'autoplay waits until logo finishes loading');
+
+      await _loadArtwork(tester, logoGate);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 300));
       await _settleAutoPlay(tester);
       expect(calls, hasLength(1));
     });

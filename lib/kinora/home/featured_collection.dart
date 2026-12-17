@@ -451,22 +451,24 @@ class _FeaturedPosterState extends State<_FeaturedPoster> {
 
 /// The section's background, drawn from a texture rendered once per size.
 class KSeasonSky extends StatefulWidget {
-  const KSeasonSky({super.key, required this.theme});
+  const KSeasonSky({super.key, required this.theme, this.fade = KFeaturedCollection._fade});
   final KSeasonTheme theme;
+  final double fade;
 
   @override
   State<KSeasonSky> createState() => _KSeasonSkyState();
 }
 
 class _KSeasonSkyState extends State<KSeasonSky> {
-  static final LinkedHashMap<(KSeasonTheme, int, int), ui.Image> _skyCache =
-      LinkedHashMap<(KSeasonTheme, int, int), ui.Image>();
+  static final LinkedHashMap<(KSeasonTheme, int, int, int), ui.Image> _skyCache =
+      LinkedHashMap<(KSeasonTheme, int, int, int), ui.Image>();
   static const int _maxCache = 4;
   static const double _scale = 0.5;
 
   ui.Image? _image;
   Size? _imageSize;
   KSeasonTheme? _imageTheme;
+  double? _imageFade;
 
   @override
   void dispose() {
@@ -476,25 +478,28 @@ class _KSeasonSkyState extends State<KSeasonSky> {
 
   ui.Image? _ensure(Size size) {
     if (size.isEmpty || !size.isFinite) return null;
-    if (_image != null && _imageSize == size && identical(_imageTheme, widget.theme)) return _image;
+    if (_image != null && _imageSize == size && identical(_imageTheme, widget.theme) && _imageFade == widget.fade) {
+      return _image;
+    }
     _image?.dispose();
     _image = null;
 
     final w = math.max(1, (size.width * _scale).ceil());
     final h = math.max(1, (size.height * _scale).ceil());
-    final key = (widget.theme, w, h);
+    final key = (widget.theme, w, h, widget.fade.round());
     final cached = _skyCache.remove(key);
     if (cached != null) {
       _skyCache[key] = cached;
       _image = cached.clone();
       _imageSize = size;
       _imageTheme = widget.theme;
+      _imageFade = widget.fade;
       return _image;
     }
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(_scale);
-    paintSeasonSky(canvas, size, widget.theme, fadeColor: KColors.bg, fade: KFeaturedCollection._fade);
+    paintSeasonSky(canvas, size, widget.theme, fadeColor: KColors.bg, fade: widget.fade);
     final picture = recorder.endRecording();
     try {
       // Soft glows and gradients stay indistinguishable at half resolution
@@ -507,6 +512,7 @@ class _KSeasonSkyState extends State<KSeasonSky> {
       _image = baked.clone();
       _imageSize = size;
       _imageTheme = widget.theme;
+      _imageFade = widget.fade;
     } catch (_) {
       _image = null;
     } finally {
@@ -597,14 +603,16 @@ void paintSeasonSky(Canvas canvas, Size size, KSeasonTheme theme, {required Colo
   }
 
   // The vertical mask, baked in.
-  final transparent = fadeColor.withValues(alpha: 0);
-  final top = Rect.fromLTWH(0, 0, size.width, fade);
-  canvas.drawRect(top, Paint()..shader = ui.Gradient.linear(top.topCenter, top.bottomCenter, [fadeColor, transparent]));
-  final bottom = Rect.fromLTWH(0, size.height - fade, size.width, fade);
-  canvas.drawRect(
-    bottom,
-    Paint()..shader = ui.Gradient.linear(bottom.topCenter, bottom.bottomCenter, [transparent, fadeColor]),
-  );
+  if (fade > 0) {
+    final transparent = fadeColor.withValues(alpha: 0);
+    final top = Rect.fromLTWH(0, 0, size.width, fade);
+    canvas.drawRect(top, Paint()..shader = ui.Gradient.linear(top.topCenter, top.bottomCenter, [fadeColor, transparent]));
+    final bottom = Rect.fromLTWH(0, size.height - fade, size.width, fade);
+    canvas.drawRect(
+      bottom,
+      Paint()..shader = ui.Gradient.linear(bottom.topCenter, bottom.bottomCenter, [transparent, fadeColor]),
+    );
+  }
 }
 
 /// The canvas's snowflake glyph (24-unit box): three crossing arms with a

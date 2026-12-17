@@ -714,6 +714,7 @@ class ClearLogoImage extends StatelessWidget {
     this.alignment = Alignment.centerLeft,
     this.fadeInDuration = const Duration(milliseconds: 200),
     this.logoToneTarget,
+    this.imageSlot,
   });
 
   final MediaServerClient? client;
@@ -744,6 +745,9 @@ class ClearLogoImage extends StatelessWidget {
   /// backdrop behind the logo is scrimmed toward a light background.
   final Color? logoToneTarget;
 
+  /// Optional slot recording the active logo [ImageProvider].
+  final KImageSlot? imageSlot;
+
   @override
   Widget build(BuildContext context) {
     final path = logoPath;
@@ -764,6 +768,7 @@ class ClearLogoImage extends StatelessWidget {
                 imageType: ImageType.heroLogo,
                 fadeInDuration: fadeInDuration,
                 logoToneTarget: logoToneTarget,
+                heroImageSlot: imageSlot,
                 // Clear logos render on heroes where a mark's color is part of
                 // its identity: mixed-tone marks stay untouched.
                 logoToneRemapMixed: false,

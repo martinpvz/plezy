@@ -2444,6 +2444,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     _isHandlingBack = true;
     try {
       if (!mounted) return;
+      if (_introOnScreen) widget.intro?.leftEarly = true;
       await _exitPlayerRoute(navigateHome: navigateHome);
     } finally {
       if (mounted && _routeExitOperation == null) _isHandlingBack = false;

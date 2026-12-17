@@ -676,11 +676,13 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
             theme: seasonTheme,
             focus: _rowFocus(id),
             nav: _nav,
+            scrollTop: rowTop,
             clientFor: widget.clientFor,
+            onFocused: _setFollow,
             onOpen: widget.onOpen,
             onExplore: widget.onExploreHub == null ? null : () => widget.onExploreHub!(hub),
           );
-        });
+        }, follows: true);
         continue;
       }
       final wide = hub.items.every((item) => item.isEpisode);

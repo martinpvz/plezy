@@ -182,6 +182,7 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
                 clientFor: (_) => mediaClient,
                 loading: loading,
                 logo: _tvDetailLogo(context, metadata),
+                logoSlot: _tvDetailLogoSlot,
                 metaParts: metaParts,
                 contentRating: rating == null ? null : formatContentRating(rating),
                 badges: kTvQualityBadges(traits: traits),
@@ -257,6 +258,37 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
     );
   }
 
+  /// Starts fetching and decoding [item]'s clear logo with the exact bounded
+  /// provider used by [_tvDetailLogo] (760 x 190, [ImageType.heroLogo]) as soon
+  /// as its path is known, so the logo is already decoded when the TV detail
+  /// content reveals and before autoplay captures its foreground still.
+  void _warmTvHeroLogo(MediaItem item) {
+    if (!mounted || widget.isOffline || !kinoraTvLayout(context)) return;
+    final path = item.clearLogoPath;
+    if (path == null || path.isEmpty) return;
+    const width = 760.0;
+    const height = 190.0;
+    final ratio = MediaImageHelper.artworkPixelRatio(context, imageType: ImageType.heroLogo);
+    final url = MediaImageHelper.getOptimizedImageUrl(
+      client: _getArtworkMediaClient(context),
+      thumbPath: path,
+      maxWidth: width,
+      maxHeight: height,
+      pixelRatio: ratio,
+      imageType: ImageType.heroLogo,
+    );
+    if (url.isEmpty || url == _tvWarmedLogoUrl) return;
+    _tvWarmedLogoUrl = url;
+    final (memWidth, memHeight) = MediaImageHelper.getMemCacheDimensions(
+      displayWidth: (width * ratio).round(),
+      displayHeight: (height * ratio).round(),
+      imageType: ImageType.heroLogo,
+    );
+    final provider = MediaImageHelper.serverArtworkProvider(imageUrl: url, memWidth: memWidth, memHeight: memHeight);
+    _tvDetailLogoSlot.current = provider;
+    unawaited(precacheImage(provider, context, onError: (_, _) {}));
+  }
+
   Future<KTrailerSource?> _resolveTvTrailer() async {
     if (!_canUseDetail) return null;
     final trailer = TrailerPreview.pick(_metadata, _extras);
@@ -274,6 +306,7 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
       height: 190,
       availableWidth: 900,
       overDarkArtwork: true,
+      logoSlot: _tvDetailLogoSlot,
       titleBuilder: (_, title) => FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,

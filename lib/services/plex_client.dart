@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection' show LinkedHashMap;
 import '../utils/isolate_helper.dart';
 import '../utils/json_utils.dart';
 import 'package:flutter/foundation.dart';
@@ -497,6 +498,51 @@ class PlexClient
   @override
   final String? serverName;
 
+  static const int _maxLogoCacheEntries = 500;
+  final LinkedHashMap<String, String?> _logoCache = LinkedHashMap<String, String?>();
+
+  void _rememberLogo(String? ratingKey, String? logo) {
+    if (ratingKey == null || ratingKey.isEmpty) return;
+    final normalized = (logo != null && logo.isNotEmpty) ? logo : null;
+    _logoCache.remove(ratingKey);
+    _logoCache[ratingKey] = normalized;
+    while (_logoCache.length > _maxLogoCacheEntries) {
+      _logoCache.remove(_logoCache.keys.first);
+    }
+  }
+
+  String? _ownerKeyForLogo(PlexMetadataDto item) => switch (item.type?.toLowerCase()) {
+    'episode' => item.grandparentRatingKey,
+    'season' => item.parentRatingKey,
+    _ => null,
+  };
+
+  void _seedLogoCache(Iterable<PlexMetadataDto> items) {
+    for (final item in items) {
+      final logo = item.clearLogo;
+      if (logo == null || logo.isEmpty) continue;
+      final type = item.type?.toLowerCase();
+      if (type == 'movie' || type == 'show') {
+        _rememberLogo(item.ratingKey, logo);
+      } else {
+        final ownerKey = _ownerKeyForLogo(item);
+        if (ownerKey != null && ownerKey.isNotEmpty) {
+          _rememberLogo(ownerKey, logo);
+        }
+      }
+    }
+  }
+
+  PlexMetadataDto _applyCachedOwnerLogo(PlexMetadataDto item) {
+    if (item.clearLogo != null && item.clearLogo!.isNotEmpty) return item;
+    final ownerKey = _ownerKeyForLogo(item);
+    if (ownerKey == null || ownerKey.isEmpty || !_logoCache.containsKey(ownerKey)) return item;
+    final cached = _logoCache.remove(ownerKey);
+    _logoCache[ownerKey] = cached;
+    if (cached == null || cached.isEmpty) return item;
+    return item.copyWith(clearLogo: cached);
+  }
+
   /// API response cache for offline support
   @override
   final PlexApiCache _cache = PlexApiCache.instance;
@@ -970,7 +1016,8 @@ class PlexClient
   }
 
   @override
-  PlexMetadataDto _createTaggedMetadata(Map<String, dynamic> json) => _tagMetadata(PlexMetadataDto.fromJson(json));
+  PlexMetadataDto _createTaggedMetadata(Map<String, dynamic> json) =>
+      _tagMetadata(PlexMetadataDto.fromJsonWithImages(json));
 
   @override
   PlexMetadataDto _createTaggedMetadataWithLibrary(
@@ -979,7 +1026,7 @@ class PlexClient
     String? librarySectionTitle,
   }) {
     return _tagMetadataWithLibrary(
-      PlexMetadataDto.fromJson(json),
+      PlexMetadataDto.fromJsonWithImages(json),
       librarySectionID: _librarySectionIdFromJson(json) ?? librarySectionID,
       librarySectionTitle: _librarySectionTitleFromJson(json) ?? librarySectionTitle,
     );
@@ -1342,11 +1389,13 @@ class PlexClient
             final metadataJson = _getFirstMetadataJson(response);
             if (metadataJson == null) return (metadata: null, onDeckEpisode: null);
 
-            final metadata = _tagMetadataWithLibrary(
+            var metadata = _tagMetadataWithLibrary(
               PlexMetadataDto.fromJsonWithImages(metadataJson),
               librarySectionID: _librarySectionIdFromJson(metadataJson) ?? containerSectionID,
               librarySectionTitle: _librarySectionTitleFromJson(metadataJson) ?? containerSectionTitle,
             );
+            _seedLogoCache([metadata]);
+            metadata = _applyCachedOwnerLogo(metadata);
 
             // OnDeck is nested inside Metadata as a Map with a 'Metadata' key.
             PlexMetadataDto? onDeckEpisode;
@@ -1357,6 +1406,8 @@ class PlexClient
                 librarySectionID: metadata.librarySectionID ?? containerSectionID,
                 librarySectionTitle: metadata.librarySectionTitle ?? containerSectionTitle,
               );
+              _seedLogoCache([onDeckEpisode]);
+              onDeckEpisode = _applyCachedOwnerLogo(onDeckEpisode);
             }
 
             return (metadata: metadata, onDeckEpisode: onDeckEpisode);
@@ -1752,51 +1803,98 @@ class PlexClient
   /// inherited `clearLogo` image from episode/season hub rows while the
   /// show's own metadata still carries it, so the hero and other logo
   /// surfaces fall back to the title even though the detail page works.
-  /// Resolve every missing owner's logo in one bulk metadata request
+  /// Resolve every missing owner's logo in batched metadata requests
   /// (`/library/metadata` accepts comma-joined rating keys) and stamp it on
   /// the rows — the same grandparent lookup Plex Web performs. Best-effort:
   /// a failed lookup never fails the shelf (it is retried on the next
   /// refresh).
   Future<List<PlexMetadataDto>> _backfillMissingLogos(List<PlexMetadataDto> items) async {
+    final result = items.toList();
+    _seedLogoCache(result);
     final missingByOwner = <String, List<int>>{};
-    for (var i = 0; i < items.length; i++) {
-      final item = items[i];
+    for (var i = 0; i < result.length; i++) {
+      final item = result[i];
       if (item.clearLogo != null && item.clearLogo!.isNotEmpty) continue;
-      final ownerKey = switch (item.type?.toLowerCase()) {
-        'episode' => item.grandparentRatingKey,
-        'season' => item.parentRatingKey,
-        _ => null,
-      };
+      final ownerKey = _ownerKeyForLogo(item);
       if (ownerKey == null || ownerKey.isEmpty) continue;
+      if (_logoCache.containsKey(ownerKey)) {
+        final updated = _applyCachedOwnerLogo(item);
+        if (!identical(updated, item)) result[i] = updated;
+        continue;
+      }
       missingByOwner.putIfAbsent(ownerKey, () => []).add(i);
     }
-    if (missingByOwner.isEmpty) return items;
+    if (missingByOwner.isEmpty) return result;
 
+    const chunkSize = 40;
+    final keys = missingByOwner.keys.toList();
     try {
-      final response = await _getWithFailover(
-        '/library/metadata/${missingByOwner.keys.join(',')}',
-        allowEndpointFailover: false,
-      );
-      final metadata = _getMediaContainer(response)?['Metadata'] as List? ?? const [];
-      final logosByKey = <String, String>{};
-      for (final entry in metadata) {
-        final json = entry as Map<String, dynamic>;
-        final ratingKey = json['ratingKey']?.toString();
-        final logo = PlexMetadataDto.fromJsonWithImages(json).clearLogo;
-        if (ratingKey == null || ratingKey.isEmpty || logo == null || logo.isEmpty) continue;
-        logosByKey[ratingKey] = logo;
-      }
-      for (final entry in missingByOwner.entries) {
-        final logo = logosByKey[entry.key];
-        if (logo == null) continue;
-        for (final index in entry.value) {
-          items[index] = items[index].copyWith(clearLogo: logo);
+      for (var start = 0; start < keys.length; start += chunkSize) {
+        final end = start + chunkSize > keys.length ? keys.length : start + chunkSize;
+        final chunk = keys.sublist(start, end);
+        final response = await _getWithFailover(
+          '/library/metadata/${chunk.join(',')}',
+          allowEndpointFailover: false,
+        );
+        if (response.statusCode != 200) continue;
+        final metadata = _getMediaContainer(response)?['Metadata'] as List? ?? const [];
+        final logosByKey = <String, String>{};
+        for (final entry in metadata) {
+          final json = entry as Map<String, dynamic>;
+          final ratingKey = json['ratingKey']?.toString();
+          final logo = PlexMetadataDto.fromJsonWithImages(json).clearLogo;
+          if (ratingKey == null || ratingKey.isEmpty || logo == null || logo.isEmpty) continue;
+          logosByKey[ratingKey] = logo;
+        }
+        for (final key in chunk) {
+          final logo = logosByKey[key];
+          _rememberLogo(key, logo);
+          if (logo == null) continue;
+          for (final index in missingByOwner[key]!) {
+            result[index] = result[index].copyWith(clearLogo: logo);
+          }
         }
       }
     } catch (e, st) {
       appLogger.d('Failed to backfill continue-watching logos', error: e, stackTrace: st);
     }
-    return items;
+    return result;
+  }
+
+  Future<List<PlexHubDto>> _backfillHubLogos(List<PlexHubDto> hubs) async {
+    if (hubs.isEmpty) return hubs;
+    final flat = <PlexMetadataDto>[for (final hub in hubs) ...hub.items];
+    final updated = await _backfillMissingLogos(flat);
+    final result = <PlexHubDto>[];
+    var offset = 0;
+    for (final hub in hubs) {
+      final length = hub.items.length;
+      final slice = updated.sublist(offset, offset + length);
+      offset += length;
+      var changed = false;
+      for (var i = 0; i < length; i++) {
+        if (!identical(slice[i], hub.items[i])) {
+          changed = true;
+          break;
+        }
+      }
+      result.add(
+        changed
+            ? PlexHubDto(
+                hubKey: hub.hubKey,
+                title: hub.title,
+                type: hub.type,
+                hubIdentifier: hub.hubIdentifier,
+                size: hub.size,
+                more: hub.more,
+                items: slice,
+                serverId: hub.serverId,
+                serverName: hub.serverName,
+              )
+            : hub,
+      );
+    }
+    return result;
   }
 
   /// Get children of a metadata item (e.g., seasons for a show, episodes for a season).
@@ -2574,6 +2672,7 @@ class PlexClient
     String? librarySectionTitle,
     bool Function(PlexMetadataDto)? filter,
     HubFetchDiagnostics? diagnostics,
+    bool backfillLogos = false,
   }) async {
     try {
       final response = await retryTransientMediaServerCall(
@@ -2591,7 +2690,7 @@ class PlexClient
       // Same type check as before (throws on non-JSON bodies); a deferred
       // body is checked by the isolate that decodes it.
       if (!response.isJsonDeferred) response.data as Map<String, dynamic>;
-      return await _processHubOffThread(
+      final hubs = await _processHubOffThread(
         response,
         _HubJob(
           serverId,
@@ -2601,6 +2700,7 @@ class PlexClient
           filter: filter,
         ),
       );
+      return backfillLogos ? await _backfillHubLogos(hubs) : hubs;
     } catch (e) {
       diagnostics?.recordFailure(e);
       appLogger.e('Failed to get $failureLabel: $e');
@@ -2625,6 +2725,7 @@ class PlexClient
     librarySectionTitle: libraryName,
     diagnostics: diagnostics,
     filter: _videoOrMusicHubItem,
+    backfillLogos: true,
   );
 
   /// Get global hubs (home page recommendations)
@@ -2638,6 +2739,7 @@ class PlexClient
         deadline: MediaServerTimeouts.homeHubDeadline,
         failureLabel: 'global hubs',
         diagnostics: diagnostics,
+        backfillLogos: true,
       );
 
   /// Get related hubs for a specific metadata item (collections, similar, "more from" director/actor)
@@ -3554,7 +3656,9 @@ class PlexClient
         id,
         shouldFallback: _shouldFallbackPlexItemLookup,
       );
-      return metadata == null ? null : PlexMappers.mediaItem(metadata);
+      if (metadata == null) return null;
+      final enriched = (await _backfillMissingLogos([metadata])).first;
+      return PlexMappers.mediaItem(enriched);
     } on MediaServerHttpException catch (error) {
       if (error.statusCode == 404) return null;
       rethrow;
@@ -4889,7 +4993,8 @@ class PlexClient
     if (ids.isEmpty) return const [];
     try {
       final response = await _getWithFailover('/library/metadata/${ids.join(',')}');
-      return _extractLibraryContentResult(response).items.map((m) => PlexMappers.mediaItem(m)).toList();
+      final items = await _backfillMissingLogos(_extractLibraryContentResult(response).items);
+      return items.map((m) => PlexMappers.mediaItem(m)).toList();
     } on MediaServerHttpException catch (error) {
       if (error.statusCode == 404) return const [];
       rethrow;
@@ -4911,9 +5016,13 @@ class PlexClient
         includeOnDeck: true,
         shouldFallback: _shouldFallbackPlexItemLookup,
       );
+      if (itemDto == null && onDeckDto == null) return (item: null, onDeckEpisode: null);
+      final enriched = await _backfillMissingLogos([?itemDto, ?onDeckDto]);
+      final enrichedItem = itemDto != null ? enriched.first : null;
+      final enrichedOnDeck = onDeckDto != null ? enriched.last : null;
       return (
-        item: itemDto == null ? null : PlexMappers.mediaItem(itemDto),
-        onDeckEpisode: onDeckDto == null ? null : PlexMappers.mediaItem(onDeckDto),
+        item: enrichedItem == null ? null : PlexMappers.mediaItem(enrichedItem),
+        onDeckEpisode: enrichedOnDeck == null ? null : PlexMappers.mediaItem(enrichedOnDeck),
       );
     } on MediaServerHttpException catch (error) {
       if (error.statusCode == 404) {

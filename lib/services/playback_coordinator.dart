@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../kinora/detail/detail_trailer.dart' show KTrailerRelease;
 import '../mpv/mpv.dart';
 import '../utils/app_logger.dart';
 import 'theme_music/theme_music_controller.dart';
@@ -109,6 +110,7 @@ class PlaybackCoordinator {
   /// Video playback is about to construct its native core: stop and dispose
   /// any live music session first. Completes once the audio core is gone.
   Future<void> claimVideo() async {
+    KTrailerRelease.flush();
     final stop = _stopMusicSession;
     if (stop == null) return;
     try {

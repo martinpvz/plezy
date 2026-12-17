@@ -13,9 +13,11 @@ import '../tv_tokens.dart';
 import 'tv_rows.dart';
 
 /// Seasonal featured collection row for [KinoraTvHome] (Christmas, Halloween,
-/// seasonal hubs): reuses [KSeasonSky]'s pre-baked night-sky texture (zero blur),
-/// draws the Playfair Display italic serif heading, the 240 x 360 poster row
-/// with captions, and a trailing focusable "Explorar todo" tile.
+/// seasonal hubs): framed inside an inset rounded showcase panel that sits
+/// cleanly in the 660 px lower stage below the follow-focus header, reuses
+/// [KSeasonSky]'s pre-baked night-sky texture (zero blur), draws the Playfair
+/// Display italic serif heading, the 240 x 360 poster row with captions, and
+/// a trailing focusable "Explorar todo" tile.
 class KTvFeaturedCollection extends StatelessWidget {
   const KTvFeaturedCollection({
     super.key,
@@ -26,6 +28,8 @@ class KTvFeaturedCollection extends StatelessWidget {
     required this.clientFor,
     required this.onOpen,
     this.onExplore,
+    this.onFocused,
+    this.scrollTop = KTv.rowScrollTop,
   });
 
   final MediaHub hub;
@@ -35,6 +39,12 @@ class KTvFeaturedCollection extends StatelessWidget {
   final MediaServerClient? Function(MediaItem? item) clientFor;
   final void Function(MediaItem item) onOpen;
   final VoidCallback? onExplore;
+  final ValueChanged<MediaItem>? onFocused;
+  final double scrollTop;
+
+  static const double _frameInsetH = KTv.padH - 24;
+  static const double _frameRadius = 28;
+  static const double _innerPadH = 24;
 
   @override
   Widget build(BuildContext context) {
@@ -49,145 +59,186 @@ class KTvFeaturedCollection extends StatelessWidget {
     return KTvRowHost(
       focus: focus,
       nav: nav,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: RepaintBoundary(child: KSeasonSky(theme: theme)),
+      scrollTop: scrollTop,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(_frameInsetH, KTv.sectionGap - 28, _frameInsetH, 12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.all(Radius.circular(_frameRadius)),
+            border: const Border.fromBorderSide(BorderSide(color: Color(0x28FFFFFF), width: 1.5)),
+            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 36, offset: Offset(0, 14))],
           ),
-          Padding(
-            padding: const EdgeInsets.only(top: 88, bottom: 88),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+          child: ClipRRect(
+            borderRadius: const BorderRadius.all(Radius.circular(_frameRadius)),
+            child: Stack(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: KTv.padH),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.kinoraHome.featuredCollection.toUpperCase(),
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 3.6,
-                          color: Color(0xB8FFFFFF),
-                        ),
+                Positioned.fill(
+                  child: RepaintBoundary(child: KSeasonSky(theme: theme, fade: 0)),
+                ),
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x18000000), Color(0x00000000), Color(0x40000000)],
+                        stops: [0.0, 0.45, 1.0],
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        theme.titleFor(hub),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Playfair Display',
-                          fontStyle: FontStyle.italic,
-                          fontWeight: FontWeight.w600,
-                          fontVariations: const [FontVariation('wght', 600)],
-                          fontSize: 64,
-                          height: 1.04,
-                          color: KColors.text,
-                          shadows: [Shadow(color: theme.titleGlow, blurRadius: 32)],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        t.kinoraHome.seasonalCount(n: count),
-                        style: const TextStyle(fontFamily: 'Inter', fontSize: 22, color: Color(0xB3FFFFFF)),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 22),
-                SizedBox(
-                  height: KTv.rowPosterH + KTv.captionHeight + 2 * KTv.focusBleed,
-                  child: ListView.builder(
-                    controller: focus.scroll,
-                    scrollDirection: Axis.horizontal,
-                    clipBehavior: Clip.none,
-                    addAutomaticKeepAlives: false,
-                    addSemanticIndexes: false,
-                    itemExtent: KTv.rowPosterW + KTv.cardGap,
-                    padding: const EdgeInsets.fromLTRB(
-                      KTv.padH,
-                      KTv.focusBleed,
-                      KTv.padH - KTv.cardGap,
-                      KTv.focusBleed,
-                    ),
-                    itemCount: itemCount,
-                    itemBuilder: (context, index) {
-                      if (hasExplore && index == items.length) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: KTv.cardGap),
-                          child: Align(
-                            alignment: Alignment.topLeft,
-                            child: KTvFocusable(
-                              index: index,
-                              borderRadius: const BorderRadius.all(Radius.circular(KTv.posterRadius)),
-                              semanticLabel: t.kinoraHome.exploreAll,
-                              onSelect: onExplore,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: const Color(0x24FFFFFF),
-                                  borderRadius: const BorderRadius.all(Radius.circular(KTv.posterRadius)),
-                                  border: const Border.fromBorderSide(BorderSide(color: KColors.hairline)),
-                                ),
-                                child: SizedBox(
-                                  width: KTv.rowPosterW,
-                                  height: KTv.rowPosterH,
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const AppIcon(
-                                        Symbols.arrow_forward_rounded,
-                                        size: 40,
-                                        weight: 600,
-                                        color: KColors.text,
-                                      ),
-                                      const SizedBox(height: 14),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                                        child: Text(
-                                          t.kinoraHome.exploreAll,
-                                          textAlign: TextAlign.center,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: KText.callout.copyWith(
-                                            fontSize: 22,
-                                            fontWeight: FontWeight.w600,
-                                            color: KColors.text,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                Padding(
+                  padding: const EdgeInsets.only(top: 24, bottom: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: _innerPadH),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Text(
+                                  t.kinoraHome.featuredCollection.toUpperCase(),
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 3.2,
+                                    color: Color(0xC7FFFFFF),
                                   ),
                                 ),
+                                const SizedBox(width: 12),
+                                const Text(
+                                  '•',
+                                  style: TextStyle(fontFamily: 'Inter', fontSize: 15, color: Color(0x80FFFFFF)),
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  t.kinoraHome.seasonalCount(n: count),
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 17,
+                                    color: Color(0xB3FFFFFF),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              theme.titleFor(hub),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Playfair Display',
+                                fontStyle: FontStyle.italic,
+                                fontWeight: FontWeight.w600,
+                                fontVariations: const [FontVariation('wght', 600)],
+                                fontSize: 42,
+                                height: 1.06,
+                                color: KColors.text,
+                                shadows: [Shadow(color: theme.titleGlow, blurRadius: 28)],
                               ),
                             ),
-                          ),
-                        );
-                      }
-                      final item = items[index];
-                      return Padding(
-                        padding: const EdgeInsets.only(right: KTv.cardGap),
-                        child: KTvMediaCard(
-                          item: item,
-                          client: clientFor(item),
-                          index: index,
-                          width: KTv.rowPosterW,
-                          height: KTv.rowPosterH,
-                          label: true,
-                          onSelect: () => onOpen(item),
+                          ],
                         ),
-                      );
-                    },
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: KTv.rowPosterH + KTv.captionHeight + 2 * KTv.focusBleed,
+                        child: ListView.builder(
+                          controller: focus.scroll,
+                          scrollDirection: Axis.horizontal,
+                          clipBehavior: Clip.none,
+                          addAutomaticKeepAlives: false,
+                          addSemanticIndexes: false,
+                          itemExtent: KTv.rowPosterW + KTv.cardGap,
+                          padding: const EdgeInsets.fromLTRB(
+                            _innerPadH,
+                            KTv.focusBleed,
+                            0,
+                            KTv.focusBleed,
+                          ),
+                          itemCount: itemCount,
+                          itemBuilder: (context, index) {
+                            if (hasExplore && index == items.length) {
+                              return Padding(
+                                padding: const EdgeInsets.only(right: KTv.cardGap),
+                                child: Align(
+                                  alignment: Alignment.topLeft,
+                                  child: KTvFocusable(
+                                    index: index,
+                                    borderRadius: const BorderRadius.all(Radius.circular(KTv.posterRadius)),
+                                    semanticLabel: t.kinoraHome.exploreAll,
+                                    onSelect: onExplore,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: const Color(0x24FFFFFF),
+                                        borderRadius: const BorderRadius.all(Radius.circular(KTv.posterRadius)),
+                                        border: const Border.fromBorderSide(BorderSide(color: KColors.hairline)),
+                                      ),
+                                      child: SizedBox(
+                                        width: KTv.rowPosterW,
+                                        height: KTv.rowPosterH,
+                                        child: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            const AppIcon(
+                                              Symbols.arrow_forward_rounded,
+                                              size: 40,
+                                              weight: 600,
+                                              color: KColors.text,
+                                            ),
+                                            const SizedBox(height: 14),
+                                            Padding(
+                                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                                              child: Text(
+                                                t.kinoraHome.exploreAll,
+                                                textAlign: TextAlign.center,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: KText.callout.copyWith(
+                                                  fontSize: 22,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: KColors.text,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                            final item = items[index];
+                            return Padding(
+                              padding: const EdgeInsets.only(right: KTv.cardGap),
+                              child: KTvMediaCard(
+                                item: item,
+                                client: clientFor(item),
+                                index: index,
+                                width: KTv.rowPosterW,
+                                height: KTv.rowPosterH,
+                                label: true,
+                                onFocused: onFocused,
+                                onSelect: () => onOpen(item),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

@@ -113,7 +113,7 @@ void main() {
     expect(find.byType(RawImage), findsNothing);
   });
 
-  testWidgets('reduced motion: a short plain fade (not instant), ~600 ms', (tester) async {
+  testWidgets('reduced motion: keeps full 5 s staggered opacity dissolve without scale/slide drift', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final intro = await _intro(tester);
@@ -121,13 +121,21 @@ void main() {
     await tester.pumpWidget(MediaQuery.fromView(view: tester.view, child: _host(intro, ready)));
     ready.value = true;
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(RawImage), findsNWidgets(2), reason: 'still fading');
-    expect(_opacity(tester, 0)!, allOf(greaterThan(0), lessThan(1)));
-    expect(_opacity(tester, 1)!, allOf(greaterThan(0), lessThan(1)));
-    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.byType(SlideTransition), findsNothing);
+    expect(find.byType(ScaleTransition), findsNothing);
+    expect(_opacity(tester, 0)!, lessThan(0.6), reason: 'backdrop dissolves first');
+    expect(_opacity(tester, 1), 1, reason: 'controls wait a full second before fading');
+
+    await tester.pump(const Duration(milliseconds: 2300)); // ~3.0 s
+    expect(_opacity(tester, 0), 0);
+    expect(_opacity(tester, 1)!, allOf(greaterThan(0.15), lessThan(0.85)), reason: 'controls still visibly dissolving');
+
+    await tester.pump(const Duration(milliseconds: 2100)); // ~5.1 s
     await tester.pump();
     expect(find.byType(RawImage), findsNothing);
+    expect(intro.isDisposed, isTrue);
   });
 
   testWidgets('mounted with the first frame already up: no lookup in initState, still dissolves', (tester) async {
