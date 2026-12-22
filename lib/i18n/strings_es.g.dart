@@ -1187,6 +1187,7 @@ class _Translations$subtitlingStyling$es extends Translations$subtitlingStyling$
 	@override String get renderResolution => 'Resolución de renderizado';
 	@override String get renderResolutionScreen => 'Resolución de pantalla';
 	@override String get renderResolutionVideo => 'Resolución del video';
+	@override String get followingSystem => 'Siguiendo el estilo de subtítulos del sistema';
 }
 
 // Path: mpvConfig
@@ -4848,6 +4849,7 @@ extension on TranslationsEs {
 			'subtitlingStyling.renderResolution' => 'Resolución de renderizado',
 			'subtitlingStyling.renderResolutionScreen' => 'Resolución de pantalla',
 			'subtitlingStyling.renderResolutionVideo' => 'Resolución del video',
+			'subtitlingStyling.followingSystem' => 'Siguiendo el estilo de subtítulos del sistema',
 			'mpvConfig.title' => 'Configuración de mpv',
 			'mpvConfig.description' => 'Ajustes avanzados del reproductor de video',
 			'mpvConfig.presets' => 'Preajustes',
@@ -4897,9 +4899,9 @@ extension on TranslationsEs {
 			'profiles.setPinTitle' => 'Establecer PIN',
 			'profiles.confirmPinTitle' => 'Confirmar PIN',
 			'profiles.pinSet' => 'PIN establecido',
-			'profiles.changePin' => 'Cambiar',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.changePin' => 'Cambiar',
 			'profiles.removePin' => 'Eliminar',
 			'profiles.connectionsLabel' => 'Conexiones',
 			'profiles.add' => 'Agregar',
@@ -5411,9 +5413,9 @@ extension on TranslationsEs {
 			'startup.repairKeptSignIns' => 'Tus servidores y perfiles siguen con la sesión iniciada.',
 			'startup.repairLostSignIns' => 'La clave que protege tus inicios de sesión guardados no se pudo recuperar. Tendrás que iniciar sesión de nuevo en cada servidor y perfil.',
 			'startup.repairLostSessions' => 'Se perdió al menos una conexión de rastreador o de Seerr y hay que volver a conectarla.',
-			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
 			_ => null,
 		} ?? switch (path) {
+			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
 			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
 			'startup.deleteBackup' => 'Eliminar copia',
 			'startup.backupDeleted' => 'Copia eliminada.',
@@ -5925,9 +5927,9 @@ extension on TranslationsEs {
 			'downloads.syncingFile' => ({required Object file, required Object status}) => '${file} (sincronizando ${status})',
 			'downloads.downloadedFileClickToComplete' => ({required Object file}) => '${file} descargado — haz clic para completar',
 			'downloads.partialDownloadClickToComplete' => 'Descarga parcial — haz clic para completar',
-			'downloads.deleting' => 'Eliminando...',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.deleting' => 'Eliminando...',
 			'downloads.deletingWithProgress' => ({required Object title, required Object current, required Object total}) => 'Eliminando ${title}... (${current} de ${total})',
 			'downloads.queuedTooltip' => 'En cola',
 			'downloads.pausedTooltip' => 'En pausa',
@@ -6439,9 +6441,9 @@ extension on TranslationsEs {
 			'addServer.redirectUnsupportedEnterFinal' => ({required Object product}) => 'El servidor redirigió a una URL no compatible. Introduce directamente la URL final de ${product}.',
 			'deepLinks.invalid' => 'Este enlace de Kinora no es válido.',
 			'deepLinks.profileNotFound' => ({required Object profile}) => 'Ningún perfil coincide con "${profile}".',
-			'deepLinks.serverUnavailable' => 'No se pudo conectar con el servidor de este enlace.',
 			_ => null,
 		} ?? switch (path) {
+			'deepLinks.serverUnavailable' => 'No se pudo conectar con el servidor de este enlace.',
 			'deepLinks.notFound' => 'No se encontró este título en tus bibliotecas.',
 			'deepLinks.unsupportedItem' => 'Este enlace no se puede reproducir.',
 			'deepLinks.noLiveTv' => 'Ningún servidor de TV en vivo está disponible para este enlace.',

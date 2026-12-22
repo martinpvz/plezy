@@ -1042,7 +1042,8 @@
     "italic": "Cursiva",
     "renderResolution": "Resolución de renderizado",
     "renderResolutionScreen": "Resolución de pantalla",
-    "renderResolutionVideo": "Resolución del video"
+    "renderResolutionVideo": "Resolución del video",
+    "followingSystem": "Siguiendo el estilo de subtítulos del sistema"
   },
   "mpvConfig": {
     "title": "Configuración de mpv",

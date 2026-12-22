@@ -76,6 +76,7 @@ import '../services/scoped_player_prefs.dart';
 import '../services/settings_service.dart';
 import '../services/sleep_timer_service.dart';
 import '../services/subtitle_preference.dart';
+import '../services/system_caption_style.dart';
 import '../services/track_manager.dart';
 import '../services/track_selection_service.dart';
 import '../services/ambient_lighting_service.dart';
@@ -2064,43 +2065,31 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
       // whatever is left is a logged warning with mpv keeping its own
       // default styling.
       try {
-        await currentPlayer.setProperty(
-          'sub-font-size',
-          settingsService.read(SettingsService.subtitleFontSize).toString(),
-        );
+        // The system's caption style until the viewer customises the look in
+        // Kinora; read here (bounded, a failure is no style), not at startup.
+        final style = await EffectiveSubtitleStyle.refreshed(settingsService);
+        await currentPlayer.setProperty('sub-font-size', style.fontSize.toString());
         await currentPlayer.setProperty(
           'sub-color',
-          _sanitizedSubtitleColor(
-            settingsService.read(SettingsService.subtitleTextColor),
-            SettingsService.subtitleTextColor.defaultValue,
-          ),
+          _sanitizedSubtitleColor(style.textColor, SettingsService.subtitleTextColor.defaultValue),
         );
-        await currentPlayer.setProperty(
-          'sub-border-size',
-          settingsService.read(SettingsService.subtitleBorderSize).toString(),
-        );
+        await currentPlayer.setProperty('sub-border-size', style.borderSize.toString());
         await currentPlayer.setProperty(
           'sub-border-color',
-          _sanitizedSubtitleColor(
-            settingsService.read(SettingsService.subtitleBorderColor),
-            SettingsService.subtitleBorderColor.defaultValue,
-          ),
+          _sanitizedSubtitleColor(style.borderColor, SettingsService.subtitleBorderColor.defaultValue),
         );
-        await currentPlayer.setProperty('sub-bold', settingsService.read(SettingsService.subtitleBold) ? 'yes' : 'no');
-        await currentPlayer.setProperty(
-          'sub-italic',
-          settingsService.read(SettingsService.subtitleItalic) ? 'yes' : 'no',
-        );
-        final bgOpacity = (settingsService.read(SettingsService.subtitleBackgroundOpacity) * 255 / 100).toInt();
+        await currentPlayer.setProperty('sub-bold', style.bold ? 'yes' : 'no');
+        await currentPlayer.setProperty('sub-italic', style.italic ? 'yes' : 'no');
+        final bgOpacity = (style.backgroundOpacity * 255 / 100).toInt();
         final bgColor = _sanitizedSubtitleColor(
-          settingsService.read(SettingsService.subtitleBackgroundColor),
+          style.backgroundColor,
           SettingsService.subtitleBackgroundColor.defaultValue,
         ).replaceFirst('#', '');
         await currentPlayer.setProperty(
           'sub-back-color',
           '#${bgOpacity.toRadixString(16).padLeft(2, '0').toUpperCase()}$bgColor',
         );
-        if (settingsService.read(SettingsService.subtitleBackgroundOpacity) > 0) {
+        if (style.backgroundOpacity > 0) {
           await currentPlayer.setProperty('sub-border-style', 'background-box');
         }
       } catch (e) {

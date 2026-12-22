@@ -703,16 +703,19 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
     int? positionOverride,
   }) async {
     if (player.playerType != 'exoplayer') return;
+    // The same style the mpv properties are written from (the last read of
+    // the system's caption style), so both backends agree.
+    final style = EffectiveSubtitleStyle.current(settingsService);
     await player.setSubtitleStyle(
-      fontSize: settingsService.read(SettingsService.subtitleFontSize).toDouble(),
-      textColor: settingsService.read(SettingsService.subtitleTextColor),
-      borderSize: settingsService.read(SettingsService.subtitleBorderSize).toDouble(),
-      borderColor: settingsService.read(SettingsService.subtitleBorderColor),
-      bgColor: settingsService.read(SettingsService.subtitleBackgroundColor),
-      bgOpacity: settingsService.read(SettingsService.subtitleBackgroundOpacity),
-      subtitlePosition: positionOverride ?? settingsService.read(SettingsService.subtitlePosition),
-      bold: settingsService.read(SettingsService.subtitleBold),
-      italic: settingsService.read(SettingsService.subtitleItalic),
+      fontSize: style.fontSize.toDouble(),
+      textColor: style.textColor,
+      borderSize: style.borderSize.toDouble(),
+      borderColor: style.borderColor,
+      bgColor: style.backgroundColor,
+      bgOpacity: style.backgroundOpacity,
+      subtitlePosition: positionOverride ?? style.position,
+      bold: style.bold,
+      italic: style.italic,
       anchorToScreen: settingsService.read(SettingsService.subtitleAnchorToScreen),
     );
   }

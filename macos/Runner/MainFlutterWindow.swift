@@ -40,6 +40,9 @@ class MainFlutterWindow: NSWindow {
     AppLookupPlugin.register(
       with: flutterViewController.registrar(forPlugin: "AppLookupPlugin"))
 
+    SystemCaptionStylePlugin.register(
+      with: flutterViewController.registrar(forPlugin: "SystemCaptionStylePlugin"))
+
     DeepLinkPlugin.register(
       with: flutterViewController.registrar(forPlugin: "DeepLinkPlugin"))
 

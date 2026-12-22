@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../kinora/settings/settings_style.dart';
 import '../../services/settings_service.dart';
+import '../../services/system_caption_style.dart';
 import '../../widgets/setting_tile.dart';
 import '../../widgets/settings_page.dart';
 import '../../widgets/settings_section.dart';
@@ -47,6 +49,7 @@ class SubtitleStylingScreen extends StatelessWidget {
     return SettingsPage(
       title: Text(t.screens.subtitleStyling),
       children: [
+        const _FollowingSystemNote(),
         SettingsGroup(
           title: t.subtitlingStyling.text,
           children: [
@@ -172,6 +175,44 @@ class SubtitleStylingScreen extends StatelessWidget {
         ),
         const SizedBox(height: 24),
       ],
+    );
+  }
+}
+
+/// One quiet line while the subtitles follow the system's caption style: the
+/// system has one and no look setting here has been changed. Reads the system
+/// lazily, when the page opens, and goes away as soon as a setting changes.
+class _FollowingSystemNote extends StatefulWidget {
+  const _FollowingSystemNote();
+
+  @override
+  State<_FollowingSystemNote> createState() => _FollowingSystemNoteState();
+}
+
+class _FollowingSystemNoteState extends State<_FollowingSystemNote> {
+  @override
+  void initState() {
+    super.initState();
+    SystemCaptionStyleService.instance.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsService.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        SystemCaptionStyleService.instance.listenable,
+        for (final pref in EffectiveSubtitleStyle.lookPrefs) settings.listenableOf(pref),
+      ]),
+      builder: (context, _) {
+        if (!EffectiveSubtitleStyle.current(settings).followsSystem) return const SizedBox.shrink();
+        final text = t.subtitlingStyling.followingSystem;
+        if (useKinoraSettingsLook(context)) return KSettingsFooter(text);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(32, 8, 32, 0),
+          child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+        );
+      },
     );
   }
 }
