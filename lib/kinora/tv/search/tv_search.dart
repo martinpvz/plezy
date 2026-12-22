@@ -372,6 +372,13 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
   final GlobalKey<KTvFocusGridState> _grid = GlobalKey();
   final List<FocusNode> _listNodes = [];
   final List<FocusNode> _personNodes = [];
+  final ScrollController _listScroll = ScrollController();
+  final ScrollController _peopleScroll = ScrollController();
+
+  /// The entry of each lazy list focus rested on last: coming back to a list
+  /// that was left scrolled lands there (its first widget may not be built).
+  int _lastList = 0;
+  int _lastPerson = 0;
   int _people = 0;
 
   /// Whether the shortcut list has more entries under what is visible (the soft fade at its bottom).
@@ -379,6 +386,8 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
 
   @override
   void dispose() {
+    _listScroll.dispose();
+    _peopleScroll.dispose();
     _moreBelow.dispose();
     for (final node in _listNodes) {
       node.dispose();
@@ -389,11 +398,39 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
     super.dispose();
   }
 
-  static void _sync(List<FocusNode> nodes, int count, String label) {
+  static void _sync(List<FocusNode> nodes, int count, String label, [void Function(int index)? onFocus]) {
     while (nodes.length < count) {
-      nodes.add(FocusNode(debugLabel: '$label[${nodes.length}]'));
+      final index = nodes.length;
+      final node = FocusNode(debugLabel: '$label[$index]');
+      if (onFocus != null) {
+        node.addListener(() {
+          if (node.hasFocus) onFocus(index);
+        });
+      }
+      nodes.add(node);
     }
     // Never shrunk: a node may still sit under a widget that is leaving.
+  }
+
+  /// Focuses entry [index] of a lazy list. A list left scrolled has not built
+  /// its first widgets, and a node that is not in the tree takes no focus (and
+  /// would steal it later, when built): when the entry is not there the list
+  /// goes back to its start and focus follows next frame.
+  void _focusLazy(List<FocusNode> nodes, int index, ScrollController scroll, {bool reset = false}) {
+    if (nodes.isEmpty) return;
+    final node = nodes[reset ? 0 : index.clamp(0, nodes.length - 1)];
+    // A scrolled-away item leaves its node with a defunct context, not null.
+    if ((node.context?.mounted ?? false) && node.canRequestFocus) {
+      node.requestFocus();
+      return;
+    }
+    if (reset || !scroll.hasClients) return;
+    scroll.jumpTo(0);
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) _focusLazy(nodes, 0, scroll, reset: true);
+      })
+      ..scheduleFrame();
   }
 
   // ----------------------------------------------------------------- focus ---
@@ -415,11 +452,14 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
 
   void _focusResults() {
     if (_grid.currentState?.focusInitial() ?? false) return;
-    if (_people > 0) _personNodes.first.requestFocus();
+    if (_people > 0) _focusPeople();
   }
 
+  void _focusPeople() => _focusLazy(_personNodes.sublist(0, _people), _lastPerson, _peopleScroll);
+
   void _focusList() {
-    if (_entries().isNotEmpty) _listNodes.first.requestFocus();
+    final count = _entries().length;
+    if (count > 0) _focusLazy(_listNodes.sublist(0, count), _lastList, _listScroll);
   }
 
   // ----------------------------------------------------------------- typing ---
@@ -534,9 +574,10 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
 
   Widget _shortcuts() {
     final entries = _entries();
-    _sync(_listNodes, entries.length, 'ktv-search-list');
+    _sync(_listNodes, entries.length, 'ktv-search-list', (i) => _lastList = i);
     if (entries.isEmpty) return const SizedBox.shrink();
     final list = ListView.builder(
+      controller: _listScroll,
       clipBehavior: Clip.hardEdge,
       padding: const EdgeInsets.only(top: 8, bottom: _fadeH),
       addAutomaticKeepAlives: false,
@@ -663,7 +704,7 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
 
   /// The title grid, with the people (when there are any) above its first row.
   Widget _grid5(List<MediaItem> items, List<MediaPerson> people) {
-    _sync(_personNodes, people.length, 'ktv-search-person');
+    _sync(_personNodes, people.length, 'ktv-search-person', (i) => _lastPerson = i);
     _people = people.length;
     return KTvFocusGrid(
       key: _grid,
@@ -675,7 +716,7 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
       padding: const EdgeInsets.fromLTRB(12, 16, 12, KTv.padV),
       onTopBoundary: () {
         if (_people > 0) {
-          _personNodes.first.requestFocus();
+          _focusPeople();
         } else {
           widget.onFocusTopBar();
         }
@@ -686,6 +727,7 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
           : _PeopleShelf(
               people: people,
               nodes: _personNodes.sublist(0, people.length),
+              controller: _peopleScroll,
               clientForServer: widget.clientForServer,
               onOpen: widget.onOpenPerson,
               onLeftEdge: () => _keyboard.currentState?.focusRowEnd(),
@@ -1020,6 +1062,7 @@ class _PeopleShelf extends StatelessWidget {
   const _PeopleShelf({
     required this.people,
     required this.nodes,
+    required this.controller,
     required this.clientForServer,
     required this.onOpen,
     required this.onLeftEdge,
@@ -1029,6 +1072,7 @@ class _PeopleShelf extends StatelessWidget {
 
   final List<MediaPerson> people;
   final List<FocusNode> nodes;
+  final ScrollController controller;
   final MediaServerClient? Function(String? serverId) clientForServer;
   final void Function(MediaPerson person) onOpen;
   final VoidCallback onLeftEdge;
@@ -1077,6 +1121,7 @@ class _PeopleShelf extends StatelessWidget {
             const SizedBox(height: 14),
             Expanded(
               child: ListView.builder(
+                controller: controller,
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
                 addAutomaticKeepAlives: false,
