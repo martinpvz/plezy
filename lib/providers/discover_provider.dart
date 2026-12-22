@@ -562,6 +562,17 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
         return;
       }
 
+      if (succeededServerIds.isEmpty &&
+          failedServerIds.isNotEmpty &&
+          cancelledServerIds.isEmpty &&
+          previousOnDeck.isEmpty &&
+          previousHubs.isEmpty) {
+        // Servers answered with errors and nothing was ever shown: that is a
+        // failure the user can retry, not an empty library. (A healthy server
+        // with nothing in it succeeds and keeps the empty placeholder.)
+        throw Exception('All servers failed to load content');
+      }
+
       final filteredHubs = _filterDiscoverHubs(fetchedHubs.hubs);
       sortMediaHubsByLibraryOrder(filteredHubs, _libraries.libraries);
 

@@ -1067,11 +1067,34 @@ void main() {
     expect(provider.errorMessage, isNull);
   });
 
-  test('settled zero-success pass with no prior content commits loaded-empty', () async {
-    // Locks the no-eternal-spinner constraint: a genuinely dead server
-    // outside any disruption window keeps today's empty state.
+  test('settled pass where every server errored with no prior content shows the error state', () async {
     aggregation.onDeckSucceededServerIds = const {};
     aggregation.hubSucceededServerIds = const {};
+    aggregation.onDeckFailedServerIds = const {'server_1'};
+    aggregation.hubFailedServerIds = const {'server_1'};
+
+    await provider.load();
+
+    expect(provider.isLoading, isFalse);
+    expect(provider.areHubsLoading, isFalse);
+    expect(provider.onDeck, isEmpty);
+    expect(provider.hubs, isEmpty);
+    expect(provider.errorMessage, isNotNull);
+
+    // Retry once the server answers.
+    aggregation.onDeckSucceededServerIds = null;
+    aggregation.hubSucceededServerIds = null;
+    aggregation.onDeckFailedServerIds = const {};
+    aggregation.hubFailedServerIds = const {};
+    aggregation.onDeckResult = () => [_item('a')];
+    await provider.load();
+    expect(provider.errorMessage, isNull);
+    expect(provider.onDeck.map((i) => i.id), ['a']);
+  });
+
+  test('a healthy server with nothing in it commits loaded-empty, no error', () async {
+    aggregation.onDeckResult = () => const [];
+    aggregation.hubsResult = () => const [];
 
     await provider.load();
 
