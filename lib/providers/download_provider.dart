@@ -11,7 +11,9 @@ import '../media/media_item_types.dart';
 import '../media/media_kind.dart';
 import '../media/media_version.dart';
 import '../models/download_models.dart';
+import '../utils/download_eta.dart';
 import '../utils/download_version_utils.dart';
+import '../models/download_summary.dart';
 import '../database/app_database.dart';
 import '../database/download_collection_operations.dart';
 import '../database/download_operations.dart';
@@ -78,6 +80,19 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
   // Downloads are shared across profiles/users; scoped Jellyfin state lives in
   // watch actions, cache namespaces, and sync-rule ownership.
   final Map<String, DownloadProgress> _downloads = {};
+
+  /// Smoothed speed of each running download; feeds [summaryFor]'s time left.
+  /// Updated inside [_onProgressUpdate] without any extra notification.
+  final DownloadSpeedTracker _speeds = DownloadSpeedTracker();
+
+  /// Counts notifications that can change what the page lists (anything but a
+  /// progress event that leaves every status as it was). A page that only
+  /// lists downloads rebuilds when this moves and lets each row follow its own
+  /// progress through [summaryFor], instead of rebuilding per event.
+  int _structureVersion = 0;
+  bool _progressOnlyNotify = false;
+  List<DownloadGroup>? _groupsCache;
+  int _groupsCacheVersion = -1;
 
   // Metadata and artwork cache lifecycle is isolated from queue ownership.
   late final _DownloadMetadataStore _metadataStore;
@@ -628,8 +643,71 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
       _artworkPaths[merged.globalKey] = DownloadedArtwork(thumbPath: merged.thumbPath);
     }
 
-    if (ownedByActiveProfile) safeNotifyListeners();
+    _speeds.record(
+      progress.globalKey,
+      status: merged.status,
+      downloadedBytes: merged.downloadedBytes,
+      reportedSpeed: merged.speed,
+      now: DateTime.now(),
+    );
+
+    if (ownedByActiveProfile) {
+      // The notification itself is unchanged; only its kind is recorded.
+      _progressOnlyNotify =
+          previous != null && previous.status == merged.status && previous.thumbPath == merged.thumbPath;
+      try {
+        safeNotifyListeners();
+      } finally {
+        _progressOnlyNotify = false;
+      }
+    }
   }
+
+  @override
+  void notifyListeners() {
+    if (!_progressOnlyNotify) _structureVersion++;
+    super.notifyListeners();
+  }
+
+  /// The speed tracker, so tests can feed it timestamps without waiting.
+  @visibleForTesting
+  DownloadSpeedTracker get debugSpeeds => _speeds;
+
+  /// Moves on every notification except a progress event that changes no
+  /// status. See [_structureVersion].
+  int get structureVersion => _structureVersion;
+
+  /// The active profile's downloads as page rows: movies, series (episodes
+  /// together) and albums. Cached until [structureVersion] moves.
+  List<DownloadGroup> get downloadGroups {
+    if (_groupsCache == null || _groupsCacheVersion != _structureVersion) {
+      _groupsCache = groupDownloads(downloads: downloads, metadata: metadata);
+      _groupsCacheVersion = _structureVersion;
+    }
+    return _groupsCache!;
+  }
+
+  /// One download's row, or null when the active profile does not own it.
+  /// O(1), unlike [downloads], which copies the map.
+  DownloadProgress? progressFor(String globalKey) => _ownsDownloadKey(globalKey) ? _downloads[globalKey] : null;
+
+  /// Bytes the active profile's downloads take on this device: finished ones in
+  /// full, running ones as far as they got. O(n) without copying the map.
+  int get bytesOnDisk {
+    var sum = 0;
+    for (final entry in _downloads.entries) {
+      if (!_ownsDownloadKey(entry.key) || entry.value.status == DownloadStatus.cancelled) continue;
+      final p = entry.value;
+      sum += p.status == DownloadStatus.completed && p.totalBytes > p.downloadedBytes
+          ? p.totalBytes
+          : p.downloadedBytes;
+    }
+    return sum;
+  }
+
+  /// Episode count, bytes, fraction and raw time left of [group]. Cheap enough
+  /// to call from a row's `select` on every progress event.
+  DownloadSummary summaryFor(DownloadGroup group) => summarizeGroup(group, _downloads, speedOf: _speeds.speed);
 
   @override
   void dispose() {
