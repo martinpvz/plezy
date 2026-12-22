@@ -70,8 +70,12 @@ class KinoraDesktopSettings extends StatefulWidget {
   /// Tablet layout: the two panes need a window this wide.
   static const double tabletMinWidth = 900;
 
-  /// Widest page content in the tablet right pane.
-  static const double tabletPageMaxWidth = KTablet.contentMaxWidth;
+  /// Widest cards of the page in the tablet right pane.
+  static const double tabletPageMaxWidth = 780;
+
+  /// Space between the list and the page's cards on a tablet (the page's own
+  /// 16 px margin included).
+  static const double tabletPaneGap = 28;
 
   /// Widest category list on a tablet.
   static const double tabletNavMaxWidth = 360;
@@ -185,7 +189,7 @@ class _KinoraDesktopSettingsState extends State<KinoraDesktopSettings> {
     // The list sits under the title, the page beside it from the same line.
     final bodyTop = titleTop + 34 * 1.1 * mq.textScaler.scale(1) + 14;
     final navWidth = ((width - left - right) * 0.34).clamp(280.0, KinoraDesktopSettings.tabletNavMaxWidth).toDouble();
-    final paneLeft = left + navWidth + KinoraDesktopSettings.paneGap;
+    final paneLeft = left + navWidth + KinoraDesktopSettings.tabletPaneGap - KSettings.groupMarginH;
     final body = SizedBox.expand(
       child: ColoredBox(
         color: KColors.bg,
@@ -246,13 +250,16 @@ class _KinoraDesktopSettingsState extends State<KinoraDesktopSettings> {
               if (section != null)
                 Positioned(
                   left: paneLeft,
-                  right: right,
+                  // The cards (16 px inside the page) end on the page margin.
+                  right: right - KSettings.groupMarginH,
                   top: bodyTop - 10,
                   bottom: 0,
                   child: Align(
-                    alignment: Alignment.topCenter,
+                    alignment: AlignmentDirectional.topStart,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: KinoraDesktopSettings.tabletPageMaxWidth),
+                      constraints: const BoxConstraints(
+                        maxWidth: KinoraDesktopSettings.tabletPageMaxWidth + 2 * KSettings.groupMarginH,
+                      ),
                       child: _Pane(
                         key: ValueKey(section.id),
                         section: section,
@@ -638,7 +645,12 @@ class _PaneState extends State<_Pane> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(widget.onBack == null ? 4 : 0, widget.tablet ? 0 : 18, 0, 6),
+                padding: EdgeInsets.fromLTRB(
+                  widget.tablet ? KSettings.groupMarginH : (widget.onBack == null ? 4 : 0),
+                  widget.tablet ? 0 : 18,
+                  0,
+                  6,
+                ),
                 child: Row(
                   children: [
                     if (widget.onBack != null)

@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import '../../i18n/app_locale_utils.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/phone_layout.dart';
+import '../../kinora/settings/settings_style.dart';
+import '../../kinora/tv/tv_layout.dart';
 import '../../navigation/navigation_tabs.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../services/settings_service.dart';
@@ -74,28 +76,41 @@ class GeneralSettingsScreen extends StatelessWidget {
   }
 
   Widget _languageSelector(BuildContext context) {
+    final name = _getLanguageDisplayName(LocaleSettings.currentLocale);
+    Future<void> pick() async {
+      final picked = await showSelectionDialog<AppLocale>(
+        context: context,
+        title: t.settings.language,
+        options: languagePickerLocales
+            .map((locale) => DialogOption(value: locale, title: _getLanguageDisplayName(locale)))
+            .toList(),
+        currentValue: LocaleSettings.currentLocale,
+      );
+      if (picked != null) {
+        final value = picked.value;
+        if (context.mounted) {
+          await const SettingsMutationService().write(context, SettingsService.appLocale, value);
+        }
+      }
+    }
+
+    // Phones, tablets and desktop: the grouped row of its neighbours (grey
+    // subtitle, grey chevron). TV and Plezy's own layout keep the plain tile.
+    if (useKinoraSettingsLook(context) && !kinoraTvLayout(context)) {
+      return SettingsActionTile(
+        icon: Symbols.language_rounded,
+        title: Text(t.settings.language),
+        subtitle: Text(name),
+        onTap: pick,
+      );
+    }
     return FocusableListTile(
       leading: const AppIcon(Symbols.language_rounded, fill: 1),
       title: Text(t.settings.language),
-      subtitle: Text(_getLanguageDisplayName(LocaleSettings.currentLocale)),
-      tvValue: Text(_getLanguageDisplayName(LocaleSettings.currentLocale)),
+      subtitle: Text(name),
+      tvValue: Text(name),
       trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
-      onTap: () async {
-        final picked = await showSelectionDialog<AppLocale>(
-          context: context,
-          title: t.settings.language,
-          options: languagePickerLocales
-              .map((locale) => DialogOption(value: locale, title: _getLanguageDisplayName(locale)))
-              .toList(),
-          currentValue: LocaleSettings.currentLocale,
-        );
-        if (picked != null) {
-          final value = picked.value;
-          if (context.mounted) {
-            await const SettingsMutationService().write(context, SettingsService.appLocale, value);
-          }
-        }
-      },
+      onTap: pick,
     );
   }
 

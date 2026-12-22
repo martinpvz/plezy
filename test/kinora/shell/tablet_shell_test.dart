@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/kinora/phone_layout.dart';
-import 'package:plezy/kinora/shell/geometry.dart';
 import 'package:plezy/kinora/shell/kinora_shell.dart';
-import 'package:plezy/kinora/shell/tab_bar.dart';
 import 'package:plezy/theme/kinora_look.dart';
 import 'package:plezy/utils/platform_detector.dart';
 

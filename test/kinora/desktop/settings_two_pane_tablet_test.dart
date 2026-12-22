@@ -79,7 +79,7 @@ void main() {
     await _open(tester, _app(), size: const Size(1366, 1024));
     expect(
       tester.getSize(find.byType(Navigator).last).width,
-      lessThanOrEqualTo(KinoraDesktopSettings.tabletPageMaxWidth),
+      lessThanOrEqualTo(KinoraDesktopSettings.tabletPageMaxWidth + 32),
     );
   });
 
