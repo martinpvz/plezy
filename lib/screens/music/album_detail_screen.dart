@@ -5,6 +5,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../focus/focus_theme.dart';
+import '../../kinora/detail/list_header.dart';
+import '../../kinora/phone_layout.dart';
 import '../../kinora/glass.dart' show FlatGlassScope;
 import '../../kinora/tokens.dart' show KColors;
 import '../../kinora/tv/music/tv_album_page.dart';
@@ -81,6 +83,9 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
         FocusableDetailScreenMixin<AlbumDetailScreen>,
         StandardItemLoader<AlbumDetailScreen> {
   final GlobalKey<MediaContextMenuState> _contextMenuKey = GlobalKey<MediaContextMenuState>();
+
+  /// The header's title, which the top bar takes over from once it scrolls away.
+  final GlobalKey _titleKey = GlobalKey(debugLabel: 'album_title');
 
   @override
   Object get mediaItem => widget.album;
@@ -338,6 +343,65 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
     );
   }
 
+  /// Header of the Kinora phone, tablet and desktop pages: cover, title, "artist
+  /// · year · N canciones" and the Play capsule with its glass circles. The
+  /// item's own menu (Instant Mix, Go to artist, mark played…) is behind "…".
+  Widget _buildKinoraHeader() {
+    final tk = tokens(context);
+    final album = widget.album;
+    final client = context.tryGetMediaClientWithFallback(serverIdOrNull(album.serverId));
+    final subtitle = klistMeta([
+      if (album.albumArtistTitle != null && album.albumArtistTitle!.isNotEmpty) album.albumArtistTitle!,
+      if (album.year != null) '${album.year}',
+      if (items.isNotEmpty) t.music.trackCount(n: items.length),
+    ]);
+    final canDownload =
+        !PlatformDetector.isAppleTV() && album.serverId != null && context.read<DownloadProvider?>() != null;
+    return KListHeader(
+      key: listHeaderKey,
+      title: album.displayTitle,
+      titleKey: _titleKey,
+      subtitle: subtitle,
+      artworkAspect: 1,
+      artwork: (size) => ClipRRect(
+        borderRadius: BorderRadius.circular(tk.radiusLg),
+        child: OptimizedMediaImage(
+          client: client,
+          imagePath: album.thumbPath,
+          imageType: ImageType.square,
+          width: size.width,
+          height: size.height,
+          fallbackIcon: Symbols.album_rounded,
+        ),
+      ),
+      onPlay: items.isNotEmpty ? () => unawaited(_playAll()) : null,
+      onShuffle: items.isNotEmpty ? () => unawaited(_playAll(shuffle: true)) : null,
+      download: canDownload
+          ? (node, onDown) => KListDownloadButton(
+              globalKey: album.globalKey,
+              hasRule: false,
+              onTap: () => unawaited(_handleDownloadPressed()),
+              doneTooltip: t.downloads.deleteDownload,
+              focusNode: node,
+              onNavigateDown: onDown,
+            )
+          : null,
+      downloadEntry: canDownload
+          ? KListMenuEntry(
+              icon: Symbols.download_rounded,
+              label: t.downloads.downloadNow,
+              onTap: () => unawaited(_handleDownloadPressed()),
+            )
+          : null,
+      // The item's own menu (Instant Mix, Go to artist, mark played…): a sheet
+      // on phone and tablet, the glass menu at the button on desktop.
+      wrapMore: (button) => MediaContextMenu(key: _contextMenuKey, item: album, child: button),
+      moreTap: (buttonContext, anchor) =>
+          _contextMenuKey.currentState?.showContextMenu(buttonContext, position: anchor.center),
+      onNavigateDown: navigateToGrid,
+    );
+  }
+
   /// Flattens tracks into list rows, inserting disc headers when the album
   /// spans multiple discs. Tracks arrive in disc/track order from both
   /// backends, so grouping is a single pass.
@@ -364,7 +428,8 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
     final tk = tokens(context);
     final rows = _rowModels();
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      // The Kinora look puts the rows on the 20 px page margin, like the header.
+      padding: EdgeInsets.fromLTRB(kinoraPhoneLayout(context) ? 20 : 16, 8, kinoraPhoneLayout(context) ? 20 : 16, 24),
       sliver: SliverList.builder(
         itemCount: rows.length,
         itemBuilder: (context, index) {
@@ -441,13 +506,15 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
           // The header below already names the album: the bar shows it once that scrolls away.
           title: ScrollRevealTitle(
             controller: scrollController,
-            start: 220,
-            distance: 60,
-            child: Text(widget.album.displayTitle),
+            anchor: _titleKey,
+            child: Text(widget.album.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
+          pinned: kinoraPhoneLayout(context),
+          // As wide as the back button, so the title sits in the middle of the screen.
+          actions: kinoraPhoneLayout(context) ? const [SizedBox(width: 56)] : null,
           onBackPressed: popFromAppBar,
         ),
-        SliverToBoxAdapter(child: _buildHeader()),
+        SliverToBoxAdapter(child: kinoraPhoneLayout(context) ? _buildKinoraHeader() : _buildHeader()),
         ...buildStateSlivers(),
         if (hasItems) _buildTrackList(),
         // Keep the last rows reachable above the floating mini-player.

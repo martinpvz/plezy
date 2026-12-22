@@ -37,9 +37,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Test Album'), findsWidgets);
-    expect(find.text('Test Artist'), findsOneWidget);
+    // One grey line: artist · year · N tracks.
+    expect(find.textContaining('Test Artist'), findsOneWidget);
     expect(find.textContaining('2001'), findsOneWidget);
-    expect(find.textContaining(t.music.trackCount(n: 3)), findsOneWidget);
+    expect(find.textContaining(t.music.trackCount(n: 3).replaceAll(' ', '\u00A0')), findsOneWidget);
 
     // Track rows, grouped under per-disc headers.
     expect(find.byType(TrackRow), findsNWidgets(3));
