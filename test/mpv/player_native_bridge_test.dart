@@ -827,9 +827,16 @@ void main() {
             required int totalBytes,
             required bool underrun,
             int rate = 0,
+            int? rawBytes,
           }) => _sendPlatformEvent([
             observations['demuxer-cache-state'],
-            {'reader-pts': ?readerPts, 'total-bytes': totalBytes, 'underrun': underrun, 'raw-input-rate': rate},
+            {
+              'reader-pts': ?readerPts,
+              'total-bytes': totalBytes,
+              'underrun': underrun,
+              'raw-input-rate': rate,
+              'raw-input-bytes': ?rawBytes,
+            },
             sourceId,
           ]);
 
@@ -854,16 +861,27 @@ void main() {
           await sendCacheState(1, readerPts: 986.068, totalBytes: 900000, underrun: false, rate: 120);
           expect(progress, 3);
 
+          // A seek building an index reads the file without queueing a packet: only the bytes
+          // read grow, and a read that stopped is no progress.
+          await sendCacheState(1, readerPts: 986.068, totalBytes: 900000, underrun: false, rawBytes: 1000);
+          await sendCacheState(1, readerPts: 986.068, totalBytes: 900000, underrun: false, rawBytes: 5000);
+          expect(progress, 4);
+          await sendCacheState(1, readerPts: 986.068, totalBytes: 900000, underrun: false, rawBytes: 5000);
+          expect(progress, 4);
+          // Read-ahead moves both counters and stays no progress.
+          await sendCacheState(1, readerPts: 986.068, totalBytes: 950000, underrun: false, rawBytes: 9000);
+          expect(progress, 4);
+
           // A late sample from the outgoing source is not this file's progress.
           await sendCacheState(0, readerPts: 12, totalBytes: 5, underrun: true);
-          expect(progress, 3);
+          expect(progress, 4);
 
           // The next file is measured against itself, not the one before it.
           await startFile(2);
           await sendCacheState(2, readerPts: 0, totalBytes: 10, underrun: true);
-          expect(progress, 3);
-          await sendCacheState(2, readerPts: 0.5, totalBytes: 20, underrun: true);
           expect(progress, 4);
+          await sendCacheState(2, readerPts: 0.5, totalBytes: 20, underrun: true);
+          expect(progress, 5);
         } finally {
           await subscription.cancel();
           await player.dispose();

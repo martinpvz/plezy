@@ -176,7 +176,7 @@ abstract class PlayerBase with PlayerStreamControllersMixin implements Player {
   /// The active file's previous `demuxer-cache-state` reader sample, the
   /// baseline [_detectDemuxerProgress] compares against. Cleared at
   /// `start-file` so one file's sample never measures the next.
-  ({double? readerPts, int? totalBytes})? _lastDemuxerReaderSample;
+  ({double? readerPts, int? totalBytes, int? inputBytes})? _lastDemuxerReaderSample;
 
   /// Set between an open's [clearTracks] and the incoming load's `start-file`:
   /// until that event every `track-list` mpv publishes still describes the
@@ -581,21 +581,29 @@ abstract class PlayerBase with PlayerStreamControllersMixin implements Player {
 
   /// Emit [demuxerProgressController] when [cacheState] shows the file moving
   /// toward its next frame since the previous sample: the decoders took
-  /// packets (`reader-pts` moved), or a reader starving a decoder
-  /// (`underrun`) received data (`total-bytes` moved). Bytes alone are not
-  /// progress — a decode pipeline that stopped pulling still lets the demuxer
-  /// read ahead until its cache is full.
+  /// packets (`reader-pts` moved), a reader starving a decoder
+  /// (`underrun`) received data (`total-bytes` moved), or the input read bytes
+  /// that the cache did not keep (`raw-input-bytes` moved alone: a seek building
+  /// an index). Cached bytes alone are not progress — a decode pipeline that
+  /// stopped pulling still lets the demuxer read ahead until its cache is full.
   void _detectDemuxerProgress(Map<Object?, Object?> cacheState) {
     final sample = (
       readerPts: _finiteDouble(cacheState['reader-pts']),
       totalBytes: _finiteInt(cacheState['total-bytes']),
+      inputBytes: _finiteInt(cacheState['raw-input-bytes']),
     );
     final previous = _lastDemuxerReaderSample;
     _lastDemuxerReaderSample = sample;
     if (previous == null) return;
     final decoded = sample.readerPts != previous.readerPts;
     final fed = cacheState['underrun'] == true && sample.totalBytes != previous.totalBytes;
-    if (decoded || fed) demuxerProgressController.add(null);
+    // A seek in a file without an index reads it from the start up to the target and queues
+    // nothing: only `raw-input-bytes` grows while the cache stands still.
+    final input = sample.inputBytes;
+    final previousInput = previous.inputBytes;
+    final indexing =
+        input != null && previousInput != null && input > previousInput && sample.totalBytes == previous.totalBytes;
+    if (decoded || fed || indexing) demuxerProgressController.add(null);
   }
 
   void handlePlayerEvent(String name, Map? data) {
