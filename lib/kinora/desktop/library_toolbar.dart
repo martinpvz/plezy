@@ -7,6 +7,7 @@ import '../glass.dart';
 import '../motion.dart';
 import '../tokens.dart';
 import 'geometry.dart';
+import 'hover.dart';
 
 /// One icon button of the [KDesktopLibraryToolbar]'s action capsule.
 class KToolbarButton {
@@ -181,8 +182,6 @@ class _Segment extends StatefulWidget {
 }
 
 class _SegmentState extends State<_Segment> {
-  bool _hover = false;
-
   @override
   void initState() {
     super.initState();
@@ -209,39 +208,32 @@ class _SegmentState extends State<_Segment> {
   @override
   Widget build(BuildContext context) {
     final on = widget.selected;
-    final fill = on
-        ? const Color(0x2EFFFFFF)
-        : _hover
-        ? const Color(0x14FFFFFF)
-        : const Color(0x00FFFFFF);
-    return Semantics(
-      button: true,
+    // Tab reaches every tab, with the same focus ring as the sidebar.
+    return KDesktopHover(
+      onTap: widget.onTap,
       selected: on,
-      label: widget.label,
-      excludeSemantics: true,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: KMotion.d(context, const Duration(milliseconds: 150)),
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(18)),
-            child: Text(
-              widget.label,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: on ? KColors.text : const Color(0xDBFFFFFF),
-              ),
-            ),
+      semanticLabel: widget.label,
+      builder: (hover) => AnimatedContainer(
+        duration: KMotion.d(context, const Duration(milliseconds: 150)),
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on
+              ? const Color(0x2EFFFFFF)
+              : hover
+              ? const Color(0x14FFFFFF)
+              : const Color(0x00FFFFFF),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          widget.label,
+          maxLines: 1,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: on ? KColors.text : const Color(0xDBFFFFFF),
           ),
         ),
       ),
@@ -259,48 +251,37 @@ class _ToolbarIcon extends StatefulWidget {
 }
 
 class _ToolbarIconState extends State<_ToolbarIcon> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     final b = widget.button;
     return Tooltip(
       message: b.tooltip,
-      child: Semantics(
-        button: true,
-        label: b.tooltip,
-        excludeSemantics: true,
-        child: MouseRegion(
-          cursor: b.onPressed == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hover = true),
-          onExit: (_) => setState(() => _hover = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: b.onPressed,
-            child: AnimatedContainer(
-              duration: KMotion.d(context, const Duration(milliseconds: 150)),
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _hover ? const Color(0x24FFFFFF) : const Color(0x00FFFFFF),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  AppIcon(b.icon, size: 20, fill: 1, color: KColors.text),
-                  if (b.badge)
-                    const Positioned(
-                      top: 7,
-                      right: 7,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(color: KColors.text, shape: BoxShape.circle),
-                        child: SizedBox(width: 8, height: 8),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+      child: KDesktopHover(
+        onTap: b.onPressed,
+        semanticLabel: b.tooltip,
+        shape: const CircleBorder(),
+        builder: (hover) => AnimatedContainer(
+          duration: KMotion.d(context, const Duration(milliseconds: 150)),
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: hover ? const Color(0x24FFFFFF) : const Color(0x00FFFFFF),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              AppIcon(b.icon, size: 20, fill: 1, color: KColors.text),
+              if (b.badge)
+                const Positioned(
+                  top: 7,
+                  right: 7,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: KColors.text, shape: BoxShape.circle),
+                    child: SizedBox(width: 8, height: 8),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

@@ -1797,13 +1797,29 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             // Own context per page: the watch-state select must rebuild this
             // page only, not the PageView's whole sliver (provider asserts on
             // a select made with an item builder's context).
+            Widget page(BuildContext context, {bool desktopFocused = false}) => KinoraHeroPage(
+              item: context.withFreshWatchState(item),
+              client: _getMediaClientForItem(item),
+              desktopFocused: desktopFocused,
+              onPlay: () => navigateToVideoPlayer(context, metadata: context.readFreshWatchState(item)),
+              onOpen: () => navigateToMediaItem(context, item, onRefresh: _discover.updateItem),
+            );
             return Builder(
-              builder: (context) => KinoraHeroPage(
-                item: context.withFreshWatchState(item),
-                client: _getMediaClientForItem(item),
-                onPlay: () => navigateToVideoPlayer(context, metadata: context.readFreshWatchState(item)),
-                onOpen: () => navigateToMediaItem(context, item, onRefresh: _discover.updateItem),
-              ),
+              builder: (context) => !kinoraDesktop(context)
+                  ? page(context)
+                  // Desktop: the hero holds the keyboard focus (Enter plays),
+                  // so the Play pill shows the ring while it does. Only
+                  // there: phones add no listener to the page.
+                  : ListenableBuilder(
+                      listenable: Listenable.merge([_heroFocusNode, _heroIndex]),
+                      builder: (context, _) => page(
+                        context,
+                        desktopFocused:
+                            index == _heroIndex.value &&
+                            _heroFocusNode.hasFocus &&
+                            InputModeTracker.isKeyboardMode(context),
+                      ),
+                    ),
             );
           },
         ),

@@ -52,3 +52,73 @@ class _KHoverLiftState extends State<KHoverLift> {
     );
   }
 }
+
+/// Hover + focus + press wiring shared by the desktop controls (the sidebar's
+/// rows, the library toolbar's tabs and icons): pointer cursor, a `hovered`
+/// flag for the builder, Enter / Space activation and a 1.5 px white ring in
+/// the shape of the control while it has the keyboard focus.
+class KDesktopHover extends StatefulWidget {
+  const KDesktopHover({
+    super.key,
+    required this.builder,
+    this.onTap,
+    this.enabled = true,
+    this.semanticLabel,
+    this.selected = false,
+    this.shape = const StadiumBorder(),
+    this.focusNode,
+    this.autofocus = false,
+  });
+
+  final Widget Function(bool hovered) builder;
+  final VoidCallback? onTap;
+  final bool enabled;
+  final String? semanticLabel;
+  final bool selected;
+
+  /// The control's outline, which the focus ring follows.
+  final OutlinedBorder shape;
+  final FocusNode? focusNode;
+  final bool autofocus;
+
+  @override
+  State<KDesktopHover> createState() => _KDesktopHoverState();
+}
+
+class _KDesktopHoverState extends State<KDesktopHover> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.enabled && widget.onTap != null;
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      label: widget.semanticLabel,
+      excludeSemantics: widget.semanticLabel != null,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus,
+        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        onShowHoverHighlight: (v) => setState(() => _hovered = v),
+        onShowFocusHighlight: (v) => setState(() => _focused = v),
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap?.call())},
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: ShapeDecoration(
+              shape: _focused
+                  ? widget.shape.copyWith(side: const BorderSide(color: Color(0xCCFFFFFF), width: 1.5))
+                  : widget.shape,
+            ),
+            child: widget.builder(_hovered),
+          ),
+        ),
+      ),
+    );
+  }
+}

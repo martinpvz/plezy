@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/kinora/desktop/desktop.dart';
@@ -54,6 +55,9 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // A desktop window highlights hover; the test host would answer as a touch device.
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -131,4 +135,51 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Tab reaches the tabs and the icons; Enter presses; the focused one wears the ring', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final log = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: KDesktopLibraryToolbar(
+              title: const Text('Movies'),
+              tabs: const ['All', 'Browse'],
+              selectedTab: 0,
+              onSelectTab: (i) => log.add('tab:$i'),
+              actions: [KToolbarButton(icon: Symbols.tune_rounded, tooltip: 'Options', onPressed: () => log.add('o'))],
+            ),
+          ),
+        ),
+      ),
+    );
+    Finder ring(Finder of) => find.descendant(
+      of: find.ancestor(of: of, matching: find.byType(KDesktopHover)),
+      matching: find.byWidgetPredicate(
+        (w) => w is DecoratedBox && w.position == DecorationPosition.foreground && w.decoration is ShapeDecoration,
+      ),
+    );
+    bool ringed(Finder of) {
+      final box = tester.widget<DecoratedBox>(ring(of).first);
+      return (box.decoration as ShapeDecoration).shape.dimensions != EdgeInsets.zero;
+    }
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ringed(find.text('All')), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ringed(find.text('All')), isFalse);
+    expect(ringed(find.text('Browse')), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ringed(find.byIcon(Symbols.tune_rounded)), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(log, ['tab:1', 'o']);
+  });
 }

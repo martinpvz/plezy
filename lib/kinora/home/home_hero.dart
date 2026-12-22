@@ -313,6 +313,7 @@ class KinoraHeroPage extends StatelessWidget {
     this.tv = false,
     this.tvFocused = false,
     this.tvFocusedAction = 0,
+    this.desktopFocused = false,
   });
 
   final MediaItem item;
@@ -330,6 +331,10 @@ class KinoraHeroPage extends StatelessWidget {
   /// Which TV hero action is highlighted while [tvFocused] is true:
   /// `0` for the Play pill, `1` for the info `(i)` circle.
   final int tvFocusedAction;
+
+  /// Desktop: the hero has the keyboard focus (Enter plays), so the Play pill
+  /// wears the focus ring.
+  final bool desktopFocused;
 
   List<String> _metaParts() {
     if (item.isEpisode) {
@@ -434,7 +439,11 @@ class KinoraHeroPage extends StatelessWidget {
                               onTap: onPlay,
                               child: _TvFocusFrame(
                                 focused: tv && tvFocused && tvFocusedAction == 0,
-                                child: _PlayPill(resume: item.hasResumeProgress, tv: tv, scale: k),
+                                child: desktopFocused
+                                    ? _DesktopFocusRing(
+                                        child: _PlayPill(resume: item.hasResumeProgress, tv: tv, scale: k),
+                                      )
+                                    : _PlayPill(resume: item.hasResumeProgress, tv: tv, scale: k),
                               ),
                             ),
                           ),
@@ -501,6 +510,39 @@ class _HeroBlockFrame extends StatelessWidget {
 
 /// TV: the focus of the hero, on its play pill: scaled up with a white ring
 /// held off the (white) pill by a gap so it reads on it.
+/// The desktop focus ring: 1.5 px white, 4 px outside the control (like the
+/// sidebar's), no scaling.
+class _DesktopFocusRing extends StatelessWidget {
+  const _DesktopFocusRing({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      key: const ValueKey('hero-focus-ring'),
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        const Positioned(
+          left: -4,
+          top: -4,
+          right: -4,
+          bottom: -4,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.all(Radius.circular(40)),
+                border: Border.fromBorderSide(BorderSide(color: Color(0xE6FFFFFF), width: 1.5)),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _TvFocusFrame extends StatelessWidget {
   const _TvFocusFrame({required this.focused, required this.child});
 

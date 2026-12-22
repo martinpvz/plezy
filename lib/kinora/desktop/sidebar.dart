@@ -7,6 +7,7 @@ import '../motion.dart';
 import '../splash/kinora_logo.dart';
 import '../tokens.dart';
 import 'geometry.dart';
+import 'hover.dart';
 
 /// A destination of [KinoraSidebar] (Inicio, Películas, Series, TV en vivo…).
 @immutable
@@ -387,7 +388,7 @@ class KinoraSidebar extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(width: _lerp(6, (KDesktop.railWidth - 20 - 34) / 2, t)),
-          _Hover(
+          KDesktopHover(
             enabled: onProfile != null,
             onTap: onProfile,
             semanticLabel: profileName,
@@ -458,58 +459,6 @@ class _MarkPainter extends CustomPainter {
   bool shouldRepaint(_MarkPainter oldDelegate) => false;
 }
 
-/// Hover + focus + press wiring shared by every sidebar control: pointer
-/// cursor, a [hovered] flag for the builder, Enter / Space activation and a
-/// focus ring for keyboard users.
-class _Hover extends StatefulWidget {
-  const _Hover({required this.builder, this.onTap, this.enabled = true, this.semanticLabel, this.selected = false});
-
-  final Widget Function(bool hovered) builder;
-  final VoidCallback? onTap;
-  final bool enabled;
-  final String? semanticLabel;
-  final bool selected;
-
-  @override
-  State<_Hover> createState() => _HoverState();
-}
-
-class _HoverState extends State<_Hover> {
-  bool _hovered = false;
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = widget.enabled && widget.onTap != null;
-    return Semantics(
-      button: true,
-      selected: widget.selected,
-      label: widget.semanticLabel,
-      excludeSemantics: widget.semanticLabel != null,
-      child: FocusableActionDetector(
-        enabled: enabled,
-        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onShowHoverHighlight: (v) => setState(() => _hovered = v),
-        onShowFocusHighlight: (v) => setState(() => _focused = v),
-        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap?.call())},
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: ShapeDecoration(
-              shape: _focused
-                  ? const StadiumBorder(side: BorderSide(color: Color(0xCCFFFFFF), width: 1.5))
-                  : const StadiumBorder(),
-            ),
-            child: widget.builder(_hovered),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The glass capsule behind the selected row (the tab bar's active pill).
 const Color _pillFill = Color(0x29FFFFFF); // rgba(255,255,255,.16)
 const Color _pillEdge = Color(0x14FFFFFF);
@@ -551,7 +500,7 @@ class _NavRow extends StatelessWidget {
       child: Tooltip(
         message: t > 0.9 ? label : '',
         waitDuration: const Duration(milliseconds: 400),
-        child: _Hover(
+        child: KDesktopHover(
           onTap: onTap,
           semanticLabel: label,
           selected: selected,
@@ -639,7 +588,7 @@ class _LibraryRow extends StatelessWidget {
       child: Tooltip(
         message: t > 0.9 ? library.title : '',
         waitDuration: const Duration(milliseconds: 400),
-        child: _Hover(
+        child: KDesktopHover(
           onTap: onTap,
           semanticLabel: library.title,
           selected: selected,
@@ -702,7 +651,7 @@ class _SearchField extends StatelessWidget {
     return Tooltip(
       message: t > 0.9 ? label : '',
       waitDuration: const Duration(milliseconds: 400),
-      child: _Hover(
+      child: KDesktopHover(
         onTap: onTap,
         semanticLabel: label,
         selected: selected,
@@ -782,7 +731,7 @@ class _IconButton extends StatelessWidget {
     return Tooltip(
       message: label,
       waitDuration: const Duration(milliseconds: 400),
-      child: _Hover(
+      child: KDesktopHover(
         onTap: onTap,
         semanticLabel: label,
         selected: selected,
