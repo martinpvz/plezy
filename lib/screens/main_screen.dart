@@ -404,6 +404,9 @@ class _MainScreenState extends State<MainScreen>
   String? _selectedLibraryGlobalKey;
   Future<void>? _desktopExitFuture;
 
+  /// Warms the TV keyboard's text layout when the app is quiet (TV only).
+  TvKeyboardWarmUp? _keyboardWarmUp;
+
   /// Whether the app is in offline mode (no server connection)
   bool _isOffline = false;
 
@@ -602,12 +605,12 @@ class _MainScreenState extends State<MainScreen>
 
     // Warm the TV keyboard's text-layout caches off the first real open
     // (measured ~315ms first-open frame on low-end boxes, mostly cold font
-    // shaping). Delayed past the startup burst; no-op off TV.
+    // shaping), in a quiet moment: no key pressed for a while and nothing
+    // scrolling, never while the first keys are being pressed. No-op off TV.
     if (PlatformDetector.isTV()) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        Future.delayed(const Duration(seconds: 3), () {
-          if (mounted) warmUpTvVirtualKeyboardText(context);
-        });
+        if (!mounted) return;
+        _keyboardWarmUp = TvKeyboardWarmUp.start(() => mounted ? context : null);
       });
     }
 
@@ -1117,6 +1120,7 @@ class _MainScreenState extends State<MainScreen>
 
   @override
   void dispose() {
+    _keyboardWarmUp?.cancel();
     if (_watchTogether?.navigatorOpener == _navigateToWatchTogetherMedia) _watchTogether?.navigatorOpener = null;
     WidgetsBinding.instance.removeObserver(this);
     _profileRouteObserver?.unsubscribe(this);

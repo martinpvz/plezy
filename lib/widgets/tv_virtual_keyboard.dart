@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../focus/dpad_navigator.dart';
 import '../focus/key_event_utils.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/idle_gate.dart';
 import '../utils/platform_detector.dart';
 import 'app_icon.dart';
 import 'clickable_cursor.dart';
@@ -42,6 +43,84 @@ void warmUpTvVirtualKeyboardText(BuildContext context) {
       )..layout();
       painter.dispose();
     }
+  }
+}
+
+/// Runs [warmUpTvVirtualKeyboardText] in a quiet moment instead of at a fixed
+/// time. The warm-up is one synchronous text layout (~130 ms for the first cold
+/// paragraph on a low-end TV, 315 ms for the whole first open), so a fixed
+/// delay after Home landed hit the very moment the first keys are pressed.
+/// Instead it waits until Home has been up for [minDelay], no key has been
+/// pressed for [quiet] and the app's [KIdleGate] is not busy; while keys keep
+/// arriving it does not run at all (the first real open then pays the cost, as
+/// before the warm-up existed). Runs at most once per [start].
+class TvKeyboardWarmUp {
+  TvKeyboardWarmUp._(this._context, this._warm, this._gate, this.minDelay, this.quiet, this.poll);
+
+  /// How long after [start] the earliest run may be.
+  final Duration minDelay;
+
+  /// How long no key must have been pressed.
+  final Duration quiet;
+
+  /// How often the conditions are looked at.
+  final Duration poll;
+
+  final BuildContext? Function() _context;
+  final void Function(BuildContext context) _warm;
+  final KIdleGate _gate;
+  Timer? _timer;
+  Duration _elapsed = Duration.zero;
+  Duration _still = Duration.zero;
+  bool _keySeen = false;
+
+  /// Starts watching. [context] gives the context to warm with, or null once
+  /// the screen is gone (which ends the watch).
+  static TvKeyboardWarmUp start(
+    BuildContext? Function() context, {
+    Duration minDelay = const Duration(seconds: 3),
+    Duration quiet = const Duration(seconds: 2),
+    Duration poll = const Duration(milliseconds: 500),
+    void Function(BuildContext context)? warm,
+    KIdleGate? gate,
+  }) {
+    final watch = TvKeyboardWarmUp._(
+      context,
+      warm ?? warmUpTvVirtualKeyboardText,
+      gate ?? KIdleGate.instance,
+      minDelay,
+      quiet,
+      poll,
+    );
+    HardwareKeyboard.instance.addHandler(watch._onKey);
+    watch._timer = Timer.periodic(poll, watch._tick);
+    return watch;
+  }
+
+  bool _onKey(KeyEvent event) {
+    _keySeen = true;
+    return false;
+  }
+
+  void _tick(Timer timer) {
+    _elapsed += poll;
+    if (_keySeen || _gate.busy) {
+      _keySeen = false;
+      _still = Duration.zero;
+      return;
+    }
+    _still += poll;
+    if (_elapsed < minDelay || _still < quiet) return;
+    final context = _context();
+    cancel();
+    if (context != null && context.mounted) _warm(context);
+  }
+
+  /// Stops watching (also done once the warm-up has run).
+  void cancel() {
+    _timer?.cancel();
+    _timer = null;
+    HardwareKeyboard.instance.removeHandler(_onKey);
   }
 }
 
