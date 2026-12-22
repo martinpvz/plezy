@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../focus/dpad_navigator.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../kinora/phone_layout.dart';
+import '../../../kinora/settings/settings_style.dart';
 import '../../../media/library_query.dart';
 import '../../../media/media_filter.dart';
 import '../../../widgets/app_icon.dart';
@@ -117,25 +118,42 @@ class FilterIncludeExcludeRow extends StatelessWidget {
         }
         return KeyEventResult.ignored;
       },
-      child: FocusableListTile(
-        focusNode: focusNode,
-        autofocus: autofocus,
-        leading: AppIcon(excluded ? Symbols.block_rounded : Symbols.check_circle_rounded, fill: 1),
-        title: Text(excluded ? t.libraries.advancedFilters.exclude : t.libraries.advancedFilters.include),
-        trailing: ExcludeFocus(
-          child: SegmentedButton<bool>(
-            style: _segmentStyle(context),
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(value: false, label: Text(t.libraries.advancedFilters.include)),
-              ButtonSegment(value: true, label: Text(t.libraries.advancedFilters.exclude)),
-            ],
-            selected: {excluded},
-            onSelectionChanged: (selection) => _set(selection.first),
-          ),
-        ),
-        onTap: () => _set(!excluded),
-      ),
+      child: kinoraPhoneLayout(context)
+          // Kinora look: the control alone, at full width; it already says which mode is on.
+          ? FocusableListTile(
+              focusNode: focusNode,
+              autofocus: autofocus,
+              title: ExcludeFocus(
+                child: KSegmentedControl<bool>(
+                  segments: [
+                    KSegment(value: false, label: Text(t.libraries.advancedFilters.include)),
+                    KSegment(value: true, label: Text(t.libraries.advancedFilters.exclude)),
+                  ],
+                  selected: excluded,
+                  onChanged: _set,
+                ),
+              ),
+              onTap: () => _set(!excluded),
+            )
+          : FocusableListTile(
+              focusNode: focusNode,
+              autofocus: autofocus,
+              leading: AppIcon(excluded ? Symbols.block_rounded : Symbols.check_circle_rounded, fill: 1),
+              title: Text(excluded ? t.libraries.advancedFilters.exclude : t.libraries.advancedFilters.include),
+              trailing: ExcludeFocus(
+                child: SegmentedButton<bool>(
+                  style: _segmentStyle(context),
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: false, label: Text(t.libraries.advancedFilters.include)),
+                    ButtonSegment(value: true, label: Text(t.libraries.advancedFilters.exclude)),
+                  ],
+                  selected: {excluded},
+                  onSelectionChanged: (selection) => _set(selection.first),
+                ),
+              ),
+              onTap: () => _set(!excluded),
+            ),
     );
   }
 }
@@ -184,14 +202,27 @@ class FilterBooleanRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final phone = kinoraPhoneLayout(context);
     final segmented = ExcludeFocus(
-      child: SegmentedButton<bool?>(
-        style: _segmentStyle(context),
-        showSelectedIcon: false,
-        expandedInsets: phone ? EdgeInsets.zero : null,
-        segments: [for (final state in _available) ButtonSegment<bool?>(value: state, label: Text(_label(state)))],
-        selected: {value},
-        onSelectionChanged: (selection) => onChanged(selection.first),
-      ),
+      child: phone
+          ? KSegmentedControl<bool?>(
+              segments: [
+                for (final state in _available)
+                  KSegment(
+                    value: state,
+                    label: Text(_label(state), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              selected: value,
+              onChanged: onChanged,
+            )
+          : SegmentedButton<bool?>(
+              style: _segmentStyle(context),
+              showSelectedIcon: false,
+              segments: [
+                for (final state in _available) ButtonSegment<bool?>(value: state, label: Text(_label(state))),
+              ],
+              selected: {value},
+              onSelectionChanged: (selection) => onChanged(selection.first),
+            ),
     );
     return Focus(
       canRequestFocus: false,

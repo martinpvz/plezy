@@ -349,6 +349,9 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
   bool _anchored = false;
   Rect? _anchorRect;
   bool _anchorEnd = true;
+
+  /// The window's size when the panel opened: once it changes, the button is somewhere else.
+  Size? _anchorWindow;
   VoidCallback? _pageBack;
   Object? _pageBackOwner;
   bool _isClosing = false;
@@ -463,6 +466,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
       _anchored = anchored;
       _anchorRect = anchorRect;
       _anchorEnd = anchorEnd;
+      _anchorWindow = null;
       _pageBack = null;
       _pageBackOwner = null;
       _tvPanel = tvPanel;
@@ -963,7 +967,15 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
   /// The desktop panel: grey glass above the button that opened it, fading and scaling in from the button's side.
   Widget _buildAnchoredPanel(Widget pages) {
     final layout = KAnchoredPanelLayout(anchor: _anchorRect!.shift(-_hostOrigin()), alignEnd: _anchorEnd);
-    final origin = layout.origin(MediaQuery.sizeOf(context));
+    final window = MediaQuery.sizeOf(context);
+    _anchorWindow ??= window;
+    if (_anchorWindow != window) {
+      _anchorWindow = window;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _anchored && _isOpen && !_isClosing) _close();
+      });
+    }
+    final origin = layout.origin(window);
     final curve = _slideCurve;
     return FocusScope(
       node: _sheetFocusScopeNode,

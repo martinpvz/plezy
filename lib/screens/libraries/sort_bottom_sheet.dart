@@ -146,7 +146,7 @@ class _SortBottomSheetState extends State<SortBottomSheet> {
                         const SizedBox(width: 4),
                         Semantics(
                           button: true,
-                          label: t.libraries.sortBy,
+                          label: _currentDescending ? t.libraries.sortDescending : t.libraries.sortAscending,
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () => _handleDirectionChange(sort, !_currentDescending),

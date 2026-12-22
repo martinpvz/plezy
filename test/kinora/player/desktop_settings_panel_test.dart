@@ -248,6 +248,19 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('resizing the window closes the panel: its button has moved', (tester) async {
+    await pumpControls(tester);
+    await tester.tap(find.byTooltip('Ajustes de reproducción'));
+    await tester.pumpAndSettle();
+    expect(panel(), findsOneWidget);
+
+    tester.view.physicalSize = tester.view.physicalSize * 0.8;
+    await tester.pumpAndSettle();
+    expect(panel(), findsNothing);
+    expect(tester.widgetList<PlayerIconButton>(find.byType(PlayerIconButton)).any((b) => b.open), isFalse);
+    await unmount(tester);
+  });
+
   testWidgets('Esc goes back one level in a sub-page, then closes', (tester) async {
     await pumpControls(tester);
     await tester.tap(find.byTooltip('Ajustes de reproducción'));

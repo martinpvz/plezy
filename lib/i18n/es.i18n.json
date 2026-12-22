@@ -1636,7 +1636,7 @@
       "yes": "Sí",
       "no": "No",
       "not": "No ${value}",
-      "valueCount": "${count} seleccionados",
+      "valueCount": "Seleccionados: ${count}",
       "valueCountExcluded": "${count} excluidos",
       "searchValues": "Buscar valores",
       "noValues": "Sin valores",

@@ -3263,7 +3263,7 @@ class _Translations$libraries$advancedFilters$es extends Translations$libraries$
 	@override String get yes => 'Sí';
 	@override String get no => 'No';
 	@override String not({required Object value}) => 'No ${value}';
-	@override String valueCount({required Object count}) => '${count} seleccionados';
+	@override String valueCount({required Object count}) => 'Seleccionados: ${count}';
 	@override String valueCountExcluded({required Object count}) => '${count} excluidos';
 	@override String get searchValues => 'Buscar valores';
 	@override String get noValues => 'Sin valores';
@@ -5374,7 +5374,7 @@ extension on TranslationsEs {
 			'libraries.advancedFilters.yes' => 'Sí',
 			'libraries.advancedFilters.no' => 'No',
 			'libraries.advancedFilters.not' => ({required Object value}) => 'No ${value}',
-			'libraries.advancedFilters.valueCount' => ({required Object count}) => '${count} seleccionados',
+			'libraries.advancedFilters.valueCount' => ({required Object count}) => 'Seleccionados: ${count}',
 			'libraries.advancedFilters.valueCountExcluded' => ({required Object count}) => '${count} excluidos',
 			'libraries.advancedFilters.searchValues' => 'Buscar valores',
 			'libraries.advancedFilters.noValues' => 'Sin valores',
