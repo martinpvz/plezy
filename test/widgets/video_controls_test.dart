@@ -2306,7 +2306,7 @@ void main() {
         ),
       );
 
-      expect(find.text('+45.0s'), findsOneWidget);
+      expect(find.text('+45.0 s'), findsOneWidget);
       expect(tester.widget<Slider>(find.byType(Slider)).value, 10000);
     });
   });

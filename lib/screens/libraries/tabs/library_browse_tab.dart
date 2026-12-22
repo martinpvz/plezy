@@ -589,7 +589,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
     if (!mounted) return;
     SelectKeyUpSuppressor.suppressSelectUntilKeyUp();
     final controller = OverlaySheetController.of(context);
-    controller.show(builder: (sheetContext) => _buildBrowseOptionsSheet(sheetContext));
+    controller.show(scrollsUnderInset: true, builder: (sheetContext) => _buildBrowseOptionsSheet(sheetContext));
   }
 
   /// Reset transient browse state before loading a different library.
@@ -1092,7 +1092,10 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
     SelectKeyUpSuppressor.suppressSelectUntilKeyUp();
     final controller = OverlaySheetController.of(context);
     controller
-        .show<String>(builder: (_) => _buildGroupingBottomSheet(onSelected: (value) => controller.close(value)))
+        .show<String>(
+          scrollsUnderInset: true,
+          builder: (_) => _buildGroupingBottomSheet(onSelected: (value) => controller.close(value)),
+        )
         .then(_handleGroupingSelection);
   }
 
@@ -1193,7 +1196,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
     }
     SelectKeyUpSuppressor.suppressSelectUntilKeyUp();
     final controller = OverlaySheetController.of(context);
-    _openFiltersSheet((builder) => controller.show(builder: builder));
+    _openFiltersSheet((builder) => controller.show(scrollsUnderInset: true, builder: builder));
   }
 
   void _showFiltersOptionsPage(OverlaySheetController controller) {
@@ -1297,7 +1300,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
       return;
     }
     final controller = OverlaySheetController.of(context);
-    _openSortBottomSheet((builder) => controller.show(builder: builder));
+    _openSortBottomSheet((builder) => controller.show(scrollsUnderInset: true, builder: builder));
   }
 
   void _showSortOptionsPage(OverlaySheetController controller) {

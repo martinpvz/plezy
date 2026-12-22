@@ -370,15 +370,15 @@ class MobileVideoControlsState extends State<MobileVideoControls>
       setState(() => _openPanelId = id);
     }
     unawaited(
-      OverlaySheetController.of(context).show(builder: builder, anchorRect: rect, anchorEnd: anchorEnd).whenComplete(
-        () {
-          if (token == _panelToken && rect != null) {
-            chrome?.release(PlayerChromeHold.panel);
-            if (mounted) setState(() => _openPanelId = null);
-          }
-          _state.onStartAutoHide?.call();
-        },
-      ),
+      OverlaySheetController.of(
+        context,
+      ).show(builder: builder, anchorRect: rect, anchorEnd: anchorEnd, scrollsUnderInset: true).whenComplete(() {
+        if (token == _panelToken && rect != null) {
+          chrome?.release(PlayerChromeHold.panel);
+          if (mounted) setState(() => _openPanelId = null);
+        }
+        _state.onStartAutoHide?.call();
+      }),
     );
   }
 

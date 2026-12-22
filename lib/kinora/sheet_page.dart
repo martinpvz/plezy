@@ -201,6 +201,11 @@ class KSheetPage extends StatelessWidget {
 
   static const EdgeInsets bodyPadding = EdgeInsets.fromLTRB(16, 6, 16, 20);
 
+  /// [padding] plus the bottom inset the sheet left to its lists (a sheet that scrolls under the home
+  /// indicator keeps it in the MediaQuery; otherwise it is 0 here).
+  static EdgeInsetsGeometry _withInset(BuildContext context, EdgeInsetsGeometry padding) =>
+      padding.add(EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom));
+
   @override
   Widget build(BuildContext context) {
     final close = showClose ?? !(OverlaySheetController.maybeOf(context)?.isAnchored ?? false);
@@ -215,8 +220,9 @@ class KSheetPage extends StatelessWidget {
         ),
         Flexible(
           child: scrollable
-              ? SingleChildScrollView(primary: false, padding: padding, child: child)
-              : Padding(padding: padding, child: child),
+              ? SingleChildScrollView(primary: false, padding: _withInset(context, padding), child: child)
+              // A page with no padding leaves its own lists to pad their end by the inset.
+              : Padding(padding: padding == EdgeInsets.zero ? padding : _withInset(context, padding), child: child),
         ),
       ],
     );
@@ -246,7 +252,11 @@ class KSheetScrollBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(primary: false, padding: KSheetPage.bodyPadding, child: child);
+    return SingleChildScrollView(
+      primary: false,
+      padding: KSheetPage._withInset(context, KSheetPage.bodyPadding),
+      child: child,
+    );
   }
 }
 

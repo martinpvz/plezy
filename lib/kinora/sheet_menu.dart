@@ -48,7 +48,9 @@ class KSheetMenuBody extends StatelessWidget {
     return SingleChildScrollView(
       physics: const ClampingScrollPhysics(),
       // TV: the whole panel is the body (the actions panel, 40 px margins).
-      padding: tv ? const EdgeInsets.fromLTRB(40, 34, 40, 40) : padding,
+      padding: tv
+          ? const EdgeInsets.fromLTRB(40, 34, 40, 40)
+          : padding.copyWith(bottom: padding.bottom + MediaQuery.paddingOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

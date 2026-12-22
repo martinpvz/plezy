@@ -309,7 +309,9 @@ class _TopRimPainter extends CustomPainter {
 /// follows the finger, dismisses on a long enough or fast enough downward
 /// drag, rubber-bands when pulled up, and fades its scrim with progress.
 ///
-/// [useSafeArea] keeps the sheet clear of side/top insets.
+/// [useSafeArea] keeps the sheet clear of side/top insets. [scrollsUnderInset] leaves the bottom inset (the home
+/// indicator) to the page's lists, which scroll under it and pad their own end ([KSheetPage] & co); for a sheet
+/// that is a header and a list, not one with a fixed footer.
 /// [constraints] bound the sheet's content (default: 75 % of the height, or
 /// up to the top safe area with [isScrollControlled]; 700 px wide at most on
 /// wide screens).
@@ -321,6 +323,7 @@ Future<T?> showKSheet<T>(
   bool enableDrag = true,
   bool isScrollControlled = false,
   bool useSafeArea = false,
+  bool scrollsUnderInset = false,
   bool useRootNavigator = false,
   RouteSettings? settings,
 }) {
@@ -346,6 +349,7 @@ Future<T?> showKSheet<T>(
       enableDrag: enableDrag,
       isScrollControlled: isScrollControlled,
       useSafeArea: useSafeArea,
+      scrollsUnderInset: scrollsUnderInset,
       barrierLabel: localizations.scrimLabel,
       settings: settings,
     ),
@@ -362,6 +366,7 @@ class KSheetRoute<T> extends PopupRoute<T> {
     this.enableDrag = true,
     this.isScrollControlled = false,
     this.useSafeArea = false,
+    this.scrollsUnderInset = false,
     this.barrierLabel,
     super.settings,
   });
@@ -375,6 +380,9 @@ class KSheetRoute<T> extends PopupRoute<T> {
   /// Keep the sheet inside the side/top safe area (like
   /// `showModalBottomSheet(useSafeArea: true)`), e.g. beside a vertical bar.
   final bool useSafeArea;
+
+  /// The page keeps the bottom inset in its MediaQuery instead of staying above it.
+  final bool scrollsUnderInset;
 
   @override
   final String? barrierLabel;
@@ -454,7 +462,11 @@ class KSheetRoute<T> extends PopupRoute<T> {
     return MediaQuery.removePadding(
       context: context,
       removeTop: true,
-      child: SafeArea(top: false, child: Builder(builder: builder)),
+      child: SafeArea(
+        top: false,
+        bottom: !scrollsUnderInset,
+        child: Builder(builder: builder),
+      ),
     );
   }
 

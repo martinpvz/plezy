@@ -12,6 +12,7 @@ import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/theme/mono_theme.dart';
+import 'package:plezy/utils/formatters.dart';
 import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/kinora/home/card_overlays.dart';
 import 'package:plezy/kinora/hero_source.dart';
@@ -367,10 +368,7 @@ void main() {
     expect(art.contains(tester.getRect(title).bottomLeft), isTrue);
     expect(find.descendant(of: overlay, matching: find.byType(KProgressBar)), findsOneWidget);
     expect(
-      find.descendant(
-        of: overlay,
-        matching: find.text(t.discover.minutesLeft(minutes: '60')),
-      ),
+      find.descendant(of: overlay, matching: find.text(formatTimeLeft(const Duration(minutes: 60)))),
       findsOneWidget,
     );
     expect(find.descendant(of: overlay, matching: find.byType(BackdropFilter)), findsNothing);

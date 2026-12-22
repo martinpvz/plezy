@@ -171,6 +171,7 @@ class TrackChapterControls extends StatelessWidget {
                   state.onCancelAutoHide?.call();
                   OverlaySheetController.of(context)
                       .show(
+                        scrollsUnderInset: true,
                         builder: (_) => VideoSettingsSheet(player: player, trackControlsState: state),
                       )
                       .whenComplete(() => state.onStartAutoHide?.call());
@@ -207,6 +208,7 @@ class TrackChapterControls extends StatelessWidget {
                     state.onCancelAutoHide?.call();
                     OverlaySheetController.of(context)
                         .show(
+                          scrollsUnderInset: true,
                           builder: (_) => TrackSheet(player: player, trackControlsState: state),
                         )
                         .whenComplete(() => state.onStartAutoHide?.call());
@@ -231,6 +233,7 @@ class TrackChapterControls extends StatelessWidget {
                 state.onCancelAutoHide?.call();
                 OverlaySheetController.of(context)
                     .show(
+                      scrollsUnderInset: true,
                       builder: (_) => ChapterSheet(
                         player: player,
                         chapters: chapters,
@@ -260,7 +263,10 @@ class TrackChapterControls extends StatelessWidget {
               onPressed: () {
                 state.onCancelAutoHide?.call();
                 OverlaySheetController.of(context)
-                    .show(builder: (_) => QueueSheet(onItemSelected: state.onQueueItemSelected!))
+                    .show(
+                      scrollsUnderInset: true,
+                      builder: (_) => QueueSheet(onItemSelected: state.onQueueItemSelected!),
+                    )
                     .whenComplete(() => state.onStartAutoHide?.call());
               },
             ),

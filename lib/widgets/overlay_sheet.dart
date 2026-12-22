@@ -71,6 +71,11 @@ class OverlaySheetController {
   ///
   /// [alignment] controls where the sheet appears. Defaults to
   /// [Alignment.bottomCenter]. Use [Alignment.topCenter] to anchor at the top.
+  ///
+  /// [scrollsUnderInset] (the Kinora phone and tablet sheet only): the pages are not kept above the bottom
+  /// inset (the home indicator); their lists scroll under it and pad their own end by it (`KSheetPage`,
+  /// `KSheetScrollBody`, `KSheetMenuBody` do), like an iOS sheet. For a sheet whose pages are a header and a
+  /// list; a page with a fixed footer or a text field keeps the default.
   Future<T?> show<T>({
     required WidgetBuilder builder,
     BoxConstraints? constraints,
@@ -81,8 +86,10 @@ class OverlaySheetController {
     bool showDragHandle = false,
     Rect? anchorRect,
     bool anchorEnd = true,
+    bool scrollsUnderInset = false,
   }) {
     return _state._show<T>(
+      scrollsUnderInset: scrollsUnderInset,
       anchorRect: anchorRect,
       anchorEnd: anchorEnd,
       builder: builder,
@@ -169,6 +176,7 @@ class OverlaySheetController {
     FocusNode? initialFocusNode,
     Alignment alignment = Alignment.bottomCenter,
     bool showDragHandle = false,
+    bool scrollsUnderInset = false,
   }) async {
     final controller = maybeOf(context);
     if (controller != null) {
@@ -180,6 +188,7 @@ class OverlaySheetController {
         initialFocusNode: initialFocusNode,
         alignment: alignment,
         showDragHandle: showDragHandle,
+        scrollsUnderInset: scrollsUnderInset,
       );
     }
     // Apply the same default constraints the overlay system uses so sheets
@@ -200,6 +209,7 @@ class OverlaySheetController {
           isDismissible: barrierDismissible,
           isScrollControlled: isScrollControlled,
           useSafeArea: IphoneDuo.verticalBarEdgeOf(context) != null,
+          scrollsUnderInset: scrollsUnderInset,
         );
       }
       return await showModalBottomSheet<T>(
@@ -241,6 +251,7 @@ class OverlaySheetController {
     bool barrierDismissible = true,
     bool isScrollControlled = false,
     bool showDragHandle = false,
+    bool scrollsUnderInset = false,
   }) async {
     final controller = maybeOf(context);
     if (controller != null) {
@@ -254,6 +265,7 @@ class OverlaySheetController {
         barrierDismissible: barrierDismissible,
         initialFocusNode: initialFocusNode,
         showDragHandle: showDragHandle,
+        scrollsUnderInset: scrollsUnderInset,
       );
     }
     BackKeyCoordinator.clear();
@@ -265,6 +277,7 @@ class OverlaySheetController {
       barrierDismissible: barrierDismissible,
       isScrollControlled: isScrollControlled,
       showDragHandle: showDragHandle,
+      scrollsUnderInset: scrollsUnderInset,
     );
   }
 
@@ -357,6 +370,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
   bool _isClosing = false;
   bool _barrierDismissible = true;
   bool _showDragHandle = false;
+  bool _scrollsUnderInset = false;
   BoxConstraints? _constraints;
   Color? _explicitBackgroundColor;
   Alignment _alignment = Alignment.bottomCenter;
@@ -440,6 +454,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
     bool showDragHandle = false,
     Rect? anchorRect,
     bool anchorEnd = true,
+    bool scrollsUnderInset = false,
   }) {
     BackKeyCoordinator.clear();
     // If already open, close first (instant)
@@ -477,6 +492,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
       _isClosing = false;
       _barrierDismissible = barrierDismissible;
       _showDragHandle = showDragHandle;
+      _scrollsUnderInset = scrollsUnderInset;
       _constraints = constraints;
       _explicitBackgroundColor = backgroundColor;
       _alignment = alignment;
@@ -1115,9 +1131,12 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
       sheetContent = content;
     }
 
+    // A Kinora bottom sheet that opted in leaves the bottom inset to its lists: they scroll under it and pad
+    // their own end ([KSheetPage] & co read the inset from the MediaQuery, which only stays set here).
+    final underInset = kStyle && _scrollsUnderInset;
     final sheetBody = SafeArea(
       top: isTop,
-      bottom: !isTop,
+      bottom: !isTop && !underInset,
       left: false,
       right: false,
       // Content is sized by the sheet body, so pushing a nested

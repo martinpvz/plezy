@@ -554,6 +554,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       context,
       showDragHandle: true,
       isScrollControlled: true,
+      scrollsUnderInset: true,
       constraints: BoxConstraints(
         maxWidth: kinoraTablet(context) ? KTablet.sheetMaxWidth : double.infinity,
         maxHeight: height * 0.9,

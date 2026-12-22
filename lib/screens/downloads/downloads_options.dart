@@ -298,7 +298,10 @@ mixin DownloadsTabOptionsMixin<T extends StatefulWidget> on State<T> implements 
     SelectKeyUpSuppressor.suppressSelectUntilKeyUp();
     final controller = OverlaySheetController.of(context);
     controller
-        .show<String>(builder: (_) => _buildGroupingSheet(onSelected: (value) => controller.close(value)))
+        .show<String>(
+          scrollsUnderInset: true,
+          builder: (_) => _buildGroupingSheet(onSelected: (value) => controller.close(value)),
+        )
         .then(_handleGroupingSelection);
   }
 
@@ -359,7 +362,7 @@ mixin DownloadsTabOptionsMixin<T extends StatefulWidget> on State<T> implements 
       return;
     }
     final controller = OverlaySheetController.of(context);
-    _openSortSheet((builder) => controller.show(builder: builder));
+    _openSortSheet((builder) => controller.show(scrollsUnderInset: true, builder: builder));
   }
 
   void _showSortOptionsPage(OverlaySheetController controller) {
@@ -448,7 +451,7 @@ mixin DownloadsTabOptionsMixin<T extends StatefulWidget> on State<T> implements 
     }
     SelectKeyUpSuppressor.suppressSelectUntilKeyUp();
     final controller = OverlaySheetController.of(context);
-    _openFiltersSheet((builder) => controller.show(builder: builder));
+    _openFiltersSheet((builder) => controller.show(scrollsUnderInset: true, builder: builder));
   }
 
   void _showFiltersOptionsPage(OverlaySheetController controller) {
