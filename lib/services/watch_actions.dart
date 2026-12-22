@@ -45,6 +45,19 @@ class WatchActions {
     ];
   }
 
+  /// How long the tap waits for the merged copies' servers. A slower one goes
+  /// on in the background (its errors are logged by the request itself).
+  static const copyWait = Duration(seconds: 3);
+
+  static Future<void> _alongside(List<Future<void>> requests) async {
+    if (requests.isEmpty) return;
+    try {
+      await Future.wait(requests).timeout(copyWait);
+    } on TimeoutException {
+      appLogger.d('A merged copy is slow to answer; carrying on without it');
+    }
+  }
+
   /// The copies whose server is connected, with its client.
   static List<(MediaItem, MediaServerClient)> _clientsOf(BuildContext context, List<MediaItem> copies) => [
     for (final copy in copies)
@@ -110,24 +123,28 @@ class WatchActions {
           ? TrackerCoordinator.instance.markWatched(item, client)
           : TrackerCoordinator.instance.markUnwatched(item, client),
     );
-    for (final (copy, copyClient) in copyClients) {
-      try {
-        if (watched) {
-          await copyClient.markWatched(copy);
-        } else {
-          await copyClient.markUnwatched(copy);
-        }
-        WatchStateNotifier().notifyWatched(
-          item: copy,
-          isNowWatched: watched,
-          cacheServerId: copyClient.cacheServerId,
-          serverAcknowledged: true,
-        );
-      } catch (e) {
-        // The title itself is marked; a copy that cannot be reached right now is not an error for the user.
-        appLogger.w('Could not mark the copy ${copy.globalKey} on its server', error: e);
-      }
-    }
+    await _alongside([
+      for (final (copy, copyClient) in copyClients)
+        () async {
+          // The local state follows at once, so the copy does not reappear
+          // while its (maybe slow) server answers.
+          WatchStateNotifier().notifyWatched(
+            item: copy,
+            isNowWatched: watched,
+            cacheServerId: copyClient.cacheServerId,
+          );
+          try {
+            if (watched) {
+              await copyClient.markWatched(copy);
+            } else {
+              await copyClient.markUnwatched(copy);
+            }
+          } catch (e) {
+            // The title itself is marked; the next refresh settles a copy that failed.
+            appLogger.w('Could not mark the copy ${copy.globalKey} on its server', error: e);
+          }
+        }(),
+    ]);
     return WatchMarkOutcome.marked;
   }
 
@@ -146,13 +163,16 @@ class WatchActions {
     final copyClients = _clientsOf(context, others);
     await client.removeFromContinueWatching(item);
     WatchStateNotifier().notifyRemovedFromContinueWatching(item: item);
-    for (final (copy, copyClient) in copyClients) {
-      try {
-        await copyClient.removeFromContinueWatching(copy);
-        WatchStateNotifier().notifyRemovedFromContinueWatching(item: copy);
-      } catch (e) {
-        appLogger.w('Could not remove the copy ${copy.globalKey} from Continue Watching', error: e);
-      }
-    }
+    await _alongside([
+      for (final (copy, copyClient) in copyClients)
+        () async {
+          WatchStateNotifier().notifyRemovedFromContinueWatching(item: copy);
+          try {
+            await copyClient.removeFromContinueWatching(copy);
+          } catch (e) {
+            appLogger.w('Could not remove the copy ${copy.globalKey} from Continue Watching', error: e);
+          }
+        }(),
+    ]);
   }
 }
