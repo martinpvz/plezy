@@ -3,9 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../focus/dpad_navigator.dart';
+import '../kinora/glass.dart';
+import '../kinora/phone_layout.dart';
 import '../focus/focusable_tile_mixin.dart';
 import '../focus/input_mode_tracker.dart';
 import '../focus/key_event_utils.dart';
@@ -264,7 +267,8 @@ Future<T?> showAdaptiveAppMenu<T>(
   // ThemeData.platform follows the real target platform by default, including
   // Android TV and tvOS, while remaining overrideable in widget tests.
   final platform = Theme.of(context).platform;
-  if (platform == TargetPlatform.iOS || platform == TargetPlatform.android) {
+  // The Kinora desktop app never opens its menus as a bottom sheet.
+  if (!kinoraDesktop(context) && (platform == TargetPlatform.iOS || platform == TargetPlatform.android)) {
     return OverlaySheetController.showAdaptive<T>(
       context,
       showDragHandle: true,
@@ -483,7 +487,13 @@ class _AppMenuListState<T> extends State<AppMenuList<T>> {
                   return widget.focusFirstItem;
                 }(),
               ),
-              AppMenuDivider<T>() => const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Divider()),
+              AppMenuDivider<T>() =>
+                kinoraDesktop(context)
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                        child: SizedBox(height: 1, child: ColoredBox(color: Color(0x1FFFFFFF))),
+                      )
+                    : const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Divider()),
               AppMenuHeader<T>() => _AppMenuHeaderTile(entry: entry),
               _ => const SizedBox.shrink(),
             },
@@ -554,6 +564,7 @@ class _AppMenuItemTileState<T> extends State<AppMenuItemTile<T>> with FocusableT
     final textTheme = Theme.of(context).textTheme;
     final enabled = item.enabled && widget.onPressed != null;
     final active = enabled && ((_isFocused && InputModeTracker.isKeyboardMode(context)) || _isHovered);
+    final desktop = kinoraDesktop(context);
     final foreground = _foregroundColor(context, active: active);
     final subtitleColor = foreground.withValues(alpha: active && item.stateLayerColor != null ? 0.86 : 0.68);
     final background = _backgroundColor(context, active: active);
@@ -584,15 +595,16 @@ class _AppMenuItemTileState<T> extends State<AppMenuItemTile<T>> with FocusableT
               behavior: HitTestBehavior.opaque,
               onTap: enabled ? widget.onPressed : null,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                padding: EdgeInsets.symmetric(horizontal: desktop ? 0 : 6, vertical: 1),
                 child: AnimatedContainer(
                   duration: tokens(context).fast,
                   decoration: BoxDecoration(
                     color: background,
-                    borderRadius: BorderRadius.circular(tokens(context).radiusSm),
+                    borderRadius: BorderRadius.circular(desktop ? 12 : tokens(context).radiusSm),
                   ),
-                  constraints: BoxConstraints(minHeight: subtitle == null ? 40 : 52),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  // Desktop glass menu: rows of 38 px.
+                  constraints: BoxConstraints(minHeight: subtitle == null ? (desktop ? 38 : 40) : 52),
+                  padding: EdgeInsets.symmetric(horizontal: desktop ? 10 : 8, vertical: desktop ? 4 : 6),
                   child: Row(
                     children: [
                       if (leading != null) ...[
@@ -614,7 +626,8 @@ class _AppMenuItemTileState<T> extends State<AppMenuItemTile<T>> with FocusableT
                             DefaultTextStyle.merge(
                               style: textTheme.bodyMedium?.copyWith(
                                 color: enabled ? foreground : colorScheme.onSurface.withValues(alpha: 0.38),
-                                fontWeight: item.selected ? FontWeight.w600 : null,
+                                fontWeight: item.selected ? FontWeight.w600 : (desktop ? FontWeight.w500 : null),
+                                fontSize: desktop ? 14 : null,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -656,14 +669,16 @@ class _AppMenuItemTileState<T> extends State<AppMenuItemTile<T>> with FocusableT
     if (active && item.stateLayerColor != null) return colorScheme.onError;
     if (item.foregroundColor != null) return item.foregroundColor!;
     if (item.destructive) return _destructiveMenuForeground(context);
-    if (item.selected) return colorScheme.primary;
-    return colorScheme.onSurface;
+    // The desktop glass menu has no accent colour: the chosen row is white.
+    if (item.selected) return kinoraDesktop(context) ? Colors.white : colorScheme.primary;
+    return kinoraDesktop(context) ? Colors.white : colorScheme.onSurface;
   }
 
   Color _backgroundColor(BuildContext context, {required bool active}) {
     final item = widget.item;
     final colorScheme = Theme.of(context).colorScheme;
     if (active && item.stateLayerColor != null) return item.stateLayerColor!;
+    if (kinoraDesktop(context)) return active ? const Color(0x14FFFFFF) : Colors.transparent;
     if (active) return colorScheme.onSurface.withValues(alpha: 0.08);
     if (item.selected) return colorScheme.primary.withValues(alpha: 0.12);
     return Colors.transparent;
@@ -680,7 +695,9 @@ class _AppMenuHeaderTile<T> extends StatelessWidget {
     final style = Theme.of(context).textTheme.labelSmall?.copyWith(
       fontWeight: FontWeight.w600,
       letterSpacing: 0.4,
-      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
+      color: kinoraDesktop(context)
+          ? const Color(0x99EBEBF5)
+          : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -718,6 +735,7 @@ class _AppMenuPopupState<T> extends State<_AppMenuPopup<T>> {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraDesktop(context)) return _buildGlass(context);
     final screenSize = MediaQuery.sizeOf(context);
     const edgePadding = 8.0;
     final desiredWidth = math.max(_minMenuWidth, _estimateMenuWidth(context));
@@ -756,6 +774,61 @@ class _AppMenuPopupState<T> extends State<_AppMenuPopup<T>> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Kinora desktop: a glass menu with its corner at the pointer (flipped to
+  /// the other side of it near the window's edges) or under/over its anchor,
+  /// sized by what it holds, never outside the window.
+  Widget _buildGlass(BuildContext context) {
+    final screenSize = MediaQuery.sizeOf(context);
+    final width = math.min(
+      screenSize.width - 2 * KAppMenuGlass.edge,
+      math.min(KAppMenuGlass.maxWidth, math.max(KAppMenuGlass.minWidth, _estimateMenuWidth(context))),
+    );
+    // The scope takes the focus itself, so Esc and the arrows reach its key
+    // handler even when nothing inside is focused (opened with the mouse); it
+    // hands the focus back to the card when it closes.
+    return FocusScope(
+      autofocus: true,
+      onKeyEvent: (node, event) {
+        if (SelectKeyUpSuppressor.consumeIfSuppressed(event)) return KeyEventResult.handled;
+        if (BackKeyUpSuppressor.consumeIfSuppressed(event)) return KeyEventResult.handled;
+        if (event.logicalKey.isBackKey) return handleBackKeyAction(event, () => Navigator.pop(context));
+        // Opened with the mouse nothing is focused yet: the arrows take the
+        // first (or last) row.
+        if (event is KeyDownEvent && node is FocusScopeNode && node.focusedChild == null) {
+          if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+            node.nextFocus();
+            return KeyEventResult.handled;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+            node.previousFocus();
+            return KeyEventResult.handled;
+          }
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (event) {
+          if ((event.buttons & kSecondaryMouseButton) != 0) Navigator.pop(context);
+        },
+        child: CustomSingleChildLayout(
+          delegate: KAppMenuLayout(
+            position: widget.position,
+            anchorRect: widget.anchorRect,
+            anchorAlignment: widget.anchorAlignment,
+          ),
+          child: _AppMenuSurface<T>(
+            width: width,
+            maxHeight: double.infinity,
+            entries: widget.entries,
+            focusFirstItem: widget.focusFirstItem,
+            glass: true,
           ),
         ),
       ),
@@ -819,15 +892,40 @@ class _AppMenuSurface<T> extends StatelessWidget {
   final List<AppMenuEntry<T>> entries;
   final bool focusFirstItem;
 
+  /// Kinora desktop: the glass panel instead of the Material one.
+  final bool glass;
+
   const _AppMenuSurface({
     required this.width,
     required this.maxHeight,
     required this.entries,
     required this.focusFirstItem,
+    this.glass = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (glass) {
+      return SizedBox(
+        width: width,
+        child: GlassSurface(
+          key: const ValueKey('app-menu-glass'),
+          borderRadius: const BorderRadius.all(Radius.circular(KAppMenuGlass.radius)),
+          tint: KAppMenuGlass.tint,
+          padding: const EdgeInsets.all(8),
+          child: PrimaryScrollController.none(
+            child: SingleChildScrollView(
+              child: AppMenuList<T>(
+                entries: entries,
+                focusFirstItem: focusFirstItem,
+                padding: EdgeInsets.zero,
+                onSelected: (value) => Navigator.pop(context, value),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final colorScheme = Theme.of(context).colorScheme;
     final surface = Color.alphaBlend(colorScheme.onSurface.withValues(alpha: 0.08), colorScheme.surface);
     return Material(
@@ -873,4 +971,72 @@ Color _destructiveMenuForeground(BuildContext context) {
   return Theme.of(context).colorScheme.brightness == Brightness.dark
       ? const Color(0xFFFF453A)
       : const Color(0xFFFF3B30);
+}
+
+/// Geometry of the Kinora desktop glass menu ([showAppMenu] on desktop).
+class KAppMenuGlass {
+  KAppMenuGlass._();
+
+  static const double radius = 22;
+  static const Color tint = Color(0x8C28282E);
+  static const double minWidth = 280;
+  static const double maxWidth = 320;
+
+  /// Least distance from the window's edge.
+  static const double edge = 12;
+}
+
+/// Places the desktop menu: its top-start corner at the pointer, or on the
+/// other side of the pointer when it would run past the window's edge; under
+/// the anchor (over it when there is no room) when it has one. Always inside
+/// the window, which the menu's height is limited to.
+class KAppMenuLayout extends SingleChildLayoutDelegate {
+  const KAppMenuLayout({
+    required this.position,
+    required this.anchorRect,
+    this.anchorAlignment = AppMenuAnchorAlignment.start,
+  });
+
+  final Offset? position;
+  final Rect? anchorRect;
+  final AppMenuAnchorAlignment anchorAlignment;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    const edge = KAppMenuGlass.edge;
+    return BoxConstraints(
+      maxWidth: math.max(0, constraints.maxWidth - 2 * edge),
+      maxHeight: math.max(0, constraints.maxHeight - 2 * edge),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    const edge = KAppMenuGlass.edge;
+    const gap = 6.0;
+    double clampX(double x) => x.clamp(edge, math.max(edge, size.width - childSize.width - edge)).toDouble();
+    double clampY(double y) => y.clamp(edge, math.max(edge, size.height - childSize.height - edge)).toDouble();
+
+    final anchor = anchorRect;
+    if (anchor != null) {
+      final x = switch (anchorAlignment) {
+        AppMenuAnchorAlignment.start => anchor.left,
+        AppMenuAnchorAlignment.end => anchor.right - childSize.width,
+        AppMenuAnchorAlignment.center => anchor.center.dx - childSize.width / 2,
+      };
+      final fitsBelow = anchor.bottom + gap + childSize.height <= size.height - edge;
+      return Offset(clampX(x), clampY(fitsBelow ? anchor.bottom + gap : anchor.top - gap - childSize.height));
+    }
+
+    final at = position ?? size.center(Offset.zero);
+    final x = at.dx + childSize.width <= size.width - edge ? at.dx : at.dx - childSize.width;
+    final y = at.dy + childSize.height <= size.height - edge ? at.dy : at.dy - childSize.height;
+    return Offset(clampX(x), clampY(y));
+  }
+
+  @override
+  bool shouldRelayout(KAppMenuLayout oldDelegate) =>
+      oldDelegate.position != position ||
+      oldDelegate.anchorRect != anchorRect ||
+      oldDelegate.anchorAlignment != anchorAlignment;
 }

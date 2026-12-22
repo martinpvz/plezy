@@ -500,7 +500,11 @@ class MediaContextMenuState extends State<MediaContextMenu> {
     // below any screen-level OverlaySheetHost, while callers often pass a
     // screen context from ABOVE its host (which would skip the host and
     // fall back to a hostless modal sheet).
-    final selected = (kinoraTvLayout(this.context) || (kinoraPhoneLayout(this.context) && !openedFromKeyboard))
+    // Desktop: always the menu at the pointer (or the card, from the keyboard),
+    // never the phone's bottom sheet.
+    final selected =
+        (kinoraTvLayout(this.context) ||
+            (kinoraPhoneLayout(this.context) && !kinoraDesktop(this.context) && !openedFromKeyboard))
         ? await _showPhoneActionSheet(menu, menuActions)
         : await showAdaptiveAppMenu<String>(
             this.context,
