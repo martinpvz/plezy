@@ -21,6 +21,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        // The Material dialog; the Kinora sheets are in service_sheets_kinora_test.dart.
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: OAuthProxyDialog(start: start, serviceName: 'Example', onCancel: () {}),
       ),
     );
@@ -39,6 +41,8 @@ void main() {
   testWidgets('always shows a QR code encoding the sign-in URL', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        // The Material dialog; the Kinora sheets are in service_sheets_kinora_test.dart.
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: OAuthProxyDialog(start: start, serviceName: 'Example', onCancel: () {}),
       ),
     );
@@ -55,6 +59,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        // The Material dialog; the Kinora sheets are in service_sheets_kinora_test.dart.
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: OAuthProxyDialog(start: start, serviceName: 'Example', onCancel: () {}),
       ),
     );

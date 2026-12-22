@@ -34,7 +34,7 @@ void main() {
         expect(run.playButton, findsOneWidget);
         expect(find.text(t.common.close), findsOneWidget);
 
-        await tester.tap(run.playButton);
+        await run.tapWhenStill(run.playButton);
         await pumpUntil(
           tester,
           () => run.loadfileUrls.length == 2,
@@ -51,7 +51,7 @@ void main() {
           () => run.key.currentState!.debugMediaControlsActiveForTesting,
           describe: () => 'the transcode never came up as playback',
         );
-        expect(run.dialogTitle, findsNothing);
+        await pumpUntil(tester, () => run.dialogTitle.evaluate().isEmpty, describe: () => 'the message stayed up');
         expect(find.text('Browse'), findsNothing, reason: 'the player stays up on the transcode');
       },
     );

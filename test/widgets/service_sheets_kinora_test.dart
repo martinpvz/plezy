@@ -9,8 +9,11 @@ import 'package:plezy/theme/kinora_look.dart';
 import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/utils/dialogs.dart';
 import 'package:plezy/utils/platform_detector.dart';
+import 'package:plezy/services/trackers/oauth_proxy_client.dart';
 import 'package:plezy/widgets/device_code_dialog.dart';
+import 'package:plezy/widgets/oauth_proxy_dialog.dart';
 import 'package:plezy/widgets/tag_edit_dialog.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 /// Sign-in codes and tags as Kinora sheets (phone) and glass dialogs (desktop).
 void main() {
@@ -29,11 +32,22 @@ void main() {
     debugKinoraDesktopOverride = null;
     PlatformDetector.debugSetIsDesktopOSOverride(null);
     TvDetectionService.debugSetAppleTVOverride(null);
+    TvDetectionService.setForceTVSync(false);
   });
 
-  Future<void> host(WidgetTester tester, Future<void> Function(BuildContext) open, {bool desktop = false}) async {
+  Future<void> host(
+    WidgetTester tester,
+    Future<void> Function(BuildContext) open, {
+    bool desktop = false,
+    bool tv = false,
+  }) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = desktop ? const Size(1440, 900) : const Size(412, 915);
+    tester.view.physicalSize = tv
+        ? const Size(1920, 1080)
+        : desktop
+        ? const Size(1440, 900)
+        : const Size(412, 915);
+    if (tv) TvDetectionService.setForceTVSync(true);
     addTearDown(tester.view.reset);
     if (desktop) {
       PlatformDetector.debugSetIsDesktopOSOverride(true);
@@ -64,6 +78,36 @@ void main() {
     expiresIn: 600,
     interval: 5,
   );
+
+  for (final (name, desktop, tv) in [('phone', false, false), ('desktop', true, false), ('TV', false, true)]) {
+    testWidgets('browser sign-in ($name): the code and the address show and Cancel aborts once', (tester) async {
+      var cancels = 0;
+      await host(
+        tester,
+        (c) => showScopedDialogOrSheet<void>(
+          context: c,
+          barrierDismissible: false,
+          builder: (_) => OAuthProxyDialog(
+            start: const OAuthProxyStart(session: 's', url: 'https://example.com/oauth/start'),
+            serviceName: 'Example',
+            onCancel: () => cancels++,
+          ),
+        ),
+        desktop: desktop,
+        tv: tv,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byType(QrImageView), findsOneWidget);
+      expect(find.text('example.com/oauth/start'), findsOneWidget);
+
+      await tester.tap(find.text(t.common.cancel));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(cancels, 1);
+      expect(find.byType(OAuthProxyDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('sign-in code sheet: Cancel aborts once; the code and the address show', (tester) async {
     var cancels = 0;

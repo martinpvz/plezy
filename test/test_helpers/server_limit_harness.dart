@@ -96,6 +96,19 @@ class ServerLimitRun {
 
   Finder get dialogTitle => find.text(t.messages.serverLimitTitle);
   Finder get playButton => find.text(serverLimitPlayLabel);
+
+  /// Taps [button] once the message has stopped moving: it slides in as a sheet,
+  /// and a tap on its first frame would land where the button is not yet.
+  Future<void> tapWhenStill(Finder button) async {
+    var last = Offset.infinite;
+    await pumpUntil(tester, () {
+      final now = tester.getCenter(button);
+      final still = now == last && button.hitTestable().evaluate().isNotEmpty;
+      last = now;
+      return still;
+    }, describe: () => 'the message never came to rest');
+    await tester.tap(button);
+  }
 }
 
 /// Pumps a Plex-backed on-demand player at [preset] whose opens the server

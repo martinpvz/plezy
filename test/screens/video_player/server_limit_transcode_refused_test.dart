@@ -26,7 +26,7 @@ void main() {
           () => run.playButton.evaluate().isNotEmpty,
           describe: () => 'loadfiles=${run.loadfileUrls}, no offer on the first 500',
         );
-        await tester.tap(run.playButton);
+        await run.tapWhenStill(run.playButton);
         await pumpUntil(
           tester,
           () => run.loadfileUrls.length == 2,
@@ -39,14 +39,15 @@ void main() {
           () => run.dialogTitle.evaluate().isNotEmpty,
           describe: () => 'no dialog after the transcode was refused',
         );
-        expect(run.playButton, findsNothing, reason: 'one transcode attempt per item');
         for (var i = 0; i < 20; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
+        // By now the first message has slid away and only the second is up.
+        expect(run.playButton, findsNothing, reason: 'one transcode attempt per item');
         expect(run.loadfileUrls, hasLength(2), reason: 'no third open after the second refusal');
         expect(run.dialogTitle, findsOneWidget);
 
-        await tester.tap(find.text(t.common.close));
+        await run.tapWhenStill(find.text(t.common.close));
         await pumpUntil(
           tester,
           () => find.text('Browse').evaluate().isNotEmpty,

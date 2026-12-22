@@ -30,7 +30,7 @@ void main() {
         expect(run.loadfileUrls, [serverLimitTranscodeUrl(TranscodeQualityPreset.p720_3mbps)]);
         expect(run.playButton, findsNothing);
 
-        await tester.tap(find.text(t.common.close));
+        await run.tapWhenStill(find.text(t.common.close));
         await pumpUntil(
           tester,
           () => find.text('Browse').evaluate().isNotEmpty,
