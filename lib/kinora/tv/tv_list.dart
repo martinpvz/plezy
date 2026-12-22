@@ -110,7 +110,9 @@ class KTvListRow extends StatefulWidget {
     this.horizontalPadding = 28,
     this.destructive = false,
     this.enabled = true,
-    this.scale = 1.02,
+    // 1: the white fill already marks focus, and a row that grows inside a clipped group shifts its text and
+    // loses its edges.
+    this.scale = 1,
     this.chevron = false,
     this.semanticLabel,
     this.onKeyEvent,
@@ -175,63 +177,69 @@ class _KTvListRowState extends State<KTvListRow> {
     final label = widget.label;
     final Widget content =
         widget.child ??
-        Row(
-          children: [
-            if (widget.icon != null) ...[
-              AppIcon(widget.icon!, size: 30, weight: 500, fill: 0, color: fg.withValues(alpha: 0.85)),
-              const SizedBox(width: 22),
-            ],
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (label != null)
-                    Text(
-                      label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: widget.fontSize,
-                        fontWeight: widget.fontWeight,
-                        height: 1.2,
-                        color: fg,
-                      ),
-                    ),
-                  if (widget.subtitle != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        widget.subtitle!,
-                        maxLines: 4,
+        LayoutBuilder(
+          builder: (context, constraints) => Row(
+            children: [
+              if (widget.icon != null) ...[
+                AppIcon(widget.icon!, size: 30, weight: 500, fill: 0, color: fg.withValues(alpha: 0.85)),
+                const SizedBox(width: 22),
+              ],
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (label != null)
+                      Text(
+                        label,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: 'Inter', fontSize: 20, height: 1.3, color: secondary),
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: widget.fontSize,
+                          fontWeight: widget.fontWeight,
+                          height: 1.2,
+                          color: fg,
+                        ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-            if (widget.value != null && widget.value!.isNotEmpty) ...[
-              const SizedBox(width: 16),
-              Flexible(
-                child: Text(
-                  widget.value!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: 'Inter', fontSize: widget.fontSize - 2, color: secondary),
+                    if (widget.subtitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          widget.subtitle!,
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: 'Inter', fontSize: 20, height: 1.3, color: secondary),
+                        ),
+                      ),
+                  ],
                 ),
               ),
+              if (widget.value != null && widget.value!.isNotEmpty) ...[
+                const SizedBox(width: 16),
+                // The label takes the rest of the row and the value keeps its natural width at the right edge
+                // (a Flexible beside the Expanded label left it floating mid-row); a long one stops at 45 %.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
+                  child: Text(
+                    widget.value!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontFamily: 'Inter', fontSize: widget.fontSize - 2, color: secondary),
+                  ),
+                ),
+              ],
+              if (widget.trailing != null) ...[const SizedBox(width: 16), widget.trailing!],
+              if (widget.selected && widget.trailing == null) ...[
+                const SizedBox(width: 16),
+                AppIcon(Symbols.check_rounded, size: 32, weight: 600, color: fg),
+              ] else if (widget.chevron && widget.trailing == null) ...[
+                const SizedBox(width: 18),
+                AppIcon(Symbols.chevron_right_rounded, size: 30, weight: 600, color: fg.withValues(alpha: 0.5)),
+              ],
             ],
-            if (widget.trailing != null) ...[const SizedBox(width: 16), widget.trailing!],
-            if (widget.selected && widget.trailing == null) ...[
-              const SizedBox(width: 16),
-              AppIcon(Symbols.check_rounded, size: 32, weight: 600, color: fg),
-            ] else if (widget.chevron && widget.trailing == null) ...[
-              const SizedBox(width: 18),
-              AppIcon(Symbols.chevron_right_rounded, size: 30, weight: 600, color: fg.withValues(alpha: 0.5)),
-            ],
-          ],
+          ),
         );
     final body = Container(
       constraints: BoxConstraints(minHeight: widget.height),

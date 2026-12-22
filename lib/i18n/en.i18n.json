@@ -2285,6 +2285,8 @@
     "deleting": "Deleting...",
     "deletingWithProgress": "Deleting ${title}... (${current} of ${total})",
     "queuedTooltip": "Queued",
+    "pausedTooltip": "Paused",
+    "partialTooltip": "Partial download",
     "queuedFilesTooltip": "Queued ${files}",
     "downloadingTooltip": "Downloading...",
     "downloadingFilesTooltip": "Downloading ${files}",

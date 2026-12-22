@@ -2236,6 +2236,8 @@ class _Translations$downloads$es extends Translations$downloads$en {
 	@override String get deleting => 'Eliminando...';
 	@override String deletingWithProgress({required Object title, required Object current, required Object total}) => 'Eliminando ${title}... (${current} de ${total})';
 	@override String get queuedTooltip => 'En cola';
+	@override String get pausedTooltip => 'En pausa';
+	@override String get partialTooltip => 'Descarga parcial';
 	@override String queuedFilesTooltip({required Object files}) => 'En cola: ${files}';
 	@override String get downloadingTooltip => 'Descargando...';
 	@override String downloadingFilesTooltip({required Object files}) => 'Descargando ${files}';
@@ -5928,6 +5930,8 @@ extension on TranslationsEs {
 		} ?? switch (path) {
 			'downloads.deletingWithProgress' => ({required Object title, required Object current, required Object total}) => 'Eliminando ${title}... (${current} de ${total})',
 			'downloads.queuedTooltip' => 'En cola',
+			'downloads.pausedTooltip' => 'En pausa',
+			'downloads.partialTooltip' => 'Descarga parcial',
 			'downloads.queuedFilesTooltip' => ({required Object files}) => 'En cola: ${files}',
 			'downloads.downloadingTooltip' => 'Descargando...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Descargando ${files}',
@@ -6436,10 +6440,10 @@ extension on TranslationsEs {
 			'deepLinks.invalid' => 'Este enlace de Kinora no es válido.',
 			'deepLinks.profileNotFound' => ({required Object profile}) => 'Ningún perfil coincide con "${profile}".',
 			'deepLinks.serverUnavailable' => 'No se pudo conectar con el servidor de este enlace.',
-			'deepLinks.notFound' => 'No se encontró este título en tus bibliotecas.',
-			'deepLinks.unsupportedItem' => 'Este enlace no se puede reproducir.',
 			_ => null,
 		} ?? switch (path) {
+			'deepLinks.notFound' => 'No se encontró este título en tus bibliotecas.',
+			'deepLinks.unsupportedItem' => 'Este enlace no se puede reproducir.',
 			'deepLinks.noLiveTv' => 'Ningún servidor de TV en vivo está disponible para este enlace.',
 			'deepLinks.channelNotFound' => ({required Object channel}) => 'No se encontró el canal "${channel}".',
 			'deepLinks.showLink' => 'Ver enlace',

@@ -5435,6 +5435,12 @@ class Translations$downloads$en {
 	/// en: 'Queued'
 	String get queuedTooltip => 'Queued';
 
+	/// en: 'Paused'
+	String get pausedTooltip => 'Paused';
+
+	/// en: 'Partial download'
+	String get partialTooltip => 'Partial download';
+
 	/// en: 'Queued ${files}'
 	String queuedFilesTooltip({required Object files}) => 'Queued ${files}';
 
@@ -11150,6 +11156,8 @@ extension on Translations {
 		} ?? switch (path) {
 			'downloads.deletingWithProgress' => ({required Object title, required Object current, required Object total}) => 'Deleting ${title}... (${current} of ${total})',
 			'downloads.queuedTooltip' => 'Queued',
+			'downloads.pausedTooltip' => 'Paused',
+			'downloads.partialTooltip' => 'Partial download',
 			'downloads.queuedFilesTooltip' => ({required Object files}) => 'Queued ${files}',
 			'downloads.downloadingTooltip' => 'Downloading...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Downloading ${files}',
@@ -11658,10 +11666,10 @@ extension on Translations {
 			'deepLinks.invalid' => 'This Kinora link isn\'t valid.',
 			'deepLinks.profileNotFound' => ({required Object profile}) => 'No profile matches "${profile}".',
 			'deepLinks.serverUnavailable' => 'Couldn\'t reach the server for this link.',
-			'deepLinks.notFound' => 'Couldn\'t find this title in your libraries.',
-			'deepLinks.unsupportedItem' => 'This link can\'t be played.',
 			_ => null,
 		} ?? switch (path) {
+			'deepLinks.notFound' => 'Couldn\'t find this title in your libraries.',
+			'deepLinks.unsupportedItem' => 'This link can\'t be played.',
 			'deepLinks.noLiveTv' => 'No Live TV server is available for this link.',
 			'deepLinks.channelNotFound' => ({required Object channel}) => 'Couldn\'t find channel "${channel}".',
 			'deepLinks.showLink' => 'Show link',

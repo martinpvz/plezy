@@ -500,6 +500,9 @@ void main() {
       await press(tester, LogicalKeyboardKey.select);
       expect(find.byType(KTvListRow), findsOneWidget);
       expect(find.text('45%'), findsOneWidget);
+      // A paused download says so (not the verb), and the percentage appears once.
+      expect(find.text(t.downloads.pausedTooltip), findsOneWidget);
+      expect(find.textContaining('45%'), findsOneWidget);
 
       // Down enters manage row, Select opens menu, Select on Resume fires callback.
       await press(tester, LogicalKeyboardKey.arrowDown);

@@ -324,18 +324,19 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
     switch (progress.status) {
       case DownloadStatus.queued:
         return t.downloads.queuedTooltip;
+      // The percentage is the row's value at the right edge: say it once.
       case DownloadStatus.downloading:
         return progress.speed > 0
-            ? '${t.downloads.downloadingTooltip} · ${progress.progress}% · ${progress.speedFormatted}'
-            : '${t.downloads.downloadingTooltip} · ${progress.progress}%';
+            ? '${t.downloads.downloadingTooltip} · ${progress.speedFormatted}'
+            : t.downloads.downloadingTooltip;
       case DownloadStatus.paused:
-        return '${t.common.pause} · ${progress.progress}%';
+        return t.downloads.pausedTooltip;
       case DownloadStatus.failed:
         return progress.errorMessage ?? t.common.error;
       case DownloadStatus.cancelled:
         return t.downloads.cancelledDownload;
       case DownloadStatus.partial:
-        return '${progress.progress}%';
+        return t.downloads.partialTooltip;
       case DownloadStatus.completed:
         return item?.year?.toString() ?? '100%';
     }
@@ -374,7 +375,11 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
       icon: _statusIcon(progress.status),
       label: item?.displayTitle ?? key,
       subtitle: _statusSubtitle(progress, item),
-      value: progress.status == DownloadStatus.completed ? null : '${progress.progress}%',
+      // One percentage, at the right edge; a finished, failed or cancelled download has none to show.
+      value: switch (progress.status) {
+        DownloadStatus.completed || DownloadStatus.failed || DownloadStatus.cancelled => null,
+        _ => '${progress.progress}%',
+      },
       chevron: true,
       onKeyEvent: index == 0
           ? (_, event) {
