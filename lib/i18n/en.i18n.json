@@ -1549,6 +1549,8 @@
     "manageLibraries": "Manage Libraries",
     "sort": "Sort",
     "sortBy": "Sort By",
+    "sortAscending": "Ascending",
+    "sortDescending": "Descending",
     "filters": "Filters",
     "confirmActionMessage": "Are you sure you want to perform this action?",
     "showLibrary": "Show library",

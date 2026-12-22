@@ -9,7 +9,11 @@ import 'package:plezy/kinora/tv/live/tv_live.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/media/library_query.dart';
+import 'package:plezy/kinora/data/k_library_browse_controller.dart';
+import 'package:plezy/kinora/tv/browse/tv_sort_panel.dart';
+import 'package:plezy/kinora/tv/tv_list.dart';
 import 'package:plezy/media/media_hub.dart';
+import 'package:plezy/media/media_sort.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/models/livetv_channel.dart';
 import 'package:plezy/models/livetv_program.dart';
@@ -64,8 +68,20 @@ void main() {
     late List<String> opened;
     late List<(int, int, KTvSort)> pages;
 
+    // The sort hooks a test turns on: the server's list, what is saved.
+    List<MediaSort>? sortList;
+    KLibrarySort? stored;
+    late List<KLibrarySort> savedLog;
+    setUp(() {
+      sortList = null;
+      stored = null;
+    });
+
     KTvLibrarySource source() => KTvLibrarySource(
       clientFor: (_) => null,
+      loadSortOptions: sortList == null ? null : () async => sortList!,
+      loadSavedSort: () async => stored,
+      saveSort: (sort) async => savedLog.add(sort),
       loadHubs: () async => [
         MediaHub(
           id: 'home.continue',
@@ -102,6 +118,7 @@ void main() {
       topBar = 0;
       opened = [];
       pages = [];
+      savedLog = [];
       await tester.pumpWidget(
         host(
           KTvLibraryPage(
@@ -162,7 +179,7 @@ void main() {
     ) async {
       await pumpPage(tester);
       // Recommended tab has no Sort chip.
-      expect(find.text(t.discover.recentlyAdded), findsNothing);
+      expect(find.text(t.libraries.sortLabels.dateAdded), findsNothing);
       page(tester).focusInitial();
       await tester.pump();
       await press(tester, LogicalKeyboardKey.arrowRight);
@@ -170,7 +187,7 @@ void main() {
       expect(pages, isNotEmpty);
       expect(pages.first.$3, KTvSort.added);
       // Películas Explorar now shows the Sort chip and titles under posters.
-      expect(find.text(t.discover.recentlyAdded), findsOneWidget);
+      expect(find.text(t.libraries.sortLabels.dateAdded), findsOneWidget);
       expect(find.text('Grid 0'), findsOneWidget);
 
       await press(tester, LogicalKeyboardKey.arrowDown);
@@ -187,6 +204,98 @@ void main() {
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(_focusLabel(), 'ktv-lib-chip-1');
       expect(find.byType(BackdropFilter, skipOffstage: false), findsNothing);
+    });
+
+    const serverSorts = [
+      MediaSort(key: 'titleSort', title: 'Título', defaultDirection: 'asc'),
+      MediaSort(key: 'addedAt', title: 'Fecha de adición', defaultDirection: 'desc'),
+      MediaSort(key: 'originallyAvailableAt', title: 'Fecha de estreno', defaultDirection: 'desc'),
+      MediaSort(key: 'rating', title: 'Valoración', defaultDirection: 'desc'),
+    ];
+
+    Future<void> openSortMenu(WidgetTester tester) async {
+      page(tester).focusInitial();
+      await tester.pump();
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await press(tester, LogicalKeyboardKey.select);
+    }
+
+    testWidgets('the sort chip opens the server\'s orders and a direction; the pick reloads and is saved', (
+      tester,
+    ) async {
+      sortList = serverSorts;
+      await pumpPage(tester, view: KTvLibraryView.explore);
+      expect(pages.map((p) => p.$3), [KTvSort.added]);
+      expect(find.textContaining('Fecha de'), findsOneWidget, reason: 'the chip names the order');
+      await openSortMenu(tester);
+      for (final name in [
+        'Título',
+        'Fecha de estreno',
+        'Valoración',
+        t.libraries.sortAscending,
+        t.libraries.sortDescending,
+      ]) {
+        expect(find.text(name), findsOneWidget);
+      }
+      // The current order and direction are checked, and the focus starts on the order.
+      expect(find.byKey(const ValueKey('ktv-sort-addedAt')), findsOneWidget);
+      expect(_checkedRows(tester), unorderedEquals(['ktv-sort-addedAt', 'ktv-sort-desc']));
+
+      await press(tester, LogicalKeyboardKey.arrowUp); // Título
+      await press(tester, LogicalKeyboardKey.select);
+      expect(find.text(t.libraries.sortBy), findsNothing, reason: 'the panel closes');
+      expect(pages.last, (0, 60, const KLibrarySort('titleSort')), reason: 'from the top, in its own direction');
+      expect(savedLog, [const KLibrarySort('titleSort')]);
+      expect(find.text('Título'), findsOneWidget, reason: 'the chip follows');
+      expect(find.text('Grid 0'), findsOneWidget);
+
+      // The direction of the same order.
+      await openSortMenu(tester);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(_focusLabel(), isNotNull);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(savedLog.last, const KLibrarySort('titleSort', descending: true));
+      expect(pages.last.$3, const KLibrarySort('titleSort', descending: true));
+    });
+
+    testWidgets('opens in the saved order for the library', (tester) async {
+      sortList = serverSorts;
+      stored = const KLibrarySort('rating', descending: true);
+      await pumpPage(tester, view: KTvLibraryView.explore);
+      expect(pages.map((p) => p.$3), [
+        const KLibrarySort('rating', descending: true),
+      ], reason: 'no request in the default first');
+      expect(find.text('Valoración'), findsOneWidget);
+    });
+
+    testWidgets('with no list from the server the menu offers today\'s two orders', (tester) async {
+      sortList = null;
+      await pumpPage(tester, view: KTvLibraryView.explore);
+      await openSortMenu(tester);
+      expect(find.text(t.libraries.sortLabels.dateAdded), findsWidgets);
+      expect(find.text(t.libraries.sortLabels.title), findsOneWidget);
+      expect(find.text(t.libraries.sortAscending), findsOneWidget);
+    });
+
+    testWidgets('a long order name is cut to the chip\'s space', (tester) async {
+      sortList = [
+        const MediaSort(
+          key: 'addedAt',
+          title: 'Fecha de emisión del episodio más reciente de la serie',
+          defaultDirection: 'desc',
+        ),
+      ];
+      await pumpPage(tester, view: KTvLibraryView.explore);
+      final shown = fitKTvChipLabel('Fecha de emisión del episodio más reciente de la serie');
+      expect(shown, endsWith('…'));
+      expect(shown.length, lessThan(30));
+      expect(find.text(shown), findsOneWidget, reason: 'the chip shows the cut name');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Colecciones shows the collection cards with their size', (tester) async {
@@ -216,7 +325,7 @@ void main() {
         ],
       );
       expect(find.text('Lib'), findsOneWidget);
-      expect(find.text(t.discover.recentlyAdded), findsOneWidget, reason: 'the sort chip');
+      expect(find.text(t.libraries.sortLabels.dateAdded), findsOneWidget, reason: 'the sort chip');
       expect(find.text('Cine'), findsOneWidget, reason: 'the library chip');
       // The grid shows titles under the posters.
       expect(find.text('Grid 0'), findsOneWidget);
@@ -361,3 +470,9 @@ class _FakeSchedule extends KLiveSchedule {
   @override
   List<LiveTvProgram> programsFor(LiveTvChannel channel) => data[channel.key] ?? const [];
 }
+
+/// Keys of the rows of the open sort panel that show the check mark.
+List<String> _checkedRows(WidgetTester tester) => [
+  for (final row in tester.widgetList<KTvListRow>(find.byType(KTvListRow)))
+    if (row.selected) (row.key! as ValueKey<String>).value,
+];

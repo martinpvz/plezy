@@ -23,6 +23,7 @@ import '../tv_focus.dart';
 import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
 import 'tv_browse_kit.dart';
+import 'tv_sort_panel.dart';
 import '../../loader.dart';
 
 /// The three views of a TV library page, as the chips name them.
@@ -307,8 +308,11 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
     if (_staleViews.remove(view)) _refreshView(view);
   }
 
-  void _toggleSort() {
-    _controller.toggleSort();
+  Future<void> _openSortMenu() async {
+    final picked = await showKTvSortPanel(context, _controller);
+    if (picked == null || !mounted) return;
+    _controller.selectSort(picked);
+    // The grid reloads from its first page; focus stays on the sort chip.
     if (_view == KTvLibraryView.explore) _loadView();
   }
 
@@ -392,7 +396,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
 
   // ----------------------------------------------------------------- build ---
 
-  String get _sortLabel => _controller.sort == KTvSort.added ? t.discover.recentlyAdded : t.libraries.sortLabels.title;
+  String get _sortLabel => fitKTvChipLabel(_controller.sortName);
 
   Widget _header(BuildContext context) {
     final libraries = widget.libraries;
@@ -415,7 +419,12 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
         onSelect: () => _selectView(KTvLibraryView.collections),
       ),
       if (showSort)
-        KTvChipSpec(label: _sortLabel, icon: Symbols.swap_vert_rounded, trailing: true, onSelect: _toggleSort),
+        KTvChipSpec(
+          label: _sortLabel,
+          icon: Symbols.swap_vert_rounded,
+          trailing: true,
+          onSelect: () => unawaited(_openSortMenu()),
+        ),
       if (libraries.length > 1 && library != null)
         KTvChipSpec(label: library.title, trailing: !showSort, onSelect: _nextLibrary),
     ];

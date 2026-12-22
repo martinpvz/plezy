@@ -1677,6 +1677,8 @@ class _Translations$libraries$es extends Translations$libraries$en {
 	@override String get manageLibraries => 'Gestionar bibliotecas';
 	@override String get sort => 'Ordenar';
 	@override String get sortBy => 'Ordenar por';
+	@override String get sortAscending => 'Ascendente';
+	@override String get sortDescending => 'Descendente';
 	@override String get filters => 'Filtros';
 	@override String get confirmActionMessage => '¿Estás seguro de que quieres realizar esta acción?';
 	@override String get showLibrary => 'Mostrar biblioteca';
@@ -5274,6 +5276,8 @@ extension on TranslationsEs {
 			'libraries.manageLibraries' => 'Gestionar bibliotecas',
 			'libraries.sort' => 'Ordenar',
 			'libraries.sortBy' => 'Ordenar por',
+			'libraries.sortAscending' => 'Ascendente',
+			'libraries.sortDescending' => 'Descendente',
 			'libraries.filters' => 'Filtros',
 			'libraries.confirmActionMessage' => '¿Estás seguro de que quieres realizar esta acción?',
 			'libraries.showLibrary' => 'Mostrar biblioteca',
@@ -5405,10 +5409,10 @@ extension on TranslationsEs {
 			'startup.repairLostSessions' => 'Se perdió al menos una conexión de rastreador o de Seerr y hay que volver a conectarla.',
 			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
 			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
-			'startup.deleteBackup' => 'Eliminar copia',
-			'startup.backupDeleted' => 'Copia eliminada.',
 			_ => null,
 		} ?? switch (path) {
+			'startup.deleteBackup' => 'Eliminar copia',
+			'startup.backupDeleted' => 'Copia eliminada.',
 			'startup.previousFailureTitle' => 'Kinora no se inició la última vez',
 			'licenses.relatedPackages' => 'Paquetes relacionados',
 			'licenses.license' => 'Licencia',
@@ -5919,10 +5923,10 @@ extension on TranslationsEs {
 			'downloads.partialDownloadClickToComplete' => 'Descarga parcial — haz clic para completar',
 			'downloads.deleting' => 'Eliminando...',
 			'downloads.deletingWithProgress' => ({required Object title, required Object current, required Object total}) => 'Eliminando ${title}... (${current} de ${total})',
-			'downloads.queuedTooltip' => 'En cola',
-			'downloads.queuedFilesTooltip' => ({required Object files}) => 'En cola: ${files}',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.queuedTooltip' => 'En cola',
+			'downloads.queuedFilesTooltip' => ({required Object files}) => 'En cola: ${files}',
 			'downloads.downloadingTooltip' => 'Descargando...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Descargando ${files}',
 			'downloads.noDownloadsTree' => 'Sin descargas',
@@ -6433,10 +6437,10 @@ extension on TranslationsEs {
 			'deepLinks.notFound' => 'No se encontró este título en tus bibliotecas.',
 			'deepLinks.unsupportedItem' => 'Este enlace no se puede reproducir.',
 			'deepLinks.noLiveTv' => 'Ningún servidor de TV en vivo está disponible para este enlace.',
-			'deepLinks.channelNotFound' => ({required Object channel}) => 'No se encontró el canal "${channel}".',
-			'deepLinks.showLink' => 'Ver enlace',
 			_ => null,
 		} ?? switch (path) {
+			'deepLinks.channelNotFound' => ({required Object channel}) => 'No se encontró el canal "${channel}".',
+			'deepLinks.showLink' => 'Ver enlace',
 			'deepLinks.showProfileLink' => 'Ver enlace del perfil',
 			'deepLinks.dialogTitle' => 'Enlace',
 			'deepLinks.showHint' => 'Al abrir este enlace se reproduce el siguiente episodio. Agrega &mode=shuffle para reproducir la serie al azar.',

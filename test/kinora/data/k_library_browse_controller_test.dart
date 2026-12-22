@@ -5,6 +5,7 @@ import 'package:plezy/kinora/data/k_library_browse_controller.dart';
 import 'package:plezy/media/library_query.dart';
 import 'package:plezy/media/media_backend.dart';
 import 'package:plezy/media/media_hub.dart';
+import 'package:plezy/media/media_sort.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_library.dart';
@@ -35,7 +36,15 @@ class _Source {
     return LibraryPage(items: _items('$tag$kind', start, end - start), totalCount: total, offset: start);
   }
 
+  /// Sort hooks, when a test exercises them.
+  Future<List<MediaSort>> Function()? sortOptions;
+  Future<KLibrarySort?> Function()? savedSort;
+  final saved = <KLibrarySort>[];
+
   KLibrarySource get source => KLibrarySource(
+    loadSortOptions: sortOptions,
+    loadSavedSort: savedSort,
+    saveSort: savedSort == null ? null : (sort) async => saved.add(sort),
     clientFor: (_) => null,
     loadHubs: () async {
       log.add('hubs');
@@ -124,7 +133,7 @@ void main() {
       addTearDown(c.dispose);
       c.ensureExplore();
       await pumpEventQueue();
-      c.toggleSort();
+      c.selectSort(KLibrarySort.title);
       expect(c.sort, KLibrarySort.title);
       expect(c.explore.loadedItems, isEmpty);
       c.ensureExplore();
@@ -133,13 +142,70 @@ void main() {
       expect(c.explore.loadedItems[0]!.id, 'abrowse-title0');
     });
 
+    test('the saved order is restored before the first page, and picks are saved', () async {
+      final s = _Source('a')
+        ..savedSort = (() async => const KLibrarySort('titleSort', descending: true))
+        ..sortOptions = (() async => const [MediaSort(key: 'titleSort', title: 'Título', defaultDirection: 'asc')]);
+      final c = KLibraryBrowseController(source: s.source);
+      addTearDown(c.dispose);
+      c.ensureExplore();
+      await pumpEventQueue();
+      expect(s.log.where((l) => l.startsWith('browse')), [
+        'browse-titleSort:desc:0:60',
+      ], reason: 'one request, in the saved order');
+      expect(c.sortName, 'Título');
+      c.selectSort(const KLibrarySort('titleSort'));
+      expect(s.saved, [const KLibrarySort('titleSort')]);
+      c.ensureExplore();
+      await pumpEventQueue();
+      expect(s.log.last, 'browse-titleSort:0:60');
+    });
+
+    test('a saved order the server does not offer falls back to recently added', () async {
+      final s = _Source('a')
+        ..savedSort = (() async => const KLibrarySort('gone'))
+        ..sortOptions = (() async => const [MediaSort(key: 'addedAt', title: 'Fecha', defaultDirection: 'desc')]);
+      final c = KLibraryBrowseController(source: s.source);
+      addTearDown(c.dispose);
+      c.ensureExplore();
+      await pumpEventQueue();
+      expect(c.sort, KLibrarySort.added);
+      expect(s.log.where((l) => l.startsWith('browse')).last, 'browse-added:0:60');
+      expect(c.explore.loadedItems, isNotEmpty);
+    });
+
+    test('a failing sort list offers today\'s two orders', () async {
+      final s = _Source('a')..sortOptions = (() async => throw Exception('boom'));
+      final c = KLibraryBrowseController(source: s.source);
+      addTearDown(c.dispose);
+      c.ensureExplore();
+      await pumpEventQueue();
+      expect(c.sortChoices.map((o) => o.key), ['addedAt', 'title']);
+      expect(c.explore.loadedItems, isNotEmpty, reason: 'the grid does not wait for the list');
+    });
+
+    test('a profile switch forgets the order and reads the new profile\'s', () async {
+      var profile = 0;
+      final s = _Source('a')..savedSort = (() async => profile == 0 ? KLibrarySort.title : KLibrarySort.added);
+      final c = KLibraryBrowseController(source: s.source);
+      addTearDown(c.dispose);
+      c.ensureExplore();
+      await pumpEventQueue();
+      expect(c.sort, KLibrarySort.title);
+      profile = 1;
+      c.reset();
+      c.ensureExplore();
+      await pumpEventQueue();
+      expect(c.sort, KLibrarySort.added);
+    });
+
     test('a page that lands after a sort change is dropped', () async {
       final s = _Source('a')..gate = Completer<void>();
       final c = KLibraryBrowseController(source: s.source);
       addTearDown(c.dispose);
       c.ensureExplore();
       await pumpEventQueue();
-      c.toggleSort();
+      c.selectSort(KLibrarySort.title);
       s.gate!.complete();
       await pumpEventQueue();
       expect(c.explore.loadedItems, isEmpty);

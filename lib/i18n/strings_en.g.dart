@@ -4073,6 +4073,12 @@ class Translations$libraries$en {
 	/// en: 'Sort By'
 	String get sortBy => 'Sort By';
 
+	/// en: 'Ascending'
+	String get sortAscending => 'Ascending';
+
+	/// en: 'Descending'
+	String get sortDescending => 'Descending';
+
 	/// en: 'Filters'
 	String get filters => 'Filters';
 
@@ -10490,6 +10496,8 @@ extension on Translations {
 			'libraries.manageLibraries' => 'Manage Libraries',
 			'libraries.sort' => 'Sort',
 			'libraries.sortBy' => 'Sort By',
+			'libraries.sortAscending' => 'Ascending',
+			'libraries.sortDescending' => 'Descending',
 			'libraries.filters' => 'Filters',
 			'libraries.confirmActionMessage' => 'Are you sure you want to perform this action?',
 			'libraries.showLibrary' => 'Show library',
@@ -10621,10 +10629,10 @@ extension on Translations {
 			'startup.repairLostSessions' => 'At least one tracker or Seerr connection was lost and has to be reconnected.',
 			'startup.backupTitle' => 'A copy of the damaged file was kept',
 			'startup.backupWarning' => 'It contains your sign-in credentials. Do not upload or share it.',
-			'startup.deleteBackup' => 'Delete copy',
-			'startup.backupDeleted' => 'Copy deleted.',
 			_ => null,
 		} ?? switch (path) {
+			'startup.deleteBackup' => 'Delete copy',
+			'startup.backupDeleted' => 'Copy deleted.',
 			'startup.previousFailureTitle' => 'Kinora failed to start last time',
 			'licenses.relatedPackages' => 'Related Packages',
 			'licenses.license' => 'License',
@@ -11135,10 +11143,10 @@ extension on Translations {
 			'downloads.partialDownloadClickToComplete' => 'Partially downloaded - Click to complete',
 			'downloads.deleting' => 'Deleting...',
 			'downloads.deletingWithProgress' => ({required Object title, required Object current, required Object total}) => 'Deleting ${title}... (${current} of ${total})',
-			'downloads.queuedTooltip' => 'Queued',
-			'downloads.queuedFilesTooltip' => ({required Object files}) => 'Queued ${files}',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.queuedTooltip' => 'Queued',
+			'downloads.queuedFilesTooltip' => ({required Object files}) => 'Queued ${files}',
 			'downloads.downloadingTooltip' => 'Downloading...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Downloading ${files}',
 			'downloads.noDownloadsTree' => 'No downloads',
@@ -11649,10 +11657,10 @@ extension on Translations {
 			'deepLinks.notFound' => 'Couldn\'t find this title in your libraries.',
 			'deepLinks.unsupportedItem' => 'This link can\'t be played.',
 			'deepLinks.noLiveTv' => 'No Live TV server is available for this link.',
-			'deepLinks.channelNotFound' => ({required Object channel}) => 'Couldn\'t find channel "${channel}".',
-			'deepLinks.showLink' => 'Show link',
 			_ => null,
 		} ?? switch (path) {
+			'deepLinks.channelNotFound' => ({required Object channel}) => 'Couldn\'t find channel "${channel}".',
+			'deepLinks.showLink' => 'Show link',
 			'deepLinks.showProfileLink' => 'Show profile link',
 			'deepLinks.dialogTitle' => 'Link',
 			'deepLinks.showHint' => 'Opening this link plays the next episode. Add &mode=shuffle to play the show on shuffle.',
