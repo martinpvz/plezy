@@ -1635,30 +1635,8 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       final itemKind = item.kind;
 
       // Resolve the library/section id from the item itself, falling back to
-      // a metadata round-trip and the show's library if missing. Both
-      // backends store this on [MediaItem.libraryId].
-      String? libraryId = item.libraryId;
-      appLogger.d('Resolving libraryId for ${item.title} (initial: $libraryId)');
-
-      if (libraryId == null || libraryId.isEmpty) {
-        try {
-          final fullMetadata = await client.fetchItem(item.id);
-          libraryId = fullMetadata?.libraryId;
-          appLogger.d('  - libraryId from full metadata: $libraryId');
-        } catch (e) {
-          appLogger.w('Failed to get full metadata for libraryId: $e');
-        }
-      }
-
-      if ((libraryId == null || libraryId.isEmpty) && item.grandparentId != null) {
-        try {
-          final parentMeta = await client.fetchItem(item.grandparentId!);
-          libraryId = parentMeta?.libraryId;
-          appLogger.d('  - libraryId from grandparent: $libraryId');
-        } catch (e) {
-          appLogger.w('Failed to get parent metadata for libraryId: $e');
-        }
-      }
+      // a metadata round-trip, the backend's library stamp and the show's library.
+      final libraryId = await resolveCollectionLibraryId(client, item);
 
       if (libraryId == null || libraryId.isEmpty) {
         if (context.mounted) {
@@ -2228,4 +2206,41 @@ class MediaContextMenuState extends State<MediaContextMenu> {
 /// not reach the item's server at all, so it reports that instead of success.
 class _ItemServerUnavailable implements Exception {
   const _ItemServerUnavailable();
+}
+
+/// The library an item's "Add to collection" targets: the item's own, else its
+/// row fetched again, else the backend's [MediaServerClient.stampLibrary]
+/// (Jellyfin/Emby rows name no library, their ancestors do; Plex rows carry
+/// theirs), else the show's library.
+@visibleForTesting
+Future<String?> resolveCollectionLibraryId(MediaServerClient client, MediaItem item) async {
+  String? nonEmpty(String? id) => id == null || id.isEmpty ? null : id;
+
+  final own = nonEmpty(item.libraryId);
+  if (own != null) return own;
+
+  var fetched = item;
+  try {
+    fetched = await client.fetchItem(item.id) ?? item;
+  } catch (e) {
+    appLogger.w('Failed to get full metadata for libraryId: $e');
+  }
+  final fromFetched = nonEmpty(fetched.libraryId);
+  if (fromFetched != null) return fromFetched;
+
+  try {
+    final fromStamp = nonEmpty((await client.stampLibrary(fetched)).libraryId);
+    if (fromStamp != null) return fromStamp;
+  } catch (e) {
+    appLogger.w('Failed to stamp the library of ${item.id}: $e');
+  }
+
+  final showId = item.grandparentId;
+  if (showId == null) return null;
+  try {
+    return nonEmpty((await client.fetchItem(showId))?.libraryId);
+  } catch (e) {
+    appLogger.w('Failed to get parent metadata for libraryId: $e');
+    return null;
+  }
 }

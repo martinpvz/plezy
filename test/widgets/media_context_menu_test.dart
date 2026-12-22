@@ -71,6 +71,31 @@ import '../test_helpers/profile_stack.dart';
 import '../test_helpers/stub_music_playback_service.dart';
 
 void main() {
+  group('resolveCollectionLibraryId', () {
+    MediaItem movie() =>
+        testMediaItem(id: 'm1', backend: MediaBackend.jellyfin, kind: MediaKind.movie, serverId: 'srv-1');
+
+    test('finds a Jellyfin item\'s library through the backend stamp when its rows name none', () async {
+      final client = _LibraryStampClient(stamped: 'lib-movies');
+      expect(await resolveCollectionLibraryId(client, movie()), 'lib-movies');
+      expect(client.stampCalls, 1);
+    });
+
+    test('prefers the item\'s own library and the fetched row over the stamp', () async {
+      final own = _LibraryStampClient(stamped: 'lib-stamp');
+      expect(await resolveCollectionLibraryId(own, movie().copyWith(libraryId: 'lib-own')), 'lib-own');
+      expect(own.stampCalls, 0);
+
+      final fetched = _LibraryStampClient(stamped: 'lib-stamp', fetchedLibrary: 'lib-fetched');
+      expect(await resolveCollectionLibraryId(fetched, movie()), 'lib-fetched');
+      expect(fetched.stampCalls, 0);
+    });
+
+    test('is null when nothing names a library', () async {
+      expect(await resolveCollectionLibraryId(_LibraryStampClient(), movie()), isNull);
+    });
+  });
+
   testWidgets('cancelled media menu restores its live captured item', (tester) async {
     final destination = FocusNode();
     addTearDown(destination.dispose);
@@ -2700,4 +2725,26 @@ _pumpWatchlistMenu(WidgetTester tester, {required List<CatalogSource> sources, L
     ),
   );
   return (menuKey: menuKey, item: item, catalogSources: catalogSources);
+}
+
+/// A client whose fetched rows name [fetchedLibrary] and whose backend stamps [stamped].
+class _LibraryStampClient implements MediaServerClient {
+  _LibraryStampClient({this.stamped, this.fetchedLibrary});
+
+  final String? stamped;
+  final String? fetchedLibrary;
+  int stampCalls = 0;
+
+  @override
+  Future<MediaItem?> fetchItem(String id) async =>
+      testMediaItem(id: id, backend: MediaBackend.jellyfin, kind: MediaKind.movie, libraryId: fetchedLibrary);
+
+  @override
+  Future<MediaItem> stampLibrary(MediaItem item) async {
+    stampCalls++;
+    return stamped == null ? item : item.copyWith(libraryId: stamped);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
