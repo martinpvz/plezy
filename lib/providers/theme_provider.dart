@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:window_manager/window_manager.dart' show windowManager;
+import '../kinora/tv/tv_layout.dart' show isKinoraTvLook;
 import '../mixins/disposable_change_notifier_mixin.dart';
 import '../services/native_window_service.dart';
 import '../services/settings_binding_owner.dart';
@@ -136,11 +137,11 @@ class ThemeProvider extends ChangeNotifier with DisposableChangeNotifierMixin, W
   /// On phones ([isKinoraPhoneLook]) System — the default a fresh install
   /// gets — paints the Kinora look instead, which is dark only; every other
   /// choice keeps its palette, except on handsets and tablets
-  /// ([isKinoraPhoneDevice]), where the theme picker is hidden and every stored or imported choice
+  /// ([isKinoraPhoneDevice]) and on the Kinora TV ([isKinoraTvLook]), where the theme picker is hidden and every stored or imported choice
   /// paints Kinora, so no Material part turns white under Kinora's black
   /// screens.
   static MonoPalette? paletteFor(settings.ThemeMode mode, {MonoPalette? customPalette}) =>
-      isKinoraPhoneDevice ? MonoPalette.kinora : _storedPaletteFor(mode, customPalette);
+      isKinoraPhoneDevice || isKinoraTvLook ? MonoPalette.kinora : _storedPaletteFor(mode, customPalette);
 
   static MonoPalette? _storedPaletteFor(settings.ThemeMode mode, MonoPalette? customPalette) => switch (mode) {
     settings.ThemeMode.system => isKinoraPhoneLook ? MonoPalette.kinora : null,

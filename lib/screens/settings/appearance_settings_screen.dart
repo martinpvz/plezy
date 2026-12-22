@@ -14,6 +14,7 @@ import '../../providers/theme_provider.dart';
 import '../../services/settings_service.dart' hide ThemeMode;
 import '../../focus/focusable_slider.dart';
 import '../../services/device_performance.dart';
+import '../../kinora/tv/tv_layout.dart';
 import '../../utils/platform_detector.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/overlay_sheet.dart';
@@ -46,7 +47,8 @@ class AppearanceSettingsScreen extends StatelessWidget {
         SettingsGroup(
           title: t.settings.display,
           children: [
-            if (!kinoraPhoneLayout(context)) _themeSelector(),
+            // TV always paints Kinora's palette (ThemeProvider.paletteFor); there is nothing to pick.
+            if (!kinoraPhoneLayout(context) && !kinoraTvLayout(context)) _themeSelector(),
             if (AppIconSetting.isShown(context)) const AppIconSetting(),
             if (PlatformDetector.isAutomotive()) _displayScaleSelector(),
             if (Platform.isAndroid) _visualEffectsSelector(context),
@@ -92,7 +94,8 @@ class AppearanceSettingsScreen extends StatelessWidget {
                 title: t.settings.tvFullCardLayout,
                 subtitle: t.settings.tvFullCardLayoutDescription,
               ),
-            if (PlatformDetector.isTV())
+            // The corner backdrop belongs to the legacy TV pages only; the Kinora TV pages never read it.
+            if (PlatformDetector.isTV() && !kinoraTvLayout(context))
               SettingSwitchTile(
                 pref: SettingsService.tvCornerSpotlightBackdrop,
                 icon: Symbols.picture_in_picture_alt_rounded,
@@ -128,12 +131,14 @@ class AppearanceSettingsScreen extends StatelessWidget {
               title: t.settings.useGlobalHubs,
               subtitle: t.settings.useGlobalHubsDescription,
             ),
-            SettingSwitchTile(
-              pref: SettingsService.showServerNameOnHubs,
-              icon: Symbols.dns_rounded,
-              title: t.settings.showServerNameOnHubs,
-              subtitle: t.settings.showServerNameOnHubsDescription,
-            ),
+            // The Kinora TV home never reads it (its rows carry no server name).
+            if (!kinoraTvLayout(context))
+              SettingSwitchTile(
+                pref: SettingsService.showServerNameOnHubs,
+                icon: Symbols.dns_rounded,
+                title: t.settings.showServerNameOnHubs,
+                subtitle: t.settings.showServerNameOnHubsDescription,
+              ),
           ],
         ),
 
@@ -147,7 +152,8 @@ class AppearanceSettingsScreen extends StatelessWidget {
                 title: t.settings.showExploreTab,
                 subtitle: t.settings.showExploreTabDescription,
               ),
-            if (PlatformDetector.shouldUseSideNavigation(context))
+            // The Kinora TV shell has its own sidebar and never reads this.
+            if (PlatformDetector.shouldUseSideNavigation(context) && !kinoraTvLayout(context))
               SettingSwitchTile(
                 pref: SettingsService.alwaysKeepSidebarOpen,
                 icon: Symbols.dock_to_left_rounded,

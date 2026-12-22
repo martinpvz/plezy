@@ -68,6 +68,8 @@ class SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A group with no rows (every option hidden on this device) draws nothing, header included.
+    if (children.isEmpty) return const SizedBox.shrink();
     if (useKinoraSettingsLook(context)) return _buildKinora(context);
     final t = tokens(context);
     return Column(
