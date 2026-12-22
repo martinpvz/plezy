@@ -2062,6 +2062,8 @@ class _Translations$music$es extends Translations$music$en {
 	@override String get queue => 'Cola';
 	@override String get clearQueue => 'Vaciar la cola';
 	@override String get lyrics => 'Letra';
+	@override String get upNext => 'A continuación';
+	@override String get shuffleShort => 'Aleatorio';
 	@override String get noLyrics => 'No hay letra disponible';
 	@override String get sleepTimer => 'Temporizador de apagado';
 	@override String get sleepTimerEndOfTrack => 'Fin de la canción';
@@ -5733,6 +5735,8 @@ extension on TranslationsEs {
 			'music.queue' => 'Cola',
 			'music.clearQueue' => 'Vaciar la cola',
 			'music.lyrics' => 'Letra',
+			'music.upNext' => 'A continuación',
+			'music.shuffleShort' => 'Aleatorio',
 			'music.noLyrics' => 'No hay letra disponible',
 			'music.sleepTimer' => 'Temporizador de apagado',
 			'music.sleepTimerEndOfTrack' => 'Fin de la canción',
@@ -5925,10 +5929,10 @@ extension on TranslationsEs {
 			'downloads.resumeDownload' => 'Reanudar descarga',
 			'downloads.cancelledDownload' => 'Descarga cancelada',
 			'downloads.syncingFile' => ({required Object file, required Object status}) => '${file} (sincronizando ${status})',
-			'downloads.downloadedFileClickToComplete' => ({required Object file}) => '${file} descargado — haz clic para completar',
-			'downloads.partialDownloadClickToComplete' => 'Descarga parcial — haz clic para completar',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.downloadedFileClickToComplete' => ({required Object file}) => '${file} descargado — haz clic para completar',
+			'downloads.partialDownloadClickToComplete' => 'Descarga parcial — haz clic para completar',
 			'downloads.deleting' => 'Eliminando...',
 			'downloads.deletingWithProgress' => ({required Object title, required Object current, required Object total}) => 'Eliminando ${title}... (${current} de ${total})',
 			'downloads.queuedTooltip' => 'En cola',
@@ -6439,10 +6443,10 @@ extension on TranslationsEs {
 			'addServer.redirectDifferentHost' => ({required Object product}) => 'El servidor redirigió a un host diferente. Introduce directamente la URL final de ${product}.',
 			'addServer.redirectInsecure' => 'El servidor redirigió de HTTPS a una URL no segura',
 			'addServer.redirectUnsupportedEnterFinal' => ({required Object product}) => 'El servidor redirigió a una URL no compatible. Introduce directamente la URL final de ${product}.',
-			'deepLinks.invalid' => 'Este enlace de Kinora no es válido.',
-			'deepLinks.profileNotFound' => ({required Object profile}) => 'Ningún perfil coincide con "${profile}".',
 			_ => null,
 		} ?? switch (path) {
+			'deepLinks.invalid' => 'Este enlace de Kinora no es válido.',
+			'deepLinks.profileNotFound' => ({required Object profile}) => 'Ningún perfil coincide con "${profile}".',
 			'deepLinks.serverUnavailable' => 'No se pudo conectar con el servidor de este enlace.',
 			'deepLinks.notFound' => 'No se encontró este título en tus bibliotecas.',
 			'deepLinks.unsupportedItem' => 'Este enlace no se puede reproducir.',

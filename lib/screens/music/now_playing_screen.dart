@@ -42,7 +42,12 @@ import '../../widgets/optimized_media_image.dart';
 import '../../widgets/overlay_sheet.dart';
 import 'queue_sheet.dart';
 import '../../utils/error_message_utils.dart';
+import '../../kinora/glass.dart' show FlatGlassScope;
 import '../../kinora/loader.dart';
+import '../../kinora/tokens.dart' show KColors;
+import '../../kinora/tv/music/tv_now_playing.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_tokens.dart' show KTvCanvas;
 
 /// Full-screen music player. Pushed via [openNowPlaying]; popping never
 /// touches playback — audio continues under the mini-player.
@@ -280,6 +285,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
     }
 
     final client = context.tryGetMediaClientWithFallback(serverIdOrNull(track.serverId));
+    if (kinoraTvLayout(context)) return _buildKinoraTv(service, track, client);
     final isTV = PlatformDetector.isTV();
 
     Widget content = Stack(
@@ -317,6 +323,39 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
           valueListenable: _dismissDrag,
           builder: (context, offset, child) => Transform.translate(offset: Offset(0, offset), child: child),
           child: content,
+        ),
+      ),
+    );
+  }
+
+  /// The Kinora TV page ([KTvNowPlayingPage]); every action of the other layouts is there: the
+  /// song's menu with the sleep timer, seeking with Left / Right, shuffle, repeat, lyrics and the queue.
+  Widget _buildKinoraTv(MusicPlaybackService service, MediaItem track, MediaServerClient? client) {
+    final source = _playingFromTitle(track, service.playContext);
+    return OverlaySheetHost(
+      canPop: true,
+      child: Scaffold(
+        key: _overlayChildKey,
+        backgroundColor: KColors.bg,
+        body: FlatGlassScope(
+          child: KTvCanvas(
+            child: KTvNowPlayingPage(
+              service: service,
+              track: track,
+              client: client,
+              source: source,
+              sourceLabel: source == null ? null : t.music.playingFrom(title: source),
+              lyricsFor: _lyricsFutureFor,
+              onBack: _pop,
+              menuEntries: [
+                MediaMenuExtraEntry(
+                  icon: Symbols.bedtime_rounded,
+                  label: t.music.sleepTimer,
+                  onSelected: _showSleepTimerSheet,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -1,0 +1,251 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:provider/provider.dart';
+
+import '../../../focus/dpad_navigator.dart';
+import '../../../i18n/strings.g.dart';
+import '../../../media/lyrics.dart';
+import '../../../services/music/music_playback_service.dart';
+import '../../../widgets/app_icon.dart';
+import '../../loader.dart';
+import 'tv_music_widgets.dart';
+
+/// The lyrics of the TV now-playing page: large lines in the right half, the
+/// line being sung white and the rest grey, scrolled to keep it under the top
+/// third. Unsynced lyrics are all white and scroll with the D-pad.
+///
+/// Up / Down move a highlighted line (synced) or scroll (unsynced); Select
+/// seeks to the highlighted line. Back is the host's (it closes the pane).
+/// The line follows the playback position, but the view only changes when the
+/// sung line does: nothing repaints per frame.
+class KTvLyricsView extends StatefulWidget {
+  const KTvLyricsView({super.key, required this.lyricsFuture, required this.focusNode, this.onBack});
+
+  final Future<Lyrics?> lyricsFuture;
+  final FocusNode focusNode;
+  final VoidCallback? onBack;
+
+  @override
+  State<KTvLyricsView> createState() => _KTvLyricsViewState();
+}
+
+class _KTvLyricsViewState extends State<KTvLyricsView> {
+  static const double _unsyncedStep = 120;
+
+  final ScrollController _scroll = ScrollController();
+  Lyrics? _lyrics;
+  bool _loading = true;
+  List<GlobalKey> _keys = const [];
+  StreamSubscription<Duration>? _sub;
+  int _active = -1;
+  int _highlight = 0;
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve(widget.lyricsFuture);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sub ??= context.read<MusicPlaybackService>().positionStream.listen(_onPosition);
+  }
+
+  @override
+  void didUpdateWidget(KTvLyricsView old) {
+    super.didUpdateWidget(old);
+    if (widget.lyricsFuture == old.lyricsFuture) return;
+    setState(() {
+      _lyrics = null;
+      _loading = true;
+      _active = -1;
+      _highlight = 0;
+      _keys = const [];
+    });
+    _resolve(widget.lyricsFuture);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _resolve(Future<Lyrics?> future) {
+    future
+        .then((lyrics) {
+          if (!mounted || widget.lyricsFuture != future) return;
+          setState(() {
+            _lyrics = lyrics;
+            _loading = false;
+            _keys = List.generate(lyrics?.lines.length ?? 0, (_) => GlobalKey());
+          });
+          _onPosition(context.read<MusicPlaybackService>().position, animate: false);
+        })
+        .catchError((Object _) {
+          if (!mounted || widget.lyricsFuture != future) return;
+          setState(() {
+            _lyrics = null;
+            _loading = false;
+          });
+        });
+  }
+
+  int _activeFor(Duration position) {
+    final lines = _lyrics?.lines;
+    if (lines == null) return -1;
+    final ms = position.inMilliseconds;
+    var best = -1;
+    for (var i = 0; i < lines.length; i++) {
+      final start = lines[i].startMs;
+      if (start != null && start <= ms) best = i;
+    }
+    return best;
+  }
+
+  void _onPosition(Duration position, {bool animate = true}) {
+    final lyrics = _lyrics;
+    if (lyrics == null || !lyrics.synced) return;
+    final index = _activeFor(position);
+    if (index == _active) return;
+    setState(() {
+      _active = index;
+      if (!_focused) _highlight = index < 0 ? 0 : index;
+    });
+    if (index >= 0) _reveal(index, animate: animate);
+  }
+
+  void _reveal(int index, {bool animate = true}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || index < 0 || index >= _keys.length) return;
+      final lineContext = _keys[index].currentContext;
+      if (lineContext == null) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          lineContext,
+          alignment: 0.33,
+          duration: animate ? const Duration(milliseconds: 350) : Duration.zero,
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    });
+  }
+
+  void _move(int delta) {
+    final lyrics = _lyrics;
+    if (lyrics == null || lyrics.lines.isEmpty) return;
+    if (!lyrics.synced) {
+      if (!_scroll.hasClients) return;
+      final target = (_scroll.offset + delta * _unsyncedStep).clamp(
+        _scroll.position.minScrollExtent,
+        _scroll.position.maxScrollExtent,
+      );
+      unawaited(_scroll.animateTo(target, duration: const Duration(milliseconds: 160), curve: Curves.easeOutCubic));
+      return;
+    }
+    final next = (_highlight + delta).clamp(0, lyrics.lines.length - 1);
+    if (next == _highlight) return;
+    setState(() => _highlight = next);
+    _reveal(next);
+  }
+
+  void _seekTo(int index) {
+    final lyrics = _lyrics;
+    if (lyrics == null || !lyrics.synced || index < 0 || index >= lyrics.lines.length) return;
+    final start = lyrics.lines[index].startMs;
+    if (start != null) unawaited(context.read<MusicPlaybackService>().seek(Duration(milliseconds: start)));
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (!event.isActionable) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key.isUpKey) {
+      _move(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      _move(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) return KeyEventResult.handled;
+    if (key.isSelectKey && event is KeyDownEvent) {
+      _seekTo(_highlight);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget body;
+    final lyrics = _lyrics;
+    if (_loading) {
+      body = const Center(child: KLoader(size: 48, color: KTvMusic.quiet));
+    } else if (lyrics == null || lyrics.isEmpty) {
+      body = Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AppIcon(Symbols.lyrics_rounded, size: 72, fill: 1, color: KTvMusic.quiet),
+            const SizedBox(height: 20),
+            Text(
+              t.music.noLyrics,
+              style: KTvMusic.text(32, weight: FontWeight.w600, color: KTvMusic.quiet),
+            ),
+          ],
+        ),
+      );
+    } else {
+      body = SingleChildScrollView(
+        controller: _scroll,
+        padding: const EdgeInsets.fromLTRB(0, 180, 0, 520),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (var i = 0; i < lyrics.lines.length; i++) _line(lyrics, i)],
+        ),
+      );
+    }
+    return Focus(
+      focusNode: widget.focusNode,
+      onKeyEvent: _onKey,
+      onFocusChange: (focused) => setState(() {
+        _focused = focused;
+        if (focused && _active >= 0) _highlight = _active;
+      }),
+      child: ClipRect(child: body),
+    );
+  }
+
+  Widget _line(Lyrics lyrics, int index) {
+    final line = lyrics.lines[index];
+    final synced = lyrics.synced;
+    final active = synced && index == _active;
+    final highlighted = synced && _focused && index == _highlight;
+    final color = !synced ? const Color(0xE6FFFFFF) : (active ? KTvMusic.white : const Color(0x66FFFFFF));
+    return KeyedSubtree(
+      key: _keys[index],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(
+          color: highlighted ? const Color(0x1FFFFFFF) : const Color(0x00000000),
+          borderRadius: const BorderRadius.all(Radius.circular(20)),
+        ),
+        child: Text(
+          line.text.isEmpty ? '…' : line.text,
+          style: KTvMusic.text(
+            synced ? 46 : 38,
+            weight: active ? FontWeight.w800 : FontWeight.w700,
+            color: color,
+            height: 1.25,
+          ),
+        ),
+      ),
+    );
+  }
+}

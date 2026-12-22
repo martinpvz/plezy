@@ -2074,6 +2074,8 @@
     "queue": "Cola",
     "clearQueue": "Vaciar la cola",
     "lyrics": "Letra",
+    "upNext": "A continuación",
+    "shuffleShort": "Aleatorio",
     "noLyrics": "No hay letra disponible",
     "sleepTimer": "Temporizador de apagado",
     "sleepTimerEndOfTrack": "Fin de la canción",
