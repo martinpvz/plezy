@@ -551,7 +551,7 @@ class PlexServer {
         'error': result.error,
         'latencyMs': result.latencyMs,
       },
-      probe: (candidate, timeout) => PlexClient.testConnectionWithLatency(
+      probe: (candidate, timeout) => PlexClient.testConnectionAskingAgainWhenBusy(
         candidate.url,
         accessToken,
         timeout: timeout,

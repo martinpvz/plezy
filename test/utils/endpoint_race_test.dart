@@ -359,6 +359,48 @@ void main() {
       });
     });
 
+    test('the hold ends after the race timeout when the preferred tier is reached but slow', () {
+      fakeAsync((async) {
+        final selections = <EndpointRaceSelection<String, _Result>>[];
+        final gates = <String, Completer<_Result>>{};
+
+        // Probes may now outlive the race timeout (reached, slow to answer),
+        // so the hold can't rely on them failing.
+        race(
+          candidates: ['direct', 'relay'],
+          tierOf: relayTier,
+          probe: (url) => (gates[url] = Completer<_Result>()).future,
+        ).listen(selections.add);
+        async.flushMicrotasks();
+
+        gates['relay']!.complete((url: 'relay', ok: true));
+        async.elapse(const Duration(milliseconds: 400));
+        expect(selections, isEmpty);
+
+        async.elapse(const Duration(milliseconds: 150));
+        expect(selections.first.candidate, 'relay');
+      });
+    });
+
+    test('after the hold ends a slow preferred-tier success wins at once', () {
+      fakeAsync((async) {
+        final selections = <EndpointRaceSelection<String, _Result>>[];
+        final gates = <String, Completer<_Result>>{};
+
+        race(
+          candidates: ['direct', 'relay'],
+          tierOf: relayTier,
+          probe: (url) => (gates[url] = Completer<_Result>()).future,
+        ).listen(selections.add);
+        async.flushMicrotasks();
+
+        async.elapse(const Duration(milliseconds: 600));
+        gates['direct']!.complete((url: 'direct', ok: true));
+        async.flushMicrotasks();
+        expect(selections.first.candidate, 'direct');
+      });
+    });
+
     test('fallback tier wins without delay once every preferred-tier candidate has failed', () {
       fakeAsync((async) {
         final selections = <EndpointRaceSelection<String, _Result>>[];

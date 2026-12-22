@@ -44,6 +44,30 @@ class MediaServerResponse {
   /// does not expose redirect metadata.
   final Uri? effectiveUri;
 
+  /// How long a busy server asks to be left alone: a 503 with `Retry-After`
+  /// in seconds (Plex answers every request so while it starts up or migrates
+  /// its database), at least 1 s and at most [busyRecheckMax] so a long
+  /// estimate is still checked on. `null` for any other answer. A busy server
+  /// is there: every endpoint of it would say the same, so it is not a reason
+  /// to fail over or to call the server offline.
+  Duration? get busyRetryAfter {
+    if (statusCode != 503) return null;
+    String? value;
+    for (final entry in headers.entries) {
+      if (entry.key.toLowerCase() == 'retry-after') {
+        value = entry.value;
+        break;
+      }
+    }
+    final seconds = int.tryParse(value?.trim() ?? '');
+    if (seconds == null || seconds < 0) return null;
+    final wait = Duration(seconds: seconds);
+    if (wait < const Duration(seconds: 1)) return const Duration(seconds: 1);
+    return wait > busyRecheckMax ? busyRecheckMax : wait;
+  }
+
+  static const busyRecheckMax = Duration(seconds: 30);
+
   MediaServerResponse({
     required this.statusCode,
     this.data,

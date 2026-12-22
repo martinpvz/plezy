@@ -334,7 +334,17 @@ class ConnectionTestResult {
   /// when the probe didn't succeed or the field was absent.
   final bool? transcoderVideo;
 
-  ConnectionTestResult({required this.success, required this.latencyMs, this.error, this.transcoderVideo});
+  /// Set when the server answered 503 with `Retry-After`: it is there but
+  /// busy (starting up, migrating its database), not gone.
+  final Duration? busyRetryAfter;
+
+  ConnectionTestResult({
+    required this.success,
+    required this.latencyMs,
+    this.error,
+    this.transcoderVideo,
+    this.busyRetryAfter,
+  });
 }
 
 bool? _parsePlexTranscoderVideoCapability(Object? value) {
@@ -901,11 +911,17 @@ class PlexClient
     }
   }
 
-  /// Test connection to a specific URL with token and measure latency
+  /// Test connection to a specific URL with token and measure latency.
+  ///
+  /// [timeout] bounds only *reaching* the server (connect): an address that
+  /// can't be reached fails within it. A server that accepted the connection
+  /// is then waited for up to [answerTimeout], so a reachable but slow server
+  /// (scanning, waking disks) isn't called offline.
   static Future<ConnectionTestResult> testConnectionWithLatency(
     String baseUrl,
     String token, {
     Duration timeout = const Duration(seconds: 5),
+    Duration answerTimeout = MediaServerTimeouts.perServerConnect,
     String? clientIdentifier,
   }) async {
     // Memoized after the first call — resolve outside the latency window.
@@ -914,7 +930,7 @@ class PlexClient
     MediaServerHttpClient? client;
 
     try {
-      client = MediaServerHttpClient(baseUrl: baseUrl, connectTimeout: timeout);
+      client = MediaServerHttpClient(baseUrl: baseUrl, connectTimeout: timeout, responseTimeout: answerTimeout);
 
       final headers = <String, String>{'X-Plex-Token': token};
       if (clientIdentifier != null) {
@@ -923,7 +939,7 @@ class PlexClient
         headers['X-Plex-Device-Name'] = sanitizeHeaderValue(identity.deviceName) ?? 'Plezy';
       }
 
-      final response = await client.get('/', headers: headers, timeout: timeout);
+      final response = await client.get('/', headers: headers);
 
       stopwatch.stop();
       final success = response.statusCode == 200;
@@ -940,6 +956,7 @@ class PlexClient
         latencyMs: stopwatch.elapsedMilliseconds,
         error: success ? null : 'HTTP ${response.statusCode}',
         transcoderVideo: transcoderVideo,
+        busyRetryAfter: response.busyRetryAfter,
       );
     } on MediaServerHttpException catch (e) {
       stopwatch.stop();
@@ -961,6 +978,36 @@ class PlexClient
     } finally {
       client?.close();
     }
+  }
+
+  /// [testConnectionWithLatency], asking once more after the wait a busy
+  /// server names (503 + `Retry-After`, capped at [maxBusyWait] so a long
+  /// estimate can't stall a connection race). Anything else is returned as is.
+  static Future<ConnectionTestResult> testConnectionAskingAgainWhenBusy(
+    String baseUrl,
+    String token, {
+    Duration timeout = const Duration(seconds: 5),
+    Duration answerTimeout = MediaServerTimeouts.perServerConnect,
+    Duration maxBusyWait = const Duration(seconds: 3),
+    String? clientIdentifier,
+  }) async {
+    final first = await testConnectionWithLatency(
+      baseUrl,
+      token,
+      timeout: timeout,
+      answerTimeout: answerTimeout,
+      clientIdentifier: clientIdentifier,
+    );
+    final busy = first.busyRetryAfter;
+    if (first.success || busy == null) return first;
+    await Future<void>.delayed(busy > maxBusyWait ? maxBusyWait : busy);
+    return testConnectionWithLatency(
+      baseUrl,
+      token,
+      timeout: timeout,
+      answerTimeout: answerTimeout,
+      clientIdentifier: clientIdentifier,
+    );
   }
 
   /// Test connection multiple times and return average latency

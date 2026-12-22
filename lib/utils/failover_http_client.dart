@@ -179,9 +179,7 @@ class FailoverHttpClient extends MediaServerHttpClient {
       if (retried == null) rethrow;
       return retried;
     }
-    if (!allowEndpointFailover ||
-        !_shouldAttemptFailover(statusCode: response.statusCode) ||
-        !_canFailover(generation)) {
+    if (!allowEndpointFailover || !_isFailoverResponse(response) || !_canFailover(generation)) {
       return response;
     }
     return await _failoverOnce(verb: verb, send: send, abort: abort) ?? response;
@@ -191,6 +189,11 @@ class FailoverHttpClient extends MediaServerHttpClient {
     final manager = _endpointManager;
     return manager != null && !_failoverSwitching && requestGeneration == manager.generation;
   }
+
+  /// A 5xx other than a busy answer (503 + `Retry-After`): the server is there
+  /// and every endpoint of it would say the same.
+  bool _isFailoverResponse(MediaServerResponse response) =>
+      _shouldAttemptFailover(statusCode: response.statusCode) && response.busyRetryAfter == null;
 
   bool _shouldAttemptFailover({MediaServerHttpException? exception, int? statusCode}) {
     if (exception != null) {
@@ -314,7 +317,7 @@ class FailoverHttpClient extends MediaServerHttpClient {
     appLogger.i('$logLabel endpoint still answers after $verb $failure, retrying in place');
     try {
       final response = await send();
-      return _shouldAttemptFailover(statusCode: response.statusCode) ? null : response;
+      return _isFailoverResponse(response) ? null : response;
     } on MediaServerHttpException catch (e) {
       if (e.isCancellation || !_shouldAttemptFailover(exception: e)) rethrow;
       return null;

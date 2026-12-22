@@ -39,7 +39,9 @@ class EndpointRaceSelection<C, R> {
 /// relay — is held and only accepted once every lower-tier candidate has
 /// failed, so a marginally slower direct endpoint always beats a fast relay
 /// edge. The hold is bounded by [raceTimeout] because that already bounds
-/// each probe. A cached/preferred URL resolving to a fallback-tier candidate
+/// each probe's *connect*; a probe that reached its server is waited for however
+/// slowly it answers, so the hold gets its own [raceTimeout] clock (below)
+/// instead of riding on probe timeouts. A cached/preferred URL resolving to a fallback-tier candidate
 /// also gets no head start; it competes as an ordinary participant. Omitting
 /// [tierOf] keeps the plain first-success race.
 ///
@@ -220,6 +222,9 @@ Future<({C candidate, R result})?> _raceFirstSuccess<C, R>({
   void Function(C candidate, R result)? onFirstSuccess,
 }) async {
   final completer = Completer<({C candidate, R result})?>();
+  // The tier hold ends [timeout] after the race began: a direct endpoint that
+  // answers within it beats a fast relay; after it the first success wins.
+  var holding = true;
 
   int tierFor(C candidate) => tierOf?.call(candidate) ?? 0;
   final pendingByTier = <int, int>{};
@@ -233,6 +238,7 @@ Future<({C candidate, R result})?> _raceFirstSuccess<C, R>({
   ({C candidate, R result, int tier})? held;
 
   bool lowerTierPending(int tier) {
+    if (!holding) return false;
     for (final entry in pendingByTier.entries) {
       if (entry.key < tier && entry.value > 0) return true;
     }
@@ -267,6 +273,11 @@ Future<({C candidate, R result})?> _raceFirstSuccess<C, R>({
     'Running $label endpoint race to find first working endpoint',
     error: {'candidateCount': candidates.length},
   );
+
+  final holdTimer = Timer(timeout, () {
+    holding = false;
+    settle();
+  });
 
   for (final candidate in candidates) {
     final tier = tierFor(candidate);
@@ -320,7 +331,11 @@ Future<({C candidate, R result})?> _raceFirstSuccess<C, R>({
     );
   }
 
-  return completer.future;
+  try {
+    return await completer.future;
+  } finally {
+    holdTimer.cancel();
+  }
 }
 
 Map<String, Object?> _sanitizeEndpointFields(Map<String, Object?> fields, String endpoint) {

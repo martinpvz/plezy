@@ -102,6 +102,24 @@ void main() {
     expect(h.switches.last.persist, isTrue);
   });
 
+  test('503 with Retry-After is a busy server, not a reason to fail over', () async {
+    final h = build(
+      handler: (request, _) async {
+        if (request.url.host == 'primary.example.com') {
+          return http.Response('starting', 503, headers: {'retry-after': '5'});
+        }
+        return ok();
+      },
+    );
+
+    final response = await h.client.get('/path');
+
+    expect(response.statusCode, 503);
+    expect(response.busyRetryAfter, const Duration(seconds: 5));
+    expect(h.switches, isEmpty);
+    expect(h.requests, hasLength(1));
+  });
+
   test('rejected candidate surfaces the original response without switching', () async {
     final h = build(
       handler: (request, _) async {
