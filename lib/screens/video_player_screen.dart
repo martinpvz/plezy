@@ -133,6 +133,7 @@ import '../focus/focus_navigation_intent.dart';
 import '../focus/key_event_utils.dart';
 import '../focus/transport_keys.dart';
 import '../kinora/resume_progress.dart';
+import '../kinora/tv/tv_player_release.dart';
 import '../i18n/strings.g.dart';
 import '../watch_together/providers/watch_together_provider.dart';
 import '../watch_together/models/watch_copy.dart';
@@ -1214,6 +1215,20 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     );
   }
 
+  /// The first frame is on screen: on a TV in the reduced tier, give back what
+  /// the film covers (image cache, the bakes of the pages under the page
+  /// Back returns to).
+  void _releaseCoveredMemory() {
+    if (!mounted || !_firstFrame.rendered || !_firstFrame.uiReady.value) return;
+    // After the frame: letting go of a page's bake rebuilds it, and the gate
+    // may flip in the middle of a build.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted && _firstFrame.rendered) KTvPlayerRelease.enter(context);
+      })
+      ..ensureVisualUpdate();
+  }
+
   bool _isCurrentPlaybackGeneration(int generation, Player currentPlayer) {
     return mounted &&
         !_shuttingDown &&
@@ -1465,6 +1480,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   @override
   void initState() {
     super.initState();
+    _firstFrame.uiReady.addListener(_releaseCoveredMemory);
     if (widget.intro != null) {
       _introOnScreen = true;
       HardwareKeyboard.instance.addHandler(_onIntroKey);
@@ -2573,7 +2589,9 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     _shutdownOperation ??= _sendStoppedProgressOnce();
 
     _isBuffering.dispose();
+    _firstFrame.uiReady.removeListener(_releaseCoveredMemory);
     _firstFrame.dispose();
+    KTvPlayerRelease.exit();
     _isExiting.dispose();
     _chromeController.dispose();
     _toastController.dispose();

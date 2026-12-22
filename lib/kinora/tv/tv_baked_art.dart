@@ -182,8 +182,15 @@ class KTvBakedArt extends StatefulWidget {
   State<KTvBakedArt> createState() => KTvBakedArtState();
 }
 
+/// The baked backdrops alive now, so that [KTvPlayerRelease] can let go of the
+/// ones a playing film covers.
+abstract final class KTvBakeRegistry {
+  static final Set<KTvBakedArtState> states = {};
+}
+
 class KTvBakedArtState extends State<KTvBakedArt> {
   ui.Image? _baked;
+  bool _released = false;
   KTvArtSource? _bound;
   Size? _boundSize;
   double? _boundRatio;
@@ -206,14 +213,53 @@ class KTvBakedArtState extends State<KTvBakedArt> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    KTvBakeRegistry.states.add(this);
+  }
+
+  /// Whether the bake was let go for a playing film ([releaseForPlayer]).
+  bool get released => _released;
+
+  /// The route this backdrop is on.
+  Route<dynamic>? get route => mounted ? ModalRoute.of(context) : null;
+
+  /// Drops the bake (and what is in flight) and draws nothing until
+  /// [restoreAfterPlayer]: the page is covered by the player, so neither the
+  /// bitmap nor the live artwork (which would be decoded again) is needed.
+  void releaseForPlayer() {
+    if (_released) return;
+    _released = true;
+    _drop();
+    final old = _baked;
+    _baked = null;
+    old?.dispose();
+    _bound = null;
+    _boundSize = null;
+    _boundRatio = null;
+    _boundScrims = null;
+    if (mounted) setState(() {});
+  }
+
+  /// Makes the bake again after [releaseForPlayer].
+  void restoreAfterPlayer() {
+    if (!_released) return;
+    _released = false;
+    if (!mounted) return;
+    _sync();
+    setState(() {});
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _sync();
+    if (!_released) _sync();
   }
 
   @override
   void didUpdateWidget(KTvBakedArt oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_released) return;
     if (identical(oldWidget.art, widget.art) &&
         oldWidget.source == widget.source &&
         oldWidget.size == widget.size &&
@@ -227,6 +273,7 @@ class KTvBakedArtState extends State<KTvBakedArt> {
 
   @override
   void dispose() {
+    KTvBakeRegistry.states.remove(this);
     _drop();
     _baked?.dispose();
     _baked = null;
@@ -412,6 +459,15 @@ class KTvBakedArtState extends State<KTvBakedArt> {
 
   @override
   Widget build(BuildContext context) {
+    if (_released) {
+      // Covered by the player: nothing is drawn. Should the page be on top
+      // again before the bake is back, show the live layers meanwhile.
+      if (ModalRoute.of(context)?.isCurrent ?? false) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => restoreAfterPlayer());
+        return _live(1);
+      }
+      return const SizedBox.shrink();
+    }
     final reveal = KTvRouteRevealScope.maybeOf(context)?.reveal;
     final merged = Listenable.merge(<Listenable?>[widget.fadeOn, reveal]);
     return ListenableBuilder(

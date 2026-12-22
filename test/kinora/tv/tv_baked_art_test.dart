@@ -15,6 +15,7 @@ import 'package:plezy/kinora/tv/tv_baked_art.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_page_route.dart';
 import 'package:plezy/kinora/tv/tv_perf.dart';
+import 'package:plezy/kinora/tv/tv_player_release.dart';
 import 'package:plezy/navigation/settings_shortcut.dart' show buildSettingsRoute;
 import 'package:plezy/screens/video_player/player_intro.dart';
 import 'package:plezy/services/settings_service.dart';
@@ -676,6 +677,178 @@ void main() {
         expect(legacy.transitionDuration, KTvPageRoute.forward);
         expect(legacy.reverseTransitionDuration, KTvPageRoute.back);
       });
+    });
+  });
+
+  group('while a film plays (reduced tier)', () {
+    final navKey = GlobalKey<NavigatorState>();
+    late KTvRouteStack stack;
+    late BuildContext playerContext;
+    final cache = PaintingBinding.instance.imageCache;
+
+    setUp(() {
+      KTvPlayerRelease.debugReset();
+      stack = KTvRouteStack();
+      cache.maximumSizeBytes = 64 << 20;
+      cache.maximumSize = 300;
+      cache.clear();
+    });
+
+    tearDown(() {
+      stack.dispose();
+      KTvPerf.debugTightOverride = null;
+      KTvPlayerRelease.debugReset();
+    });
+
+    Widget art(String name) => KTvBakedArt(
+      size: const Size(1920, 1080),
+      art: Image(image: _Art(name, image), fit: BoxFit.cover),
+    );
+
+    /// Home, then (when [title]) a title page, then the player.
+    Future<void> open(WidgetTester tester, {bool title = true}) async {
+      await images(tester);
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navKey,
+          navigatorObservers: [stack],
+          theme: _theme,
+          home: Scaffold(body: art('home')),
+        ),
+      );
+      await _bake(tester);
+      if (title) {
+        unawaited(
+          navKey.currentState!.push<void>(MaterialPageRoute<void>(builder: (_) => Scaffold(body: art('title')))),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        await _bake(tester);
+      }
+      unawaited(
+        navKey.currentState!.push<void>(
+          MaterialPageRoute<void>(
+            builder: (context) {
+              playerContext = context;
+              return const Scaffold(body: Text('player'));
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    List<KTvBakedArtState> bakes(WidgetTester tester) =>
+        tester.stateList<KTvBakedArtState>(find.byType(KTvBakedArt, skipOffstage: false)).toList();
+
+    Future<void> fillCache(WidgetTester tester) async {
+      final stills = [
+        for (var i = 0; i < 5; i++)
+          cache.putIfAbsent(
+            'still$i',
+            () => OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: image.clone()))),
+          ),
+      ];
+      expect(stills, hasLength(5));
+      expect(cache.currentSize, greaterThanOrEqualTo(5));
+    }
+
+    testWidgets(
+      'first frame: the cache drops what nothing holds, and the page behind the title page lets go of its bake',
+      (tester) async {
+        KTvPerf.debugTightOverride = true;
+        await open(tester);
+        await fillCache(tester);
+        final all = bakes(tester);
+        expect(all, hasLength(2));
+        expect(all.every((b) => b.image != null), isTrue);
+        final home = all.first;
+        final title = all.last;
+        final titleBake = title.image;
+
+        KTvPlayerRelease.enter(playerContext);
+
+        expect(cache.maximumSizeBytes, 16 << 20);
+        expect(cache.maximumSize, 100);
+        expect(cache.currentSize, 0, reason: 'the entries nothing held are gone');
+        expect(home.released, isTrue);
+        expect(home.image, isNull);
+        expect(title.released, isFalse, reason: 'the page directly under the player stays as it is');
+        expect(title.image, same(titleBake));
+      },
+    );
+
+    testWidgets(
+      'Back from the player: limits at once, the page under it unchanged, the released bake again after a moment',
+      (tester) async {
+        KTvPerf.debugTightOverride = true;
+        await open(tester);
+        final before = bakes(tester);
+        final home = before.first;
+        final title = before.last;
+        final titleBake = title.image;
+        KTvPlayerRelease.enter(playerContext);
+        expect(home.released, isTrue);
+        final bakesBefore = KTvBake.debugBakes;
+
+        navKey.currentState!.pop();
+        KTvPlayerRelease.exit(); // the player screen's dispose
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.text('player'), findsNothing);
+        expect(cache.maximumSizeBytes, 64 << 20, reason: 'restored when the player closes');
+        expect(cache.maximumSize, 300);
+        expect(find.byType(RawImage), findsOneWidget, reason: 'the title page is drawn at once, from its own bake');
+        expect(title.image, same(titleBake));
+        expect(KTvBake.debugBakes, bakesBefore, reason: 'nothing was baked again for it');
+        expect(home.released, isTrue, reason: 'still waiting');
+
+        await tester.pump(KTvPlayerRelease.restoreDelay);
+        await _bake(tester);
+        expect(home.released, isFalse);
+        expect(home.image, isNotNull);
+        expect(KTvBake.debugBakes, bakesBefore + 1);
+      },
+    );
+
+    testWidgets('played from Home directly: Home is the page under the player and keeps its bake', (tester) async {
+      KTvPerf.debugTightOverride = true;
+      await open(tester, title: false);
+      final home = bakes(tester).single;
+      final bitmap = home.image;
+      KTvPlayerRelease.enter(playerContext);
+      expect(home.released, isFalse);
+      expect(home.image, same(bitmap));
+      expect(cache.maximumSizeBytes, 16 << 20, reason: 'the cache is still capped');
+    });
+
+    testWidgets('next episode: a second first frame before the restore does not bake twice', (tester) async {
+      KTvPerf.debugTightOverride = true;
+      await open(tester);
+      final home = bakes(tester).first;
+      KTvPlayerRelease.enter(playerContext);
+      KTvPlayerRelease.exit();
+      await tester.pump(const Duration(milliseconds: 200));
+      KTvPlayerRelease.enter(playerContext);
+      await tester.pump(KTvPlayerRelease.restoreDelay * 2);
+      expect(home.released, isTrue, reason: 'the second player took over before the restore');
+      expect(cache.maximumSizeBytes, 16 << 20);
+      KTvPlayerRelease.exit();
+      expect(cache.maximumSizeBytes, 64 << 20);
+      await tester.pump(KTvPlayerRelease.restoreDelay);
+      expect(home.released, isFalse);
+    });
+
+    testWidgets('not on the full tier', (tester) async {
+      KTvPerf.debugTightOverride = false;
+      await open(tester);
+      KTvPlayerRelease.enter(playerContext);
+      expect(cache.maximumSizeBytes, 64 << 20);
+      expect(bakes(tester).every((b) => !b.released && b.image != null), isTrue);
     });
   });
 

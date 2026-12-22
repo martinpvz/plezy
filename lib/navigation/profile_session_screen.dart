@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import '../connection/connection_registry.dart';
+import '../kinora/tv/tv_player_release.dart';
 import '../focus/covered_route_focus_boundary.dart';
 import '../focus/key_event_utils.dart';
 import '../media/ids.dart';
@@ -372,6 +373,9 @@ class _ProfileSessionNavigatorState extends State<_ProfileSessionNavigator> {
   final _miniPlayerInsets = MiniPlayerInsetController();
   final _settingsRouteTracker = SettingsRouteTracker();
 
+  // Which page sits under the player (see KTvPlayerRelease).
+  final _tvRouteStack = KTvRouteStack();
+
   @override
   void initState() {
     super.initState();
@@ -383,6 +387,7 @@ class _ProfileSessionNavigatorState extends State<_ProfileSessionNavigator> {
   void dispose() {
     profileNavigationRegistry.detachNavigator(_navigatorKey);
     profileNavigationRegistry.detachMainScaffoldMessenger(_mainScaffoldMessengerKey);
+    _tvRouteStack.dispose();
     _miniPlayerInsets.dispose();
     _musicRouteObserver.suppress.dispose();
     super.dispose();
@@ -430,6 +435,7 @@ class _ProfileSessionNavigatorState extends State<_ProfileSessionNavigator> {
                       _routeObserver,
                       _musicRouteObserver,
                       _settingsRouteTracker,
+                      _tvRouteStack,
                       BackKeySuppressorObserver(),
                     ],
                     onGenerateRoute: _onGenerateRoute,
