@@ -303,7 +303,8 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     final hasLogo = metadata.clearLogoPath != null;
     Widget logoOrTitle(Widget child) => hasLogo ? KRevealFade(child: child) : child;
     // Tablets: the column is capped (and centred on a portrait tablet, left
-    // aligned with an inset on a landscape one, see the end of this method).
+    // aligned on a landscape one, on the same 20 px edge as the rows below,
+    // see the end of this method).
     final tablet = kinoraTablet(context);
     // Desktop: centred in the space beside the sidebar, like the mockup.
     final desktop = kinoraDesktop(context);
@@ -411,7 +412,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
       heightFactor: 1,
       alignment: leftAligned ? AlignmentDirectional.bottomStart : Alignment.bottomCenter,
       child: Padding(
-        padding: EdgeInsetsDirectional.only(start: desktop ? kinoraSidebarInset(context) : (leftAligned ? 20 : 0)),
+        padding: EdgeInsetsDirectional.only(start: desktop ? kinoraSidebarInset(context) : 0),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: columnWidth),
           child: column,
