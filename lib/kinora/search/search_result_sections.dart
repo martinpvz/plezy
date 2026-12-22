@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../focus/input_mode_tracker.dart';
 import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_person.dart';
@@ -12,9 +14,12 @@ import '../../services/settings_service.dart';
 import '../../utils/media_image_helper.dart';
 import '../../utils/media_navigation_helper.dart';
 import '../../utils/provider_extensions.dart';
+import '../../widgets/card_inflation_budget.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/media_grid_delegate.dart';
 import '../../widgets/optimized_media_image.dart';
+import '../../widgets/skeleton_media_card.dart';
+import '../../widgets/sliver_child_memo.dart';
 import '../kinora.dart';
 import '../phone_layout.dart';
 
@@ -130,7 +135,14 @@ class KSearchSectionShelf extends StatelessWidget {
   }
 }
 
-class _MediaShelf extends StatelessWidget {
+/// One shelf of cards. A shelf lands in the frame its results do, and a
+/// phone's results are several shelves of fresh cards: built together that was
+/// ~600 widgets in one frame. Home's remedies apply here too: the row waits for
+/// a [CardInflationBudget] slot (one shelf a frame), nothing is built beyond
+/// the viewport, and cards come from a memo, so a rebuild of the page (the
+/// keyboard moving) or a new answer with the same items costs nothing, and
+/// a new answer swaps its cards a few a frame instead of all at once.
+class _MediaShelf extends StatefulWidget {
   const _MediaShelf({
     required this.kind,
     required this.items,
@@ -147,7 +159,15 @@ class _MediaShelf extends StatelessWidget {
   final void Function(MediaItem source)? onRefresh;
   final VoidCallback? onListRefresh;
 
-  CardShape get _shape => switch (kind) {
+  @override
+  State<_MediaShelf> createState() => _MediaShelfState();
+}
+
+class _MediaShelfState extends State<_MediaShelf> with SkeletonUpgradeScheduler {
+  final SliverChildMemo<MediaItem> _cardMemo = SliverChildMemo<MediaItem>();
+  bool _admitted = false;
+
+  CardShape get _shape => switch (widget.kind) {
     MediaKind.episode || MediaKind.clip => CardShape.wide,
     MediaKind.artist || MediaKind.album || MediaKind.track || MediaKind.photo => CardShape.square,
     _ => CardShape.poster,
@@ -155,6 +175,12 @@ class _MediaShelf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final widget = this.widget;
+    final items = widget.items;
+    final showServerName = widget.showServerName;
+    final libraryNameFor = widget.libraryNameFor;
+    final onRefresh = widget.onRefresh;
+    final onListRefresh = widget.onListRefresh;
     final shape = _shape;
     // Tablets: the phone card scaled by cardScale (exactly 1.0 on phones).
     final k = kinoraTablet(context) ? KTablet.cardScale : 1.0;
@@ -172,33 +198,57 @@ class _MediaShelf extends StatelessWidget {
       CardShape.poster => artWidth * 1.5,
     };
     final rowHeight = MediaGridDelegate.cellHeightFor(context: context, itemWidth: cardWidth, shape: shape);
+    final keyboardMode = InputModeTracker.isKeyboardMode(context);
+    // Everything the card closures capture: a change flushes the memo.
+    final epoch = (shape, cardWidth, artHeight, showServerName, libraryNameFor, onRefresh, onListRefresh, keyboardMode);
 
     return SizedBox(
       height: rowHeight,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH - 3),
-        itemCount: items.length,
-        addAutomaticKeepAlives: false,
-        itemExtent: cardWidth + KSpace.rowGap - 6,
-        itemBuilder: (context, index) {
-          final item = items[index];
-          return Align(
-            alignment: Alignment.topLeft,
-            child: MediaCard(
-              key: ValueKey(item.globalKey),
-              item: item,
-              width: cardWidth,
-              height: artHeight,
-              viewModeOverride: ViewMode.grid,
-              cardShapeOverride: shape,
-              showServerName: showServerName,
-              libraryName: libraryNameFor?.call(item),
-              onRefresh: onRefresh,
-              onListRefresh: onListRefresh,
-            ),
-          );
-        },
+      child: BudgetedRow(
+        show: _admitted,
+        generation: 0,
+        onAdmitted: () => _admitted = true,
+        builder: (context) => ListView.builder(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH - 3),
+          itemCount: items.length,
+          addAutomaticKeepAlives: false,
+          // Cards inflate as they scroll in, as in a Home row, not a few
+          // beyond each edge in the frame the shelf lands.
+          scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+          itemExtent: cardWidth + KSpace.rowGap - 6,
+          itemBuilder: (context, index) {
+            final item = items[index];
+            return realizeBudgeted(
+              _cardMemo,
+              context,
+              index,
+              item,
+              epoch: epoch,
+              keyboardMode: keyboardMode,
+              swapEpoch: epoch,
+              skeleton: () => Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(width: cardWidth, child: const SkeletonMediaCard()),
+              ),
+              build: () => Align(
+                alignment: Alignment.topLeft,
+                child: MediaCard(
+                  key: ValueKey(item.globalKey),
+                  item: item,
+                  width: cardWidth,
+                  height: artHeight,
+                  viewModeOverride: ViewMode.grid,
+                  cardShapeOverride: shape,
+                  showServerName: showServerName,
+                  libraryName: libraryNameFor?.call(item),
+                  onRefresh: onRefresh,
+                  onListRefresh: onListRefresh,
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -215,75 +265,81 @@ class _PeopleShelf extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     return SizedBox(
       height: _avatar + 10 + scaler.scale(13) * 1.25 * 2 + 4,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
-        itemCount: people.length,
-        addAutomaticKeepAlives: false,
-        itemExtent: _avatar + 18,
-        itemBuilder: (context, index) {
-          final person = people[index];
-          return Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: _avatar + 6,
-              child: Semantics(
-                button: true,
-                label: person.name,
-                excludeSemantics: true,
-                child: Pressable(
-                  onTap: () => unawaited(
-                    navigateToPersonMedia(
-                      context,
-                      personId: person.id,
-                      name: person.name,
-                      thumbPath: person.thumbPath,
-                      serverId: person.serverId,
-                      serverName: person.serverName,
-                      backend: person.backend,
+      child: BudgetedRow(
+        show: false,
+        generation: 0,
+        onAdmitted: () {},
+        builder: (context) => ListView.builder(
+          scrollDirection: Axis.horizontal,
+          scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH),
+          itemCount: people.length,
+          addAutomaticKeepAlives: false,
+          itemExtent: _avatar + 18,
+          itemBuilder: (context, index) {
+            final person = people[index];
+            return Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: _avatar + 6,
+                child: Semantics(
+                  button: true,
+                  label: person.name,
+                  excludeSemantics: true,
+                  child: Pressable(
+                    onTap: () => unawaited(
+                      navigateToPersonMedia(
+                        context,
+                        personId: person.id,
+                        name: person.name,
+                        thumbPath: person.thumbPath,
+                        serverId: person.serverId,
+                        serverName: person.serverName,
+                        backend: person.backend,
+                      ),
                     ),
-                  ),
-                  child: Column(
-                    children: [
-                      SizedBox.square(
-                        dimension: _avatar,
-                        child: ClipOval(
-                          child: ColoredBox(
-                            color: KColors.surface,
-                            child: OptimizedMediaImage(
-                              client: context.tryGetMediaClientForServer(person.serverId),
-                              imagePath: person.thumbPath,
-                              width: _avatar,
-                              height: _avatar,
-                              fit: BoxFit.cover,
-                              fadeInDuration: KMotion.d(context, KMotion.normal),
-                              fallbackIcon: Symbols.person_rounded,
-                              imageType: ImageType.avatar,
+                    child: Column(
+                      children: [
+                        SizedBox.square(
+                          dimension: _avatar,
+                          child: ClipOval(
+                            child: ColoredBox(
+                              color: KColors.surface,
+                              child: OptimizedMediaImage(
+                                client: context.tryGetMediaClientForServer(person.serverId),
+                                imagePath: person.thumbPath,
+                                width: _avatar,
+                                height: _avatar,
+                                fit: BoxFit.cover,
+                                fadeInDuration: KMotion.d(context, KMotion.normal),
+                                fallbackIcon: Symbols.person_rounded,
+                                imageType: ImageType.avatar,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        person.name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          height: 1.25,
-                          color: KColors.textSecondary,
+                        const SizedBox(height: 10),
+                        Text(
+                          person.name,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            height: 1.25,
+                            color: KColors.textSecondary,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
