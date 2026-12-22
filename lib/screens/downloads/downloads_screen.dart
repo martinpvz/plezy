@@ -43,6 +43,10 @@ import '../main_screen.dart';
 import '../libraries/state_messages.dart';
 import '../libraries/content_state_builder.dart';
 import 'downloads_options.dart';
+import 'downloads_page.dart';
+import '../../media/media_backend.dart';
+import '../../media/media_kind.dart';
+import '../../models/download_summary.dart';
 import '../../i18n/strings.g.dart';
 import 'sync_rules_screen.dart';
 
@@ -65,6 +69,7 @@ class DownloadsScreenState extends State<DownloadsScreen>
   final _moviesTabKey = GlobalKey<_DownloadsGridContentState>();
   final _musicTabKey = GlobalKey<_DownloadedMusicContentState>();
   final _tvDownloadsKey = GlobalKey<KTvDownloadsPageState>();
+  final _pageKey = GlobalKey<KDownloadsPageState>();
 
   @override
   List<FocusNode> get tabChipFocusNodes => [
@@ -102,6 +107,10 @@ class DownloadsScreenState extends State<DownloadsScreen>
   void focusActiveTabIfReady() {
     if (kinoraTvLayout(context)) {
       _tvDownloadsKey.currentState?.focusInitial();
+      return;
+    }
+    if (kinoraPhoneLayout(context)) {
+      _pageKey.currentState?.focusInitial();
       return;
     }
     suppressAutoFocus = true;
@@ -244,9 +253,85 @@ class DownloadsScreenState extends State<DownloadsScreen>
     );
   }
 
+  /// Phone, tablet and desktop: what the page's rows and menus ask for.
+  DownloadsActions _pageActions() {
+    final provider = context.read<DownloadProvider>();
+    return DownloadsActions(
+      view: _viewGroup,
+      play: _playGroup,
+      pause: (key) => unawaited(provider.pauseDownload(key)),
+      resume: (key) => _withDownloadClient(key, (client) => unawaited(provider.resumeDownload(key, client))),
+      retry: _retryDownloads,
+      delete: (group) => unawaited(provider.deleteDownload(group.key)),
+      openSyncRules: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SyncRulesScreen())),
+    );
+  }
+
+  /// The show page of a series row: the stored show, else one built from its
+  /// first episode (a series whose first episodes are still queued).
+  MediaItem _showOf(DownloadGroup group) {
+    final stored = group.item;
+    if (stored != null) return stored;
+    final leaf = group.leaves.first;
+    final showId = leaf.grandparentId ?? group.key;
+    return MediaItem(
+      id: showId,
+      backend: leaf.backend,
+      kind: MediaKind.show,
+      title: group.title,
+      thumbPath: leaf.grandparentThumbPath,
+      artPath: leaf.grandparentArtPath,
+      serverId: leaf.serverId,
+      raw: switch (leaf.backend) {
+        MediaBackend.plex => <String, dynamic>{'key': '/library/metadata/$showId'},
+        MediaBackend.jellyfin || MediaBackend.emby => <String, dynamic>{'Id': showId, 'Type': 'Series'},
+      },
+    );
+  }
+
+  void _viewGroup(DownloadGroup group) {
+    switch (group.kind) {
+      case DownloadGroupKind.movie:
+        unawaited(navigateToMediaItem(context, group.item!, isOffline: true));
+      case DownloadGroupKind.series:
+        unawaited(navigateToMediaItem(context, _showOf(group), isOffline: true));
+      case DownloadGroupKind.album:
+        _playGroup(group);
+    }
+  }
+
+  void _playGroup(DownloadGroup group) {
+    final provider = context.read<DownloadProvider>();
+    switch (group.kind) {
+      case DownloadGroupKind.movie:
+        unawaited(navigateToMediaItem(context, group.item!, isOffline: true, playDirectly: true));
+      case DownloadGroupKind.series:
+        // The first episode that is on the device, in season and episode order.
+        for (var i = 0; i < group.leafKeys.length; i++) {
+          if (provider.progressFor(group.leafKeys[i])?.status == DownloadStatus.completed) {
+            unawaited(navigateToMediaItem(context, group.leaves[i], isOffline: true, playDirectly: true));
+            return;
+          }
+        }
+      case DownloadGroupKind.album:
+        final tracks = provider.getDownloadedTracksForAlbum(group.key);
+        if (tracks.isNotEmpty) {
+          unawaited(
+            playTracks(
+              context,
+              tracks: tracks,
+              startTrack: tracks.first,
+              playContext: MusicPlayContext(title: group.title, kind: MusicPlayContextKind.album),
+            ),
+          );
+        }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (kinoraTvLayout(context)) return _buildKinoraTv(context);
+    if (kinoraPhoneLayout(context)) return KDownloadsPage(key: _pageKey, actions: _pageActions());
 
     return Scaffold(
       body: CustomScrollView(

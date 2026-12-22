@@ -2223,6 +2223,17 @@ class _Translations$downloads$es extends Translations$downloads$en {
 
 	// Translations
 	@override String get title => 'Descargas';
+	@override String spaceUsedFree({required Object used, required Object free}) => '${used} usados · ${free} libres';
+	@override String spaceUsed({required Object used}) => '${used} usados';
+	@override String get sectionActive => 'Descargando';
+	@override String get sectionStored => 'En este dispositivo';
+	@override String get filterAll => 'Todo';
+	@override String get filterSeries => 'Series';
+	@override String get stateWaiting => 'Esperando conexión';
+	@override String get stateFailed => 'No se pudo descargar';
+	@override String get viewTitle => 'Ver título';
+	@override String percent({required Object n}) => '${n} %';
+	@override String get moreActions => 'Más acciones';
 	@override String get manage => 'Gestionar';
 	@override String get tvShows => 'Series de TV';
 	@override String get movies => 'Películas';
@@ -5924,6 +5935,17 @@ extension on TranslationsEs {
 			'watchTogether.errors.generic' => 'Algo salió mal. Inténtalo de nuevo.',
 			'watchTogether.untitledEpisode' => ({required Object number}) => 'Episodio ${number}',
 			'downloads.title' => 'Descargas',
+			'downloads.spaceUsedFree' => ({required Object used, required Object free}) => '${used} usados · ${free} libres',
+			'downloads.spaceUsed' => ({required Object used}) => '${used} usados',
+			'downloads.sectionActive' => 'Descargando',
+			'downloads.sectionStored' => 'En este dispositivo',
+			'downloads.filterAll' => 'Todo',
+			'downloads.filterSeries' => 'Series',
+			'downloads.stateWaiting' => 'Esperando conexión',
+			'downloads.stateFailed' => 'No se pudo descargar',
+			'downloads.viewTitle' => 'Ver título',
+			'downloads.percent' => ({required Object n}) => '${n} %',
+			'downloads.moreActions' => 'Más acciones',
 			'downloads.manage' => 'Gestionar',
 			'downloads.tvShows' => 'Series de TV',
 			'downloads.movies' => 'Películas',
@@ -5934,6 +5956,8 @@ extension on TranslationsEs {
 			'downloads.downloadNow' => 'Descargar',
 			'downloads.deleteDownload' => 'Eliminar descarga',
 			'downloads.retryDownload' => 'Reintentar descarga',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.downloadQueued' => 'Descarga en cola',
 			'downloads.downloadResumed' => 'Descarga reanudada',
 			'downloads.serverErrorBitrate' => 'Error del servidor: el archivo puede superar el límite remoto de tasa de bits',
@@ -5945,8 +5969,6 @@ extension on TranslationsEs {
 			'downloads.deleteCollectionDownloads' => 'Eliminar descargas',
 			'downloads.deleteCollectionDownloadsConfirm' => ({required Object title}) => '¿Eliminar todas las descargas de "${title}" de este dispositivo?',
 			'downloads.collectionDownloadsDeleted' => 'Descargas eliminadas',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.cancelledDownloadTitle' => 'Descarga cancelada',
 			'downloads.cancelledDownloadMessage' => 'Esta descarga se canceló. ¿Qué quieres hacer?',
 			'downloads.allEpisodesAlreadyDownloaded' => 'Todos los episodios ya están descargados',
@@ -6448,6 +6470,8 @@ extension on TranslationsEs {
 			'addServer.borrowFromAnotherProfileSubtitle' => 'Reutiliza la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
 			'addServer.invalidCredentials' => 'Usuario o contraseña no válidos',
 			'addServer.authResponseNotJson' => 'La respuesta de autenticación no era un JSON válido',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.authResponseIncomplete' => 'La respuesta de inicio de sesión del servidor estaba incompleta',
 			'addServer.quickConnectRejected' => 'Quick Connect fue rechazado por el servidor',
 			'addServer.quickConnectNotJson' => 'La respuesta de Quick Connect no era un JSON válido',
@@ -6459,8 +6483,6 @@ extension on TranslationsEs {
 			'addServer.probeFailed' => ({required Object error}) => 'No se pudo conectar con el servidor: ${error}',
 			'addServer.enterAtLeastOneUrl' => ({required Object product}) => 'Introduce al menos una URL de servidor ${product}',
 			'addServer.noReachableServer' => ({required Object product}) => 'No se encontró ningún servidor ${product} accesible',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.urlsPointToDifferentServers' => ({required Object product}) => 'Estas URL apuntan a servidores ${product} distintos',
 			'addServer.urlDoesNotMatchServer' => ({required Object product}) => 'Esta URL no corresponde al servidor ${product}',
 			'addServer.redirectUnsupported' => 'El servidor redirigió a una URL no compatible',

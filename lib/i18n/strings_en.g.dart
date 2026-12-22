@@ -5376,6 +5376,39 @@ class Translations$downloads$en {
 	/// en: 'Downloads'
 	String get title => 'Downloads';
 
+	/// en: '${used} used · ${free} free'
+	String spaceUsedFree({required Object used, required Object free}) => '${used} used · ${free} free';
+
+	/// en: '${used} used'
+	String spaceUsed({required Object used}) => '${used} used';
+
+	/// en: 'Downloading'
+	String get sectionActive => 'Downloading';
+
+	/// en: 'On this device'
+	String get sectionStored => 'On this device';
+
+	/// en: 'All'
+	String get filterAll => 'All';
+
+	/// en: 'Series'
+	String get filterSeries => 'Series';
+
+	/// en: 'Waiting for connection'
+	String get stateWaiting => 'Waiting for connection';
+
+	/// en: 'Couldn't download'
+	String get stateFailed => 'Couldn\'t download';
+
+	/// en: 'View title'
+	String get viewTitle => 'View title';
+
+	/// en: '${n}%'
+	String percent({required Object n}) => '${n}%';
+
+	/// en: 'More actions'
+	String get moreActions => 'More actions';
+
 	/// en: 'Manage'
 	String get manage => 'Manage';
 
@@ -11168,6 +11201,17 @@ extension on Translations {
 			'watchTogether.errors.generic' => 'Something went wrong. Try again.',
 			'watchTogether.untitledEpisode' => ({required Object number}) => 'Episode ${number}',
 			'downloads.title' => 'Downloads',
+			'downloads.spaceUsedFree' => ({required Object used, required Object free}) => '${used} used · ${free} free',
+			'downloads.spaceUsed' => ({required Object used}) => '${used} used',
+			'downloads.sectionActive' => 'Downloading',
+			'downloads.sectionStored' => 'On this device',
+			'downloads.filterAll' => 'All',
+			'downloads.filterSeries' => 'Series',
+			'downloads.stateWaiting' => 'Waiting for connection',
+			'downloads.stateFailed' => 'Couldn\'t download',
+			'downloads.viewTitle' => 'View title',
+			'downloads.percent' => ({required Object n}) => '${n}%',
+			'downloads.moreActions' => 'More actions',
 			'downloads.manage' => 'Manage',
 			'downloads.tvShows' => 'TV Shows',
 			'downloads.movies' => 'Movies',
@@ -11178,6 +11222,8 @@ extension on Translations {
 			'downloads.downloadNow' => 'Download',
 			'downloads.deleteDownload' => 'Delete download',
 			'downloads.retryDownload' => 'Retry download',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.downloadQueued' => 'Download queued',
 			'downloads.downloadResumed' => 'Download resumed',
 			'downloads.serverErrorBitrate' => 'Server error: file may exceed the remote bitrate limit',
@@ -11189,8 +11235,6 @@ extension on Translations {
 			'downloads.deleteCollectionDownloads' => 'Delete downloads',
 			'downloads.deleteCollectionDownloadsConfirm' => ({required Object title}) => 'Delete every download in "${title}" from this device?',
 			'downloads.collectionDownloadsDeleted' => 'Downloads deleted',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.cancelledDownloadTitle' => 'Canceled Download',
 			'downloads.cancelledDownloadMessage' => 'This download was canceled. What would you like to do?',
 			'downloads.allEpisodesAlreadyDownloaded' => 'All episodes already downloaded',
@@ -11692,6 +11736,8 @@ extension on Translations {
 			'addServer.borrowFromAnotherProfileSubtitle' => 'Reuse another profile\'s connection. PIN-protected profiles require a PIN.',
 			'addServer.invalidCredentials' => 'Invalid username or password',
 			'addServer.authResponseNotJson' => 'The authentication response was not valid JSON',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.authResponseIncomplete' => 'The sign-in response from the server was incomplete',
 			'addServer.quickConnectRejected' => 'Quick Connect was rejected by the server',
 			'addServer.quickConnectNotJson' => 'The Quick Connect response was not valid JSON',
@@ -11703,8 +11749,6 @@ extension on Translations {
 			'addServer.probeFailed' => ({required Object error}) => 'Could not reach the server: ${error}',
 			'addServer.enterAtLeastOneUrl' => ({required Object product}) => 'Enter at least one ${product} server URL',
 			'addServer.noReachableServer' => ({required Object product}) => 'No reachable ${product} server was found',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.urlsPointToDifferentServers' => ({required Object product}) => 'These URLs point to different ${product} servers',
 			'addServer.urlDoesNotMatchServer' => ({required Object product}) => 'This URL does not match the ${product} server',
 			'addServer.redirectUnsupported' => 'The server redirected to an unsupported URL',
