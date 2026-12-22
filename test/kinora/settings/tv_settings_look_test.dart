@@ -119,7 +119,9 @@ void main() {
     expect(row, findsOneWidget);
   });
 
-  testWidgets('the toggle is the green iOS switch and still toggles; Left and Back return to the list', (tester) async {
+  testWidgets('the toggle is the white switch (no green) and still toggles; Left and Back return to the list', (
+    tester,
+  ) async {
     final toggled = ValueNotifier(false);
     final opened = <String>[];
     addTearDown(toggled.dispose);
@@ -135,12 +137,17 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(toggled.value, isTrue);
+    // The row is focused (white), so the switch is inverted: a black track, 68 x 40, never green.
+    final track = find.byWidgetPredicate(
+      (w) => w is Container && (w.decoration as BoxDecoration?)?.color == const Color(0xFF000000),
+    );
+    expect(track, findsOneWidget, reason: 'on, on a focused row: black track');
+    expect(tester.getSize(track), const Size(68, 40));
     expect(
       find.byWidgetPredicate(
         (w) => w is Container && (w.decoration as BoxDecoration?)?.color == const Color(0xFF34C759),
       ),
-      findsOneWidget,
-      reason: 'on is iOS green',
+      findsNothing,
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();

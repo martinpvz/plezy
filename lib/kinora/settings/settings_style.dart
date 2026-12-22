@@ -179,10 +179,10 @@ class KSettingsRow extends StatelessWidget {
     this.enabled = true,
     this.destructive = false,
     this.centered = false,
-    this.tvHeight = KTvList.rowHeight,
+    this.tvHeight = KTvSettingsPane.rowHeight,
   });
 
-  /// TV: the row's minimum height (the settings' 76; menus use 66).
+  /// TV: the row's minimum height (the settings' 84, in the pane and in every page and panel it opens; menus use 66).
   final double tvHeight;
 
   final IconData? icon;
@@ -219,7 +219,7 @@ class KSettingsRow extends StatelessWidget {
       enabled: enabled,
       onSelect: onTap,
       destructive: destructive,
-      height: hosted && tvHeight == KTvList.rowHeight ? KTvSettingsPane.rowHeight : tvHeight,
+      height: tvHeight,
       child: Builder(
         builder: (context) {
           final fg = DefaultTextStyle.of(context).style.color ?? const Color(0xFFFFFFFF);
@@ -237,8 +237,8 @@ class KSettingsRow extends StatelessWidget {
                     DefaultTextStyle.merge(
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: hosted ? 25 : 27,
-                        fontWeight: hosted ? FontWeight.w600 : FontWeight.w500,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w600,
                         height: 1.2,
                         color: fg,
                       ),
@@ -264,12 +264,7 @@ class KSettingsRow extends StatelessWidget {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: DefaultTextStyle.merge(
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: hosted ? 22 : 25,
-                      fontWeight: hosted ? FontWeight.w500 : null,
-                      color: secondary,
-                    ),
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 22, fontWeight: FontWeight.w500, color: secondary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
@@ -394,51 +389,17 @@ class _KSettingsSwitchState extends State<KSettingsSwitch> with SingleTickerProv
     super.dispose();
   }
 
-  /// TV: 80 x 48, white track with a black knob; on a focused (white) row it
-  /// inverts, black track with a white knob. Slides with a transform. In the
-  /// settings pane it is the iOS switch instead: green when on, a white knob.
+  /// TV: 68 x 40 in the settings pane and in every page and panel it opens. White track with a black knob when
+  /// on, a grey track with a white knob when off; on a focused (white) row it inverts, a black track with a
+  /// white knob and a darker grey off track, so it stays readable. No accent colour. Slides with a transform.
   Widget _buildTv(BuildContext context) {
     final enabled = widget.onChanged != null;
     final focused = KTvRowFocused.of(context);
     final on = widget.value;
-    if (KTvSettingsPaneScope.isHosted(context)) return _buildTvPane(context, enabled: enabled, focused: focused);
     final track = focused
         ? (on ? const Color(0xFF000000) : const Color(0x40000000))
         : (on ? const Color(0xFFFFFFFF) : const Color(0x40FFFFFF));
     final knob = focused ? const Color(0xFFFFFFFF) : (on ? const Color(0xFF000000) : const Color(0xFFFFFFFF));
-    return Semantics(
-      toggled: on,
-      enabled: enabled,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.45,
-        child: Container(
-          width: 80,
-          height: 48,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: track, borderRadius: const BorderRadius.all(Radius.circular(24))),
-          child: AnimatedSlide(
-            duration: KMotion.d(context, const Duration(milliseconds: 200)),
-            curve: Curves.easeOut,
-            // The slide is a fraction of the 72 px inner width: 32 px is the knob's travel.
-            offset: Offset(on ? 32 / 72 : 0, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: knob, shape: BoxShape.circle),
-                child: const SizedBox.square(dimension: 40),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The settings pane's switch: 68 x 40, iOS green when on; off it is a
-  /// grey track (dark on the focused white row). The knob slides by transform.
-  Widget _buildTvPane(BuildContext context, {required bool enabled, required bool focused}) {
-    final on = widget.value;
-    final track = on ? const Color(0xFF34C759) : (focused ? const Color(0x33000000) : const Color(0x2EFFFFFF));
     return Semantics(
       toggled: on,
       enabled: enabled,
@@ -454,15 +415,17 @@ class _KSettingsSwitchState extends State<KSettingsSwitch> with SingleTickerProv
             curve: Curves.easeOut,
             // A fraction of the 62 px inner width: 28 px is the knob's travel.
             offset: Offset(on ? 28 / 62 : 0, 0),
-            child: const Align(
+            child: Align(
               alignment: Alignment.centerLeft,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Color(0xFFFFFFFF),
+                  color: knob,
                   shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: Color(0x40000000), blurRadius: 4, offset: Offset(0, 1))],
+                  boxShadow: focused && !on
+                      ? const [BoxShadow(color: Color(0x40000000), blurRadius: 4, offset: Offset(0, 1))]
+                      : null,
                 ),
-                child: SizedBox.square(dimension: 34),
+                child: const SizedBox.square(dimension: 34),
               ),
             ),
           ),
@@ -639,33 +602,19 @@ class KSettingsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (kinoraTvLayout(context)) {
-      if (KTvSettingsPaneScope.isHosted(context)) {
-        // iOS group header: small, upper case, letter-spaced, over the card.
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(30, 30, 14, 12),
-          child: Text(
-            title.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.5,
-              color: Color(0x80FFFFFF),
-            ),
-          ),
-        );
-      }
+      // One header for the pane and every page and panel it opens: small, upper case, letter-spaced.
       return Padding(
-        padding: const EdgeInsets.fromLTRB(14, 22, 14, 12),
+        padding: const EdgeInsets.fromLTRB(30, 30, 14, 12),
         child: Text(
-          title,
+          title.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontFamily: 'Inter',
-            fontSize: 21,
-            fontWeight: FontWeight.w500,
-            color: KSettings.header,
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.5,
+            color: Color(0x80FFFFFF),
           ),
         ),
       );
@@ -685,9 +634,8 @@ class KSettingsFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (kinoraTvLayout(context)) {
-      final hosted = KTvSettingsPaneScope.isHosted(context);
       return Padding(
-        padding: EdgeInsets.fromLTRB(hosted ? 30 : 14, hosted ? 14 : 10, hosted ? 30 : 14, 0),
+        padding: const EdgeInsets.fromLTRB(30, 14, 30, 0),
         child: Text(
           text,
           style: const TextStyle(fontFamily: 'Inter', fontSize: 19, height: 1.3, color: KSettings.footer),
@@ -712,22 +660,16 @@ class KSettingsGroupBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (kinoraTvLayout(context)) {
-      if (KTvSettingsPaneScope.isHosted(context)) {
-        // The pane's cards: translucent, round, hairline edge.
-        return Padding(
-          padding: margin ?? EdgeInsets.zero,
-          child: KTvListGroup(
-            color: KTvSettingsPane.groupFill,
-            radius: KTvSettingsPane.groupRadius,
-            separator: KTvSettingsPane.separator,
-            border: KTvSettingsPane.groupBorder,
-            children: children,
-          ),
-        );
-      }
+      // The pane's cards, also in every page it opens: translucent, round, hairline edge.
       return Padding(
         padding: margin ?? EdgeInsets.zero,
-        child: KTvListGroup(color: KTvList.pageGroup, children: children),
+        child: KTvListGroup(
+          color: KTvSettingsPane.groupFill,
+          radius: KTvSettingsPane.groupRadius,
+          separator: KTvSettingsPane.separator,
+          border: KTvSettingsPane.groupBorder,
+          children: children,
+        ),
       );
     }
     return Padding(

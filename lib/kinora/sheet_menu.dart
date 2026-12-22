@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../widgets/app_icon.dart';
 import 'pressable.dart';
 import 'settings/settings_style.dart';
+import 'settings/tv_settings.dart' show KTvSettingsPane;
 import 'tokens.dart';
 import 'tv/tv_focus.dart';
 import 'tv/tv_layout.dart';
@@ -251,7 +252,7 @@ class KSheetSectionLabel extends StatelessWidget {
 /// Rounded group of rows with a hairline between them. A [Material] (not a
 /// bare coloured box) so the rows' press highlight shows above the fill.
 class KSheetGroup extends StatelessWidget {
-  const KSheetGroup({super.key, required this.children, this.label});
+  const KSheetGroup({super.key, required this.children, this.label, this.tvSettings = false});
 
   /// Rows, usually [KSheetRow]s.
   final List<Widget> children;
@@ -259,10 +260,22 @@ class KSheetGroup extends StatelessWidget {
   /// Optional section label shown above the group.
   final String? label;
 
+  /// TV: the settings' card (the pane's translucent fill, radius 24 and hairline edge) for panels that a
+  /// settings page opens, instead of the menus' 16 px group.
+  final bool tvSettings;
+
   @override
   Widget build(BuildContext context) {
     if (kinoraTvLayout(context)) {
-      final tvGroup = KTvListGroup(children: children);
+      final tvGroup = tvSettings
+          ? KTvListGroup(
+              color: KTvSettingsPane.groupFill,
+              radius: KTvSettingsPane.groupRadius,
+              separator: KTvSettingsPane.separator,
+              border: KTvSettingsPane.groupBorder,
+              children: children,
+            )
+          : KTvListGroup(children: children);
       if (label == null) return tvGroup;
       return Column(
         mainAxisSize: MainAxisSize.min,

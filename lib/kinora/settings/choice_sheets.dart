@@ -559,6 +559,7 @@ class _RowsGroupState extends State<_RowsGroup> {
       key: const ValueKey('kchoice-list'),
       physics: const ClampingScrollPhysics(),
       child: KSheetGroup(
+        tvSettings: true,
         children: [
           for (var i = 0; i < widget.count; i++)
             KeyedSubtree(key: i == widget.focusIndex ? _focusKey : null, child: widget.rowBuilder(i)),
@@ -697,6 +698,7 @@ class _KChoiceSheetBodyState extends State<KChoiceSheetBody> {
             const SizedBox(height: 18),
             if (toggle != null) ...[
               KSheetGroup(
+                tvSettings: true,
                 children: [
                   _desktopDialog(context)
                       ? _DesktopRowFocus(
@@ -937,6 +939,7 @@ class _KConfirmSheetBodyState extends State<KConfirmSheetBody> {
           if (widget.switchTitle != null) ...[
             const SizedBox(height: 18),
             KSheetGroup(
+              tvSettings: true,
               children: [
                 if (_desktopDialog(context))
                   _DesktopRowFocus(
