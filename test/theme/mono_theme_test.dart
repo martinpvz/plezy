@@ -178,7 +178,7 @@ void main() {
       expect(identical(monoTheme(MonoPalette.dark), android), isTrue);
     });
 
-    test('only Linux falls back to the bundled CJK fonts', () {
+    test('every platform draws with Inter and falls back to the bundled CJK fonts', () {
       // Linux resolves UI text through fontconfig, which on a minimal desktop
       // has no CJK font; the bundled fallback must reach the styles widgets
       // read, including the ones mono_theme replaces via copyWith, despite the
@@ -190,7 +190,7 @@ void main() {
       expect(linux.titleMedium!.fontFamilyFallback, bundled);
 
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      expect(monoTheme(MonoPalette.dark).textTheme.bodyMedium!.fontFamilyFallback, isNull);
+      expect(monoTheme(MonoPalette.dark).textTheme.bodyMedium!.fontFamilyFallback, bundled);
     });
   });
 
@@ -230,12 +230,43 @@ void main() {
       expect(theme.textTheme.bodyMedium!.fontFamily, 'Inter');
       expect(theme.textTheme.titleMedium!.fontFamily, 'Inter');
       expect(theme.textTheme.bodyMedium!.fontFamilyFallback, kinoraFontFamilyFallback);
+      // Every Material text style, not just the ones the theme copies: dialog titles, button
+      // labels, chips, app bar, toasts and navigation labels all draw in Inter.
+      final styles = {
+        for (final e in {
+          'displayLarge': theme.textTheme.displayLarge,
+          'displayMedium': theme.textTheme.displayMedium,
+          'displaySmall': theme.textTheme.displaySmall,
+          'headlineLarge': theme.textTheme.headlineLarge,
+          'headlineMedium': theme.textTheme.headlineMedium,
+          'headlineSmall': theme.textTheme.headlineSmall,
+          'titleLarge': theme.textTheme.titleLarge,
+          'titleMedium': theme.textTheme.titleMedium,
+          'titleSmall': theme.textTheme.titleSmall,
+          'bodyLarge': theme.textTheme.bodyLarge,
+          'bodyMedium': theme.textTheme.bodyMedium,
+          'bodySmall': theme.textTheme.bodySmall,
+          'labelLarge': theme.textTheme.labelLarge,
+          'labelMedium': theme.textTheme.labelMedium,
+          'labelSmall': theme.textTheme.labelSmall,
+          'appBar': theme.appBarTheme.titleTextStyle,
+          'snackBar': theme.snackBarTheme.contentTextStyle,
+        }.entries)
+          e.key: e.value,
+      };
+      for (final e in styles.entries) {
+        expect(e.value!.fontFamily, 'Inter', reason: e.key);
+        expect(e.value!.fontFamilyFallback, kinoraFontFamilyFallback, reason: e.key);
+      }
+      expect(theme.textTheme.bodyLarge!.letterSpacing, 0);
+      expect(theme.textTheme.bodyMedium!.letterSpacing, 0);
+      expect(theme.textTheme.labelLarge!.letterSpacing, 0);
       for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
         expect(theme.pageTransitionsTheme.builders[platform], isA<KinoraPageTransitionsBuilder>());
       }
     });
 
-    test('the look is part of the cache key and stays off TV/desktop', () {
+    test('the look is part of the cache key; Inter is shared with TV', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       debugKinoraPhoneLookOverride = true;
       final phone = monoTheme(MonoPalette.dark);
@@ -243,7 +274,8 @@ void main() {
       final tv = monoTheme(MonoPalette.dark);
       expect(identical(phone, tv), isFalse);
       expect(phone.textTheme.bodyMedium!.fontFamily, 'Inter');
-      expect(tv.textTheme.bodyMedium!.fontFamily, isNot('Inter'));
+      expect(tv.textTheme.bodyMedium!.fontFamily, 'Inter');
+      expect(tv.textTheme.titleLarge!.fontFamily, 'Inter');
       expect(tv.pageTransitionsTheme.builders[TargetPlatform.android], isNot(isA<KinoraPageTransitionsBuilder>()));
     });
   });

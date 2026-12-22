@@ -288,6 +288,15 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
     shape: const WidgetStatePropertyAll(StadiumBorder()),
   );
 
+  // `Typography.englishLike2021` styles are not inherited, so `ThemeData.fontFamily` never
+  // reaches them: the family goes through `apply` (all 15 styles).
+  final baseText = Typography.englishLike2021.apply(
+    bodyColor: c.text,
+    displayColor: c.text,
+    fontFamily: kinoraFontFamily,
+    fontFamilyFallback: kinoraFontFamilyFallback,
+  );
+
   final base = ThemeData(
     platform: platform,
     useMaterial3: true,
@@ -296,8 +305,8 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
     // may have no CJK font at all; the bundled subtitle fonts (pubspec
     // `fonts:`) cover it. The Kinora phone look draws with Inter and the same
     // fallback; other platforms keep their native CJK fonts.
-    fontFamily: kinora ? kinoraFontFamily : null,
-    fontFamilyFallback: kinora || platform == TargetPlatform.linux ? kinoraFontFamilyFallback : null,
+    fontFamily: kinoraFontFamily,
+    fontFamilyFallback: kinoraFontFamilyFallback,
     pageTransitionsTheme: kinora ? _kinoraPageTransitions : null,
     colorScheme: ColorScheme(
       brightness: brightness,
@@ -347,16 +356,24 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
       scrolledUnderElevation: 0,
       centerTitle: false,
       foregroundColor: c.text,
-      titleTextStyle: TextStyle(color: c.text, fontSize: 18, fontWeight: .w700, letterSpacing: -0.2),
+      titleTextStyle: TextStyle(
+        fontFamily: kinoraFontFamily,
+        fontFamilyFallback: kinoraFontFamilyFallback,
+        color: c.text,
+        fontSize: 18,
+        fontWeight: .w700,
+        letterSpacing: -0.2,
+      ),
     ),
-    textTheme: Typography.englishLike2021
-        .apply(bodyColor: c.text, displayColor: c.text)
-        .copyWith(
-          displayLarge: const TextStyle(fontWeight: .w700, letterSpacing: -0.5),
-          titleMedium: const TextStyle(fontWeight: .w600),
-          bodyMedium: TextStyle(color: c.text),
-          bodySmall: TextStyle(color: c.textMuted),
-        ),
+    textTheme: baseText.copyWith(
+      displayLarge: const TextStyle(fontWeight: .w700, letterSpacing: -0.5),
+      titleMedium: const TextStyle(fontWeight: .w600),
+      // Material's +0.1..0.5 tracking is loose next to the Kinora kit.
+      bodyLarge: kinora ? baseText.bodyLarge!.copyWith(letterSpacing: 0) : null,
+      bodyMedium: kinora ? TextStyle(color: c.text, letterSpacing: 0) : TextStyle(color: c.text),
+      bodySmall: TextStyle(color: c.textMuted),
+      labelLarge: kinora ? baseText.labelLarge!.copyWith(letterSpacing: 0) : null,
+    ),
     cardTheme: CardThemeData(
       color: c.surface,
       elevation: 0,
@@ -394,7 +411,14 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
       backgroundColor: c.bg,
       elevation: 0,
       indicatorColor: Colors.transparent,
-      labelTextStyle: WidgetStatePropertyAll(TextStyle(color: c.textMuted, fontSize: 11)),
+      labelTextStyle: WidgetStatePropertyAll(
+        TextStyle(
+          fontFamily: kinoraFontFamily,
+          fontFamilyFallback: kinoraFontFamilyFallback,
+          color: c.textMuted,
+          fontSize: 11,
+        ),
+      ),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         final active = states.contains(WidgetState.selected);
         return IconThemeData(opacity: active ? 1 : 0.6, size: 22, color: active ? c.accent : c.text);
@@ -406,7 +430,11 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: c.surface,
-      contentTextStyle: TextStyle(color: c.text),
+      contentTextStyle: TextStyle(
+        fontFamily: kinoraFontFamily,
+        fontFamilyFallback: kinoraFontFamilyFallback,
+        color: c.text,
+      ),
       actionTextColor: c.text,
       elevation: 6,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
