@@ -202,19 +202,31 @@ void main() {
   });
 
   group('a failed guide', () {
-    testWidgets('says it could not load, with Retry, instead of channels with no programmes', (tester) async {
+    testWidgets('keeps the channels, says the guide failed with Retry, and Retry fills it', (tester) async {
       final seen = await both(tester, (view) async {
         final server = _server()..failSchedule = true;
         final run = await LiveTvRun.start(tester, server, view);
-        final error = find.text(t.errors.unableToLoad(context: t.liveTv.title)).evaluate().length;
+        final error = find.text(t.errors.unableToLoad(context: t.liveTv.title)).evaluate().isNotEmpty;
         final retry = find.text(t.common.retry).evaluate().length;
+        // The page is still the guide (phone: its scroll view, TV: the channel rows), not an error screen.
+        final channels = run.isTv
+            ? find.textContaining('Canal').evaluate().isNotEmpty
+            : find.byType(CustomScrollView).evaluate().isNotEmpty;
         final calls = server.windows.length;
         server.failSchedule = false;
         await tester.tap(find.text(t.common.retry));
         await run.settle();
-        return (error, retry, calls, server.windows.length, find.text(t.common.retry).evaluate().length, featured(run));
+        return (
+          error,
+          retry,
+          channels,
+          calls,
+          server.windows.length,
+          find.text(t.common.retry).evaluate().length,
+          featured(run),
+        );
       });
-      agree(seen, (1, 1, 1, 2, 0, 'c1 P2'));
+      agree(seen, (true, 1, true, 1, 2, 0, 'c1 P2'));
     });
 
     testWidgets('a failed refresh keeps the guide that is on screen', (tester) async {

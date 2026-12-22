@@ -190,13 +190,6 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
         onAction: widget.onRetry,
         icon: Symbols.error_rounded,
       );
-    } else if (guide.guideFailed) {
-      body = _message(
-        t.errors.unableToLoad(context: t.liveTv.title),
-        actionLabel: t.common.retry,
-        onAction: () => unawaited(guide.retry()),
-        icon: Symbols.error_rounded,
-      );
     } else {
       body = ScrollEdgeFade(
         top: media.padding.top + 30,
@@ -290,6 +283,8 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
 
     if (widget.allChannels.isNotEmpty) {
       slivers.add(SliverToBoxAdapter(child: _buildChips()));
+      // Only the guide failed: the channels stay; one line says so, with Retry.
+      if (guide.guideFailed) slivers.add(SliverToBoxAdapter(child: _buildGuideFailed()));
     }
 
     final favoritesEmpty = widget.showFavoritesOnly && widget.channels.isEmpty && widget.allChannels.isNotEmpty;
@@ -334,6 +329,24 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
 
     if (widget.hasDvr) slivers.add(SliverToBoxAdapter(child: _buildRecordings()));
     return slivers;
+  }
+
+  Widget _buildGuideFailed() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(KSpace.screenH, 12, KSpace.screenH, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(t.errors.unableToLoad(context: t.liveTv.title), style: KText.callout, maxLines: 2),
+          ),
+          const SizedBox(width: 12),
+          Pressable(
+            onTap: () => unawaited(guide.retry()),
+            child: GlassCapsule(height: 34, child: Text(t.common.retry, style: KText.button.copyWith(fontSize: 14))),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildChips() {

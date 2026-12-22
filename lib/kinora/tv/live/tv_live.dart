@@ -87,11 +87,14 @@ class KinoraTvLive extends StatefulWidget {
     this.onRetry,
     this.emptyMessage,
     this.guideFailed = false,
+    this.onRetryGuide,
   });
 
-  /// The guide failed to load and nothing is loaded: [errorMessage] and Retry
-  /// are shown even though the channels are known.
+  /// The guide failed to load and nothing is loaded: the channels stay (every
+  /// row is one cell that tunes it), the empty cells say so and the chips end
+  /// with Reintentar ([onRetryGuide]).
   final bool guideFailed;
+  final VoidCallback? onRetryGuide;
 
   final KLiveSchedule schedule;
   final List<LiveTvChannel> channels;
@@ -463,7 +466,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
   @override
   Widget build(BuildContext context) {
     final Widget body;
-    if (widget.errorMessage != null && (widget.channels.isEmpty || widget.guideFailed)) {
+    if (widget.errorMessage != null && widget.channels.isEmpty) {
       body = _centered(widget.errorMessage!, retry: true);
     } else if (widget.loading && widget.channels.isEmpty) {
       body = const Center(child: KLoader(size: 40));
@@ -534,6 +537,17 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
         trailing: true,
         onSelect: widget.onSearchGuide,
       ),
+      if (widget.guideFailed && widget.onRetryGuide != null)
+        KTvChipSpec(
+          label: t.common.retry,
+          icon: Symbols.refresh_rounded,
+          trailing: true,
+          onSelect: () {
+            // The chip leaves when the retry lands: keep the D-pad on the chips.
+            _chipNodes[_selectedChip()].requestFocus();
+            widget.onRetryGuide!();
+          },
+        ),
     ];
     return Stack(
       children: [
@@ -814,7 +828,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                t.liveTv.noPrograms,
+                widget.guideFailed ? t.errors.unableToLoad(context: t.liveTv.title) : t.liveTv.noPrograms,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: KText.callout.copyWith(fontSize: 18, color: KColors.textSecondary),

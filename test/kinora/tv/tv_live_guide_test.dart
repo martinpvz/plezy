@@ -59,6 +59,9 @@ void main() {
 
   final watched = <String>[];
 
+  var guideFailed = false;
+  var retried = 0;
+
   Future<void> pumpLive(WidgetTester tester, List<LiveTvChannel> channels) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
@@ -80,6 +83,8 @@ void main() {
               onRecord: (_, _) {},
               onFocusTopBar: () {},
               onSearchGuide: () {},
+              guideFailed: guideFailed,
+              onRetryGuide: () => retried++,
             ),
           ),
         ),
@@ -193,6 +198,32 @@ void main() {
         await tester.pumpAndSettle();
         expect(_focusLabel(), expected);
       }
+    });
+  });
+
+  group('a failed guide', () {
+    testWidgets('channels stay tunable, the chips end with Reintentar, and focus stays on the chips', (tester) async {
+      guideFailed = true;
+      retried = 0;
+      watched.clear();
+      addTearDown(() => guideFailed = false);
+      await pumpLive(tester, [channel('c1'), channel('c2')]);
+      expect(find.text(t.errors.unableToLoad(context: t.liveTv.title)), findsNWidgets(2));
+      expect(find.text(t.common.retry), findsOneWidget);
+      tester.state<KinoraTvLiveState>(find.byType(KinoraTvLive)).focusInitial();
+      await tester.pump();
+      for (var i = 0; i < 3; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // button, chips, guide row 0, row 1
+        await tester.pumpAndSettle();
+      }
+      expect(_focusLabel(), 'ktv-live-cell-1-0');
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(watched, ['c2']);
+      await tester.tap(find.text(t.common.retry));
+      await tester.pumpAndSettle();
+      expect(retried, 1);
+      expect(_focusLabel(), startsWith('ktv-live-chip'));
     });
   });
 
