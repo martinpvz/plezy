@@ -2881,6 +2881,11 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// latched per open, read by [SpuriousEofRecovery] to classify an EOF.
   bool _transportFaultSeen = false;
 
+  /// This open's transcode answered 404 after its first frame and a reload at
+  /// the position is under way ([_isLostTranscode404]); cleared by the next
+  /// open, whose stream is a new server session.
+  bool _lostTranscodeRecovering = false;
+
   /// Statuses in [fatalPlaybackHttpStatuses] the player's own log stream
   /// reported for this open. Each latches independently: the reconnect path
   /// deliberately retries a 503 (see `_applyNetworkStreamTuning`), and a

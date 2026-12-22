@@ -906,6 +906,7 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
       // last error must not be named by this open's failure view.
       _lastLogError = null;
       _transportFaultSeen = false;
+      _lostTranscodeRecovering = false;
       onOpening?.call();
       return player.open(
         media,

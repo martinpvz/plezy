@@ -23,6 +23,9 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
     // reporting again, and re-running the policy per event is what turned a
     // failed HLS open into an ANR. A new open resets the latch.
     if (_hasFatalPlaybackError) return;
+    // The transcode's server session is gone and a reload at the position is
+    // on its way: what the dead stream still raises is not the video's.
+    if (_lostTranscodeRecovering) return;
 
     // A sidecar subtitle fetch can also log a status, but it never raises the
     // end-file error this handler is wired to, so a latched status belongs to
@@ -234,9 +237,30 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
     }
   }
 
+  /// A 404 on a transcode that already drew its first frame: the server's
+  /// session for it is gone (see [SpuriousEofRecovery.recoverLostTranscode]).
+  /// Live TV rides 404s out on its own ladder, and a file the server could not
+  /// read fails the open, before any frame.
+  bool _isLostTranscode404() =>
+      !widget.isLive && _firstFrame.rendered && _isTranscoding && !_isOfflinePlayback && !_hasFatalPlaybackError;
+
   void _onPlayerLog(PlayerLog log) {
     final status = PlayerError.httpStatusFromLog(log.text);
-    if (status != null && fatalPlaybackHttpStatuses.contains(status)) _fatalHttpStatuses.add(status);
+    if (status == 404 && _isLostTranscode404()) {
+      // Not "file unreadable": this transcode played and its session ended.
+      if (!_lostTranscodeRecovering) {
+        _lostTranscodeRecovering = true;
+        unawaited(
+          _eofRecovery.recoverLostTranscode().then((handled) {
+            // Nothing was done about it: the dead stream's errors are the
+            // video's again.
+            if (!handled) _lostTranscodeRecovering = false;
+          }),
+        );
+      }
+    } else if (status != null && fatalPlaybackHttpStatuses.contains(status)) {
+      _fatalHttpStatuses.add(status);
+    }
     // An open the server answers with 503 never fails on its own: ffmpeg's
     // reconnect loop retries 503 forever and mpv just reports buffering
     // (#1830). Bound it. Live TV stays out — its ladder owns retries there.

@@ -227,12 +227,40 @@ class SpuriousEofRecovery {
   /// failure is the same: the server-side stream is gone and only a fresh
   /// resolve replaces it (a seek-in-place lands inside the dead cache, and a
   /// same-session transcode seek can hit the reaped session).
-  Future<void> _recover(Player currentPlayer) async {
-    final outcome = await _reload(resumePosition: currentPlayer.state.position, reason: 'spurious EOF recovery');
+  Future<void> _recover(Player currentPlayer, {String reason = 'spurious EOF recovery'}) async {
+    final outcome = await _reload(resumePosition: currentPlayer.state.position, reason: reason);
     if (outcome == MediaReloadOutcome.failed) _park();
     // rejected/superseded: another flow owns the player and will commit
     // fresh media (clearing any park). opened: recovered — the budget
     // resets via 30s of progress or an item change.
+  }
+
+  /// A transcode that played and then answers 404 lost its server session:
+  /// Plex ends a transcode nobody asked about for three minutes (an app the
+  /// system suspended), and Jellyfin and Emby end idle ones too. ffmpeg's hls
+  /// demuxer would skip each missing segment to the playlist's end, which then
+  /// plays as the video's end. Reload at the position, a new transcode, through
+  /// the same budget as a dying stream ([maxAttempts]); once it is spent, or
+  /// when the server itself stopped the session, park. False when nothing
+  /// could be done (another flow owns the player, already parked).
+  Future<bool> recoverLostTranscode() async {
+    final currentPlayer = _player();
+    if (currentPlayer == null || isLive || _isOffline() || !_isTranscoding()) return false;
+    if (_transitionGate.transition != PlaybackTransition.idle || _parked) return false;
+    if (_serverStoppedSession()) {
+      appLogger.i('The transcode answered 404 after the server ended the session: parked');
+      _park();
+      return true;
+    }
+    if (_attempts >= maxAttempts) {
+      _park();
+      return true;
+    }
+    _attempts++;
+    _baselineMs = currentPlayer.state.position.inMilliseconds;
+    appLogger.w('The transcode answered 404: its server session is gone, recovery $_attempts/$maxAttempts');
+    await _recover(currentPlayer, reason: 'lost transcode session');
+    return true;
   }
 
   /// A stalled stream's server answers again after being unreachable: reload
