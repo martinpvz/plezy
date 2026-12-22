@@ -136,6 +136,11 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
   final Map<(int, int), FocusNode> _cells = {};
   (int, int) _lastCell = (0, 0);
 
+  /// The time Up / Down aim at in the next channel, in epoch seconds; null is
+  /// "now". Only Left / Right (and a jump to a program) change it, so a long
+  /// film does not drag the D-pad away from what is on air.
+  int? _anchor;
+
   /// Whether the preview shows a program the D-pad focused. Until then it
   /// follows the first channel's current program as the clock moves and the
   /// data loads.
@@ -293,6 +298,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     if (count == 0) return;
     // The remembered row (every channel has a cell, even without programs).
     final row = _lastCell.$1.clamp(0, count - 1);
+    if (row != _lastCell.$1) _anchor = null;
     _focusCell(row, row == _lastCell.$1 ? _lastCell.$2 : _colAt(row, widget.now.value));
   }
 
@@ -355,14 +361,17 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) {
       final next = key == LogicalKeyboardKey.arrowLeft ? col - 1 : col + 1;
-      if (next >= 0 && next < cells.length) _focusCell(row, next);
+      if (next >= 0 && next < cells.length) {
+        _anchor = _centerOf(cells[next]);
+        _focusCell(row, next);
+      }
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
       final dir = key == LogicalKeyboardKey.arrowUp ? -1 : 1;
       final r = row + dir;
       if (r >= 0 && r < widget.channels.length) {
-        _focusCell(r, _colAt(r, program == null ? widget.now.value : _centerOf(program)));
+        _focusCell(r, _colAt(r, _anchor ?? widget.now.value));
       } else if (dir < 0) {
         _focusChips();
       }
@@ -418,6 +427,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     final col = program == null
         ? 0
         : programs.indexWhere((p) => p.beginsAt == program.beginsAt && p.title == program.title);
+    _anchor = col < 0 || program == null ? null : _centerOf(programs[col]);
     _focusCell(row, col < 0 ? 0 : col);
   }
 

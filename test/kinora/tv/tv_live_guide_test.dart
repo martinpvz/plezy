@@ -196,6 +196,40 @@ void main() {
     });
   });
 
+  group('Up / Down keep one time anchor', () {
+    testWidgets('a long film does not drag the D-pad away from what is on air', (tester) async {
+      schedule.data = {
+        'c1': [program('c1', 'Film', 0, 180)],
+        'c2': [for (var i = 0; i < 6; i++) program('c2', 'P$i', i * 30, i * 30 + 30)],
+        'c3': [for (var i = 0; i < 6; i++) program('c3', 'Q$i', i * 30, i * 30 + 30)],
+      };
+      await pumpLive(tester, [channel('c1'), channel('c2'), channel('c3')]);
+      tester.state<KinoraTvLiveState>(find.byType(KinoraTvLive)).focusInitial();
+      await tester.pump();
+      Future<void> press(LogicalKeyboardKey k, String expected) async {
+        await tester.sendKeyEvent(k);
+        await tester.pumpAndSettle();
+        expect(_focusLabel(), expected);
+      }
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // Ver en vivo -> chips
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), startsWith('ktv-live-chip'));
+      await press(LogicalKeyboardKey.arrowDown, 'ktv-live-cell-0-0');
+      // Minute 42 is in the 30-60 slot of the next channels, whatever the film's middle is.
+      await press(LogicalKeyboardKey.arrowDown, 'ktv-live-cell-1-1');
+      await press(LogicalKeyboardKey.arrowDown, 'ktv-live-cell-2-1');
+      await press(LogicalKeyboardKey.arrowUp, 'ktv-live-cell-1-1');
+      await press(LogicalKeyboardKey.arrowUp, 'ktv-live-cell-0-0');
+      // Left / Right move the anchor: 60-90 now.
+      await press(LogicalKeyboardKey.arrowDown, 'ktv-live-cell-1-1');
+      await press(LogicalKeyboardKey.arrowRight, 'ktv-live-cell-1-2');
+      await press(LogicalKeyboardKey.arrowDown, 'ktv-live-cell-2-2');
+      await press(LogicalKeyboardKey.arrowUp, 'ktv-live-cell-1-2');
+      await press(LogicalKeyboardKey.arrowUp, 'ktv-live-cell-0-0');
+    });
+  });
+
   group('programs without times', () {
     testWidgets('the TV preview draws a channel whose programs lack start and end', (tester) async {
       schedule.data = {
