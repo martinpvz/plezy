@@ -129,10 +129,7 @@ class _KTvQueuePanelState extends State<KTvQueuePanel> {
                       final item = queue[index];
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: ClipRRect(
-                          borderRadius: const BorderRadius.all(Radius.circular(18)),
-                          child: _row(service, item, index, queue.length, current, hasFooter: hasUpcoming),
-                        ),
+                        child: _row(service, item, index, queue.length, current, hasFooter: hasUpcoming),
                       );
                     },
                   ),

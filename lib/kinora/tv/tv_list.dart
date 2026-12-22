@@ -113,6 +113,7 @@ class KTvListRow extends StatefulWidget {
     // 1: the white fill already marks focus, and a row that grows inside a clipped group shifts its text and
     // loses its edges.
     this.scale = 1,
+    this.radius = 0,
     this.chevron = false,
     this.semanticLabel,
     this.onKeyEvent,
@@ -141,6 +142,10 @@ class KTvListRow extends StatefulWidget {
   final bool destructive;
   final bool enabled;
   final double scale;
+
+  /// Corner radius of the focused row's white fill: 0 inside a group (the group clips its rows), more for a row that
+  /// stands on its own.
+  final double radius;
   final bool chevron;
   final String? semanticLabel;
   final FocusOnKeyEventCallback? onKeyEvent;
@@ -245,7 +250,12 @@ class _KTvListRowState extends State<KTvListRow> {
       constraints: BoxConstraints(minHeight: widget.height),
       padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding, vertical: 10),
       alignment: Alignment.centerLeft,
-      color: on ? const Color(0xFFFFFFFF) : const Color(0x00000000),
+      decoration: on
+          ? BoxDecoration(
+              color: const Color(0xFFFFFFFF),
+              borderRadius: widget.radius > 0 ? BorderRadius.all(Radius.circular(widget.radius)) : null,
+            )
+          : null,
       child: DefaultTextStyle.merge(
         style: TextStyle(color: fg),
         child: IconTheme.merge(

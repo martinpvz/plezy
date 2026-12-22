@@ -123,7 +123,7 @@ class _KTvTrackRowState extends State<KTvTrackRow> {
     return KTvListRow(
       focusNode: widget.focusNode,
       height: widget.height,
-      scale: 1,
+      radius: 18,
       horizontalPadding: 24,
       semanticLabel: widget.title,
       onKeyEvent: _onKey,

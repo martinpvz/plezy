@@ -74,6 +74,7 @@ class _Entry {
 class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderStateMixin {
   static const double _extent = 80;
   static const double _cover = 440;
+  static const double _listPadding = 24;
 
   late final KTvMusicArt _art = KTvMusicArt(vsync: this);
   final ScrollController _scroll = ScrollController();
@@ -167,6 +168,12 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
   }
 
   void _focusButtons() => _lastButton.requestFocus();
+
+  /// The Retry button goes away with the error: focus waits on "Reproducir".
+  void _retryLoad() {
+    _play.requestFocus();
+    widget.onRetry();
+  }
 
   void _back() {
     if (_rows.hasFocus) {
@@ -354,7 +361,7 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
               height: 68,
               fontSize: 26,
               focusNode: _retry,
-              onSelect: widget.onRetry,
+              onSelect: _retryLoad,
               onKeyEvent: kTvMusicKeys(left: _play.requestFocus),
             ),
           ],
@@ -374,10 +381,10 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
     }
     final current = context.select<MusicPlaybackService, String?>((s) => s.currentTrack?.globalKey);
     final tracks = widget.tracks;
-    return ListView.builder(
+    final list = ListView.builder(
       controller: _scroll,
       itemExtent: _extent,
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: _listPadding),
       itemCount: _entries.length,
       itemBuilder: (context, index) {
         final entry = _entries[index];
@@ -403,32 +410,36 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
         final menuKey = _menuKeyFor(item);
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: ClipRRect(
-            borderRadius: const BorderRadius.all(Radius.circular(18)),
-            child: MediaContextMenu(
-              key: menuKey,
-              item: item,
-              isOffline: widget.isOffline,
-              onRefresh: widget.onRefresh,
-              child: KTvTrackRow(
-                title: item.title ?? '',
-                subtitle: subtitle,
-                lead: item.trackNumber != null ? '${item.trackNumber}' : '${entry.track! + 1}',
-                trailing: length != null && length > 0 ? formatDurationTimestamp(Duration(milliseconds: length)) : null,
-                current: item.globalKey == current,
-                height: _extent - 4,
-                focusNode: _rows.nodeAt(index),
-                actionIcon: kTvTrackMoreIcon,
-                actionLabel: MaterialLocalizations.of(context).showMenuTooltip,
-                onAction: () => menuKey.currentState?.showContextMenu(context),
-                onSelect: () => widget.onPlayTrack(item),
-                onLeft: _focusButtons,
-                onKeyEvent: kTvMusicKeys(up: () => _stepRow(index, -1), down: () => _stepRow(index, 1)),
-              ),
+          child: MediaContextMenu(
+            key: menuKey,
+            item: item,
+            isOffline: widget.isOffline,
+            onRefresh: widget.onRefresh,
+            child: KTvTrackRow(
+              title: item.title ?? '',
+              subtitle: subtitle,
+              lead: item.trackNumber != null ? '${item.trackNumber}' : '${entry.track! + 1}',
+              trailing: length != null && length > 0 ? formatDurationTimestamp(Duration(milliseconds: length)) : null,
+              current: item.globalKey == current,
+              height: _extent - 4,
+              focusNode: _rows.nodeAt(index),
+              actionIcon: kTvTrackMoreIcon,
+              actionLabel: MaterialLocalizations.of(context).showMenuTooltip,
+              onAction: () => menuKey.currentState?.showContextMenu(context),
+              onSelect: () => widget.onPlayTrack(item),
+              onLeft: _focusButtons,
+              onKeyEvent: kTvMusicKeys(up: () => _stepRow(index, -1), down: () => _stepRow(index, 1)),
             ),
           ),
         );
       },
+    );
+    // A list that fits sits in the middle, level with the cover and the buttons at its left.
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: _entries.length * _extent + 2 * _listPadding),
+        child: list,
+      ),
     );
   }
 }

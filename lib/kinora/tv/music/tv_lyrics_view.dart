@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,8 +15,8 @@ import '../../loader.dart';
 import 'tv_music_widgets.dart';
 
 /// The lyrics of the TV now-playing page: large lines in the right half, the
-/// line being sung white and the rest grey, scrolled to keep it under the top
-/// third. Unsynced lyrics are all white and scroll with the D-pad.
+/// line being sung white and the rest grey, dimmer the further they are (so
+/// none is cut at the edges), scrolled to keep it under the top third. Unsynced lyrics are all white and scroll with the D-pad.
 ///
 /// Up / Down move a highlighted line (synced) or scroll (unsynced); Select
 /// seeks to the highlighted line. Back is the host's (it closes the pane).
@@ -34,6 +35,17 @@ class KTvLyricsView extends StatefulWidget {
 
 class _KTvLyricsViewState extends State<KTvLyricsView> {
   static const double _unsyncedStep = 120;
+
+  /// Opacity of a line 1, 2, ... away from the current one. By the distances where the pane's edges are (four lines
+  /// up, eight down) there is almost nothing left to cut, without a mask over half the screen.
+  static const List<double> _dimAbove = [0.40, 0.30, 0.16, 0.05];
+  static const List<double> _dimBelow = [0.45, 0.42, 0.38, 0.32, 0.25, 0.17, 0.09, 0.04];
+
+  static double _dim(int distance) {
+    final steps = distance < 0 ? _dimAbove : _dimBelow;
+    final i = distance.abs() - 1;
+    return i < steps.length ? steps[i] : steps.last;
+  }
 
   final ScrollController _scroll = ScrollController();
   Lyrics? _lyrics;
@@ -227,7 +239,14 @@ class _KTvLyricsViewState extends State<KTvLyricsView> {
     final synced = lyrics.synced;
     final active = synced && index == _active;
     final highlighted = synced && _focused && index == _highlight;
-    final color = !synced ? const Color(0xE6FFFFFF) : (active ? KTvMusic.white : const Color(0x66FFFFFF));
+    final from = _focused ? _highlight : math.max(0, _active);
+    final color = !synced
+        ? const Color(0xE6FFFFFF)
+        : active
+        ? KTvMusic.white
+        : index == from
+        ? KTvMusic.grey
+        : KTvMusic.white.withValues(alpha: _dim(index - from));
     return KeyedSubtree(
       key: _keys[index],
       child: Container(

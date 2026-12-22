@@ -415,7 +415,11 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
                   height: 68,
                   fontSize: 26,
                   focusNode: _retry,
-                  onSelect: widget.onRetry,
+                  onSelect: () {
+                    // The button goes away with the error: focus waits on "Reproducir".
+                    _play.requestFocus();
+                    widget.onRetry();
+                  },
                   onKeyEvent: kTvMusicKeys(up: _focusButtons, trap: {LogicalKeyboardKey.arrowDown}),
                 ),
               ],

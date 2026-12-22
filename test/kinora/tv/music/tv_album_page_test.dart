@@ -206,5 +206,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Song 0'), findsOneWidget);
     expect(client.trackFetches, 2);
+    expect(focusLabel(), 'tv_album_play', reason: 'the Retry button is gone: focus is not lost with it');
   });
 }
