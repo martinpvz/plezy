@@ -196,7 +196,6 @@
     "episodeThumbnail": "Thumbnail",
     "showHeroSectionDescription": "Display featured content carousel on home screen",
     "featuredRow": "Featured row",
-    "featuredRowDescription": "Big cards from a collection; the front one plays its trailer",
     "featuredRowNone": "None",
     "featuredRowPickTitle": "Featured row",
     "featuredRowNoCollections": "No collections found",
@@ -585,8 +584,7 @@
     "people": "People",
     "exploreServer": "Explore your server",
     "recentSearches": "Recent searches",
-    "resultsFor": "Results for “${query}”",
-    "kindYear": "${kind} · ${year}"
+    "resultsFor": "Results for “${query}”"
   },
   "hotkeys": {
     "setShortcutFor": "Set Shortcut for ${actionName}",
@@ -936,8 +934,6 @@
     "info": "Info",
     "episodes": "Episodes",
     "nextEpisode": "Next Episode",
-    "episodeLine": "S${season}, E${episode}",
-    "speed": "Speed",
     "viewCredits": "View credits",
     "channelUp": "Channel up",
     "channelDown": "Channel down",
@@ -1213,7 +1209,6 @@
       "other": "Other options",
       "plexPhoto": "Plex photo",
       "jellyfinPhoto": "Jellyfin photo",
-      "accountPhoto": "Account photo",
       "initials": "Initials",
       "customName": "Your photo",
       "save": "Save",
@@ -1390,7 +1385,6 @@
     "halloweenTitle": "Fright\nNights",
     "recentlyAddedBadge": "Recently Added",
     "nextEpisode": "Next episode",
-    "nextEpisodeLabel": "S${season} E${episode}",
     "minutesShort": "${minutes} min",
     "top10Title": "Top 10 on your server",
     "top10Subtitle": "Most watched",
@@ -1443,7 +1437,6 @@
     "video": "Video",
     "audio": "Audio",
     "subtitles": "Subtitles",
-    "castEmpty": "No cast information.",
     "seasonCount": {
       "one": "${n} season",
       "other": "${n} seasons"
@@ -1459,7 +1452,6 @@
     "episodeShort": "S${season} E${episode}",
     "seasonShort": "S${season}",
     "noEpisodes": "No episodes yet.",
-    "trailerKind": "Trailer",
     "extraKind": "Extra"
   },
   "kinoraDetail": {
@@ -1473,7 +1465,6 @@
     "seasonWatched": "Season watched",
     "seasonProgress": "${viewed} of ${total} episodes watched",
     "more": "MORE",
-    "newBadge": "New",
     "information": "Information",
     "technicalSheet": "Details",
     "languages": "Languages",
@@ -1501,7 +1492,6 @@
     "server": "Server",
     "progress": "Progress",
     "watchedOf": "Watched ${watched} of ${total} episodes",
-    "related": "Related",
     "castAndCrew": "Cast & Crew",
     "share": "Share",
     "playEpisode": "Play S${season} E${episode}",
@@ -2016,7 +2006,6 @@
     "playbackStartFailed": "Couldn't start the channel: ${reason}",
     "channelSwitchFailed": "Couldn't switch channel: ${reason}",
     "liveNow": "Live now",
-    "minutesLeft": "${minutes} min left",
     "startsAt": "Starts ${time}"
   },
   "collections": {
@@ -2317,7 +2306,6 @@
     "deletingWithProgress": "Deleting ${title}... (${current} of ${total})",
     "queuedTooltip": "Queued",
     "pausedTooltip": "Paused",
-    "partialTooltip": "Partial download",
     "queuedFilesTooltip": "Queued ${files}",
     "downloadingTooltip": "Downloading...",
     "downloadingFilesTooltip": "Downloading ${files}",
@@ -2904,8 +2892,6 @@
     "copyCode": "Copy code",
     "codeCopied": "Code copied",
     "newCode": "New code",
-    "signInInBrowser": "Sign in with the browser instead",
-    "mediaBrowserInstructions": "Enter your server address, username and password.",
     "chooseServerTitle": "Your servers",
     "chooseServerSubtitle": "We found these servers on your account.",
     "continueButton": "Continue",

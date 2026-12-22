@@ -301,7 +301,6 @@ class _Translations$settings$es extends Translations$settings$en {
 	@override String get episodeThumbnail => 'Miniatura';
 	@override String get showHeroSectionDescription => 'Mostrar carrusel de contenido destacado en la pantalla de inicio';
 	@override String get featuredRow => 'Fila destacada';
-	@override String get featuredRowDescription => 'Tarjetas grandes de una colección; la de delante reproduce su tráiler';
 	@override String get featuredRowNone => 'Ninguna';
 	@override String get featuredRowPickTitle => 'Fila destacada';
 	@override String get featuredRowNoCollections => 'No se encontraron colecciones';
@@ -690,7 +689,6 @@ class _Translations$search$es extends Translations$search$en {
 	@override String get exploreServer => 'Explorar tu servidor';
 	@override String get recentSearches => 'Búsquedas recientes';
 	@override String resultsFor({required Object query}) => 'Resultados para «${query}»';
-	@override String kindYear({required Object kind, required Object year}) => '${kind} · ${year}';
 }
 
 // Path: hotkeys
@@ -1068,8 +1066,6 @@ class _Translations$kinoraPlayer$es extends Translations$kinoraPlayer$en {
 	@override String get info => 'Info';
 	@override String get episodes => 'Episodios';
 	@override String get nextEpisode => 'Siguiente episodio';
-	@override String episodeLine({required Object season, required Object episode}) => 'T${season}, E${episode}';
-	@override String get speed => 'Velocidad';
 	@override String get viewCredits => 'Ver créditos';
 	@override String get channelUp => 'Canal siguiente';
 	@override String get channelDown => 'Canal anterior';
@@ -1470,7 +1466,6 @@ class _Translations$kinoraHome$es extends Translations$kinoraHome$en {
 	@override String get halloweenTitle => 'Noches de\nTerror';
 	@override String get recentlyAddedBadge => 'Recién agregado';
 	@override String get nextEpisode => 'Siguiente episodio';
-	@override String nextEpisodeLabel({required Object season, required Object episode}) => 'T${season} E${episode}';
 	@override String minutesShort({required Object minutes}) => '${minutes} min';
 	@override String get top10Title => 'Top 10 en tu servidor';
 	@override String get top10Subtitle => 'Lo más visto';
@@ -1558,7 +1553,6 @@ class _Translations$tvDetail$es extends Translations$tvDetail$en {
 	@override String get video => 'Video';
 	@override String get audio => 'Audio';
 	@override String get subtitles => 'Subtítulos';
-	@override String get castEmpty => 'No hay información del reparto.';
 	@override String seasonCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n,
 		one: '${n} temporada',
 		other: '${n} temporadas',
@@ -1574,7 +1568,6 @@ class _Translations$tvDetail$es extends Translations$tvDetail$en {
 	@override String episodeShort({required Object season, required Object episode}) => 'T${season} E${episode}';
 	@override String seasonShort({required Object season}) => 'T${season}';
 	@override String get noEpisodes => 'Todavía no hay episodios.';
-	@override String get trailerKind => 'Tráiler';
 	@override String get extraKind => 'Extra';
 }
 
@@ -1595,7 +1588,6 @@ class _Translations$kinoraDetail$es extends Translations$kinoraDetail$en {
 	@override String get seasonWatched => 'Temporada vista';
 	@override String seasonProgress({required Object viewed, required Object total}) => '${viewed} de ${total} episodios vistos';
 	@override String get more => 'MÁS';
-	@override String get newBadge => 'Nuevo';
 	@override String get information => 'Información';
 	@override String get technicalSheet => 'Ficha técnica';
 	@override String get languages => 'Idiomas';
@@ -1623,7 +1615,6 @@ class _Translations$kinoraDetail$es extends Translations$kinoraDetail$en {
 	@override String get server => 'Servidor';
 	@override String get progress => 'Progreso';
 	@override String watchedOf({required Object watched, required Object total}) => 'Visto ${watched} de ${total} episodios';
-	@override String get related => 'Títulos relacionados';
 	@override String get castAndCrew => 'Reparto y equipo';
 	@override String get share => 'Compartir';
 	@override String playEpisode({required Object season, required Object episode}) => 'Reproducir T${season} E${episode}';
@@ -1991,7 +1982,6 @@ class _Translations$liveTv$es extends Translations$liveTv$en {
 	@override String playbackStartFailed({required Object reason}) => 'No se pudo iniciar el canal: ${reason}';
 	@override String channelSwitchFailed({required Object reason}) => 'No se pudo cambiar de canal: ${reason}';
 	@override String get liveNow => 'En vivo ahora';
-	@override String minutesLeft({required Object minutes}) => 'Quedan ${minutes} min';
 	@override String startsAt({required Object time}) => 'Empieza ${time}';
 }
 
@@ -2276,7 +2266,6 @@ class _Translations$downloads$es extends Translations$downloads$en {
 	@override String deletingWithProgress({required Object title, required Object current, required Object total}) => 'Eliminando ${title}... (${current} de ${total})';
 	@override String get queuedTooltip => 'En cola';
 	@override String get pausedTooltip => 'En pausa';
-	@override String get partialTooltip => 'Descarga parcial';
 	@override String queuedFilesTooltip({required Object files}) => 'En cola: ${files}';
 	@override String get downloadingTooltip => 'Descargando...';
 	@override String downloadingFilesTooltip({required Object files}) => 'Descargando ${files}';
@@ -2829,8 +2818,6 @@ class _Translations$welcome$es extends Translations$welcome$en {
 	@override String get copyCode => 'Copiar código';
 	@override String get codeCopied => 'Código copiado';
 	@override String get newCode => 'Código nuevo';
-	@override String get signInInBrowser => 'Iniciar sesión con el navegador';
-	@override String get mediaBrowserInstructions => 'Escribe la dirección de tu servidor, tu usuario y tu contraseña.';
 	@override String get chooseServerTitle => 'Tus servidores';
 	@override String get chooseServerSubtitle => 'Encontramos estos servidores en tu cuenta.';
 	@override String get continueButton => 'Continuar';
@@ -3070,7 +3057,6 @@ class _Translations$profiles$avatarPicker$es extends Translations$profiles$avata
 	@override String get other => 'Otras opciones';
 	@override String get plexPhoto => 'Foto de Plex';
 	@override String get jellyfinPhoto => 'Foto de Jellyfin';
-	@override String get accountPhoto => 'Foto de la cuenta';
 	@override String get initials => 'Iniciales';
 	@override String get customName => 'Tu foto';
 	@override String get save => 'Guardar';
@@ -4085,7 +4071,6 @@ extension on TranslationsEs {
 			'settings.episodeThumbnail' => 'Miniatura',
 			'settings.showHeroSectionDescription' => 'Mostrar carrusel de contenido destacado en la pantalla de inicio',
 			'settings.featuredRow' => 'Fila destacada',
-			'settings.featuredRowDescription' => 'Tarjetas grandes de una colección; la de delante reproduce su tráiler',
 			'settings.featuredRowNone' => 'Ninguna',
 			'settings.featuredRowPickTitle' => 'Fila destacada',
 			'settings.featuredRowNoCollections' => 'No se encontraron colecciones',
@@ -4423,9 +4408,9 @@ extension on TranslationsEs {
 			'settings.exportDialogTitle' => 'Exportar ajustes de Kinora',
 			'themeEditor.builtIn' => 'Integrados',
 			'themeEditor.presets' => 'Predefinidos',
+			'themeEditor.custom' => 'Personalizado',
 			_ => null,
 		} ?? switch (path) {
-			'themeEditor.custom' => 'Personalizado',
 			'themeEditor.customEmpty' => 'Aún no creado',
 			'themeEditor.editCustom' => 'Editar tema personalizado',
 			'themeEditor.editCustomDescription' => 'Elige cada color tú mismo',
@@ -4469,7 +4454,6 @@ extension on TranslationsEs {
 			'search.exploreServer' => 'Explorar tu servidor',
 			'search.recentSearches' => 'Búsquedas recientes',
 			'search.resultsFor' => ({required Object query}) => 'Resultados para «${query}»',
-			'search.kindYear' => ({required Object kind, required Object year}) => '${kind} · ${year}',
 			'hotkeys.setShortcutFor' => ({required Object actionName}) => 'Establecer atajo para ${actionName}',
 			'hotkeys.clearShortcut' => 'Borrar atajo',
 			'hotkeys.noShortcutSet' => 'Sin atajo asignado',
@@ -4788,8 +4772,6 @@ extension on TranslationsEs {
 			'kinoraPlayer.info' => 'Info',
 			'kinoraPlayer.episodes' => 'Episodios',
 			'kinoraPlayer.nextEpisode' => 'Siguiente episodio',
-			'kinoraPlayer.episodeLine' => ({required Object season, required Object episode}) => 'T${season}, E${episode}',
-			'kinoraPlayer.speed' => 'Velocidad',
 			'kinoraPlayer.viewCredits' => 'Ver créditos',
 			'kinoraPlayer.channelUp' => 'Canal siguiente',
 			'kinoraPlayer.channelDown' => 'Canal anterior',
@@ -4937,12 +4919,12 @@ extension on TranslationsEs {
 			'profiles.setPin' => 'Establecer PIN',
 			'profiles.setPinTitle' => 'Establecer PIN',
 			'profiles.confirmPinTitle' => 'Confirmar PIN',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.pinSet' => 'PIN establecido',
 			'profiles.changePin' => 'Cambiar',
 			'profiles.removePin' => 'Eliminar',
 			'profiles.connectionsLabel' => 'Conexiones',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.add' => 'Agregar',
 			'profiles.deleteProfileButton' => 'Eliminar perfil',
 			'profiles.noConnectionsHint' => 'Sin conexiones — agrega una para usar este perfil.',
@@ -5044,7 +5026,6 @@ extension on TranslationsEs {
 			'profiles.avatarPicker.other' => 'Otras opciones',
 			'profiles.avatarPicker.plexPhoto' => 'Foto de Plex',
 			'profiles.avatarPicker.jellyfinPhoto' => 'Foto de Jellyfin',
-			'profiles.avatarPicker.accountPhoto' => 'Foto de la cuenta',
 			'profiles.avatarPicker.initials' => 'Iniciales',
 			'profiles.avatarPicker.customName' => 'Tu foto',
 			'profiles.avatarPicker.save' => 'Guardar',
@@ -5188,7 +5169,6 @@ extension on TranslationsEs {
 			'kinoraHome.halloweenTitle' => 'Noches de\nTerror',
 			'kinoraHome.recentlyAddedBadge' => 'Recién agregado',
 			'kinoraHome.nextEpisode' => 'Siguiente episodio',
-			'kinoraHome.nextEpisodeLabel' => ({required Object season, required Object episode}) => 'T${season} E${episode}',
 			'kinoraHome.minutesShort' => ({required Object minutes}) => '${minutes} min',
 			'kinoraHome.top10Title' => 'Top 10 en tu servidor',
 			'kinoraHome.top10Subtitle' => 'Lo más visto',
@@ -5228,7 +5208,6 @@ extension on TranslationsEs {
 			'tvDetail.video' => 'Video',
 			'tvDetail.audio' => 'Audio',
 			'tvDetail.subtitles' => 'Subtítulos',
-			'tvDetail.castEmpty' => 'No hay información del reparto.',
 			'tvDetail.seasonCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} temporada', other: '${n} temporadas', ), 
 			'tvDetail.episodeCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} episodio', other: '${n} episodios', ), 
 			'tvDetail.episodeProgress' => ({required Object done, required Object total}) => '${done} de ${total} episodios',
@@ -5238,7 +5217,6 @@ extension on TranslationsEs {
 			'tvDetail.episodeShort' => ({required Object season, required Object episode}) => 'T${season} E${episode}',
 			'tvDetail.seasonShort' => ({required Object season}) => 'T${season}',
 			'tvDetail.noEpisodes' => 'Todavía no hay episodios.',
-			'tvDetail.trailerKind' => 'Tráiler',
 			'tvDetail.extraKind' => 'Extra',
 			'kinoraDetail.qualityButton' => ({required Object label}) => 'Calidad: ${label}',
 			'kinoraDetail.playInTitle' => 'Reproducir en…',
@@ -5250,7 +5228,6 @@ extension on TranslationsEs {
 			'kinoraDetail.seasonWatched' => 'Temporada vista',
 			'kinoraDetail.seasonProgress' => ({required Object viewed, required Object total}) => '${viewed} de ${total} episodios vistos',
 			'kinoraDetail.more' => 'MÁS',
-			'kinoraDetail.newBadge' => 'Nuevo',
 			'kinoraDetail.information' => 'Información',
 			'kinoraDetail.technicalSheet' => 'Ficha técnica',
 			'kinoraDetail.languages' => 'Idiomas',
@@ -5272,7 +5249,6 @@ extension on TranslationsEs {
 			'kinoraDetail.server' => 'Servidor',
 			'kinoraDetail.progress' => 'Progreso',
 			'kinoraDetail.watchedOf' => ({required Object watched, required Object total}) => 'Visto ${watched} de ${total} episodios',
-			'kinoraDetail.related' => 'Títulos relacionados',
 			'kinoraDetail.castAndCrew' => 'Reparto y equipo',
 			'kinoraDetail.share' => 'Compartir',
 			'kinoraDetail.playEpisode' => ({required Object season, required Object episode}) => 'Reproducir T${season} E${episode}',
@@ -5451,8 +5427,6 @@ extension on TranslationsEs {
 			'startup.repairBodySignInsKept' => 'Tus servidores y perfiles deberían permanecer con la sesión iniciada.',
 			'startup.repairBodySignInsLost' => 'La clave que protege tus inicios de sesión guardados no se puede recuperar de este archivo, por lo que tendrás que iniciar sesión de nuevo en cada servidor y perfil. Nada en tu servidor de medios se ve afectado.',
 			'startup.repairBodySessionsUncertain' => 'Los rastreadores (MAL, AniList, Simkl, Trakt) y Seerr se guardan por separado y pueden sobrevivir o no. Kinora te dirá exactamente qué ha conservado.',
-			_ => null,
-		} ?? switch (path) {
 			'startup.repairConfirm' => 'Reparar',
 			'startup.repairSucceeded' => 'Almacenamiento reparado',
 			'startup.repairNeedsRestart' => 'Almacenamiento reparado: es necesario reiniciar',
@@ -5463,6 +5437,8 @@ extension on TranslationsEs {
 			'startup.repairLostSignIns' => 'La clave que protege tus inicios de sesión guardados no se pudo recuperar. Tendrás que iniciar sesión de nuevo en cada servidor y perfil.',
 			'startup.repairLostSessions' => 'Se perdió al menos una conexión de rastreador o de Seerr y hay que volver a conectarla.',
 			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
+			_ => null,
+		} ?? switch (path) {
 			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
 			'startup.deleteBackup' => 'Eliminar copia',
 			'startup.backupDeleted' => 'Copia eliminada.',
@@ -5720,7 +5696,6 @@ extension on TranslationsEs {
 			'liveTv.playbackStartFailed' => ({required Object reason}) => 'No se pudo iniciar el canal: ${reason}',
 			'liveTv.channelSwitchFailed' => ({required Object reason}) => 'No se pudo cambiar de canal: ${reason}',
 			'liveTv.liveNow' => 'En vivo ahora',
-			'liveTv.minutesLeft' => ({required Object minutes}) => 'Quedan ${minutes} min',
 			'liveTv.startsAt' => ({required Object time}) => 'Empieza ${time}',
 			'collections.title' => 'Colecciones',
 			'collections.collection' => 'Colección',
@@ -5965,8 +5940,6 @@ extension on TranslationsEs {
 			'downloads.tvShows' => 'Series de TV',
 			'downloads.movies' => 'Películas',
 			'downloads.music' => 'Música',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.tracksQueued' => ({required Object count}) => '${count} canciones en cola para descargar',
 			'downloads.noDownloads' => 'No hay descargas aún',
 			'downloads.noDownloadsDescription' => 'El contenido descargado aparecerá aquí para verlo sin conexión',
@@ -5978,6 +5951,8 @@ extension on TranslationsEs {
 			'downloads.serverErrorBitrate' => 'Error del servidor: el archivo puede superar el límite remoto de tasa de bits',
 			'downloads.storageFull' => 'Las descargas se detuvieron para proteger el espacio disponible. Libera espacio o elige otra ubicación de descarga e inténtalo de nuevo.',
 			'downloads.storageUnavailable' => 'Las descargas se detuvieron porque no se pudo comprobar el almacenamiento disponible. Comprueba la ubicación de descarga y vuelve a intentarlo.',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodios en cola para descargar',
 			'downloads.downloadDeleted' => 'Descarga eliminada',
 			'downloads.deleteConfirm' => ({required Object title}) => '¿Eliminar "${title}" de este dispositivo?',
@@ -5996,7 +5971,6 @@ extension on TranslationsEs {
 			'downloads.deletingWithProgress' => ({required Object title, required Object current, required Object total}) => 'Eliminando ${title}... (${current} de ${total})',
 			'downloads.queuedTooltip' => 'En cola',
 			'downloads.pausedTooltip' => 'En pausa',
-			'downloads.partialTooltip' => 'Descarga parcial',
 			'downloads.queuedFilesTooltip' => ({required Object files}) => 'En cola: ${files}',
 			'downloads.downloadingTooltip' => 'Descargando...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Descargando ${files}',
@@ -6479,8 +6453,6 @@ extension on TranslationsEs {
 			'addServer.signInWithPlexCardSubtitle' => 'Autoriza este dispositivo. Se agregan servidores compartidos.',
 			'addServer.signInWithPlexCardSubtitleScoped' => 'Autoriza una cuenta Plex. Los usuarios de Home se convierten en perfiles.',
 			'addServer.connectToMediaBrowserCard' => ({required Object product}) => 'Conectar a ${product}',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.connectToMediaBrowserCardSubtitle' => 'Introduce la URL de tu servidor, el nombre de usuario y la contraseña.',
 			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Inicia sesión en tu servidor ${product}. Se vincula a ${name}.',
 			'addServer.borrowFromAnotherProfile' => 'Tomar prestado de otro perfil',
@@ -6493,6 +6465,8 @@ extension on TranslationsEs {
 			'addServer.quickConnectMissingFields' => 'La respuesta de Quick Connect no incluye el código o el secreto',
 			'addServer.quickConnectPollRejected' => 'El servidor rechazó el sondeo de Quick Connect',
 			'addServer.serverTimedOut' => 'El servidor no respondió a tiempo',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.responseNotJson' => 'La respuesta del servidor no era un JSON válido',
 			'addServer.responseMissingIdentity' => ({required Object product}) => 'A la respuesta le falta un ID o el nombre del servidor. ¿Es este un servidor ${product}?',
 			'addServer.probeFailed' => ({required Object error}) => 'No se pudo conectar con el servidor: ${error}',
@@ -6533,8 +6507,6 @@ extension on TranslationsEs {
 			'welcome.copyCode' => 'Copiar código',
 			'welcome.codeCopied' => 'Código copiado',
 			'welcome.newCode' => 'Código nuevo',
-			'welcome.signInInBrowser' => 'Iniciar sesión con el navegador',
-			'welcome.mediaBrowserInstructions' => 'Escribe la dirección de tu servidor, tu usuario y tu contraseña.',
 			'welcome.chooseServerTitle' => 'Tus servidores',
 			'welcome.chooseServerSubtitle' => 'Encontramos estos servidores en tu cuenta.',
 			'welcome.continueButton' => 'Continuar',

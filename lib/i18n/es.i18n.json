@@ -196,7 +196,6 @@
     "episodeThumbnail": "Miniatura",
     "showHeroSectionDescription": "Mostrar carrusel de contenido destacado en la pantalla de inicio",
     "featuredRow": "Fila destacada",
-    "featuredRowDescription": "Tarjetas grandes de una colección; la de delante reproduce su tráiler",
     "featuredRowNone": "Ninguna",
     "featuredRowPickTitle": "Fila destacada",
     "featuredRowNoCollections": "No se encontraron colecciones",
@@ -585,8 +584,7 @@
     "people": "Personas",
     "exploreServer": "Explorar tu servidor",
     "recentSearches": "Búsquedas recientes",
-    "resultsFor": "Resultados para «${query}»",
-    "kindYear": "${kind} · ${year}"
+    "resultsFor": "Resultados para «${query}»"
   },
   "hotkeys": {
     "setShortcutFor": "Establecer atajo para ${actionName}",
@@ -936,8 +934,6 @@
     "info": "Info",
     "episodes": "Episodios",
     "nextEpisode": "Siguiente episodio",
-    "episodeLine": "T${season}, E${episode}",
-    "speed": "Velocidad",
     "viewCredits": "Ver créditos",
     "channelUp": "Canal siguiente",
     "channelDown": "Canal anterior",
@@ -1213,7 +1209,6 @@
       "other": "Otras opciones",
       "plexPhoto": "Foto de Plex",
       "jellyfinPhoto": "Foto de Jellyfin",
-      "accountPhoto": "Foto de la cuenta",
       "initials": "Iniciales",
       "customName": "Tu foto",
       "save": "Guardar",
@@ -1390,7 +1385,6 @@
     "halloweenTitle": "Noches de\nTerror",
     "recentlyAddedBadge": "Recién agregado",
     "nextEpisode": "Siguiente episodio",
-    "nextEpisodeLabel": "T${season} E${episode}",
     "minutesShort": "${minutes} min",
     "top10Title": "Top 10 en tu servidor",
     "top10Subtitle": "Lo más visto",
@@ -1443,7 +1437,6 @@
     "video": "Video",
     "audio": "Audio",
     "subtitles": "Subtítulos",
-    "castEmpty": "No hay información del reparto.",
     "seasonCount": {
       "one": "${n} temporada",
       "other": "${n} temporadas"
@@ -1459,7 +1452,6 @@
     "episodeShort": "T${season} E${episode}",
     "seasonShort": "T${season}",
     "noEpisodes": "Todavía no hay episodios.",
-    "trailerKind": "Tráiler",
     "extraKind": "Extra"
   },
   "kinoraDetail": {
@@ -1473,7 +1465,6 @@
     "seasonWatched": "Temporada vista",
     "seasonProgress": "${viewed} de ${total} episodios vistos",
     "more": "MÁS",
-    "newBadge": "Nuevo",
     "information": "Información",
     "technicalSheet": "Ficha técnica",
     "languages": "Idiomas",
@@ -1501,7 +1492,6 @@
     "server": "Servidor",
     "progress": "Progreso",
     "watchedOf": "Visto ${watched} de ${total} episodios",
-    "related": "Títulos relacionados",
     "castAndCrew": "Reparto y equipo",
     "share": "Compartir",
     "playEpisode": "Reproducir T${season} E${episode}",
@@ -2016,7 +2006,6 @@
     "playbackStartFailed": "No se pudo iniciar el canal: ${reason}",
     "channelSwitchFailed": "No se pudo cambiar de canal: ${reason}",
     "liveNow": "En vivo ahora",
-    "minutesLeft": "Quedan ${minutes} min",
     "startsAt": "Empieza ${time}"
   },
   "collections": {
@@ -2317,7 +2306,6 @@
     "deletingWithProgress": "Eliminando ${title}... (${current} de ${total})",
     "queuedTooltip": "En cola",
     "pausedTooltip": "En pausa",
-    "partialTooltip": "Descarga parcial",
     "queuedFilesTooltip": "En cola: ${files}",
     "downloadingTooltip": "Descargando...",
     "downloadingFilesTooltip": "Descargando ${files}",
@@ -2904,8 +2892,6 @@
     "copyCode": "Copiar código",
     "codeCopied": "Código copiado",
     "newCode": "Código nuevo",
-    "signInInBrowser": "Iniciar sesión con el navegador",
-    "mediaBrowserInstructions": "Escribe la dirección de tu servidor, tu usuario y tu contraseña.",
     "chooseServerTitle": "Tus servidores",
     "chooseServerSubtitle": "Encontramos estos servidores en tu cuenta.",
     "continueButton": "Continuar",
