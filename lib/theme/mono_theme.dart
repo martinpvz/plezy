@@ -263,9 +263,9 @@ const _kinoraPageTransitions = PageTransitionsTheme(
   },
 );
 
-/// [kinora]: the phone look ([isKinoraPhoneLook]) — Inter with the bundled
-/// Go Noto fallback and Cupertino page transitions, for every palette. TV and
-/// desktop keep Plezy's look.
+/// [kinora]: the phone look ([isKinoraPhoneLook]) — the bundled Go Noto
+/// fallback behind Inter and Cupertino page transitions, for every palette. TV
+/// draws in Inter too, and otherwise keeps Plezy's look.
 ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, required bool kinora}) {
   final brightness = c.brightness;
   final onAccent = c.onAccent;
@@ -288,13 +288,18 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
     shape: const WidgetStatePropertyAll(StadiumBorder()),
   );
 
+  // Inter everywhere; the bundled Go Noto families behind it only on the phone look and on Linux (no CJK system font
+  // to count on). Never on TV: one character Inter lacks would inflate 16.7 MB of fonts on the UI thread there, and
+  // Android's own fallback has it already (see KFontWarmup.textStyles).
+  final fontFallback = kinora || platform == TargetPlatform.linux ? kinoraFontFamilyFallback : null;
+
   // `Typography.englishLike2021` styles are not inherited, so `ThemeData.fontFamily` never
   // reaches them: the family goes through `apply` (all 15 styles).
   final baseText = Typography.englishLike2021.apply(
     bodyColor: c.text,
     displayColor: c.text,
     fontFamily: kinoraFontFamily,
-    fontFamilyFallback: kinoraFontFamilyFallback,
+    fontFamilyFallback: fontFallback,
   );
 
   final base = ThemeData(
@@ -306,7 +311,7 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
     // `fonts:`) cover it. The Kinora phone look draws with Inter and the same
     // fallback; other platforms keep their native CJK fonts.
     fontFamily: kinoraFontFamily,
-    fontFamilyFallback: kinoraFontFamilyFallback,
+    fontFamilyFallback: fontFallback,
     pageTransitionsTheme: kinora ? _kinoraPageTransitions : null,
     colorScheme: ColorScheme(
       brightness: brightness,
@@ -363,7 +368,7 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
       foregroundColor: c.text,
       titleTextStyle: TextStyle(
         fontFamily: kinoraFontFamily,
-        fontFamilyFallback: kinoraFontFamilyFallback,
+        fontFamilyFallback: fontFallback,
         color: c.text,
         fontSize: kinora ? 17 : 18,
         fontWeight: kinora ? .w600 : .w700,
@@ -424,12 +429,7 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
       elevation: 0,
       indicatorColor: Colors.transparent,
       labelTextStyle: WidgetStatePropertyAll(
-        TextStyle(
-          fontFamily: kinoraFontFamily,
-          fontFamilyFallback: kinoraFontFamilyFallback,
-          color: c.textMuted,
-          fontSize: 11,
-        ),
+        TextStyle(fontFamily: kinoraFontFamily, fontFamilyFallback: fontFallback, color: c.textMuted, fontSize: 11),
       ),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         final active = states.contains(WidgetState.selected);
@@ -442,11 +442,7 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: c.surface,
-      contentTextStyle: TextStyle(
-        fontFamily: kinoraFontFamily,
-        fontFamilyFallback: kinoraFontFamilyFallback,
-        color: c.text,
-      ),
+      contentTextStyle: TextStyle(fontFamily: kinoraFontFamily, fontFamilyFallback: fontFallback, color: c.text),
       actionTextColor: c.text,
       elevation: 6,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),

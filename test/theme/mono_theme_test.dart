@@ -178,7 +178,7 @@ void main() {
       expect(identical(monoTheme(MonoPalette.dark), android), isTrue);
     });
 
-    test('every platform draws with Inter and falls back to the bundled CJK fonts', () {
+    test('without the phone look only Linux falls back to the bundled CJK fonts', () {
       // Linux resolves UI text through fontconfig, which on a minimal desktop
       // has no CJK font; the bundled fallback must reach the styles widgets
       // read, including the ones mono_theme replaces via copyWith, despite the
@@ -190,7 +190,17 @@ void main() {
       expect(linux.titleMedium!.fontFamilyFallback, bundled);
 
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      expect(monoTheme(MonoPalette.dark).textTheme.bodyMedium!.fontFamilyFallback, bundled);
+      final theme = monoTheme(MonoPalette.dark);
+      for (final style in [
+        theme.textTheme.bodyMedium,
+        theme.textTheme.titleLarge,
+        theme.textTheme.labelLarge,
+        theme.appBarTheme.titleTextStyle,
+        theme.snackBarTheme.contentTextStyle,
+      ]) {
+        expect(style!.fontFamily, 'Inter');
+        expect(style.fontFamilyFallback, isNull);
+      }
     });
   });
 
