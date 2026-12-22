@@ -116,9 +116,8 @@ typedef KListButtonBuilder = Widget Function(FocusNode focusNode, VoidCallback? 
 /// capsule followed by glass circles (shuffle, download) and "…". Everything
 /// else a page can do (delete, sync rules, Instant Mix…) is in the "…" menu.
 ///
-/// Phone and portrait tablet stack the pieces at the page margin; landscape
-/// tablet and desktop put the artwork at the left and the text and buttons
-/// beside it. The page's grid or list follows under it.
+/// A phone stacks the pieces at the page margin; tablet and desktop put the
+/// artwork at the left and the text and buttons beside it. The page's grid or list follows under it.
 ///
 /// Keyboard order: Play, shuffle, download, "…", then the first item
 /// ([onNavigateDown]). [KListHeaderState.requestFocusOnFirst] enters it from
@@ -366,14 +365,11 @@ class KListHeaderState extends State<KListHeader> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
-    final wide = kinoraTabletLandscape(context) || kinoraDesktop(context);
-    final tablet = kinoraTablet(context);
+    final wide = kinoraTablet(context) || kinoraDesktop(context);
     final poster = w.artworkAspect < 1;
     // Artwork box: its long side is the height.
     final double height = wide
         ? (poster ? 264 : 240)
-        : tablet
-        ? (poster ? 280 : 220)
         : (poster ? 232 : 176);
     final artSize = Size(height * w.artworkAspect, height);
     final art = RepaintBoundary(child: w.artwork(artSize));
