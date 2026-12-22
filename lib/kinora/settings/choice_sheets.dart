@@ -1054,26 +1054,37 @@ class _KConfirmSheetBodyState extends State<KConfirmSheetBody> {
 // ---------------------------------------------------------------------------
 
 /// Group-styled rounded text fields for everything inside a form sheet.
-ThemeData _formTheme(ThemeData base) {
+///
+/// On TV ([tv]) the field is 76 px high with 28 px text, a 22 px label and
+/// 16 px corners: readable from the sofa, as big as the panel's rows.
+ThemeData _formTheme(ThemeData base, {bool tv = false}) {
   OutlineInputBorder border(Color? color) => OutlineInputBorder(
-    borderRadius: const BorderRadius.all(Radius.circular(14)),
-    borderSide: color == null ? BorderSide.none : BorderSide(color: color),
+    borderRadius: BorderRadius.all(Radius.circular(tv ? 16 : 14)),
+    borderSide: color == null ? BorderSide.none : BorderSide(color: color, width: tv ? 2 : 1),
   );
   return base.copyWith(
+    textTheme: tv
+        ? base.textTheme.copyWith(
+            bodyLarge: base.textTheme.bodyLarge?.copyWith(fontSize: 28, height: 1.25, color: KColors.text),
+            titleMedium: base.textTheme.titleMedium?.copyWith(fontSize: 28, height: 1.25, color: KColors.text),
+          )
+        : base.textTheme,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: KSettings.sheetGroupFill,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: tv
+          ? const EdgeInsets.symmetric(horizontal: 24, vertical: 20)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: border(null),
       enabledBorder: border(null),
       disabledBorder: border(null),
       focusedBorder: border(const Color(0x4DFFFFFF)),
       errorBorder: border(KSettings.destructive),
       focusedErrorBorder: border(KSettings.destructive),
-      labelStyle: const TextStyle(fontFamily: 'Inter', color: KColors.textSecondary),
-      hintStyle: const TextStyle(fontFamily: 'Inter', color: KColors.textTertiary),
-      errorStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: KSettings.destructive),
-      suffixStyle: const TextStyle(fontFamily: 'Inter', color: KColors.textSecondary),
+      labelStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 22 : null, color: KColors.textSecondary),
+      hintStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 28 : null, color: KColors.textTertiary),
+      errorStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 22 : 13, color: KSettings.destructive),
+      suffixStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 28 : null, color: KColors.textSecondary),
     ),
   );
 }
@@ -1168,7 +1179,7 @@ class _KFormSheetBodyState extends State<KFormSheetBody> {
       focusNode: _saveFocus,
     );
     final Widget body = Theme(
-      data: _formTheme(Theme.of(context)),
+      data: _formTheme(Theme.of(context), tv: kinoraTvLayout(context)),
       child: SingleChildScrollView(
         physics: const ClampingScrollPhysics(),
         padding: _bodyPadding(context),
