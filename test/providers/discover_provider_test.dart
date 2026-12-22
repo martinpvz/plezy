@@ -1293,6 +1293,29 @@ void main() {
     expect(aggregation.onDeckCalls, onDeckCallsBefore + 1);
   });
 
+  test('startup released while the binder still connects servers: first server loads, the late one merges', () async {
+    // The TV splash lets Home in once one server is online and releases the
+    // bind for content (isBindingForContent false) although the binder still
+    // runs: Home loads from the first server, and the server that lands later
+    // merges in place, with no reload and no hero reset.
+    isBinding = false; // what `isBindingForContent` reports after the release
+    aggregation.onDeckResult = () => [_item('a')];
+    aggregation.hubsResult = () => [_hub('hub-1')];
+    await provider.load();
+    expect(provider.onDeck.map((i) => i.id), ['a']);
+    final generation = provider.loadGeneration;
+    final fullPasses = aggregation.onDeckCalls;
+
+    aggregation.onDeckResult = () => [_item('b', serverId: 'server_2')];
+    aggregation.hubsResult = () => [_hub('hub-2', serverId: 'server_2')];
+    await provider.syncToOnlineServers({'server_1', 'server_2'});
+    expect(aggregation.lastOnDeckServerIds, {'server_2'}, reason: 'only the late server is fetched');
+    expect(provider.onDeck.map((i) => i.id), containsAll(['a', 'b']));
+    expect(provider.hubs.map((h) => h.id), containsAll(['hub-1', 'hub-2']));
+    expect(provider.loadGeneration, generation, reason: 'the hero does not jump');
+    expect(aggregation.onDeckCalls, fullPasses + 1);
+  });
+
   test('mid-session connect delta-fetches only the new server and merges', () async {
     aggregation.onDeckResult = () => [_item('a')];
     aggregation.hubsResult = () => [_hub('hub-1')];

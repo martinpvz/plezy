@@ -260,7 +260,7 @@ class _ProfileSessionScreenState extends State<ProfileSessionScreen> {
                   return LibrariesProvider(
                     storageService: context.read<StorageService>(),
                     multiServer: context.read<MultiServerProvider>(),
-                    isProfileBinding: () => activeProfile.isBinding,
+                    isProfileBinding: () => activeProfile.isBindingForContent,
                   );
                 },
               ),
@@ -275,7 +275,7 @@ class _ProfileSessionScreenState extends State<ProfileSessionScreen> {
                     // matches; the proxy reuses `previous`, so the reference
                     // stays valid for as long as this provider does.
                     watchStateStore: context.read<WatchStateStore>(),
-                    isProfileBinding: () => activeProfile.isBinding,
+                    isProfileBinding: () => activeProfile.isBindingForContent,
                     // Defers push-triggered hub refetches while the player is
                     // up — same playback-quiet policy as the resume gate.
                     isRefreshBlocked: () => VideoPlayerScreenState.activeGlobalKey != null,

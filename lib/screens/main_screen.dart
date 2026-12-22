@@ -536,6 +536,10 @@ class _MainScreenState extends State<MainScreen>
   /// Jellyfin gets added, leaving its libraries out of the navbar.
   VoidCallback? _bindingSettleListener;
   bool _startupServicesPrimed = false;
+
+  /// The startup prime ran while the binder was still connecting its slower
+  /// servers (the splash let Home in once one was online).
+  bool _primedWhileBindRunning = false;
   Timer? _startupSettleTimeout;
 
   /// Hard ceiling on how long we wait for [ActiveProfileBinder] to settle
@@ -700,6 +704,14 @@ class _MainScreenState extends State<MainScreen>
     final activeProfile = context.read<ActiveProfileProvider>();
 
     void primeServicesOnBindingSettle({bool fromTimeout = false}) {
+      // Primed early, while the startup bind still connected its slower
+      // servers (TV): those merged into the loaded lists as they came online,
+      // so the settle only has to tell the watch sync that every server is up.
+      if (_primedWhileBindRunning && !activeProfile.isBinding && mounted) {
+        _primedWhileBindRunning = false;
+        context.read<OfflineWatchSyncService>().onServersConnected();
+        return;
+      }
       if (_startupServicesPrimed || !mounted) return;
       // Wait for the binder to finish — `_rebind` only flips `isBinding`
       // false after both `_bindPlexHome` AND `_bindJoinRows` (where
@@ -710,7 +722,7 @@ class _MainScreenState extends State<MainScreen>
       // bypass this gate if the binder has somehow not flipped the flag
       // within [_startupSettleFallback]. Logs a warning so the silent
       // path is still surfaced in diagnostics.
-      if (activeProfile.isBinding && !fromTimeout) return;
+      if (activeProfile.isBindingForContent && !fromTimeout) return;
       if (fromTimeout) {
         appLogger.w(
           'ActiveProfileBinder still binding after ${_startupSettleFallback.inSeconds}s '
@@ -721,7 +733,8 @@ class _MainScreenState extends State<MainScreen>
       // race a second prime. A fallback prime while the binder still runs is
       // provisional: the real settle must prime again with the rebound
       // clients.
-      _startupServicesPrimed = !activeProfile.isBinding;
+      _startupServicesPrimed = !activeProfile.isBindingForContent;
+      _primedWhileBindRunning = _startupServicesPrimed && activeProfile.isBinding;
       _startupSettleTimeout?.cancel();
       _startupSettleTimeout = null;
 

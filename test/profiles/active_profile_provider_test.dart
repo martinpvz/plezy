@@ -548,5 +548,45 @@ void main() {
       await flipped.future.timeout(const Duration(seconds: 2));
       expect(provider.hasMultipleProfiles, isTrue);
     });
+
+    test(
+      'releasing the startup bind lets content load while binding runs, until it settles or the profile changes',
+      () async {
+        await registry.upsert(Profile.local(id: 'p1', displayName: 'Owner', createdAt: DateTime(2026, 1, 1)));
+        await registry.upsert(Profile.local(id: 'p2', displayName: 'Kids', createdAt: DateTime(2026, 1, 2)));
+        await storage.setActiveProfileId('p1');
+        await provider.initialize();
+        expect(provider.activeId, 'p1');
+
+        provider.releaseBindForContent();
+        expect(provider.isBindingForContent, isFalse, reason: 'nothing binds: nothing to release');
+
+        provider.markBindingStarted();
+        expect(provider.isBinding, isTrue);
+        expect(provider.isBindingForContent, isTrue, reason: 'held back until released');
+        var notified = 0;
+        provider.addListener(() => notified++);
+        provider.releaseBindForContent();
+        expect(notified, 1);
+        expect(provider.isBinding, isTrue, reason: 'the picker and the others still see the bind');
+        expect(provider.isBindingForContent, isFalse, reason: 'content may load');
+        provider.releaseBindForContent();
+        expect(notified, 1, reason: 'once');
+
+        provider.markBindingFinished(success: true);
+        expect(provider.isBindingForContent, isFalse);
+        provider.markBindingStarted();
+        expect(provider.isBindingForContent, isTrue, reason: 'a later bind is held back again');
+
+        provider.releaseBindForContent();
+        expect(provider.isBindingForContent, isFalse);
+        expect(await provider.activate(provider.profiles.firstWhere((p) => p.id == 'p2')), isTrue);
+        expect(
+          provider.isBindingForContent,
+          isTrue,
+          reason: 'a switch never fetches through the other profile\'s clients',
+        );
+      },
+    );
   });
 }

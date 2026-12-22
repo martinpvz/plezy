@@ -59,6 +59,7 @@ class ActiveProfileProvider extends ChangeNotifier with DisposableChangeNotifier
 
   bool _isBinding = false;
   bool _lastBindingSucceeded = true;
+  String? _contentReleasedFor;
   final List<Completer<bool>> _bindingSettleWaiters = [];
   Future<void>? _identityMutationQueue;
   int _identityMutationGeneration = 0;
@@ -105,6 +106,26 @@ class ActiveProfileProvider extends ChangeNotifier with DisposableChangeNotifier
   /// failed `/home/users/{uuid}/switch`, or any error inside the binder.
   bool get lastBindingSucceeded => _lastBindingSucceeded;
 
+  /// Whether data providers (Discover, Libraries) must still hold back because
+  /// the binder runs. Same as [isBinding] except after [releaseBindForContent]:
+  /// the startup splash let Home in as soon as one server was online, and from
+  /// then on the servers still connecting merge into the loaded lists as they
+  /// land instead of being waited for. Reverts to [isBinding] when the cycle
+  /// settles or the active profile changes (a switch must never fetch through
+  /// clients still carrying the previous profile's token, #2599).
+  bool get isBindingForContent => _isBinding && !(_contentReleasedFor != null && _contentReleasedFor == activeId);
+
+  /// Lets data providers load while this bind cycle is still connecting its
+  /// remaining servers (see [isBindingForContent]). Only for the startup bind
+  /// of the profile that is active now, when no other profile's clients exist.
+  /// No-op when no bind runs.
+  void releaseBindForContent() {
+    final id = activeId;
+    if (!_isBinding || id == null || _contentReleasedFor == id) return;
+    _contentReleasedFor = id;
+    safeNotifyListeners();
+  }
+
   /// Called by [ActiveProfileBinder] at the start of a rebind cycle.
   /// Re-entrant — no-ops if already in [isBinding].
   void markBindingStarted() {
@@ -121,6 +142,7 @@ class ActiveProfileProvider extends ChangeNotifier with DisposableChangeNotifier
   void markBindingFinished({required bool success}) {
     if (!_isBinding && _lastBindingSucceeded == success) return;
     _isBinding = false;
+    _contentReleasedFor = null;
     _lastBindingSucceeded = success;
     safeNotifyListeners();
   }
@@ -605,6 +627,7 @@ class ActiveProfileProvider extends ChangeNotifier with DisposableChangeNotifier
     _initializeFuture = null;
     _initialized = false;
     _isBinding = false;
+    _contentReleasedFor = null;
     _lastBindingSucceeded = true;
     for (final c in _bindingSettleWaiters) {
       if (!c.isCompleted) c.complete(_lastBindingSucceeded);

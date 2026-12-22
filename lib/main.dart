@@ -1317,6 +1317,46 @@ Future<bool> awaitStartupBindSettle(Future<bool> settle, {required bool hasNetwo
   return settle.timeout(MediaServerTimeouts.noNetworkStartupBind, onTimeout: () => false);
 }
 
+/// The TV splash's wait for the startup bind: it ends with the bind's outcome
+/// ([awaitStartupBindSettle], capped without a network) or, as soon as
+/// [hasOnlineServer] says one server is online after a [serverEvents] event,
+/// with `early: true` and `succeeded: true`. While no server is online it keeps
+/// waiting for the bind, so Home never opens without a server to load from.
+@visibleForTesting
+Future<({bool succeeded, bool early})> awaitStartupBindOrFirstServer(
+  Future<bool> settle, {
+  required bool hasNetwork,
+  required bool Function() hasOnlineServer,
+  required Iterable<Stream<Object?>> serverEvents,
+}) {
+  final done = Completer<({bool succeeded, bool early})>();
+  final subs = <StreamSubscription<Object?>>[];
+  void finish(({bool succeeded, bool early}) outcome) {
+    if (done.isCompleted) return;
+    for (final sub in subs) {
+      unawaited(sub.cancel());
+    }
+    done.complete(outcome);
+  }
+
+  for (final events in serverEvents) {
+    subs.add(
+      events.listen((_) {
+        if (hasOnlineServer()) finish((succeeded: true, early: true));
+      }),
+    );
+  }
+  unawaited(awaitStartupBindSettle(settle, hasNetwork: hasNetwork).then((ok) => finish((succeeded: ok, early: false))));
+  // A server that was online before the first event: the bind itself usually
+  // settles in the same turn, so let it speak first.
+  scheduleMicrotask(
+    () => Future<void>.delayed(Duration.zero, () {
+      if (hasOnlineServer()) finish((succeeded: true, early: true));
+    }),
+  );
+  return done.future;
+}
+
 /// Top-level PIN prompt used by [ActiveProfileBinder] when it runs above the
 /// profile-scoped widget tree. Routes through the app-global
 /// [rootNavigatorKey] so the dialog survives profile-session remounts. Returns
@@ -2461,6 +2501,7 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
           !linkApplied && (linkSwitches || hasNoActive || activeProfile.requiresSelectionOnOpen(settings));
 
       var bindingSucceeded = activeProfile.lastBindingSucceeded;
+      var releasedEarly = false;
       if (shouldPrompt) {
         await Navigator.of(
           context,
@@ -2474,8 +2515,28 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
         // or fail). Eliminates the "Failed to load discover content: No servers
         // available" race the old eager-navigate flow caused. Without a network
         // the wait is capped so airplane mode reaches the offline shell fast.
-        bindingSucceeded = await awaitStartupBindSettle(activeProfile.awaitBindingSettle(), hasNetwork: hasNetwork);
-        if (!mounted) return;
+        final manager = _serverManagerFromContext();
+        final multiServer = context.read<MultiServerProvider>();
+        if (kinoraTvLayout(context)) {
+          // TV: Home as soon as the first server is online. One that is
+          // off, or accepts connections and answers slowly (up to ~6.5 s),
+          // no longer holds back the others; it merges into Home's rows,
+          // libraries and Live TV when it lands (the online-servers
+          // listeners). Nothing online yet: keep waiting, as before.
+          final outcome = await awaitStartupBindOrFirstServer(
+            activeProfile.awaitBindingSettle(),
+            hasNetwork: hasNetwork,
+            hasOnlineServer: () => multiServer.hasConnectedServers,
+            serverEvents: [manager.connectProgressStream, manager.statusStream],
+          );
+          if (!mounted) return;
+          bindingSucceeded = outcome.succeeded;
+          releasedEarly = outcome.early;
+          if (releasedEarly) activeProfile.releaseBindForContent();
+        } else {
+          bindingSucceeded = await awaitStartupBindSettle(activeProfile.awaitBindingSettle(), hasNetwork: hasNetwork);
+          if (!mounted) return;
+        }
       }
       AndroidExitDiagnostics.markStartupPhase(AndroidStartupPhase.bindingSettled);
 
@@ -2492,8 +2553,14 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
       // are resolvable (the Connections row + live MediaBrowser client are in
       // place). Without this the downloads list and sync-rule titles render
       // empty until something forces a later refresh.
-      await downloadProvider.refreshMetadataFromCache();
-      if (!mounted) return;
+      if (releasedEarly) {
+        // Home does not need the downloads list: fill it in once the binder
+        // has settled (MainScreen's prime refreshes it too).
+        unawaited(activeProfile.awaitBindingSettle().then((_) => downloadProvider.refreshMetadataFromCache()));
+      } else {
+        await downloadProvider.refreshMetadataFromCache();
+        if (!mounted) return;
+      }
 
       AndroidExitDiagnostics.markStartupPhase(AndroidStartupPhase.mainScreen);
       unawaited(

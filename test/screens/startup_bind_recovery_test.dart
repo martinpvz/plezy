@@ -39,6 +39,95 @@ void main() {
       });
     });
 
+    group('TV splash: Home once the first server is online', () {
+      late StreamController<({String serverId, bool online})> progress;
+      late StreamController<Map<String, bool>> status;
+      late Set<String> online;
+
+      setUp(() {
+        progress = StreamController<({String serverId, bool online})>.broadcast(sync: true);
+        status = StreamController<Map<String, bool>>.broadcast(sync: true);
+        online = {};
+      });
+
+      tearDown(() async {
+        await progress.close();
+        await status.close();
+      });
+
+      Future<({bool succeeded, bool early})> wait(Future<bool> settle, {bool hasNetwork = true}) =>
+          awaitStartupBindOrFirstServer(
+            settle,
+            hasNetwork: hasNetwork,
+            hasOnlineServer: () => online.isNotEmpty,
+            serverEvents: [progress.stream, status.stream],
+          );
+
+      test('two servers, one never answering: Home opens after the first one lands', () {
+        fakeAsync((async) {
+          ({bool succeeded, bool early})? outcome;
+          unawaited(wait(Completer<bool>().future).then((v) => outcome = v));
+          async.elapse(const Duration(seconds: 3));
+          expect(outcome, isNull, reason: 'nothing online yet: keep waiting');
+
+          progress.add((serverId: 'slow', online: false));
+          expect(outcome, isNull, reason: 'a failure is not a server');
+
+          online.add('fast');
+          progress.add((serverId: 'fast', online: true));
+          async.flushMicrotasks();
+          expect(outcome, (succeeded: true, early: true));
+
+          // The slow one answering later changes nothing here.
+          online.add('slow');
+          progress.add((serverId: 'slow', online: true));
+          async.elapse(const Duration(seconds: 10));
+          expect(outcome, (succeeded: true, early: true));
+        });
+      });
+
+      test('a bind that settles first is still the answer, with its outcome', () {
+        fakeAsync((async) {
+          ({bool succeeded, bool early})? outcome;
+          final settle = Completer<bool>();
+          unawaited(wait(settle.future).then((v) => outcome = v));
+          async.elapse(const Duration(seconds: 1));
+          settle.complete(false);
+          async.flushMicrotasks();
+          expect(outcome, (succeeded: false, early: false));
+        });
+      });
+
+      test('a server online before the first event, with the bind still running, opens Home', () {
+        fakeAsync((async) {
+          ({bool succeeded, bool early})? outcome;
+          online.add('fast');
+          unawaited(wait(Completer<bool>().future).then((v) => outcome = v));
+          async.elapse(const Duration(milliseconds: 1));
+          expect(outcome, (succeeded: true, early: true));
+        });
+      });
+
+      test('already settled: the bind speaks first', () {
+        fakeAsync((async) {
+          ({bool succeeded, bool early})? outcome;
+          online.add('fast');
+          unawaited(wait(Future.value(true)).then((v) => outcome = v));
+          async.elapse(const Duration(milliseconds: 1));
+          expect(outcome, (succeeded: true, early: false));
+        });
+      });
+
+      test('without a network the wait is still capped', () {
+        fakeAsync((async) {
+          ({bool succeeded, bool early})? outcome;
+          unawaited(wait(Completer<bool>().future, hasNetwork: false).then((v) => outcome = v));
+          async.elapse(MediaServerTimeouts.noNetworkStartupBind);
+          expect(outcome, (succeeded: false, early: false));
+        });
+      });
+    });
+
     test('retries active profile bind when reconnect has no visible servers', () {
       expect(
         shouldRetryActiveProfileBindAfterReconnect(
