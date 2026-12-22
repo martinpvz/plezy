@@ -14,6 +14,7 @@ import '../../utils/formatters.dart';
 import '../../utils/live_tv_grouping.dart';
 import '../data/k_live_guide_controller.dart';
 import '../kinora.dart';
+import '../phone_layout.dart';
 import '../search/kinora_phone.dart';
 import 'guide_scroll.dart';
 import 'live_guide_host.dart';
@@ -192,7 +193,9 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
       );
     } else {
       body = ScrollEdgeFade(
-        top: media.padding.top + 30,
+        // Desktop: the title sits 28 px lower (no status bar), so the fade
+        // ends above it.
+        top: kinoraDesktop(context) ? 28 : media.padding.top + 30,
         bottom: 60,
         child: CustomScrollView(
           slivers: [
@@ -273,10 +276,31 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
     } else {
       slivers.add(
         SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(KSpace.screenH, media.padding.top + 14, KSpace.screenH, 0),
-            child: Semantics(header: true, child: Text(t.liveTv.title, style: KText.largeTitle)),
-          ),
+          child: kinoraDesktop(context)
+              // The same 28 px and 52 px title row as the other desktop pages.
+              ? Padding(
+                  padding: EdgeInsets.fromLTRB(KSpace.screenH, media.padding.top + 28 + 4, KSpace.screenH, 0),
+                  child: SizedBox(
+                    height: 52,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          t.liveTv.title,
+                          style: KText.largeTitle,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : Padding(
+                  padding: EdgeInsets.fromLTRB(KSpace.screenH, media.padding.top + 14, KSpace.screenH, 0),
+                  child: Semantics(header: true, child: Text(t.liveTv.title, style: KText.largeTitle)),
+                ),
         ),
       );
     }
