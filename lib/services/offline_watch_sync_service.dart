@@ -147,6 +147,13 @@ class OfflineWatchSyncService extends ChangeNotifier with DisposableChangeNotifi
     return separator < 2 ? null : int.tryParse(value.substring(separator + 1));
   }
 
+  /// A progress report just reached the server for [itemId]: whatever progress
+  /// this app queued earlier for it is older than that report and would
+  /// overwrite it at replay, so it is dropped. A later offline queue is not
+  /// touched (it is queued after this returns).
+  Future<void> discardQueuedProgressSupersededBy(ServerId serverId, String itemId) =>
+      _discardQueuedProgress(serverId, itemId);
+
   Future<void> _discardQueuedProgress(ServerId serverId, String itemId, {int? beforeRevision}) async {
     try {
       final removed = await _database.deleteQueuedProgressForItem(

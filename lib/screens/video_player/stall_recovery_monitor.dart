@@ -20,6 +20,7 @@ class StallRecoveryMonitor {
   StallRecoveryMonitor({
     required this._checkHealth,
     required this._onServerBack,
+    this.onUnreachableChanged,
     this.stallDelay = const Duration(seconds: 5),
     this.backoff = const [
       Duration(seconds: 2),
@@ -32,6 +33,10 @@ class StallRecoveryMonitor {
 
   final Future<HealthStatus> Function() _checkHealth;
   final Future<void> Function() _onServerBack;
+
+  /// Called when [serverUnreachable] changes while the monitor lives (not on
+  /// [dispose]), so an owner can keep the flag past the monitor's teardown.
+  final void Function(bool unreachable)? onUnreachableChanged;
   final Duration stallDelay;
   final List<Duration> backoff;
 
@@ -58,9 +63,15 @@ class StallRecoveryMonitor {
     _timer = Timer(stallDelay, () => unawaited(_probe(generation, 0)));
   }
 
+  void _setUnreachable(bool value) {
+    if (_unreachable == value) return;
+    _unreachable = value;
+    if (!_disposed) onUnreachableChanged?.call(value);
+  }
+
   void _end() {
     _stalled = false;
-    _unreachable = false;
+    _setUnreachable(false);
     _generation++;
     _timer?.cancel();
     _timer = null;
@@ -77,9 +88,9 @@ class StallRecoveryMonitor {
 
     if (health == HealthStatus.offline) {
       if (!_unreachable) appLogger.i('Stalled stream: its server does not answer');
-      _unreachable = true;
+      _setUnreachable(true);
     } else if (health == HealthStatus.online && _unreachable) {
-      _unreachable = false;
+      _setUnreachable(false);
       appLogger.i('Stalled stream: its server answers again');
       try {
         await _onServerBack();

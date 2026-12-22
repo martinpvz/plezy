@@ -1291,6 +1291,10 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// again ([StallRecoveryMonitor]); bound per player wiring.
   StallRecoveryMonitor? _stallMonitor;
   bool _stallRecovering = false;
+
+  /// The stall probe's verdict, kept here because the monitor is torn down
+  /// before the exit's stop report fails.
+  bool _stallServerUnreachable = false;
   final FirstFrameGate _firstFrame = FirstFrameGate();
   bool _hasFatalPlaybackError = false;
 

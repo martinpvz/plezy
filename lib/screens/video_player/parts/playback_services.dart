@@ -221,12 +221,14 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
       final serverId = _currentMetadata.serverId;
       if (serverId != null) {
         final serverManager = context.read<MultiServerProvider>().serverManager;
+        _stallServerUnreachable = false;
         _stallMonitor = StallRecoveryMonitor(
           checkHealth: () async {
             if (!mounted) return HealthStatus.online;
             return await serverManager.getClient(ServerId(serverId))?.checkHealth() ?? HealthStatus.online;
           },
           onServerBack: () => _recoverStalledStream('server answers again'),
+          onUnreachableChanged: (unreachable) => _stallServerUnreachable = unreachable,
         );
         bool wasOffline = false;
         _playerStreamSubscriptions.add(
@@ -514,7 +516,7 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
         // video opened: a server that went away during playback is offline by
         // then, and the last position is queued instead of lost.
         queueOnOnlineFailureWhen: () {
-          if (_stallMonitor?.serverUnreachable ?? false) return true;
+          if (_stallServerUnreachable) return true;
           final serverId = metadata.serverId;
           return serverId != null && !serverManager.isServerOnline(ServerId(serverId));
         },

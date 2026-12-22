@@ -1676,7 +1676,10 @@ void main() {
       expect(await svc.getPendingSyncCount(), 0);
     });
 
-    Future<void> stopAfterFailure({required bool Function()? when, required bool expectQueued}) async {
+    /// Sends one report that fails with [error] (or succeeds when null) from a
+    /// tracker whose source did not ask to queue at open, and returns whether
+    /// a position was queued.
+    Future<bool> queuedAfter(String state, {Object? error, bool Function()? when}) async {
       final (svc: svc, db: db, mgr: mgr) = await makeOfflineService();
       addTearDown(() async {
         svc.dispose();
@@ -1684,7 +1687,7 @@ void main() {
         await db.close();
       });
 
-      final client = _FakePlexClient()..throwOnNextCall = StateError('offline');
+      final client = _FakePlexClient()..throwOnNextCall = error;
       final player = _FakePlayer(position: const Duration(seconds: 10), duration: const Duration(seconds: 100));
       final tracker = PlaybackProgressTracker(
         client: client,
@@ -1696,17 +1699,66 @@ void main() {
       );
       addTearDown(tracker.dispose);
 
-      await tracker.sendProgress('stopped');
-
-      expect(await db.getLatestWatchAction('srv:42'), expectQueued ? isNotNull : isNull);
+      await tracker.sendProgress(state);
+      await pumpEventQueue();
+      return await db.getLatestWatchAction('srv:42') != null;
     }
 
-    test('a source that did not ask to queue at open still queues when the server is gone at exit', () {
-      return stopAfterFailure(when: () => true, expectQueued: true);
+    MediaServerHttpException http(MediaServerHttpErrorType type, {int? status}) =>
+        MediaServerHttpException(type: type, statusCode: status, message: 'x');
+
+    test('a stop that could not reach the server queues the position, with no help from any callback', () async {
+      expect(await queuedAfter('stopped', error: http(MediaServerHttpErrorType.connectionError)), isTrue);
+      expect(await queuedAfter('stopped', error: http(MediaServerHttpErrorType.connectionTimeout)), isTrue);
     });
 
-    test('the decision is made when the report fails: a server still online queues nothing', () {
-      return stopAfterFailure(when: () => false, expectQueued: false);
+    test('a stop the server answered with an error is not queued', () async {
+      expect(await queuedAfter('stopped', error: http(MediaServerHttpErrorType.unknown, status: 500)), isFalse);
+      expect(await queuedAfter('stopped', error: http(MediaServerHttpErrorType.unknown, status: 404)), isFalse);
+    });
+
+    test('a stop ended as terminated by the server is not queued', () async {
+      expect(await queuedAfter('stopped', error: PlaybackSessionTerminatedException(code: 2006)), isFalse);
+    });
+
+    test('a stop that succeeds queues nothing', () async {
+      expect(await queuedAfter('stopped'), isFalse);
+    });
+
+    test('a heartbeat failure asks the callback, evaluated when it fails', () async {
+      final error = http(MediaServerHttpErrorType.connectionError);
+      expect(await queuedAfter('playing', error: error, when: () => true), isTrue);
+      expect(await queuedAfter('playing', error: error, when: () => false), isFalse);
+    });
+
+    test('a later report that reaches the server supersedes the position queued earlier', () async {
+      final (svc: svc, db: db, mgr: mgr) = await makeOfflineService();
+      addTearDown(() async {
+        svc.dispose();
+        mgr.dispose();
+        await db.close();
+      });
+      final client = _FakePlexClient();
+      final player = _FakePlayer(position: const Duration(seconds: 10), duration: const Duration(seconds: 100));
+      PlaybackProgressTracker make() => PlaybackProgressTracker(
+        client: client,
+        metadata: _meta(ratingKey: '42', serverId: ServerId('srv')),
+        player: player,
+        isOffline: false,
+        offlineWatchService: svc,
+      );
+
+      final first = make();
+      addTearDown(first.dispose);
+      client.throwOnNextCall = http(MediaServerHttpErrorType.connectionError);
+      await first.sendProgress('stopped');
+      expect(await db.getLatestWatchAction('srv:42'), isNotNull);
+
+      final second = make();
+      addTearDown(second.dispose);
+      await second.sendProgress('stopped');
+      await pumpEventQueue();
+      expect(await db.getLatestWatchAction('srv:42'), isNull);
     });
 
     test('online local playback queues fallback progress when reporting fails', () async {

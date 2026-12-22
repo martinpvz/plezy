@@ -114,4 +114,22 @@ void main() {
       expect(h.probes(), before);
     });
   });
+
+  test('the owner hears the verdict, and keeps it when the monitor is disposed', () {
+    fakeAsync((async) {
+      final changes = <bool>[];
+      var health = HealthStatus.offline;
+      final monitor = StallRecoveryMonitor(
+        checkHealth: () async => health,
+        onServerBack: () async {},
+        onUnreachableChanged: changes.add,
+      );
+      monitor.onBuffering(true);
+      async.elapse(const Duration(seconds: 6));
+      expect(changes, [true]);
+      monitor.dispose();
+      expect(changes, [true], reason: 'teardown must not clear what the exit still needs');
+      health = HealthStatus.online;
+    });
+  });
 }

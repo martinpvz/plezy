@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show SocketException;
 
 import '../exceptions/media_server_exceptions.dart';
 import '../media/ids.dart';
@@ -492,7 +493,7 @@ class PlaybackProgressTracker {
                   return;
                 }
                 _recordProgressFailure(e);
-                unawaited(_queueOnlineFailureProgress(position, duration));
+                unawaited(_queueOnlineFailureProgress(position, duration, error: e));
               }),
         );
       }
@@ -502,6 +503,8 @@ class PlaybackProgressTracker {
         await _queueOnlineFailureProgress(
           attemptedPosition ?? player.state.position,
           attemptedDuration ?? player.state.duration,
+          error: e,
+          terminal: state == 'stopped',
         );
       } else {
         appLogger.d('Failed to send progress update (non-critical)', error: e);
@@ -516,9 +519,35 @@ class PlaybackProgressTracker {
     return position;
   }
 
-  Future<void> _queueOnlineFailureProgress(Duration position, Duration duration) async {
+  void _supersedeQueuedProgress() {
+    final service = offlineWatchService;
+    final serverId = metadata.serverId;
+    if (service == null || isOffline || serverId == null) return;
+    unawaited(service.discardQueuedProgressSupersededBy(ServerId(serverId), metadata.id));
+  }
+
+  /// The failure is the server being unreachable (no HTTP answer: connection
+  /// refused, timeout, DNS), as opposed to an answer with an error status.
+  static bool _isTransportFailure(Object? error) =>
+      (error is MediaServerHttpException && error.statusCode == null && error.isTransient) ||
+      error is SocketException ||
+      error is TimeoutException;
+
+  /// [terminal]: the failed report was the item's 'stopped' one. Its position
+  /// is queued when the server could not be reached, whatever the source asked
+  /// at open; a stop the server answered with an error, or ended as terminated,
+  /// is not. Other reports ask [queueOnOnlineFailureWhen].
+  Future<void> _queueOnlineFailureProgress(
+    Duration position,
+    Duration duration, {
+    Object? error,
+    bool terminal = false,
+  }) async {
     if (offlineWatchService == null) return;
-    if (!queueOnOnlineFailure && !(queueOnOnlineFailureWhen?.call() ?? false)) return;
+    if (error is PlaybackSessionTerminatedException) return;
+    final queue =
+        queueOnOnlineFailure || (terminal ? _isTransportFailure(error) : (queueOnOnlineFailureWhen?.call() ?? false));
+    if (!queue) return;
     if (duration.inMilliseconds == 0) return;
     try {
       await _sendOfflineProgress(_clampPosition(position, duration), duration);
@@ -618,6 +647,10 @@ class PlaybackProgressTracker {
   /// never marked server-side.
   void _onReportDelivered(PlaybackReportSnapshot snapshot) {
     final c = client;
+    // The first delivered report of a session and the terminal one are newer
+    // than any position this app queued while the server was unreachable; left
+    // queued it would replay over them.
+    if (snapshot.isStopped || !_hasDeliveredStart) _supersedeQueuedProgress();
     // The same backend as the client's, but read from the item so the
     // classification matches the pattern already used for track selection
     // below and does not depend on a client method.
