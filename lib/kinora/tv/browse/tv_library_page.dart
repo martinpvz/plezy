@@ -106,6 +106,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
   final KTvNav _nav = KTvNav();
   final Map<String, KTvRowFocus> _rows = {};
   final FocusNode _retryNode = FocusNode(debugLabel: 'ktv-lib-retry');
+  final FocusNode _footerRetryNode = FocusNode(debugLabel: 'ktv-lib-footer-retry');
 
   late KTvLibraryView _view = widget.initialView;
   String? _libraryKey;
@@ -197,6 +198,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
       row.dispose();
     }
     _retryNode.dispose();
+    _footerRetryNode.dispose();
     _hubScroll.dispose();
     _controller.removeListener(_onDataChanged);
     _controller.dispose();
@@ -343,6 +345,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
   bool get hasFocus =>
       _chipNodes.any((node) => node.hasFocus) ||
       _retryNode.hasFocus ||
+      _footerRetryNode.hasFocus ||
       (_gridKey.currentState?.hasFocus ?? false) ||
       _rows.values.any((row) => row.hasFocus);
 
@@ -508,7 +511,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
 
   Widget _recommended(BuildContext context) {
     final hubs = _controller.hubs;
-    if (_controller.hubsFailed) return _message(t.libraries.noRecommendations, onRetry: _retry);
+    if (_controller.hubsFailed) return _message(_failedText, onRetry: _retry);
     if (hubs == null) return _recommendedSkeleton();
     if (hubs.isEmpty) return _message(t.libraries.noRecommendations);
     final source = _controller.source;
@@ -550,16 +553,32 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
     );
   }
 
-  Widget _footer(KPagedItems<MediaItem> paged) => paged.isLoading && paged.loadedItems.isNotEmpty
-      ? const Padding(
-          padding: EdgeInsets.symmetric(vertical: 32),
-          child: Center(child: KLoader(size: 32)),
-        )
-      : const SizedBox.shrink();
+  /// What lies under the last row: a loader while the next page loads, and
+  /// when it failed, the message with Reintentar (the grid asks nothing more
+  /// until that is pressed).
+  Widget _footer(KPagedItems<MediaItem> paged) {
+    if (paged.failed && paged.loadedItems.isNotEmpty) {
+      return KTvRetryFooter(
+        node: _footerRetryNode,
+        message: t.errors.unableToLoad(context: _library?.title ?? widget.title),
+        onRetry: () => _controller.retry(paged),
+        onUp: () => _gridKey.currentState?.focusInitial(),
+      );
+    }
+    return paged.isLoading && paged.loadedItems.isNotEmpty
+        ? const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Center(child: KLoader(size: 32)),
+          )
+        : const SizedBox.shrink();
+  }
+
+  /// A list or the hubs that failed to load at all: what failed, not "empty".
+  String get _failedText => t.errors.unableToLoad(context: _library?.title ?? widget.title);
 
   Widget _explorer(BuildContext context) {
     final paged = _controller.explore;
-    if (paged.failed && paged.loadedItems.isEmpty) return _message(t.libraries.noItemsMatchFilters, onRetry: _retry);
+    if (paged.failed && paged.loadedItems.isEmpty) return _message(_failedText, onRetry: _retry);
     final source = _controller.source;
     final columns = KTv.gridColumns;
     final gap = widget.compact ? 40.0 : KTv.cardGap;
@@ -578,6 +597,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
       onTopBoundary: _focusChips,
       onNearEnd: paged.hasMore && !paged.failed ? () => _controller.loadMore(paged) : null,
       footer: _footer(paged),
+      footerNode: _footerRetryNode,
       itemBuilder: (context, index, node) {
         final item = paged.loadedItems[index]!;
         return Align(
@@ -599,7 +619,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
 
   Widget _collectionsGrid(BuildContext context) {
     final paged = _controller.collections;
-    if (paged.failed && paged.loadedItems.isEmpty) return _message(t.libraries.noCollections, onRetry: _retry);
+    if (paged.failed && paged.loadedItems.isEmpty) return _message(_failedText, onRetry: _retry);
     const columns = 4;
     const gap = 32.0;
     if (paged.loadedItems.isEmpty) {
@@ -626,6 +646,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
       onTopBoundary: _focusChips,
       onNearEnd: paged.hasMore && !paged.failed ? () => _controller.loadMore(paged) : null,
       footer: _footer(paged),
+      footerNode: _footerRetryNode,
       itemBuilder: (context, index, node) {
         final item = paged.loadedItems[index]!;
         return Align(

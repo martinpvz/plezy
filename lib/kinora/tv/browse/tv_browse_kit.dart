@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../focus/dpad_navigator.dart';
+import '../../../i18n/strings.g.dart';
 import '../../motion.dart';
 import '../../tokens.dart';
 import '../tv_focus.dart';
@@ -171,6 +172,81 @@ class KTvPageTitle extends StatelessWidget {
   }
 }
 
+/// Under a grid that stopped on a failed page: the message and a focusable
+/// Reintentar. Pass the same [node] to [KTvFocusGrid.footerNode] so Down from
+/// the last row reaches it; Up goes back to the cell the grid rested on
+/// ([onUp]). Select hands focus back first ([onRetry] makes this footer go
+/// away), so the D-pad is never left on a widget that just left the tree.
+class KTvRetryFooter extends StatelessWidget {
+  const KTvRetryFooter({super.key, required this.node, required this.message, required this.onRetry, this.onUp});
+
+  final FocusNode node;
+  final String message;
+  final VoidCallback onRetry;
+  final VoidCallback? onUp;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(KTv.pillHeight / 2);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(message, style: KText.callout.copyWith(fontSize: 24), textAlign: TextAlign.center),
+          const SizedBox(height: 20),
+          KTvFocusable(
+            focusNode: node,
+            scrollIntoView: false,
+            borderRadius: radius,
+            semanticLabel: t.common.retry,
+            onFocusChange: (focused) {
+              if (focused) {
+                unawaited(
+                  Scrollable.ensureVisible(
+                    node.context!,
+                    alignment: 0.5,
+                    duration: KMotion.d(context, const Duration(milliseconds: 200)),
+                    curve: Curves.easeOutCubic,
+                  ),
+                );
+              }
+            },
+            onSelect: () {
+              onUp?.call();
+              onRetry();
+            },
+            onKeyEvent: (_, event) {
+              if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp && onUp != null) {
+                onUp!();
+                return KeyEventResult.handled;
+              }
+              // Nothing lies beside or under it.
+              final key = event.logicalKey;
+              if (key == LogicalKeyboardKey.arrowDown ||
+                  key == LogicalKeyboardKey.arrowLeft ||
+                  key == LogicalKeyboardKey.arrowRight) {
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: const Color(0xBF3C3C42), borderRadius: radius),
+              child: SizedBox(
+                height: KTv.pillHeight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 30),
+                  child: Center(child: Text(t.common.retry, style: KText.button.copyWith(fontSize: 24, height: 1))),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A lazily built grid of cards for the D-pad: Left / Right / Up / Down move
 /// along the cells, the ends trap the key, Up from the first row calls
 /// [onTopBoundary] (back to the chips), and focus scrolls the cell into view.
@@ -192,7 +268,11 @@ class KTvFocusGrid extends StatefulWidget {
     this.footer,
     this.header,
     this.headerExtent = 0,
+    this.footerNode,
   });
+
+  /// A focusable in the [footer] (a Retry): Down from the last row goes to it.
+  final FocusNode? footerNode;
 
   /// Scrolls with the cells, above the first row (a [headerExtent] tall).
   final Widget? header;
@@ -304,6 +384,9 @@ class KTvFocusGridState extends State<KTvFocusGrid> with StagedReveal<KTvFocusGr
       } else if (index ~/ columns < (count - 1) ~/ columns) {
         // A shorter last row: land on its last cell.
         _focus(count - 1);
+      } else {
+        final footer = widget.footerNode;
+        if (footer != null && footer.context != null && footer.canRequestFocus) footer.requestFocus();
       }
       return KeyEventResult.handled;
     }

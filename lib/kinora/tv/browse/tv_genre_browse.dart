@@ -47,6 +47,7 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
 
   final GlobalKey<KTvFocusGridState> _gridKey = GlobalKey<KTvFocusGridState>();
   final FocusNode _retryNode = FocusNode(debugLabel: 'ktv-genre-retry');
+  final FocusNode _footerRetryNode = FocusNode(debugLabel: 'ktv-genre-footer-retry');
   bool _focused = false;
 
   KGenreBrowseController get _c => widget.controller;
@@ -75,6 +76,7 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
   void dispose() {
     _c.removeListener(_onChanged);
     _retryNode.dispose();
+    _footerRetryNode.dispose();
     super.dispose();
   }
 
@@ -178,7 +180,15 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
       mainSpacing: 36,
       onTopBoundary: () {},
       onNearEnd: _c.hasMore && !_failed ? _c.loadMore : null,
-      footer: _c.isLoading
+      footerNode: _footerRetryNode,
+      footer: _failed
+          ? KTvRetryFooter(
+              node: _footerRetryNode,
+              message: t.errors.unableToLoad(context: widget.title),
+              onRetry: _c.retry,
+              onUp: () => _gridKey.currentState?.focusInitial(),
+            )
+          : _c.isLoading
           ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
               child: Center(child: KLoader(size: 32)),
