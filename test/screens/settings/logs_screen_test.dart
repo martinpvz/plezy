@@ -14,6 +14,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:plezy/focus/focusable_action_bar.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/screens/settings/logs_screen.dart';
 import 'package:plezy/services/log_upload_service.dart';
 import 'package:plezy/services/startup_diagnostics.dart';
@@ -55,6 +56,41 @@ void main() {
     const logs = 'one\ntwo';
 
     expect(constrainLogUploadPayload(header: header, logs: logs, maxBytes: 128), '$header$logs');
+  });
+
+  testWidgets('phone: the bar keeps Refresh and "..." opens copy and clear', (tester) async {
+    debugKinoraPhoneLayoutOverride = true;
+    debugKinoraDesktopOverride = false;
+    addTearDown(() {
+      debugKinoraPhoneLayoutOverride = null;
+      debugKinoraDesktopOverride = null;
+    });
+    appLogger.i('phone logs seed');
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: InputModeTracker(
+          child: MaterialApp(
+            theme: ThemeData(platform: TargetPlatform.android),
+            home: const LogsScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip(t.common.refresh), findsOneWidget);
+    expect(find.byTooltip(t.logs.copyLogs), findsNothing);
+    expect(find.byTooltip(t.logs.clearLogs), findsNothing);
+    await tester.tap(
+      find.byTooltip(MaterialLocalizations.of(tester.element(find.byType(LogsScreen))).moreButtonTooltip),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(t.logs.copyLogs), findsOneWidget);
+    expect(find.text(t.logs.clearLogs), findsOneWidget);
   });
 
   testWidgets('long upload capability displays and copies at narrow width', (tester) async {
@@ -191,6 +227,10 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // The bar shows all four actions off the phone.
+    setUp(() => debugKinoraDesktopOverride = true);
+    tearDown(() => debugKinoraDesktopOverride = null);
+
     setUp(() {
       StartupDiagnosticsStore.resetForTesting();
       record = StartupFailureRecord.fromError(
@@ -240,6 +280,9 @@ void main() {
 
   group('log body rendering', () {
     late DeviceInfoPlugin deviceInfo;
+
+    setUp(() => debugKinoraDesktopOverride = true);
+    tearDown(() => debugKinoraDesktopOverride = null);
 
     setUp(() {
       PackageInfo.setMockInitialValues(

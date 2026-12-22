@@ -19,6 +19,8 @@ import '../../mixins/mounted_set_state_mixin.dart';
 import '../../kinora/settings/choice_sheets.dart';
 import '../../utils/dialogs.dart';
 import '../../main.dart' show gitCommit;
+import '../../kinora/detail/list_header.dart';
+import '../../kinora/phone_layout.dart';
 import '../../services/background_work_diagnostics_service.dart';
 import '../../services/device_performance.dart';
 import '../../services/log_upload_service.dart';
@@ -263,6 +265,28 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
   void _copyAllLogs() {
     Clipboard.setData(ClipboardData(text: _formatAllLogs(maxBytes: _maxClipboardBytes)));
     showSuccessSnackBar(context, t.messages.logsCopied);
+  }
+
+  /// Phone and tablet (Kinora): Refresh stays in the bar and the rest opens from "…", so the centred title is not
+  /// pushed off-centre by four buttons.
+  bool _compactActions(BuildContext context) => kinoraPhoneLayout(context) && !kinoraDesktop(context);
+
+  Future<void> _showMoreMenu(BuildContext context) {
+    return showKListMenu(
+      context,
+      title: t.screens.logs,
+      entries: [
+        if (KinoraPlezyServices.enabled)
+          KListMenuEntry(icon: Symbols.upload_rounded, label: t.logs.uploadLogs, onTap: _uploadLogs),
+        KListMenuEntry(icon: Symbols.content_copy_rounded, label: t.logs.copyLogs, onTap: _copyAllLogs),
+        KListMenuEntry(
+          icon: Symbols.delete_outline_rounded,
+          label: t.logs.clearLogs,
+          onTap: _clearLogs,
+          destructive: true,
+        ),
+      ],
+    );
   }
 
   Future<void> _uploadLogs() async {
@@ -516,22 +540,30 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
                                 tooltip: t.common.refresh,
                                 onPressed: _loadLogs,
                               ),
-                              if (KinoraPlezyServices.enabled)
+                              if (_compactActions(context))
                                 FocusableAction(
-                                  icon: Symbols.upload_rounded,
-                                  tooltip: t.logs.uploadLogs,
-                                  onPressed: _hasDiagnostics ? _uploadLogs : null,
+                                  icon: Symbols.more_horiz_rounded,
+                                  tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+                                  onPressed: _hasDiagnostics ? () => _showMoreMenu(context) : null,
+                                )
+                              else ...[
+                                if (KinoraPlezyServices.enabled)
+                                  FocusableAction(
+                                    icon: Symbols.upload_rounded,
+                                    tooltip: t.logs.uploadLogs,
+                                    onPressed: _hasDiagnostics ? _uploadLogs : null,
+                                  ),
+                                FocusableAction(
+                                  icon: Symbols.content_copy_rounded,
+                                  tooltip: t.logs.copyLogs,
+                                  onPressed: _hasDiagnostics ? _copyAllLogs : null,
                                 ),
-                              FocusableAction(
-                                icon: Symbols.content_copy_rounded,
-                                tooltip: t.logs.copyLogs,
-                                onPressed: _hasDiagnostics ? _copyAllLogs : null,
-                              ),
-                              FocusableAction(
-                                icon: Symbols.delete_outline_rounded,
-                                tooltip: t.logs.clearLogs,
-                                onPressed: _hasDiagnostics ? _clearLogs : null,
-                              ),
+                                FocusableAction(
+                                  icon: Symbols.delete_outline_rounded,
+                                  tooltip: t.logs.clearLogs,
+                                  onPressed: _hasDiagnostics ? _clearLogs : null,
+                                ),
+                              ],
                             ],
                           ),
                         ],
