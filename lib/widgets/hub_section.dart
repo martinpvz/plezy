@@ -41,6 +41,7 @@ import '../kinora/desktop/geometry.dart';
 import '../kinora/phone_layout.dart' show KTablet, kinoraTablet;
 import '../kinora/motion.dart';
 import '../kinora/tokens.dart';
+import '../kinora/tv/tv_page_route.dart' show kinoraTvAwareRoute;
 
 enum HubCardSizing {
   /// Larger cards optimized for top-level TV shelves.
@@ -675,7 +676,7 @@ class HubSectionState extends State<HubSection>
   void _navigateToHubDetail(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(
+      kinoraTvAwareRoute(
         builder: (context) => HubDetailScreen(
           hub: widget.hub,
           loadItems: widget.loadMoreItems,

@@ -23,6 +23,7 @@ import '../live_tv_show_schedule_screen.dart';
 import '../live_tv_refresh_mixin.dart';
 import '../live_tv_server_iteration.dart';
 import '../../../kinora/loader.dart';
+import '../../../kinora/tv/tv_page_route.dart' show kinoraTvAwareRoute;
 
 class WhatsOnTab extends StatefulWidget {
   final List<LiveTvChannel> channels;
@@ -127,7 +128,7 @@ class WhatsOnTabState extends State<WhatsOnTab>
     } else if (entry.metadata.isShow && serverIdOrNull(entry.metadata.serverId) != null) {
       // Show with upcoming episodes → show full schedule
       Navigator.of(context).push(
-        MaterialPageRoute(
+        kinoraTvAwareRoute(
           builder: (_) => LiveTvShowScheduleScreen(
             showTitle: entry.metadata.displayTitle,
             serverId: entry.metadata.serverId!,

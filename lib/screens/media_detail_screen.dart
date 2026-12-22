@@ -378,7 +378,7 @@ PageRoute<bool> mediaDetailRoute({
   // own background and backdrop by paint alpha instead (an opacity + scale
   // layer over the whole page is what a stick GPU cannot afford while the page
   // is being built).
-  return KTvPageRoute<bool>(builder: (_) => page, selfRevealing: isKinoraTvLook);
+  return KTvPageRoute<bool>(builder: (_) => page, selfRevealing: isKinoraTvLook, legacyFade: !isKinoraTvLook);
 }
 
 class _MediaDetailScreenState extends State<MediaDetailScreen>

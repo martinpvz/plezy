@@ -1,12 +1,31 @@
 import 'package:flutter/material.dart';
 
+import '../../utils/platform_detector.dart';
 import '../motion.dart';
+import 'tv_layout.dart';
 
-/// The TV page transition: the page fades in while it settles from a slightly
-/// smaller size (and back out the same way on pop). Opacity plus a scale
-/// transform on one repaint boundary: no blur, cheap on a low-RAM stick. Plain
-/// (instant) when the OS or the user asks for reduced motion; the RAM tier does
+/// The route of a secondary page on the Kinora TV: [KTvPageRoute] there, the
+/// platform's [MaterialPageRoute] everywhere else (phones, tablets, desktop and
+/// the Plezy TV look keep their own transition).
+PageRoute<T> kinoraTvAwareRoute<T>({required WidgetBuilder builder, RouteSettings? settings}) {
+  if (isKinoraTvLook && PlatformDetector.isTV()) {
+    return KTvPageRoute<T>(builder: builder, settings: settings);
+  }
+  return MaterialPageRoute<T>(builder: builder, settings: settings);
+}
+
+/// The TV page route. A page it opens has no transition of its own (the route
+/// takes no time, so the page below stops painting at once) and is drawn under
+/// a flat black cover that fades out by paint alpha over [coverDuration]
+/// ([KTvRouteCover]): one flat fill, never an opacity or scale layer over the
+/// whole page, which a stick GPU has to draw offscreen and composite every
+/// frame while the page is being built (Android's stock 450 ms transition kept
+/// two such layers, the old page and the new one). Back is instant. Plain (no
+/// cover) when the OS or the user asks for reduced motion; the RAM tier does
 /// not, see [KMotion.reduced].
+///
+/// [legacyFade] keeps the old fade plus a settle from 0.96 for the Plezy TV
+/// look (tvOS), which the Kinora budget does not apply to.
 ///
 /// A [selfRevealing] page (the title detail) gets no wrapper at all: opacity
 /// plus scale over a whole page is a full-screen offscreen layer, re-composited
@@ -16,7 +35,13 @@ import '../motion.dart';
 /// background and its baked backdrop, by paint alpha), and brings its text and
 /// buttons in when the route has landed.
 class KTvPageRoute<T> extends PageRoute<T> {
-  KTvPageRoute({required this.builder, super.settings, this.opaqueRoute = true, this.selfRevealing = false});
+  KTvPageRoute({
+    required this.builder,
+    super.settings,
+    this.opaqueRoute = true,
+    this.selfRevealing = false,
+    this.legacyFade = false,
+  });
 
   final WidgetBuilder builder;
   final bool opaqueRoute;
@@ -24,8 +49,16 @@ class KTvPageRoute<T> extends PageRoute<T> {
   /// The page animates itself from [KTvRouteRevealScope]; see the class comment.
   final bool selfRevealing;
 
+  /// The old fade + scale over the whole page (see the class comment).
+  final bool legacyFade;
+
   static const Duration forward = Duration(milliseconds: 300);
   static const Duration back = Duration(milliseconds: 220);
+
+  /// How long the black cover takes to fade out over a newly opened page.
+  static const Duration coverDuration = Duration(milliseconds: 180);
+
+  bool get _usesCover => !selfRevealing && !legacyFade;
 
   @override
   bool get opaque => opaqueRoute;
@@ -45,14 +78,20 @@ class KTvPageRoute<T> extends PageRoute<T> {
   }
 
   @override
-  Duration get transitionDuration => _reduced ? Duration.zero : forward;
+  Duration get transitionDuration => _usesCover || _reduced ? Duration.zero : forward;
 
   @override
-  Duration get reverseTransitionDuration => _reduced ? Duration.zero : back;
+  Duration get reverseTransitionDuration => _usesCover || _reduced ? Duration.zero : back;
 
   @override
-  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
-      Semantics(scopesRoute: true, explicitChildNodes: true, child: builder(context));
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    final page = builder(context);
+    return Semantics(
+      scopesRoute: true,
+      explicitChildNodes: true,
+      child: _usesCover ? KTvRouteCover(child: page) : page,
+    );
+  }
 
   @override
   Widget buildTransitions(
@@ -62,10 +101,77 @@ class KTvPageRoute<T> extends PageRoute<T> {
     Widget child,
   ) {
     if (selfRevealing) return KTvRouteReveal(animation: animation, child: child);
+    if (!legacyFade) return child;
     return KTvFadeScale(
       animation: animation,
       from: 0.96,
       child: RepaintBoundary(child: child),
+    );
+  }
+}
+
+/// [child] under a flat black cover that fades out over
+/// [KTvPageRoute.coverDuration] and then leaves the tree. The cover is one flat
+/// fill painted with its alpha (no layer), over a page that is already fully
+/// drawn, so a frame of the fade costs the page plus one fill. It takes no
+/// input and no focus, and the page keeps its place in the tree when the cover
+/// goes. No cover at all when motion is reduced.
+class KTvRouteCover extends StatefulWidget {
+  const KTvRouteCover({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<KTvRouteCover> createState() => _KTvRouteCoverState();
+}
+
+class _KTvRouteCoverState extends State<KTvRouteCover> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: KTvPageRoute.coverDuration);
+  late final CurvedAnimation _curve = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+  bool _covering = true;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (KMotion.reduced(context)) {
+      _covering = false;
+      return;
+    }
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) setState(() => _covering = false);
+    });
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      textDirection: TextDirection.ltr,
+      children: [
+        widget.child,
+        if (_covering)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeFocus(
+                child: AnimatedBuilder(
+                  animation: _curve,
+                  builder: (context, _) => ColoredBox(color: Color.fromRGBO(0, 0, 0, 1 - _curve.value)),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

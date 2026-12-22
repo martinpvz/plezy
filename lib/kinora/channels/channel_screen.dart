@@ -22,6 +22,7 @@ import '../tv/tv_layout.dart';
 import '../tv/tv_tokens.dart';
 import 'channel_source.dart';
 import 'channel_widgets.dart';
+import '../tv/tv_page_route.dart' show kinoraTvAwareRoute;
 
 /// Opens a channel's page with the app's page transition.
 Future<void> openChannel(
@@ -31,7 +32,7 @@ Future<void> openChannel(
   required KChannelClientFor clientFor,
 }) {
   return Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
+    kinoraTvAwareRoute<void>(
       builder: (_) => KChannelScreen(summary: summary, repository: repository, clientFor: clientFor),
     ),
   );
@@ -95,7 +96,7 @@ class _KChannelScreenState extends State<KChannelScreen> {
             onOpen: (item) => unawaited(navigateToMediaItem(context, item)),
             onOpenMore: (kind, hub) => unawaited(
               Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
+                kinoraTvAwareRoute<void>(
                   builder: (_) =>
                       HubDetailScreen(hub: hub, loadPage: (start, size) => _controller.loadPage(kind, start, size)),
                 ),

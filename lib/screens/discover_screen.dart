@@ -100,6 +100,7 @@ import '../providers/companion_remote_provider.dart';
 import '../widgets/companion_remote/remote_session_dialog.dart';
 import 'companion_remote/mobile_remote_screen.dart';
 import '../kinora/loader.dart';
+import '../kinora/tv/tv_page_route.dart' show kinoraTvAwareRoute;
 
 /// Everything Home's build reads from [DiscoverProvider]: Continue Watching,
 /// the hubs, "has more", the two loading flags and the error.
@@ -1573,7 +1574,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                                     unawaited(navigateToMediaItem(context, item, onRefresh: _discover.updateItem)),
                                 onExplore: () => Navigator.push(
                                   context,
-                                  MaterialPageRoute<void>(builder: (context) => HubDetailScreen(hub: _hubs[i])),
+                                  kinoraTvAwareRoute<void>(builder: (context) => HubDetailScreen(hub: _hubs[i])),
                                 ),
                               ),
                             ),
@@ -1748,7 +1749,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                   onFocusTopBar: () => MainScreenFocusScope.focusSidebarOf(context),
                   channelsBuilder: (context, _) => const KTvChannelsRow(),
                   onExploreHub: (hub) => unawaited(
-                    Navigator.push(context, MaterialPageRoute<void>(builder: (context) => HubDetailScreen(hub: hub))),
+                    Navigator.push(context, kinoraTvAwareRoute<void>(builder: (context) => HubDetailScreen(hub: hub))),
                   ),
                   featuredBuilder: (context, scroll) => KFeaturedTrailerRow(
                     tv: true,

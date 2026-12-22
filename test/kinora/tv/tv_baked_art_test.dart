@@ -15,6 +15,7 @@ import 'package:plezy/kinora/tv/tv_baked_art.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_page_route.dart';
 import 'package:plezy/kinora/tv/tv_perf.dart';
+import 'package:plezy/navigation/settings_shortcut.dart' show buildSettingsRoute;
 import 'package:plezy/screens/video_player/player_intro.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/utils/platform_detector.dart';
@@ -41,6 +42,28 @@ class _Art extends ImageProvider<_Art> {
 
   @override
   int get hashCode => name.hashCode;
+}
+
+/// Counts how often it is built into the tree.
+class _Probe extends StatefulWidget {
+  const _Probe(this.log, this.name);
+
+  final List<String> log;
+  final String name;
+
+  @override
+  State<_Probe> createState() => _ProbeState();
+}
+
+class _ProbeState extends State<_Probe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.log.add(widget.name);
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(widget.name);
 }
 
 class _NoTransition extends PageTransitionsBuilder {
@@ -488,9 +511,171 @@ void main() {
       expect(_offscreenLayers(tester), isEmpty, reason: 'settled: no opacity layer left');
     });
 
-    testWidgets('the legacy fade + scale route is still what other TV pages get', (tester) async {
-      final route = KTvPageRoute<void>(builder: (_) => const SizedBox());
-      expect(route.selfRevealing, isFalse);
+    group('secondary pages (Ver todo, channel, collection, actor, playlist, Settings, Más info, Episodios)', () {
+      final navKey = GlobalKey<NavigatorState>();
+      final pageInits = <String>[];
+
+      /// A themed app with the platform's own page transition, like the real one on Android.
+      Future<void> app(WidgetTester tester, {ThemeData? theme}) async {
+        tester.view.physicalSize = const Size(1920, 1080);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        pageInits.clear();
+        await tester.pumpWidget(
+          TranslationProvider(
+            child: InputModeTracker(
+              child: MaterialApp(
+                navigatorKey: navKey,
+                theme: theme ?? ThemeData(platform: TargetPlatform.android),
+                home: const Scaffold(body: Text('home')),
+              ),
+            ),
+          ),
+        );
+      }
+
+      Widget page() => Scaffold(body: _Probe(pageInits, 'page'));
+
+      /// Pumps 16 ms frames until the route is done; returns the most offscreen layers seen in any frame.
+      Future<int> playFrames(WidgetTester tester, {int frames = 40}) async {
+        var most = 0;
+        for (var i = 0; i < frames; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          most = most > _offscreenLayers(tester).length ? most : _offscreenLayers(tester).length;
+        }
+        return most;
+      }
+
+      testWidgets('control: the stock Android transition does put layers over whole pages', (tester) async {
+        await app(tester);
+        unawaited(navKey.currentState!.push<void>(MaterialPageRoute<void>(builder: (_) => page())));
+        await tester.pump();
+        expect(await playFrames(tester), greaterThan(0));
+      });
+
+      testWidgets('the TV route: no opacity, scale or filter layer in any frame; the old page is not drawn', (
+        tester,
+      ) async {
+        await app(tester);
+        unawaited(navKey.currentState!.push<void>(KTvPageRoute<void>(builder: (_) => page())));
+        await tester.pump();
+        expect(_offscreenLayers(tester), isEmpty);
+        expect(find.text('home'), findsNothing, reason: 'the page below stops painting at once');
+        expect(await playFrames(tester), 0);
+        expect(pageInits, ['page'], reason: 'one build of the page, never remounted when the cover goes');
+      });
+
+      testWidgets('the page appears under a flat black cover that fades out by paint alpha, then leaves', (
+        tester,
+      ) async {
+        await app(tester);
+        unawaited(navKey.currentState!.push<void>(KTvPageRoute<void>(builder: (_) => page())));
+        await tester.pump();
+        double coverAlpha() {
+          final boxes = find.descendant(of: find.byType(KTvRouteCover), matching: find.byType(ColoredBox));
+          final cover = tester.widgetList<ColoredBox>(boxes).where((b) => b.color.r == 0 && b.color.g == 0);
+          return cover.isEmpty ? -1 : cover.last.color.a;
+        }
+
+        expect(coverAlpha(), 1, reason: 'the first frame is flat black');
+        await tester.pump(const Duration(milliseconds: 90));
+        final mid = coverAlpha();
+        expect(mid, inExclusiveRange(0, 1));
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(find.byType(KTvRouteCover), findsOneWidget);
+        expect(
+          find.descendant(of: find.byType(KTvRouteCover), matching: find.byType(IgnorePointer)),
+          findsNothing,
+          reason: 'cover gone',
+        );
+        expect(find.text('page'), findsOneWidget);
+      });
+
+      testWidgets('Back is instant and focus returns to what had it', (tester) async {
+        final home = FocusNode(debugLabel: 'home-button');
+        final other = FocusNode(debugLabel: 'page-button');
+        addTearDown(home.dispose);
+        addTearDown(other.dispose);
+        tester.view.physicalSize = const Size(1920, 1080);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: navKey,
+            theme: ThemeData(platform: TargetPlatform.android),
+            home: Scaffold(
+              body: TextButton(focusNode: home, onPressed: () {}, child: const Text('home')),
+            ),
+          ),
+        );
+        home.requestFocus();
+        await tester.pump();
+        expect(home.hasPrimaryFocus, isTrue);
+
+        unawaited(
+          navKey.currentState!.push<void>(
+            KTvPageRoute<void>(
+              builder: (_) => Scaffold(
+                body: TextButton(focusNode: other, autofocus: true, onPressed: () {}, child: const Text('page')),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(other.hasPrimaryFocus, isTrue);
+
+        navKey.currentState!.pop();
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('page'), findsNothing, reason: 'gone in the frame after Back');
+        expect(find.text('home'), findsOneWidget);
+        expect(home.hasPrimaryFocus, isTrue, reason: 'focus restored');
+        expect(tester.binding.transientCallbackCount, 0);
+      });
+
+      testWidgets('reduced motion: no cover at all', (tester) async {
+        await app(tester);
+        tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+          disableAnimations: true,
+        );
+        addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        unawaited(navKey.currentState!.push<void>(KTvPageRoute<void>(builder: (_) => page())));
+        await tester.pump();
+        await tester.pump();
+        expect(
+          tester.widgetList<ColoredBox>(
+            find.descendant(of: find.byType(KTvRouteCover), matching: find.byType(ColoredBox)),
+          ),
+          isEmpty,
+        );
+      });
+
+      testWidgets('every secondary TV page uses it: kinoraTvAwareRoute, Settings, Más info and Episodios', (
+        tester,
+      ) async {
+        await app(tester);
+        final ctx = navKey.currentContext!;
+        expect(kinoraTvAwareRoute<void>(builder: (_) => const SizedBox()), isA<KTvPageRoute<void>>());
+        expect(buildSettingsRoute(), isA<KTvPageRoute<void>>());
+        final detail = kTvDetailRoute<void>(builder: (_) => const SizedBox());
+        expect(detail, isA<KTvPageRoute<void>>());
+        expect((detail as KTvPageRoute<void>).transitionDuration, Duration.zero);
+        expect(detail.reverseTransitionDuration, Duration.zero);
+        expect(ctx, isNotNull);
+
+        debugKinoraTvLookOverride = false;
+        expect(kinoraTvAwareRoute<void>(builder: (_) => const SizedBox()), isA<MaterialPageRoute<void>>());
+        expect(buildSettingsRoute(), isA<MaterialPageRoute<void>>());
+      });
+
+      testWidgets('the title page keeps its own reveal, and the Plezy TV look its old fade', (tester) async {
+        final reveal = KTvPageRoute<void>(selfRevealing: true, builder: (_) => const SizedBox());
+        expect(reveal.transitionDuration, KTvPageRoute.forward);
+        final legacy = KTvPageRoute<void>(legacyFade: true, builder: (_) => const SizedBox());
+        expect(legacy.transitionDuration, KTvPageRoute.forward);
+        expect(legacy.reverseTransitionDuration, KTvPageRoute.back);
+      });
     });
   });
 

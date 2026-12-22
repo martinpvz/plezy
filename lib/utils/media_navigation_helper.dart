@@ -26,6 +26,7 @@ import 'formatters.dart';
 import 'music_navigation.dart';
 import 'plex_library_section_utils.dart';
 import 'video_player_navigation.dart';
+import '../kinora/tv/tv_page_route.dart' show kinoraTvAwareRoute;
 
 /// Result of media navigation indicating what action was taken
 enum MediaNavigationResult {
@@ -208,7 +209,7 @@ Future<MediaNavigationResult> navigateToMediaItem(
   if (item is MediaPlaylist) {
     final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (context) => PlaylistDetailScreen(playlist: item)),
+      kinoraTvAwareRoute(builder: (context) => PlaylistDetailScreen(playlist: item)),
     );
     return result == true ? MediaNavigationResult.listRefreshNeeded : MediaNavigationResult.navigated;
   }
@@ -395,7 +396,7 @@ Future<void> navigateToPersonMedia(
 }) async {
   await Navigator.push<void>(
     context,
-    MaterialPageRoute(
+    kinoraTvAwareRoute(
       builder: (_) => ActorMediaScreen(
         actorName: name,
         personId: personId,

@@ -11,6 +11,7 @@ import '../../home/image_slot.dart';
 import '../../motion.dart';
 import '../tv_baked_art.dart';
 import '../tv_focus.dart';
+import '../tv_page_route.dart';
 import '../../tokens.dart';
 import '../tv_tokens.dart';
 
@@ -444,14 +445,12 @@ class KTvTooltip extends StatelessWidget {
 // ------------------------------------------------------------------ route ---
 
 /// The route of a secondary screen (Más info, Temporadas y episodios): opaque
-/// (the page under it is not painted), a short fade, on the TV canvas, Back and
-/// Escape close it. Popping returns focus to what had it on the page.
+/// (the page under it is not painted), on the TV canvas, Back and Escape close
+/// it. It opens under the TV black cover and closes at once ([KTvPageRoute]).
+/// Popping returns focus to what had it on the page.
 Route<T> kTvDetailRoute<T>({required WidgetBuilder builder}) {
-  return PageRouteBuilder<T>(
-    opaque: true,
-    transitionDuration: const Duration(milliseconds: 180),
-    reverseTransitionDuration: const Duration(milliseconds: 140),
-    pageBuilder: (context, animation, secondary) => Focus(
+  return KTvPageRoute<T>(
+    builder: (context) => Focus(
       canRequestFocus: false,
       onKeyEvent: (node, event) => handleBackKeyNavigation(context, event),
       child: Material(
@@ -459,6 +458,5 @@ Route<T> kTvDetailRoute<T>({required WidgetBuilder builder}) {
         child: KTvCanvas(child: Builder(builder: builder)),
       ),
     ),
-    transitionsBuilder: (context, animation, secondary, child) => FadeTransition(opacity: animation, child: child),
   );
 }
