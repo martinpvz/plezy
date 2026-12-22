@@ -554,7 +554,8 @@ class _AddTile extends StatelessWidget {
               SizedBox(height: 10 * k),
               ExcludeSemantics(
                 child: Text(
-                  t.profiles.addProfile,
+                  // The 96 px tile: "Agregar" fits where "Agregar perfil" was cut; the semantics keep the full one.
+                  t.profiles.add,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: KText.body.copyWith(fontSize: 15 * k, color: KColors.textTertiary),

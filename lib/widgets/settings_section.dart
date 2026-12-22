@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../kinora/settings/settings_style.dart';
 import '../kinora/settings/value_sheet.dart' show KPillChips;
 import '../kinora/staged.dart';
+import '../kinora/tv/tv_layout.dart';
 import '../theme/mono_tokens.dart';
 import '../utils/platform_detector.dart';
 import 'app_icon.dart';
@@ -16,8 +17,13 @@ import 'expressive_button_group.dart';
 /// `dense: true` and the `Focusable*ListTile`s default to it — and Flutter
 /// draws a dense [ListTile] title at 13. Match that so a settings page reads
 /// as one family instead of one size per row type.
-TextStyle? settingsOptionTitleStyle(BuildContext context) =>
-    useKinoraSettingsLook(context) ? KSettings.title : Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 13);
+TextStyle? settingsOptionTitleStyle(BuildContext context) {
+  // TV: the same 25 px as the row titles beside it (KSettingsRow), not the phone's 16.
+  if (kinoraTvLayout(context)) return KSettings.title.copyWith(fontSize: 25, fontWeight: FontWeight.w600, height: 1.2);
+  return useKinoraSettingsLook(context)
+      ? KSettings.title
+      : Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 13);
+}
 
 class SettingsSectionHeader extends StatelessWidget {
   final String title;
@@ -261,7 +267,7 @@ class SegmentedSetting<T> extends StatelessWidget {
               children: [
                 SettingsIconBadge(icon: icon),
                 const SizedBox(width: KSettings.iconGap),
-                Expanded(child: Text(title, style: KSettings.title)),
+                Expanded(child: Text(title, style: settingsOptionTitleStyle(context))),
               ],
             ),
             const SizedBox(height: 12),

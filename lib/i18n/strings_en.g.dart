@@ -532,11 +532,11 @@ class Translations$settings$en {
 	/// en: 'Episode Poster Style'
 	String get episodePosterMode => 'Episode Poster Style';
 
-	/// en: 'Series Poster'
-	String get seriesPoster => 'Series Poster';
+	/// en: 'Series'
+	String get seriesPoster => 'Series';
 
-	/// en: 'Season Poster'
-	String get seasonPoster => 'Season Poster';
+	/// en: 'Season'
+	String get seasonPoster => 'Season';
 
 	/// en: 'Thumbnail'
 	String get episodeThumbnail => 'Thumbnail';
@@ -3800,6 +3800,9 @@ class Translations$tvDetail$en {
 
 	/// en: 'S${season} E${episode}'
 	String episodeShort({required Object season, required Object episode}) => 'S${season} E${episode}';
+
+	/// en: 'S${season}'
+	String seasonShort({required Object season}) => 'S${season}';
 
 	/// en: 'No episodes yet.'
 	String get noEpisodes => 'No episodes yet.';
@@ -9352,8 +9355,8 @@ extension on Translations {
 			'settings.videoPlaybackDescription' => 'Configure playback behavior',
 			'settings.advanced' => 'Advanced',
 			'settings.episodePosterMode' => 'Episode Poster Style',
-			'settings.seriesPoster' => 'Series Poster',
-			'settings.seasonPoster' => 'Season Poster',
+			'settings.seriesPoster' => 'Series',
+			'settings.seasonPoster' => 'Season',
 			'settings.episodeThumbnail' => 'Thumbnail',
 			'settings.showHeroSectionDescription' => 'Display featured content carousel on home screen',
 			'settings.featuredRow' => 'Featured row',
@@ -10507,6 +10510,7 @@ extension on Translations {
 			'tvDetail.duration' => 'Duration',
 			'tvDetail.remaining' => 'Time left',
 			'tvDetail.episodeShort' => ({required Object season, required Object episode}) => 'S${season} E${episode}',
+			'tvDetail.seasonShort' => ({required Object season}) => 'S${season}',
 			'tvDetail.noEpisodes' => 'No episodes yet.',
 			'tvDetail.trailerKind' => 'Trailer',
 			'tvDetail.extraKind' => 'Extra',
@@ -10722,9 +10726,9 @@ extension on Translations {
 			'startup.repairBodySignInsLost' => 'The key protecting your saved sign-ins cannot be recovered from this file, so you will have to sign in to every server and profile again. Nothing on your media server is affected.',
 			'startup.repairBodySessionsUncertain' => 'Trackers (MAL, AniList, Simkl, Trakt) and Seerr are stored separately and may or may not survive. Kinora will tell you exactly what it kept.',
 			'startup.repairConfirm' => 'Repair',
-			'startup.repairSucceeded' => 'Storage repaired',
 			_ => null,
 		} ?? switch (path) {
+			'startup.repairSucceeded' => 'Storage repaired',
 			'startup.repairNeedsRestart' => 'Storage repaired — restart required',
 			'startup.restartRequiredBody' => 'Your data was repaired, but Kinora has to start fresh before it can use it. Close Kinora and open it again.',
 			'startup.quitPlezy' => 'Quit Kinora',
@@ -11236,9 +11240,9 @@ extension on Translations {
 			'downloads.movies' => 'Movies',
 			'downloads.music' => 'Music',
 			'downloads.tracksQueued' => ({required Object count}) => '${count} tracks queued for download',
-			'downloads.noDownloads' => 'No downloads yet',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.noDownloads' => 'No downloads yet',
 			'downloads.noDownloadsDescription' => 'Downloaded content will appear here for offline viewing',
 			'downloads.downloadNow' => 'Download',
 			'downloads.deleteDownload' => 'Delete download',
@@ -11750,9 +11754,9 @@ extension on Translations {
 			'addServer.signInWithPlexCardSubtitleScoped' => 'Authorize a Plex account. Home users become profiles.',
 			'addServer.connectToMediaBrowserCard' => ({required Object product}) => 'Connect to ${product}',
 			'addServer.connectToMediaBrowserCardSubtitle' => 'Enter your server URL, username, and password.',
-			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Sign in to your ${product} server. Binds to ${name}.',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Sign in to your ${product} server. Binds to ${name}.',
 			'addServer.borrowFromAnotherProfile' => 'Borrow from another profile',
 			'addServer.borrowFromAnotherProfileSubtitle' => 'Reuse another profile\'s connection. PIN-protected profiles require a PIN.',
 			'addServer.invalidCredentials' => 'Invalid username or password',

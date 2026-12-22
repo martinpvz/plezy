@@ -316,21 +316,24 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
 
   static const TextStyle _tickStyle = TextStyle(fontFamily: 'Inter', fontSize: 12, color: KColors.textTertiary);
 
-  static const SliderThemeData _sliderTheme = SliderThemeData(
-    trackHeight: 6,
-    activeTrackColor: Color(0xFFFFFFFF),
-    inactiveTrackColor: Color(0x2EFFFFFF),
-    thumbColor: Color(0xFFFFFFFF),
-    overlayColor: Color(0x00000000),
-    overlayShape: RoundSliderOverlayShape(overlayRadius: 0),
-    thumbShape: _KThumbShape(),
-    trackShape: RoundedRectSliderTrackShape(),
-    showValueIndicator: ShowValueIndicator.never,
-    activeTickMarkColor: Color(0x00000000),
-    inactiveTickMarkColor: Color(0x00000000),
-    tickMarkShape: RoundSliderTickMarkShape(tickMarkRadius: 0),
-  );
+  static const SliderThemeData _sliderTheme = kPillSliderTheme;
 }
+
+/// The Kinora slider: a 6 px white track and a 28 px round white thumb (the value sheet's and the density row's).
+const SliderThemeData kPillSliderTheme = SliderThemeData(
+  trackHeight: 6,
+  activeTrackColor: Color(0xFFFFFFFF),
+  inactiveTrackColor: Color(0x2EFFFFFF),
+  thumbColor: Color(0xFFFFFFFF),
+  overlayColor: Color(0x00000000),
+  overlayShape: RoundSliderOverlayShape(overlayRadius: 0),
+  thumbShape: _KThumbShape(),
+  trackShape: RoundedRectSliderTrackShape(),
+  showValueIndicator: ShowValueIndicator.never,
+  activeTickMarkColor: Color(0x00000000),
+  inactiveTickMarkColor: Color(0x00000000),
+  tickMarkShape: RoundSliderTickMarkShape(tickMarkRadius: 0),
+);
 
 class _KThumbShape extends SliderComponentShape {
   const _KThumbShape();

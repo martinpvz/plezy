@@ -8,6 +8,8 @@ import 'package:provider/provider.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/home/featured_collection_picker.dart';
 import '../../kinora/phone_layout.dart';
+import '../../kinora/settings/settings_style.dart';
+import '../../kinora/settings/value_sheet.dart' show kPillSliderTheme;
 import '../../models/featured_collection_choice.dart';
 import '../../providers/catalog_sources_provider.dart';
 import '../../providers/theme_provider.dart';
@@ -236,31 +238,44 @@ class AppearanceSettingsScreen extends StatelessWidget {
       pref: SettingsService.libraryDensity,
       builder: (context, density, _) {
         final theme = Theme.of(context);
+        final tv = kinoraTvLayout(context);
+        // Phone and tablet: the sheet's pill slider and the sibling rows' 20 px badge and gap. TV and desktop keep
+        // the focusable slider (D-pad and keyboard) at TV text sizes.
+        final touch = kinoraPhoneLayout(context) && !kinoraDesktop(context);
+        final endStyle = tv
+            ? const TextStyle(fontFamily: 'Inter', fontSize: 19, color: KSettings.value)
+            : (useKinoraSettingsLook(context) ? KSettings.subtitle : theme.textTheme.bodySmall);
+        void write(double v) => SettingsService.instance.write(SettingsService.libraryDensity, v.round());
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: useKinoraSettingsLook(context)
+              ? const EdgeInsets.fromLTRB(KSettings.rowPaddingH, 12, KSettings.rowPaddingH, 14)
+              : const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(
             crossAxisAlignment: .start,
             children: [
               Row(
                 children: [
-                  const AppIcon(Symbols.grid_view_rounded, fill: 1),
-                  const SizedBox(width: 16),
-                  Text(t.settings.libraryDensity, style: settingsOptionTitleStyle(context)),
+                  if (useKinoraSettingsLook(context))
+                    const SettingsIconBadge(icon: Symbols.grid_view_rounded)
+                  else
+                    const AppIcon(Symbols.grid_view_rounded, fill: 1),
+                  SizedBox(width: useKinoraSettingsLook(context) ? KSettings.iconGap : 16),
+                  Expanded(child: Text(t.settings.libraryDensity, style: settingsOptionTitleStyle(context))),
                 ],
               ),
               const SizedBox(height: 12),
-              FocusableSlider(
-                value: density.toDouble(),
-                min: 1,
-                max: 5,
-                divisions: 4,
-                onChanged: (v) => SettingsService.instance.write(SettingsService.libraryDensity, v.round()),
-              ),
+              if (touch)
+                SliderTheme(
+                  data: kPillSliderTheme,
+                  child: Slider(value: density.toDouble(), min: 1, max: 5, divisions: 4, onChanged: write),
+                )
+              else
+                FocusableSlider(value: density.toDouble(), min: 1, max: 5, divisions: 4, onChanged: write),
               Row(
                 mainAxisAlignment: .spaceBetween,
                 children: [
-                  Text(t.settings.compact, style: theme.textTheme.bodySmall),
-                  Text(t.settings.comfortable, style: theme.textTheme.bodySmall),
+                  Text(t.settings.compact, style: endStyle),
+                  Text(t.settings.comfortable, style: endStyle),
                 ],
               ),
             ],

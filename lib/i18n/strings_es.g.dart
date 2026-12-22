@@ -286,7 +286,7 @@ class _Translations$settings$es extends Translations$settings$en {
 	final TranslationsEs _root; // ignore: unused_field
 
 	// Translations
-	@override String get title => 'Configuración';
+	@override String get title => 'Ajustes';
 	@override String get supportDeveloper => 'Apoya Kinora';
 	@override String get supportDeveloperDescription => 'Dona vía Liberapay para financiar el desarrollo';
 	@override String get language => 'Idioma';
@@ -296,8 +296,8 @@ class _Translations$settings$es extends Translations$settings$en {
 	@override String get videoPlaybackDescription => 'Configurar el comportamiento de reproducción';
 	@override String get advanced => 'Avanzado';
 	@override String get episodePosterMode => 'Estilo del póster de episodio';
-	@override String get seriesPoster => 'Póster de la serie';
-	@override String get seasonPoster => 'Póster de la temporada';
+	@override String get seriesPoster => 'Serie';
+	@override String get seasonPoster => 'Temporada';
 	@override String get episodeThumbnail => 'Miniatura';
 	@override String get showHeroSectionDescription => 'Mostrar carrusel de contenido destacado en la pantalla de inicio';
 	@override String get featuredRow => 'Fila destacada';
@@ -898,7 +898,7 @@ class _Translations$rateSheet$es extends Translations$rateSheet$en {
 	@override String get favorited => 'Marcado como favorito';
 	@override String get saved => 'Guardado';
 	@override String get notAvailable => 'No se encontró coincidencia';
-	@override String get noConnectedServices => 'Conecta un servicio en Configuración para valorar el contenido en él.';
+	@override String get noConnectedServices => 'Conecta un servicio en Ajustes para valorar el contenido en él.';
 }
 
 // Path: accessibility
@@ -1199,7 +1199,7 @@ class _Translations$mpvConfig$es extends Translations$mpvConfig$en {
 	final TranslationsEs _root; // ignore: unused_field
 
 	// Translations
-	@override String get title => 'Configuración de mpv';
+	@override String get title => 'Ajustes de mpv';
 	@override String get description => 'Ajustes avanzados del reproductor de video';
 	@override String get presets => 'Preajustes';
 	@override String get noPresets => 'No hay preajustes guardados';
@@ -1571,6 +1571,7 @@ class _Translations$tvDetail$es extends Translations$tvDetail$en {
 	@override String get duration => 'Duración';
 	@override String get remaining => 'Te quedan';
 	@override String episodeShort({required Object season, required Object episode}) => 'T${season} E${episode}';
+	@override String seasonShort({required Object season}) => 'T${season}';
 	@override String get noEpisodes => 'Todavía no hay episodios.';
 	@override String get trailerKind => 'Tráiler';
 	@override String get extraKind => 'Extra';
@@ -3643,7 +3644,7 @@ class _Translations$downloads$backgroundWarning$es extends Translations$download
 	@override String get reasonOemUnknown => 'Las descargas se detuvieron repetidamente mientras Kinora estaba en segundo plano. Revisa la configuración de batería o de uso en segundo plano de Kinora.';
 	@override String get openSettings => 'Abrir configuración';
 	@override String get stillNotWorking => 'Ayuda específica para tu dispositivo';
-	@override String get stillNotWorkingDescription => 'Consulta los pasos para tu dispositivo o envía un registro desde Configuración › Ver registros si el problema continúa.';
+	@override String get stillNotWorkingDescription => 'Consulta los pasos para tu dispositivo o envía un registro desde Ajustes › Ver registros si el problema continúa.';
 	@override String get dialogTitle => 'Es posible que las descargas no finalicen';
 	@override String get dialogDownloadAnyway => 'Descargar de todos modos';
 	@override String get dialogFixFirst => 'Solucionarlo primero';
@@ -3732,7 +3733,7 @@ class _Translations$companionRemote$remote$es extends Translations$companionRemo
 	@override String get tabLibraries => 'Bibliotecas';
 	@override String get tabSearch => 'Buscar';
 	@override String get tabDownloads => 'Descargas';
-	@override String get tabSettings => 'Configuración';
+	@override String get tabSettings => 'Ajustes';
 	@override String get previous => 'Anterior';
 	@override String get playPause => 'Reproducir/Pausar';
 	@override String get next => 'Siguiente';
@@ -4068,7 +4069,7 @@ extension on TranslationsEs {
 			'supporter.errors.purchaseFailed' => 'No se pudo completar la compra. Inténtalo de nuevo.',
 			'supporter.errors.restoreFailed' => 'No se pudo conectar con la tienda para restaurar tu compra. Inténtalo de nuevo.',
 			'supporter.errors.nothingToRestore' => 'No se encontró ninguna compra del Pack de temas e iconos para esta cuenta de la tienda.',
-			'settings.title' => 'Configuración',
+			'settings.title' => 'Ajustes',
 			'settings.supportDeveloper' => 'Apoya Kinora',
 			'settings.supportDeveloperDescription' => 'Dona vía Liberapay para financiar el desarrollo',
 			'settings.language' => 'Idioma',
@@ -4078,8 +4079,8 @@ extension on TranslationsEs {
 			'settings.videoPlaybackDescription' => 'Configurar el comportamiento de reproducción',
 			'settings.advanced' => 'Avanzado',
 			'settings.episodePosterMode' => 'Estilo del póster de episodio',
-			'settings.seriesPoster' => 'Póster de la serie',
-			'settings.seasonPoster' => 'Póster de la temporada',
+			'settings.seriesPoster' => 'Serie',
+			'settings.seasonPoster' => 'Temporada',
 			'settings.episodeThumbnail' => 'Miniatura',
 			'settings.showHeroSectionDescription' => 'Mostrar carrusel de contenido destacado en la pantalla de inicio',
 			'settings.featuredRow' => 'Fila destacada',
@@ -4654,7 +4655,7 @@ extension on TranslationsEs {
 			'rateSheet.favorited' => 'Marcado como favorito',
 			'rateSheet.saved' => 'Guardado',
 			'rateSheet.notAvailable' => 'No se encontró coincidencia',
-			'rateSheet.noConnectedServices' => 'Conecta un servicio en Configuración para valorar el contenido en él.',
+			'rateSheet.noConnectedServices' => 'Conecta un servicio en Ajustes para valorar el contenido en él.',
 			'accessibility.mediaCardMovie' => ({required Object title}) => '${title}, película',
 			'accessibility.mediaCardShow' => ({required Object title}) => '${title}, serie de TV',
 			'accessibility.mediaCardEpisode' => ({required Object title, required Object episodeInfo}) => '${title}, ${episodeInfo}',
@@ -4887,7 +4888,7 @@ extension on TranslationsEs {
 			'subtitlingStyling.renderResolutionScreen' => 'Resolución de pantalla',
 			'subtitlingStyling.renderResolutionVideo' => 'Resolución del video',
 			'subtitlingStyling.followingSystem' => 'Siguiendo el estilo de subtítulos del sistema',
-			'mpvConfig.title' => 'Configuración de mpv',
+			'mpvConfig.title' => 'Ajustes de mpv',
 			'mpvConfig.description' => 'Ajustes avanzados del reproductor de video',
 			'mpvConfig.presets' => 'Preajustes',
 			'mpvConfig.noPresets' => 'No hay preajustes guardados',
@@ -5233,6 +5234,7 @@ extension on TranslationsEs {
 			'tvDetail.duration' => 'Duración',
 			'tvDetail.remaining' => 'Te quedan',
 			'tvDetail.episodeShort' => ({required Object season, required Object episode}) => 'T${season} E${episode}',
+			'tvDetail.seasonShort' => ({required Object season}) => 'T${season}',
 			'tvDetail.noEpisodes' => 'Todavía no hay episodios.',
 			'tvDetail.trailerKind' => 'Tráiler',
 			'tvDetail.extraKind' => 'Extra',
@@ -5448,9 +5450,9 @@ extension on TranslationsEs {
 			'startup.repairBodySignInsLost' => 'La clave que protege tus inicios de sesión guardados no se puede recuperar de este archivo, por lo que tendrás que iniciar sesión de nuevo en cada servidor y perfil. Nada en tu servidor de medios se ve afectado.',
 			'startup.repairBodySessionsUncertain' => 'Los rastreadores (MAL, AniList, Simkl, Trakt) y Seerr se guardan por separado y pueden sobrevivir o no. Kinora te dirá exactamente qué ha conservado.',
 			'startup.repairConfirm' => 'Reparar',
-			'startup.repairSucceeded' => 'Almacenamiento reparado',
 			_ => null,
 		} ?? switch (path) {
+			'startup.repairSucceeded' => 'Almacenamiento reparado',
 			'startup.repairNeedsRestart' => 'Almacenamiento reparado: es necesario reiniciar',
 			'startup.restartRequiredBody' => 'Tus datos se repararon, pero Kinora debe iniciarse de nuevo antes de poder usarlos. Cierra Kinora y ábrelo otra vez.',
 			'startup.quitPlezy' => 'Salir de Kinora',
@@ -5962,9 +5964,9 @@ extension on TranslationsEs {
 			'downloads.movies' => 'Películas',
 			'downloads.music' => 'Música',
 			'downloads.tracksQueued' => ({required Object count}) => '${count} canciones en cola para descargar',
-			'downloads.noDownloads' => 'No hay descargas aún',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.noDownloads' => 'No hay descargas aún',
 			'downloads.noDownloadsDescription' => 'El contenido descargado aparecerá aquí para verlo sin conexión',
 			'downloads.downloadNow' => 'Descargar',
 			'downloads.deleteDownload' => 'Eliminar descarga',
@@ -6056,7 +6058,7 @@ extension on TranslationsEs {
 			'downloads.backgroundWarning.reasonOemUnknown' => 'Las descargas se detuvieron repetidamente mientras Kinora estaba en segundo plano. Revisa la configuración de batería o de uso en segundo plano de Kinora.',
 			'downloads.backgroundWarning.openSettings' => 'Abrir configuración',
 			'downloads.backgroundWarning.stillNotWorking' => 'Ayuda específica para tu dispositivo',
-			'downloads.backgroundWarning.stillNotWorkingDescription' => 'Consulta los pasos para tu dispositivo o envía un registro desde Configuración › Ver registros si el problema continúa.',
+			'downloads.backgroundWarning.stillNotWorkingDescription' => 'Consulta los pasos para tu dispositivo o envía un registro desde Ajustes › Ver registros si el problema continúa.',
 			'downloads.backgroundWarning.dialogTitle' => 'Es posible que las descargas no finalicen',
 			'downloads.backgroundWarning.dialogDownloadAnyway' => 'Descargar de todos modos',
 			'downloads.backgroundWarning.dialogFixFirst' => 'Solucionarlo primero',
@@ -6145,7 +6147,7 @@ extension on TranslationsEs {
 			'companionRemote.remote.tabLibraries' => 'Bibliotecas',
 			'companionRemote.remote.tabSearch' => 'Buscar',
 			'companionRemote.remote.tabDownloads' => 'Descargas',
-			'companionRemote.remote.tabSettings' => 'Configuración',
+			'companionRemote.remote.tabSettings' => 'Ajustes',
 			'companionRemote.remote.previous' => 'Anterior',
 			'companionRemote.remote.playPause' => 'Reproducir/Pausar',
 			'companionRemote.remote.next' => 'Siguiente',
@@ -6476,9 +6478,9 @@ extension on TranslationsEs {
 			'addServer.signInWithPlexCardSubtitleScoped' => 'Autoriza una cuenta Plex. Los usuarios de Home se convierten en perfiles.',
 			'addServer.connectToMediaBrowserCard' => ({required Object product}) => 'Conectar a ${product}',
 			'addServer.connectToMediaBrowserCardSubtitle' => 'Introduce la URL de tu servidor, el nombre de usuario y la contraseña.',
-			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Inicia sesión en tu servidor ${product}. Se vincula a ${name}.',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Inicia sesión en tu servidor ${product}. Se vincula a ${name}.',
 			'addServer.borrowFromAnotherProfile' => 'Tomar prestado de otro perfil',
 			'addServer.borrowFromAnotherProfileSubtitle' => 'Reutiliza la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
 			'addServer.invalidCredentials' => 'Usuario o contraseña no válidos',

@@ -343,15 +343,21 @@ class PlaybackSettingsScreen extends StatelessWidget {
         pref: SettingsService.skipIntroMode,
         icon: Symbols.fast_forward_rounded,
         title: t.settings.skipIntroMode,
-        subtitleBuilder: (mode) => '${_skipMarkerModeLabel(mode)} · ${_skipIntroModeDescription(mode)}',
-        options: SkipMarkerMode.values.map((m) => DialogOption(value: m, title: _skipMarkerModeLabel(m))).toList(),
+        subtitleBuilder: _skipMarkerModeLabel,
+        options: SkipMarkerMode.values
+            .map((m) => DialogOption(value: m, title: _skipMarkerModeLabel(m), subtitle: _skipIntroModeDescription(m)))
+            .toList(),
       ),
       SettingSelectionTile<SkipMarkerMode>(
         pref: SettingsService.skipCreditsMode,
         icon: Symbols.skip_next_rounded,
         title: t.settings.skipCreditsMode,
-        subtitleBuilder: (mode) => '${_skipMarkerModeLabel(mode)} · ${_skipCreditsModeDescription(mode)}',
-        options: SkipMarkerMode.values.map((m) => DialogOption(value: m, title: _skipMarkerModeLabel(m))).toList(),
+        subtitleBuilder: _skipMarkerModeLabel,
+        options: SkipMarkerMode.values
+            .map(
+              (m) => DialogOption(value: m, title: _skipMarkerModeLabel(m), subtitle: _skipCreditsModeDescription(m)),
+            )
+            .toList(),
       ),
       SettingSwitchTile(
         pref: SettingsService.forceSkipMarkerFallback,
@@ -363,7 +369,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
         pref: SettingsService.autoSkipDelay,
         icon: Symbols.timer_rounded,
         title: t.settings.autoSkipDelay,
-        subtitleBuilder: (v) => t.settings.autoSkipDelayDescription(seconds: v.toString()),
+        subtitleBuilder: (v) => t.settings.secondsUnit(seconds: v.toString()),
         labelText: t.settings.secondsLabel,
         suffixText: t.settings.secondsShort,
       ),

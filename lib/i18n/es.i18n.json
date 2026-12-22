@@ -181,7 +181,7 @@
     }
   },
   "settings": {
-    "title": "Configuración",
+    "title": "Ajustes",
     "supportDeveloper": "Apoya Kinora",
     "supportDeveloperDescription": "Dona vía Liberapay para financiar el desarrollo",
     "language": "Idioma",
@@ -191,8 +191,8 @@
     "videoPlaybackDescription": "Configurar el comportamiento de reproducción",
     "advanced": "Avanzado",
     "episodePosterMode": "Estilo del póster de episodio",
-    "seriesPoster": "Póster de la serie",
-    "seasonPoster": "Póster de la temporada",
+    "seriesPoster": "Serie",
+    "seasonPoster": "Temporada",
     "episodeThumbnail": "Miniatura",
     "showHeroSectionDescription": "Mostrar carrusel de contenido destacado en la pantalla de inicio",
     "featuredRow": "Fila destacada",
@@ -792,7 +792,7 @@
     "favorited": "Marcado como favorito",
     "saved": "Guardado",
     "notAvailable": "No se encontró coincidencia",
-    "noConnectedServices": "Conecta un servicio en Configuración para valorar el contenido en él."
+    "noConnectedServices": "Conecta un servicio en Ajustes para valorar el contenido en él."
   },
   "accessibility": {
     "mediaCardMovie": "${title}, película",
@@ -1047,7 +1047,7 @@
     "followingSystem": "Siguiendo el estilo de subtítulos del sistema"
   },
   "mpvConfig": {
-    "title": "Configuración de mpv",
+    "title": "Ajustes de mpv",
     "description": "Ajustes avanzados del reproductor de video",
     "presets": "Preajustes",
     "noPresets": "No hay preajustes guardados",
@@ -1456,6 +1456,7 @@
     "duration": "Duración",
     "remaining": "Te quedan",
     "episodeShort": "T${season} E${episode}",
+    "seasonShort": "T${season}",
     "noEpisodes": "Todavía no hay episodios.",
     "trailerKind": "Tráiler",
     "extraKind": "Extra"
@@ -2380,7 +2381,7 @@
       "reasonOemUnknown": "Las descargas se detuvieron repetidamente mientras Kinora estaba en segundo plano. Revisa la configuración de batería o de uso en segundo plano de Kinora.",
       "openSettings": "Abrir configuración",
       "stillNotWorking": "Ayuda específica para tu dispositivo",
-      "stillNotWorkingDescription": "Consulta los pasos para tu dispositivo o envía un registro desde Configuración › Ver registros si el problema continúa.",
+      "stillNotWorkingDescription": "Consulta los pasos para tu dispositivo o envía un registro desde Ajustes › Ver registros si el problema continúa.",
       "dialogTitle": "Es posible que las descargas no finalicen",
       "dialogDownloadAnyway": "Descargar de todos modos",
       "dialogFixFirst": "Solucionarlo primero",
@@ -2481,7 +2482,7 @@
       "tabLibraries": "Bibliotecas",
       "tabSearch": "Buscar",
       "tabDownloads": "Descargas",
-      "tabSettings": "Configuración",
+      "tabSettings": "Ajustes",
       "previous": "Anterior",
       "playPause": "Reproducir/Pausar",
       "next": "Siguiente",

@@ -191,8 +191,8 @@
     "videoPlaybackDescription": "Configure playback behavior",
     "advanced": "Advanced",
     "episodePosterMode": "Episode Poster Style",
-    "seriesPoster": "Series Poster",
-    "seasonPoster": "Season Poster",
+    "seriesPoster": "Series",
+    "seasonPoster": "Season",
     "episodeThumbnail": "Thumbnail",
     "showHeroSectionDescription": "Display featured content carousel on home screen",
     "featuredRow": "Featured row",
@@ -1456,6 +1456,7 @@
     "duration": "Duration",
     "remaining": "Time left",
     "episodeShort": "S${season} E${episode}",
+    "seasonShort": "S${season}",
     "noEpisodes": "No episodes yet.",
     "trailerKind": "Trailer",
     "extraKind": "Extra"

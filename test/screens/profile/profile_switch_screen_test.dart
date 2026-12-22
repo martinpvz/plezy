@@ -60,7 +60,7 @@ void main() {
       findsOneWidget,
       reason: 'only Kids has a PIN',
     );
-    expect(find.text(t.profiles.addProfile), findsOneWidget);
+    expect(find.text(t.profiles.add), findsOneWidget);
 
     await tester.tap(find.text(t.profiles.editProfiles));
     await tester.pumpAndSettle();
