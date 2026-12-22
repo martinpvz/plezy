@@ -1013,8 +1013,12 @@ class ActiveProfileBinder {
     final status = switch (error) {
       MediaServerHttpException(isCancellation: true) => _ServerFetchStatus.cancelled,
       MediaServerHttpException(statusCode: 401 || 403) => _ServerFetchStatus.authRejected,
-      MediaServerHttpException(isTransient: true) => _ServerFetchStatus.transientFailure,
-      _ => _ServerFetchStatus.failure,
+      // Only a definite 4xx (other than 429) says plex.tv refuses this request. A plex.tv outage
+      // (5xx, 429, a malformed body) says nothing about the stored servers, so they keep their
+      // cached metadata instead of the profile binding empty.
+      MediaServerHttpException(statusCode: final code?) when code >= 400 && code < 500 && code != 429 =>
+        _ServerFetchStatus.failure,
+      _ => _ServerFetchStatus.transientFailure,
     };
     return (status: status, servers: const <PlexServer>[], error: error, stackTrace: settled.stackTrace);
   }

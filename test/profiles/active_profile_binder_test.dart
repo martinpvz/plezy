@@ -823,6 +823,32 @@ void main() {
       expect(prepared.manager.lastProfileId, prepared.profileId);
     });
 
+    for (final (label, status, body) in [
+      ('a 503', 503, '<html>down</html>'),
+      ('a 429', 429, '{"errors":[]}'),
+      ('malformed JSON', 200, '{not json'),
+    ]) {
+      test('keeps the cached servers when plex.tv answers with $label', () async {
+        final prepared = await preparePlexHomeBind(
+          protected: false,
+          // The shared server's distinct PMS token keeps the optimistic cached bind partial, so the
+          // bind depends on how the failed refresh is classified; srv-1 already connected.
+          cachedServers: [
+            _server(accessToken: 'home-user-token'),
+            _server(accessToken: 'shared-server-token', clientIdentifier: 'srv-2', owned: false),
+          ],
+          httpClient: MockClient((request) async {
+            return http.Response(body, status, headers: {'content-type': 'application/json'});
+          }),
+        );
+
+        await binder.rebindActive();
+
+        expect(activeProfile.lastBindingSucceeded, isTrue);
+        expect(prepared.manager.lastConnection?.servers.single.clientIdentifier, 'srv-1');
+      });
+    }
+
     test('binds from cache when plex.tv rejects the token, then flags re-auth from the reconcile', () async {
       final prepared = await preparePlexHomeBind(
         protected: true,
