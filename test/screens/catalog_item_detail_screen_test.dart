@@ -1909,6 +1909,28 @@ void main() {
       expect(find.text(t.tvCatalog.inLibrary), findsOneWidget);
     });
 
+    testWidgets('the library copy takes the focus when it is found after the trailer and request buttons', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final lookup = Completer<LibraryLookupResult>();
+      await _pumpDetail(
+        tester,
+        _FakeCatalogSource(detail: const CatalogDetail(item: trailerItem)),
+        item: trailerItem,
+        seerr: _seerrSource(),
+        matcherBuilder: (multiServer) => _ScriptedMatcher(multiServer, [() => lookup.future]),
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(focusedKey(), 'ktv-catalog-trailer-button');
+      lookup.complete(libraryLookupResult([_libraryCopy(id: 'copy-1', libraryTitle: 'Movies')]));
+      await tester.pumpAndSettle();
+      expect(focusedKey(), 'ktv-catalog-library-button');
+    });
+
     testWidgets('Más información opens the info page and Back returns focus to its button', (tester) async {
       await pumpTv(tester, item: trailerItem);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
