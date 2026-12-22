@@ -2,6 +2,7 @@ import 'dart:async' show Stream, unawaited;
 import '../../../media/ids.dart';
 
 import 'package:flutter/material.dart';
+import '../../../kinora/phone_layout.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -118,6 +119,11 @@ class _ChapterSheetState extends State<ChapterSheet> {
 
           content = ListView.builder(
             shrinkWrap: true,
+            // Kinora phone and tablet: the rows' 16 px reach the sheet title's 20 px edge; the list pads its own
+            // end by the home indicator it scrolls under.
+            padding: kinoraPhoneLayout(context)
+                ? EdgeInsets.fromLTRB(4, 0, 4, MediaQuery.paddingOf(context).bottom)
+                : null,
             controller: _initialScroll.controller,
             itemCount: widget.chapters.length,
             itemBuilder: (context, index) {
