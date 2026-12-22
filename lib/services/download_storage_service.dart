@@ -291,6 +291,32 @@ class DownloadStorageService {
     return Directory(path.join(baseDir.path, serverId, ratingKey, 'subtitles', 'part${partIndex + 1}'));
   }
 
+  /// Folder of the scrub previews kept for file [partIndex] (0-based) of an
+  /// item, whose video is stored at [storedVideoPath]: `{video}_previews` next
+  /// to a plain file, as the `_subs` sidecars are, or for a SAF document an
+  /// app-managed `previews/part{N}` folder beside the item's subtitles. Not
+  /// created here.
+  Future<Directory> getPreviewsDirectory(
+    String storedVideoPath, {
+    required ServerId serverId,
+    required String ratingKey,
+    required int partIndex,
+  }) async {
+    if (isSafUri(storedVideoPath)) {
+      final baseDir = await getDownloadsDirectory();
+      return Directory(path.join(baseDir.path, serverId, ratingKey, 'previews', 'part${partIndex + 1}'));
+    }
+    final videoPath = await ensureAbsolutePath(storedVideoPath);
+    return Directory(videoPath.replaceAll(RegExp(r'\.[^.]+$'), '_previews'));
+  }
+
+  /// The app-managed previews folders of an item's SAF-stored files, all at
+  /// once: `{downloads}/{serverId}/{ratingKey}/previews`.
+  Future<Directory> getSafPreviewsRoot(ServerId serverId, String ratingKey) async {
+    final baseDir = await getDownloadsDirectory();
+    return Directory(path.join(baseDir.path, serverId, ratingKey, 'previews'));
+  }
+
   /// Path (or bare file name) of file [partIndex] (0-based, > 0) of an item
   /// stacked across several files, beside [firstFilePath], the item's first
   /// file: `{first file without extension} - part{N}.{extension}`. The first

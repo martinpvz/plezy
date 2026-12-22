@@ -224,12 +224,18 @@ class MediaServerHttpClient {
   /// fails before any of the body is read, and a body that outgrows it fails
   /// as soon as it crosses the limit, so an oversized response never lands in
   /// memory. The failure is a non-transient [MediaServerHttpException].
+  ///
+  /// An error status (4xx, 5xx) is not a failure here: the error page comes back
+  /// as the bytes. With [failOnErrorStatus] it throws a
+  /// [MediaServerHttpException] carrying the status instead, for a caller that
+  /// keeps the bytes.
   Future<Uint8List> getBytes(
     String url, {
     Map<String, String>? headers,
     Duration? timeout,
     AbortController? abort,
     int? maxBytes,
+    bool failOnErrorStatus = false,
   }) {
     return _perform<Uint8List>(
       'GET',
@@ -238,6 +244,16 @@ class MediaServerHttpClient {
       timeout: timeout,
       abort: abort,
       consume: (streamed, scope) async {
+        if (failOnErrorStatus && streamed.statusCode >= 400) {
+          await streamed.stream.listen(null).cancel();
+          scope.logResponse(streamed.statusCode);
+          throw MediaServerHttpException(
+            type: MediaServerHttpErrorType.unknown,
+            statusCode: streamed.statusCode,
+            requestUri: scope.uri,
+            message: 'HTTP ${streamed.statusCode}',
+          );
+        }
         final bytes = await scope.receive(_readBody(streamed, scope.uri, maxBytes: maxBytes));
         scope.logResponse(streamed.statusCode);
         return bytes;

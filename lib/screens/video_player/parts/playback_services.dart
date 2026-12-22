@@ -11,7 +11,10 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
     required MediaSourceInfo? mediaInfo,
     required MediaServerClient? mediaClient,
   }) {
-    if (mediaInfo == null || _isOfflinePlayback || mediaClient == null) return;
+    if (mediaInfo == null) return;
+    // A downloaded copy's own previews come first; the server's only while it is reachable.
+    final onlineClient = _isOfflinePlayback ? null : mediaClient;
+    final database = context.read<AppDatabase>();
 
     final mediaInfoAtStart = mediaInfo;
     final metadataAtStart = metadata;
@@ -27,7 +30,12 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
       _untilFirstFrameUi()
           .then((_) {
             if (!stillWanted()) return null;
-            return mediaClient.createScrubPreviewSource(item: metadataAtStart, mediaSource: mediaInfoAtStart);
+            return loadScrubPreviewSource(
+              database: database,
+              item: metadataAtStart,
+              mediaSource: mediaInfoAtStart,
+              onlineClient: onlineClient,
+            );
           })
           .then((service) {
             if (service == null) return;

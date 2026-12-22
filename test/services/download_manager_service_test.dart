@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:plezy/media/ids.dart';
 import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
 import 'package:drift/drift.dart' show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:http/http.dart' as http;
@@ -23,6 +25,9 @@ import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_source_info.dart';
 import 'package:plezy/media/media_server_client.dart';
+import 'package:plezy/media/scrub_preview_download.dart';
+import 'package:plezy/services/offline_mode_source.dart';
+import 'package:plezy/services/stored_scrub_preview.dart';
 import 'package:plezy/models/download_models.dart';
 import 'package:plezy/services/download_artwork_helpers.dart';
 import 'package:plezy/services/download_artwork_service.dart';
@@ -37,6 +42,7 @@ import 'package:plezy/utils/media_server_http_client.dart';
 import 'package:plezy/utils/active_client_scope.dart';
 import 'package:saf_util/saf_util_platform_interface.dart';
 
+import '../test_helpers/bif_fixtures.dart';
 import '../test_helpers/download_fixtures.dart';
 import '../test_helpers/io_fakes.dart';
 import '../test_helpers/prefs.dart';
@@ -3913,6 +3919,414 @@ void main() {
     });
   });
 
+  group('scrub previews', () {
+    final bif = buildBif([
+      (timestamp: 0, bytes: [0xFF, 0xD8, 0x01, 0xFF, 0xD9]),
+      (timestamp: 10, bytes: [0xFF, 0xD8, 0x02, 0xFF, 0xD9]),
+    ]);
+    const trickplayInfo = TrickplayInfo(
+      width: 320,
+      height: 180,
+      tileWidth: 10,
+      tileHeight: 10,
+      thumbnailCount: 150,
+      interval: 10000,
+      bandwidth: 1,
+    );
+    FetchedScrubPreview bifPreview() => FetchedScrubPreview.bif(bytes: bif, aspectRatio: 1.78);
+    FetchedScrubPreview sheetsPreview() => FetchedScrubPreview.trickplay(
+      trickplay: trickplayInfo,
+      sheets: [
+        Uint8List.fromList([1, 2, 3]),
+        Uint8List.fromList([4, 5, 6]),
+      ],
+    );
+
+    DownloadManagerService startManager(
+      _SupplementaryFixture fixture,
+      MediaServerClient? client, {
+      bool wifiBlocked = false,
+      SafStorageOperations? safStorage,
+      OfflineModeSource? offline,
+    }) {
+      final manager = DownloadManagerService(
+        database: fixture.db,
+        storageService: fixture.storage,
+        safStorage: safStorage,
+        clientResolver: (serverId, {clientScopeId}) => client,
+        http: MediaServerHttpClient(client: FakeHttpClient(200, utf8.encode('bytes'))),
+        downloadsSupportedOverride: false,
+        previewNetworkBlockedOverride: () async => wifiBlocked,
+        previewRepairStartDelay: Duration.zero,
+        previewRepairPause: Duration.zero,
+      )..recoveryFuture = Future<void>.value();
+      if (offline != null) manager.setOfflineSource(offline);
+      addTearDown(manager.dispose);
+      return manager;
+    }
+
+    /// Finishes the download the fixture seeds as in flight, as the downloader
+    /// does. The task's directory is resolved once per process, across tests, so
+    /// each test lands its file under a name of its own.
+    var taskSequence = 0;
+    Future<void> completeDownload(
+      _SupplementaryFixture fixture,
+      DownloadManagerService manager, {
+      bool waitForPreviews = true,
+    }) async {
+      await _seedCompletingDownload(fixture, downloadSubtitles: false);
+      final task = DownloadTask(
+        taskId: 'current-task',
+        url: 'https://example.test/video.mp4',
+        filename: 'scrub-${DateTime.now().microsecondsSinceEpoch}-${taskSequence++}.mp4',
+        directory: 'downloads',
+        metaData: fixture.metadata.globalKey,
+      );
+      await manager.debugHandleTaskStatus(TaskStatusUpdate(task, TaskStatus.complete));
+      if (waitForPreviews) await manager.debugPreviewsIdle();
+      addTearDown(() async {
+        final row = await fixture.db.getDownloadedMedia(fixture.metadata.globalKey);
+        final stored = row?.videoFilePath;
+        if (stored == null) return;
+        final dir = await fixture.storage.getPreviewsDirectory(
+          stored,
+          serverId: ServerId('srv'),
+          ratingKey: row!.ratingKey,
+          partIndex: 0,
+        );
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+    }
+
+    Future<Directory> previewsDir(_SupplementaryFixture fixture, {int part = 0}) async {
+      final row = (await fixture.db.getDownloadedMedia(fixture.metadata.globalKey))!;
+      return fixture.storage.getPreviewsDirectory(
+        row.storedPartPath(part)!,
+        serverId: ServerId('srv'),
+        ratingKey: row.ratingKey,
+        partIndex: part,
+      );
+    }
+
+    /// An old download: complete, its video stored, nothing else.
+    Future<void> seedOldDownload(_SupplementaryFixture fixture, {String? videoPath, int extraParts = 0}) async {
+      final key = fixture.metadata.globalKey;
+      await fixture.db.insertDownload(
+        serverId: ServerId('srv'),
+        ratingKey: fixture.metadata.id,
+        globalKey: key,
+        type: 'movie',
+        status: DownloadStatus.completed.index,
+      );
+      if (extraParts > 0) await fixture.db.resetDownloadParts(key, additionalPartCount: extraParts);
+      await fixture.db.updateVideoFilePath(key, videoPath ?? 'downloads/srv/item-1/video.mp4');
+      for (var part = 1; part <= extraParts; part++) {
+        await fixture.db.updateAdditionalPartPath(key, part, 'downloads/srv/item-1/video - part${part + 1}.mp4');
+      }
+    }
+
+    for (final (name, preview, expectedFile) in [
+      ('Plex', bifPreview, StoredScrubPreview.bifName),
+      ('Emby', bifPreview, StoredScrubPreview.bifName),
+      ('Jellyfin', sheetsPreview, StoredScrubPreview.sheetName(1)),
+    ]) {
+      test('$name: stored next to the video once the download has completed', () async {
+        final fixture = await _createSupplementaryFixture();
+        late _PreviewClient client;
+        client = _PreviewClient(
+          metadata: fixture.metadata,
+          respond: (_) async {
+            final row = await fixture.db.getDownloadedMedia(fixture.metadata.globalKey);
+            client.statusWhenAsked = row?.status;
+            return preview();
+          },
+        );
+        final manager = startManager(fixture, client);
+
+        await completeDownload(fixture, manager);
+
+        expect(client.asked, [0]);
+        expect(client.statusWhenAsked, DownloadStatus.completed.index, reason: 'after the video, never before');
+        final dir = await previewsDir(fixture);
+        expect(File(p.join(dir.path, expectedFile)).existsSync(), isTrue);
+        final manifest = (await StoredScrubPreview.readManifest(dir))!;
+        expect(manifest.isUsable, isTrue);
+        final video = await fixture.storage.ensureAbsolutePath(
+          (await fixture.db.getDownloadedMedia(fixture.metadata.globalKey))!.videoFilePath!,
+        );
+        expect(dir.path, '${video.substring(0, video.lastIndexOf('.'))}_previews', reason: 'beside the video');
+        expect(
+          (await StoredScrubPreview.readManifest(dir))!.trickplay?.thumbnailCount,
+          name == 'Jellyfin' ? 150 : isNull,
+        );
+      });
+    }
+
+    test('a server without previews is remembered, and not asked again', () async {
+      final fixture = await _createSupplementaryFixture();
+      final client = _PreviewClient(metadata: fixture.metadata, respond: (_) async => null);
+      final manager = startManager(fixture, client);
+
+      await completeDownload(fixture, manager);
+      expect((await StoredScrubPreview.readManifest(await previewsDir(fixture)))!.kind, StoredScrubPreviewKind.none);
+
+      await manager.repairMissingScrubPreviews();
+      await manager.debugPreviewsIdle();
+      expect(client.asked, [0], reason: 'a stored "none" is final');
+    });
+
+    test('a server error never fails the download, is noted, and is retried a few times only', () async {
+      final fixture = await _createSupplementaryFixture();
+      final client = _PreviewClient(metadata: fixture.metadata, respond: (_) async => throw StateError('server down'));
+      final manager = startManager(fixture, client);
+
+      await completeDownload(fixture, manager);
+
+      final row = (await fixture.db.getDownloadedMedia(fixture.metadata.globalKey))!;
+      expect(row.status, DownloadStatus.completed.index);
+      expect((await StoredScrubPreview.readManifest(await previewsDir(fixture)))!.attempts, 1);
+
+      // Later launches: asked again until the limit, then left alone.
+      for (var launch = 0; launch < 4; launch++) {
+        final later = startManager(fixture, client);
+        await later.repairMissingScrubPreviews();
+        await later.debugPreviewsIdle();
+      }
+      expect(client.asked, hasLength(StoredScrubPreviewManifest.maxAttempts));
+
+      client.respond = (_) async => bifPreview();
+      final later = startManager(fixture, client);
+      await later.repairMissingScrubPreviews();
+      expect(client.asked, hasLength(StoredScrubPreviewManifest.maxAttempts), reason: 'gave up');
+    });
+
+    test('a slow server does not hold the download: it is completed while the fetch is still waiting', () async {
+      final fixture = await _createSupplementaryFixture();
+      final gate = Completer<FetchedScrubPreview?>();
+      final client = _PreviewClient(metadata: fixture.metadata, respond: (_) => gate.future);
+      final manager = startManager(fixture, client);
+
+      await completeDownload(fixture, manager, waitForPreviews: false);
+      while (client.asked.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      final row = (await fixture.db.getDownloadedMedia(fixture.metadata.globalKey))!;
+      expect(row.status, DownloadStatus.completed.index);
+      expect(client.asked, [0]);
+
+      gate.complete(bifPreview());
+      await manager.debugPreviewsIdle();
+      expect((await StoredScrubPreview.readManifest(await previewsDir(fixture)))!.isUsable, isTrue);
+    });
+
+    test('previews are fetched one download at a time', () async {
+      final fixture = await _createSupplementaryFixture();
+      var running = 0;
+      var peak = 0;
+      final client = _PreviewClient(
+        metadata: fixture.metadata,
+        respond: (_) async {
+          peak = ++running > peak ? running : peak;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          running--;
+          return bifPreview();
+        },
+      );
+      final manager = startManager(fixture, client);
+      await seedOldDownload(fixture, extraParts: 2);
+
+      await manager.repairMissingScrubPreviews();
+
+      expect(client.asked, [0, 1, 2]);
+      expect(peak, 1);
+    });
+
+    test('nothing is asked on a network that downloads may not use, or offline', () async {
+      final fixture = await _createSupplementaryFixture();
+      final client = _PreviewClient(metadata: fixture.metadata, respond: (_) async => bifPreview());
+
+      final onCellular = startManager(fixture, client, wifiBlocked: true);
+      await completeDownload(fixture, onCellular);
+      expect(client.asked, isEmpty);
+      expect((await fixture.db.getDownloadedMedia(fixture.metadata.globalKey))?.status, DownloadStatus.completed.index);
+      expect(await StoredScrubPreview.readManifest(await previewsDir(fixture)), isNull, reason: 'not a failure either');
+
+      final offline = _FakeOffline(true);
+      final whileOffline = startManager(fixture, client, offline: offline);
+      await whileOffline.repairMissingScrubPreviews();
+      expect(client.asked, isEmpty);
+
+      // Back on Wi-Fi and online, the repair pass fetches them.
+      final online = startManager(fixture, client);
+      await online.repairMissingScrubPreviews();
+      expect(client.asked, [0]);
+    });
+
+    test('an old download gets them from the repair pass: a few per launch, only for a connected server', () async {
+      final fixture = await _createSupplementaryFixture();
+      final client = _PreviewClient(metadata: fixture.metadata, respond: (_) async => bifPreview());
+      for (var index = 0; index < 7; index++) {
+        final key = 'srv:old-$index';
+        await fixture.db.insertDownload(
+          serverId: ServerId('srv'),
+          ratingKey: 'old-$index',
+          globalKey: key,
+          type: 'movie',
+          status: DownloadStatus.completed.index,
+        );
+        await fixture.db.updateVideoFilePath(key, 'downloads/srv/old-$index/video.mp4');
+        await PlexApiCache.instance.put(ServerId('srv'), '/library/metadata/old-$index', {
+          'MediaContainer': {
+            'Metadata': [
+              {'ratingKey': 'old-$index', 'type': 'movie', 'title': 'Old $index'},
+            ],
+          },
+        });
+      }
+      // Its server is not connected: no request, and nothing is used up.
+      final disconnected = startManager(fixture, null);
+      await disconnected.repairMissingScrubPreviews();
+      expect(client.asked, isEmpty);
+      expect(client.items, isEmpty);
+
+      final manager = startManager(fixture, client);
+      await manager.repairMissingScrubPreviews();
+      await manager.debugPreviewsIdle();
+      expect(client.items, hasLength(5), reason: 'a few per launch');
+
+      await manager.repairMissingScrubPreviews();
+      await manager.debugPreviewsIdle();
+      expect(client.items, hasLength(5), reason: 'the budget is per launch');
+
+      final nextLaunch = startManager(fixture, client);
+      await nextLaunch.repairMissingScrubPreviews();
+      await nextLaunch.debugPreviewsIdle();
+      expect(client.items.toSet(), hasLength(7), reason: 'the rest follow on the next launch, none twice');
+    });
+
+    test('a stacked item gets one set per file', () async {
+      final fixture = await _createSupplementaryFixture();
+      final client = _PreviewClient(
+        metadata: fixture.metadata,
+        respond: (part) async => part == 1 ? null : bifPreview(),
+      );
+      final manager = startManager(fixture, client);
+      await seedOldDownload(fixture, extraParts: 2);
+
+      await manager.repairMissingScrubPreviews();
+      await manager.debugPreviewsIdle();
+
+      expect(client.asked, [0, 1, 2]);
+      final kinds = [
+        for (var part = 0; part < 3; part++)
+          (await StoredScrubPreview.readManifest(await previewsDir(fixture, part: part)))!.kind,
+      ];
+      expect(kinds, [StoredScrubPreviewKind.bif, StoredScrubPreviewKind.none, StoredScrubPreviewKind.bif]);
+    });
+
+    test('deleting the download deletes its previews, and the folders they leave empty', () async {
+      final fixture = await _createSupplementaryFixture();
+      final client = _PreviewClient(metadata: fixture.metadata, respond: (_) async => bifPreview());
+      final manager = startManager(fixture, client);
+      final videoPath = await fixture.storage.getMovieVideoPath(fixture.metadata, 'mkv');
+      await File(videoPath).writeAsString('video');
+      await seedOldDownload(fixture, videoPath: videoPath);
+      await manager.repairMissingScrubPreviews();
+      await manager.debugPreviewsIdle();
+      final dir = await previewsDir(fixture);
+      expect(dir.existsSync(), isTrue);
+
+      await manager.deleteDownload(fixture.metadata.globalKey);
+
+      expect(dir.existsSync(), isFalse);
+      expect(File(videoPath).existsSync(), isFalse);
+      expect(await fixture.db.getDownloadedMedia(fixture.metadata.globalKey), isNull);
+      expect(Directory(p.dirname(videoPath)).existsSync(), isFalse, reason: 'the movie folder is left empty and goes');
+    });
+
+    test('a delete that runs while previews are being fetched leaves nothing behind', () async {
+      final fixture = await _createSupplementaryFixture();
+      final gate = Completer<FetchedScrubPreview?>();
+      final client = _PreviewClient(metadata: fixture.metadata, respond: (_) => gate.future);
+      final manager = startManager(fixture, client);
+      final videoPath = await fixture.storage.getMovieVideoPath(fixture.metadata, 'mkv');
+      await File(videoPath).writeAsString('video');
+      await seedOldDownload(fixture, videoPath: videoPath);
+      final dir = await fixture.storage.getPreviewsDirectory(
+        videoPath,
+        serverId: ServerId('srv'),
+        ratingKey: 'item-1',
+        partIndex: 0,
+      );
+
+      unawaited(manager.repairMissingScrubPreviews());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(client.asked, [0]);
+      await manager.deleteDownload(fixture.metadata.globalKey);
+      gate.complete(bifPreview());
+      await manager.debugPreviewsIdle();
+
+      expect(dir.existsSync(), isFalse);
+      expect(await fixture.db.getDownloadedMedia(fixture.metadata.globalKey), isNull);
+    });
+
+    test('a download cancelled half-way has no previews, and a cancel during the fetch drops them', () async {
+      final fixture = await _createSupplementaryFixture();
+      final gate = Completer<FetchedScrubPreview?>();
+      final client = _PreviewClient(metadata: fixture.metadata, respond: (_) => gate.future);
+      final manager = startManager(fixture, client);
+      final videoPath = await fixture.storage.getMovieVideoPath(fixture.metadata, 'mkv');
+      await seedOldDownload(fixture, videoPath: videoPath);
+      final dir = await fixture.storage.getPreviewsDirectory(
+        videoPath,
+        serverId: ServerId('srv'),
+        ratingKey: 'item-1',
+        partIndex: 0,
+      );
+
+      unawaited(manager.repairMissingScrubPreviews());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await manager.cancelAndRemoveDownload(fixture.metadata.globalKey);
+      gate.complete(bifPreview());
+      await manager.debugPreviewsIdle();
+
+      expect(dir.existsSync(), isFalse);
+    });
+
+    test('SAF: kept in an app folder, and deleted with the download', () async {
+      final fixture = await _createSupplementaryFixture(saf: true);
+      final client = _PreviewClient(metadata: fixture.metadata, respond: (_) async => bifPreview());
+      final safStorage = _FakeSafStorage();
+      final videoUri = safStorage.addMovieFile(
+        fixture.storage,
+        fixture.metadata,
+        fixture.storage.getMovieSafFileName(fixture.metadata, 'mkv'),
+      );
+      final manager = startManager(fixture, client, safStorage: safStorage);
+      await seedOldDownload(fixture, videoPath: videoUri);
+
+      await manager.repairMissingScrubPreviews();
+      await manager.debugPreviewsIdle();
+
+      final root = await fixture.storage.getSafPreviewsRoot(ServerId('srv'), 'item-1');
+      final dir = await fixture.storage.getPreviewsDirectory(
+        videoUri,
+        serverId: ServerId('srv'),
+        ratingKey: 'item-1',
+        partIndex: 0,
+      );
+      expect(dir.path, p.join(root.path, 'part1'));
+      expect((await StoredScrubPreview.readManifest(dir))!.isUsable, isTrue);
+
+      await manager.deleteDownload(fixture.metadata.globalKey);
+
+      expect(safStorage.existsSync(videoUri), isFalse);
+      expect(root.existsSync(), isFalse);
+      expect(await fixture.db.getDownloadedMedia(fixture.metadata.globalKey), isNull);
+    });
+  });
+
   group('SAF downloads', () {
     test('a new attempt sweeps every numbered copy of its file and enqueues a pausable task', () async {
       final fixture = await _createSupplementaryFixture(saf: true);
@@ -4085,6 +4499,40 @@ class _SupplementaryFixture {
     SettingsService.resetForTesting();
     PathProviderPlatform.instance = previousPathProvider;
     if (await tempDir.exists()) await tempDir.delete(recursive: true);
+  }
+}
+
+class _FakeOffline extends ChangeNotifier implements OfflineModeSource {
+  _FakeOffline(this.isOffline);
+
+  @override
+  final bool isOffline;
+}
+
+/// A server that can hand out scrub previews. [respond] gets the file index.
+class _PreviewClient extends _SupplementaryClient implements ScrubPreviewDownloadClient {
+  _PreviewClient({required super.metadata, required this.respond})
+    : super(resolution: () => const DownloadResolution(videoUrl: 'https://example.test/video'));
+
+  FutureOr<FetchedScrubPreview?> Function(int partIndex) respond;
+
+  /// File index of every request, in order.
+  final asked = <int>[];
+
+  /// Item of every request.
+  final items = <String>[];
+  int? statusWhenAsked;
+
+  @override
+  Future<FetchedScrubPreview?> fetchScrubPreviewForDownload({
+    required MediaItem item,
+    int mediaIndex = 0,
+    String? mediaSourceId,
+    int partIndex = 0,
+  }) async {
+    asked.add(partIndex);
+    items.add(item.id);
+    return respond(partIndex);
   }
 }
 

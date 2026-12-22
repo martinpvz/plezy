@@ -59,6 +59,10 @@ List<BifEntry> _parseBifBytes(Uint8List bytes) {
   return entries;
 }
 
+/// Whether [bytes] is a BIF file with at least one frame. A server whose
+/// extraction has not run answers with a header-only file, which has none.
+bool bifHasFrames(Uint8List bytes) => _parseBifBytes(bytes).isNotEmpty;
+
 /// Caches a full BIF file in memory and serves thumbnails by timestamp.
 class BifThumbnailService implements ScrubPreviewSource {
   List<BifEntry>? _entries;
@@ -67,7 +71,11 @@ class BifThumbnailService implements ScrubPreviewSource {
 
   /// Largest BIF this service holds. The whole file stays in memory while the
   /// player is open, so an item whose BIF is larger goes without previews.
-  static int get _maxFileBytes => PlatformDetector.isDesktopOS() ? 200 * 1024 * 1024 : 50 * 1024 * 1024;
+  static int get _maxFileBytes => maxFileBytes;
+
+  /// The size budget of one BIF file, for this service and for the copy a
+  /// download keeps on disk.
+  static int get maxFileBytes => PlatformDetector.isDesktopOS() ? 200 * 1024 * 1024 : 50 * 1024 * 1024;
 
   /// Download and parse the BIF file through [fetchBytes] (Plex's
   /// `/library/parts/{id}/indexes/sd`, Emby's `/Videos/{id}/index.bif`).

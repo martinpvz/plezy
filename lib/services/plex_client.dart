@@ -31,6 +31,7 @@ import '../media/library_change_event.dart';
 import 'library_events/plex_library_event_socket.dart';
 import '../utils/external_ids.dart';
 import 'bif_thumbnail_service.dart';
+import '../media/scrub_preview_download.dart';
 import 'file_info_parser.dart';
 import 'download_artwork_helpers.dart';
 import 'plex_auth_service.dart' show PlexNetworkClass;
@@ -450,7 +451,12 @@ class PlexClient
         _PlexCollectionMethods,
         _PlexPlayQueueMethods,
         _PlexMetadataEditMethods
-    implements MediaServerClient, ScopedMediaServerClient, GracefullyCloseable, MediaDeletionPermissionClient {
+    implements
+        MediaServerClient,
+        ScopedMediaServerClient,
+        GracefullyCloseable,
+        MediaDeletionPermissionClient,
+        ScrubPreviewDownloadClient {
   @override
   PlexConfig config;
 
@@ -2016,11 +2022,12 @@ class PlexClient
   /// Download the full BIF (Base Index Frames) file for a given part, failing
   /// once the body exceeds [maxBytes] instead of buffering it.
   /// Returns null when the server answers with an empty body.
-  Future<Uint8List?> downloadBifFile(int partId, {required int maxBytes}) async {
+  Future<Uint8List?> downloadBifFile(int partId, {required int maxBytes, bool failOnErrorStatus = false}) async {
     final bytes = await _http.getBytes(
       '${_http.baseUrl}/library/parts/$partId/indexes/sd',
       timeout: const Duration(seconds: 30),
       maxBytes: maxBytes,
+      failOnErrorStatus: failOnErrorStatus,
     );
     return bytes.isEmpty ? null : bytes;
   }
@@ -4667,6 +4674,38 @@ class PlexClient
       return StackedScrubPreviewSource(timeline: timeline, sources: sources);
     }
     return _loadBifPreview(mediaSource.partId, aspectRatio: mediaSource.videoAspectRatio);
+  }
+
+  @override
+  Future<FetchedScrubPreview?> fetchScrubPreviewForDownload({
+    required MediaItem item,
+    int mediaIndex = 0,
+    String? mediaSourceId,
+    int partIndex = 0,
+  }) async {
+    if (!capabilities.scrubThumbnails) return null;
+    final playbackData = await getVideoPlaybackData(
+      item.id,
+      mediaIndex: mediaIndex,
+      selectedMediaSourceId: mediaSourceId,
+    );
+    final mediaInfo = playbackData.mediaInfo;
+    final timeline = mediaInfo?.partTimeline;
+    final partId = timeline != null
+        ? (partIndex < timeline.parts.length ? int.tryParse(timeline.parts[partIndex].partId) : null)
+        : (partIndex == 0 ? mediaInfo?.partId : null);
+    if (partId == null) return null;
+    final Uint8List? bytes;
+    try {
+      bytes = await downloadBifFile(partId, maxBytes: BifThumbnailService.maxFileBytes, failOnErrorStatus: true);
+    } on MediaServerHttpException catch (e) {
+      // The part has no index: the server did not analyse it, or has the
+      // feature off.
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+    if (bytes == null || !bifHasFrames(bytes)) return null;
+    return FetchedScrubPreview.bif(bytes: bytes, aspectRatio: mediaInfo?.videoAspectRatio);
   }
 
   Future<ScrubPreviewSource?> _loadBifPreview(int? partId, {double? aspectRatio}) async {

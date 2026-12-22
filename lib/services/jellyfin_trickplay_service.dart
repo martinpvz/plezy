@@ -92,26 +92,7 @@ class JellyfinTrickplayService implements ScrubPreviewSource {
   /// row/column count. Returns `null` only when the manifest is degenerate.
   TrickplayTileLocation? tileLocationFor(Duration time) {
     if (_disposed) return null;
-    final info = _info;
-    if (info.thumbnailCount <= 0 || info.interval <= 0) return null;
-
-    final rawIndex = time.inMilliseconds ~/ info.interval;
-    final thumbnailIndex = rawIndex.clamp(0, info.thumbnailCount - 1);
-    final tilesPerSheet = info.tileWidth * info.tileHeight;
-    if (tilesPerSheet <= 0) return null;
-    final sheetIndex = thumbnailIndex ~/ tilesPerSheet;
-    final tileInSheet = thumbnailIndex - sheetIndex * tilesPerSheet;
-    final tileColumn = tileInSheet % info.tileWidth;
-    final tileRow = tileInSheet ~/ info.tileWidth;
-
-    return TrickplayTileLocation(
-      sheetIndex: sheetIndex,
-      tileColumn: tileColumn,
-      tileRow: tileRow,
-      sheetColumns: info.tileWidth,
-      sheetRows: info.tileHeight,
-      sourceTileSize: Size(info.width.toDouble(), info.height.toDouble()),
-    );
+    return trickplayTileLocation(_info, time);
   }
 
   /// Sheet URL for [sheetIndex] using the chosen width and source id.
@@ -179,6 +160,30 @@ class JellyfinTrickplayService implements ScrubPreviewSource {
     _lastSheetIndex = null;
     _providerCache.clear();
   }
+}
+
+/// Where the tile for [time] sits in [info]'s sprite sheets, or null when the
+/// manifest is degenerate. Shared with the copy a download keeps on disk.
+TrickplayTileLocation? trickplayTileLocation(TrickplayInfo info, Duration time) {
+  if (info.thumbnailCount <= 0 || info.interval <= 0) return null;
+
+  final rawIndex = time.inMilliseconds ~/ info.interval;
+  final thumbnailIndex = rawIndex.clamp(0, info.thumbnailCount - 1);
+  final tilesPerSheet = info.tileWidth * info.tileHeight;
+  if (tilesPerSheet <= 0) return null;
+  final sheetIndex = thumbnailIndex ~/ tilesPerSheet;
+  final tileInSheet = thumbnailIndex - sheetIndex * tilesPerSheet;
+  final tileColumn = tileInSheet % info.tileWidth;
+  final tileRow = tileInSheet ~/ info.tileWidth;
+
+  return TrickplayTileLocation(
+    sheetIndex: sheetIndex,
+    tileColumn: tileColumn,
+    tileRow: tileRow,
+    sheetColumns: info.tileWidth,
+    sheetRows: info.tileHeight,
+    sourceTileSize: Size(info.width.toDouble(), info.height.toDouble()),
+  );
 }
 
 /// Pure data: which sheet to fetch, which tile within it to display, the

@@ -18,6 +18,7 @@ import '../media/media_item_merge.dart';
 import '../media/media_item_types.dart';
 import '../media/media_kind.dart';
 import '../media/media_server_client.dart';
+import '../media/scrub_preview_download.dart';
 import 'api_cache.dart';
 import 'connectivity_probe.dart';
 import 'download_artwork_helpers.dart';
@@ -25,6 +26,7 @@ import 'download_artwork_service.dart';
 import 'jellyfin_cache_resolver.dart';
 import 'plex_api_cache.dart';
 import 'settings_service.dart';
+import 'stored_scrub_preview.dart';
 import 'saf_storage_service.dart';
 import 'package:saf_util/saf_util_platform_interface.dart' show SafDocumentFile;
 import '../models/download_models.dart';
@@ -186,6 +188,15 @@ class DownloadManagerService {
 
   Future<void>? _supplementaryRepairFuture;
 
+  // Scrub previews are fetched one download at a time, after everything else.
+  Future<void> _previewChain = Future.value();
+  final Set<String> _previewJobKeys = {};
+  bool _isRepairingPreviews = false;
+  int _previewRepairBudget = _previewRepairsPerLaunch;
+  final Future<bool> Function()? _previewNetworkBlockedOverride;
+  final Duration _previewRepairStartDelay;
+  final Duration _previewRepairPause;
+
   // Resolve the correct MediaServerClient for a given serverId/scope
   // (constructor-injected). Falls back to _fallbackClient when no serverId
   // is available.
@@ -200,6 +211,10 @@ class DownloadManagerService {
   static const _nativeRetries = 5;
   static const _defaultAutoRetryDelay = Duration(seconds: 30);
   static const _progressDebounceDelay = Duration(seconds: 2);
+
+  /// Downloads from before previews were kept get them slowly: this many per
+  /// launch, after a pause, with a pause between two.
+  static const _previewRepairsPerLaunch = 5;
   static const _videoExtensions = {'.mp4', '.ogv', '.mkv', '.m4v', '.avi'};
 
   // Keys currently being paused — prevents holding queue from promoting them
@@ -301,9 +316,15 @@ class DownloadManagerService {
     @visibleForTesting Future<void> Function()? downloadStorageRefresher,
     @visibleForTesting Duration autoRetryDelay = _defaultAutoRetryDelay,
     @visibleForTesting Duration? networkRedriveDelay,
+    @visibleForTesting Future<bool> Function()? previewNetworkBlockedOverride,
+    @visibleForTesting Duration previewRepairStartDelay = const Duration(seconds: 30),
+    @visibleForTesting Duration previewRepairPause = const Duration(seconds: 5),
   }) : _queueProcessorOverride = queueProcessorOverride,
        _autoRetryDelay = autoRetryDelay,
        _networkRedriveOverride = networkRedriveDelay,
+       _previewNetworkBlockedOverride = previewNetworkBlockedOverride,
+       _previewRepairStartDelay = previewRepairStartDelay,
+       _previewRepairPause = previewRepairPause,
        _nativeRecoveryOverride = nativeRecoveryOverride,
        _database = database,
        _fileDownloaderInitializerOverride = fileDownloaderInitializerOverride,
@@ -1524,6 +1545,7 @@ class DownloadManagerService {
 
     unawaited(repairPendingSupplementaryDownloads());
     unawaited(repairMissingArtworkForDownloads());
+    unawaited(repairMissingScrubPreviews());
 
     unawaited(
       _database
@@ -1633,6 +1655,221 @@ class DownloadManagerService {
         thumbPath: normalized,
       ),
     );
+  }
+
+  /// Completes once every scrub-preview fetch queued so far has finished.
+  @visibleForTesting
+  Future<void> debugPreviewsIdle() => _previewChain;
+
+  /// Whether [record] is a video, the only download that has scrub previews.
+  bool _hasScrubPreviews(DownloadedMediaItem record) =>
+      record.type == MediaKind.movie.id || record.type == MediaKind.episode.id;
+
+  /// Queues the fetch of [globalKey]'s scrub previews behind any already
+  /// waiting: one download at a time, after its video and subtitles. Never
+  /// throws, and what it does cannot reach the download itself.
+  Future<void> _enqueuePreviewJob(String globalKey) {
+    if (_disposed || !_previewJobKeys.add(globalKey)) return Future.value();
+    final previous = _previewChain;
+    final job = () async {
+      await previous;
+      try {
+        await _fetchScrubPreviews(globalKey);
+      } catch (e, st) {
+        appLogger.w('Scrub previews failed for $globalKey', error: e, stackTrace: st);
+      } finally {
+        _previewJobKeys.remove(globalKey);
+      }
+    }();
+    _previewChain = job;
+    return job;
+  }
+
+  /// Whether the previews of [globalKey] no longer have a download to belong
+  /// to: it is being deleted or cancelled, or its row is gone.
+  Future<bool> _previewsUnwanted(String globalKey) async {
+    if (_disposed || _cancellingKeys.contains(globalKey)) return true;
+    final row = await _database.getDownloadedMedia(globalKey);
+    return row == null || row.status != DownloadStatus.completed.index;
+  }
+
+  Future<bool> _previewNetworkBlocked() async {
+    try {
+      return await (_previewNetworkBlockedOverride ?? shouldBlockDownloadOnCellular)();
+    } catch (e) {
+      appLogger.d('Could not tell whether the network allows downloads; skipping previews', error: e);
+      return true;
+    }
+  }
+
+  /// Fetch and store the scrub previews of each file of [globalKey] that has
+  /// no stored answer yet. A server without previews is remembered as such.
+  /// An error is logged and noted for a later attempt, and ends this
+  /// download's turn.
+  Future<void> _fetchScrubPreviews(String globalKey) async {
+    if (_disposed || _isOffline || _cancellingKeys.contains(globalKey)) return;
+    final record = await _database.getDownloadedMedia(globalKey);
+    if (record == null || record.status != DownloadStatus.completed.index || !_hasScrubPreviews(record)) return;
+    final client = await _getClientForDownloadKey(globalKey);
+    if (client is! ScrubPreviewDownloadClient) return;
+    final previewClient = client as ScrubPreviewDownloadClient;
+    // The same rule as the downloads themselves: Wi-Fi only, and offline.
+    if (await _previewNetworkBlocked()) {
+      appLogger.d('Scrub previews of $globalKey wait: downloads are not allowed on this network');
+      return;
+    }
+    final metadata = await _resolveMetadata(globalKey);
+    if (metadata == null) return;
+    final serverId = ServerId(record.serverId);
+
+    for (var partIndex = 0; partIndex < record.partCount; partIndex++) {
+      final stored = record.storedPartPath(partIndex);
+      if (stored == null) continue;
+      if (await _previewsUnwanted(globalKey)) return;
+      final dir = await _storageService.getPreviewsDirectory(
+        stored,
+        serverId: serverId,
+        ratingKey: record.ratingKey,
+        partIndex: partIndex,
+      );
+      final manifest = await StoredScrubPreview.readManifest(dir);
+      if (manifest != null && !manifest.wantsRetry) continue;
+
+      try {
+        final fetched = await previewClient.fetchScrubPreviewForDownload(
+          item: metadata,
+          mediaIndex: record.mediaIndex,
+          mediaSourceId: record.mediaSourceId,
+          partIndex: partIndex,
+        );
+        if (await _previewsUnwanted(globalKey)) return;
+        if (fetched == null) {
+          await StoredScrubPreview.writeNone(dir);
+          appLogger.d('Server has no scrub previews for file ${partIndex + 1} of $globalKey');
+        } else {
+          await StoredScrubPreview.write(dir, fetched);
+          appLogger.d('Stored scrub previews for file ${partIndex + 1} of $globalKey');
+        }
+      } catch (e, st) {
+        appLogger.w('Scrub previews of file ${partIndex + 1} of $globalKey not stored', error: e, stackTrace: st);
+        try {
+          if (!await _previewsUnwanted(globalKey)) {
+            await StoredScrubPreview.writeFailed(dir, (manifest?.attempts ?? 0) + 1);
+          }
+        } catch (_) {
+          // The note is a courtesy; the next pass asks again.
+        }
+        return;
+      }
+      // A delete that ran while the files were being written has not seen them.
+      if (await _previewsUnwanted(globalKey)) {
+        await _deletePreviewFiles(record);
+        return;
+      }
+    }
+  }
+
+  /// Whether a file of [row] still lacks a stored answer, so a repair pass
+  /// has something to fetch.
+  Future<bool> _scrubPreviewsMissing(DownloadedMediaItem row) async {
+    for (var partIndex = 0; partIndex < row.partCount; partIndex++) {
+      final stored = row.storedPartPath(partIndex);
+      if (stored == null) continue;
+      final dir = await _storageService.getPreviewsDirectory(
+        stored,
+        serverId: ServerId(row.serverId),
+        ratingKey: row.ratingKey,
+        partIndex: partIndex,
+      );
+      final manifest = await StoredScrubPreview.readManifest(dir);
+      if (manifest == null || manifest.wantsRetry) return true;
+    }
+    return false;
+  }
+
+  /// Gives downloads from before previews were kept their previews: a few per
+  /// launch, one at a time with a pause between, and only those whose server
+  /// is connected now. Called whenever a server connects.
+  Future<void> repairMissingScrubPreviews() async {
+    if (_disposed || _isOffline || _isRepairingPreviews || _previewRepairBudget <= 0) return;
+    _isRepairingPreviews = true;
+    try {
+      if (_previewRepairStartDelay > Duration.zero) await Future<void>.delayed(_previewRepairStartDelay);
+      final rows = await _database.select(_database.downloadedMedia).get();
+      for (final row in rows) {
+        if (_disposed || _isOffline || _previewRepairBudget <= 0) return;
+        if (row.status != DownloadStatus.completed.index || !_hasScrubPreviews(row)) continue;
+        final client = await _getClientForDownloadKey(row.globalKey);
+        if (client is! ScrubPreviewDownloadClient) continue;
+        if (!await _scrubPreviewsMissing(row)) continue;
+        _previewRepairBudget--;
+        await _enqueuePreviewJob(row.globalKey);
+        if (_previewRepairPause > Duration.zero) await Future<void>.delayed(_previewRepairPause);
+      }
+    } catch (e, st) {
+      appLogger.w('Scrub preview repair failed', error: e, stackTrace: st);
+    } finally {
+      _isRepairingPreviews = false;
+    }
+  }
+
+  /// Delete the stored scrub previews of every file of [record]: the folders
+  /// beside its videos, and for SAF documents the app-managed folder.
+  Future<void> _deletePreviewFiles(DownloadedMediaItem record) async {
+    try {
+      final serverId = ServerId(record.serverId);
+      for (var partIndex = 0; partIndex < record.partCount; partIndex++) {
+        final stored = record.storedPartPath(partIndex);
+        if (stored == null || _storageService.isSafUri(stored)) continue;
+        final dir = await _storageService.getPreviewsDirectory(
+          stored,
+          serverId: serverId,
+          ratingKey: record.ratingKey,
+          partIndex: partIndex,
+        );
+        if (await dir.exists()) {
+          await dir.delete(recursive: true);
+          appLogger.i('Deleted scrub previews: ${dir.path}');
+        }
+      }
+      final safRoot = await _storageService.getSafPreviewsRoot(serverId, record.ratingKey);
+      if (await safRoot.exists()) {
+        await safRoot.delete(recursive: true);
+        appLogger.i('Deleted scrub previews: ${safRoot.path}');
+        await _cleanupEmptyParentDirectories(safRoot.parent);
+      }
+    } catch (e) {
+      // Reported by _storedFilesStillPresent, which keeps the row.
+      appLogger.w('Failed to delete scrub previews of ${record.globalKey}', error: e);
+    }
+  }
+
+  /// The scrub-preview folders of [record] that exist, for the files it
+  /// stores that no other download records.
+  Future<List<String>> _previewFilesStillPresent(DownloadedMediaItem record) async {
+    final remaining = <String>[];
+    final serverId = ServerId(record.serverId);
+    try {
+      for (var partIndex = 0; partIndex < record.partCount; partIndex++) {
+        final stored = record.storedPartPath(partIndex);
+        if (stored == null || _storageService.isSafUri(stored)) continue;
+        if (await _database.isVideoFilePathRecordedByOtherDownload(stored, excludingGlobalKey: record.globalKey)) {
+          continue;
+        }
+        final dir = await _storageService.getPreviewsDirectory(
+          stored,
+          serverId: serverId,
+          ratingKey: record.ratingKey,
+          partIndex: partIndex,
+        );
+        if (await dir.exists()) remaining.add(dir.path);
+      }
+      final safRoot = await _storageService.getSafPreviewsRoot(serverId, record.ratingKey);
+      if (await safRoot.exists()) remaining.add(safRoot.path);
+    } catch (e) {
+      appLogger.w('Could not check whether the scrub previews of ${record.globalKey} were deleted', error: e);
+    }
+    return remaining;
   }
 
   /// Repairs completed videos whose retained queue row records unsettled
@@ -3233,6 +3470,7 @@ class DownloadManagerService {
         appLogger.e('Failed to settle supplementary queue state for $globalKey', error: e, stackTrace: st);
       }
       appLogger.i('Download completed for $globalKey');
+      unawaited(_enqueuePreviewJob(globalKey));
     } catch (e, st) {
       appLogger.e('Post-download processing failed for $globalKey', error: e, stackTrace: st);
       // `e` can carry file paths and English platform text; the row gets a
@@ -3756,9 +3994,10 @@ class DownloadManagerService {
     await _deleteDownloadRowAndRelease(globalKey);
   }
 
-  /// The stored video files of [record] that are still on disk although its
-  /// download was just deleted. A file that is already gone does not count, nor
-  /// one another download still records (it stays on purpose).
+  /// The stored video files of [record], and its scrub-preview folders, that
+  /// are still on disk although its download was just deleted. A file that is
+  /// already gone does not count, nor one another download still records (it
+  /// stays on purpose).
   Future<List<String>> _storedFilesStillPresent(DownloadedMediaItem? record) async {
     if (record == null) return const [];
     final remaining = <String>[];
@@ -3776,6 +4015,7 @@ class DownloadManagerService {
         remaining.add(stored);
       }
     }
+    remaining.addAll(await _previewFilesStillPresent(record));
     return remaining;
   }
 
@@ -4310,6 +4550,7 @@ class DownloadManagerService {
     }
     final subsDir = Directory(_storageService.sidecarSubtitlesDirectoryPath(videoPathTemplate));
     if (await subsDir.exists()) await subsDir.delete(recursive: true);
+    await _deletePreviewSidecar(videoPathTemplate);
   }
 
   Future<_EpisodeStorageDeletion> _deleteEpisodeStorageVideo(
@@ -4388,6 +4629,7 @@ class DownloadManagerService {
       final globalKey = buildGlobalKey(ServerId(serverId), ratingKey);
       final record = await _database.getDownloadedMedia(globalKey);
       if (record == null) return;
+      await _deletePreviewFiles(record);
       await _deleteAdditionalPartFiles(record);
       if (record.videoFilePath == null) return;
 
@@ -4529,8 +4771,18 @@ class DownloadManagerService {
       await subsDir.delete(recursive: true);
       appLogger.i('Deleted subtitles: $subsPath');
     }
+    await _deletePreviewSidecar(videoPath);
 
     await _cleanupEmptyParentDirectories(videoFile.parent);
+  }
+
+  /// Delete the scrub-preview folder kept beside the video at [videoPath].
+  Future<void> _deletePreviewSidecar(String videoPath) async {
+    final dir = Directory(videoPath.replaceAll(RegExp(r'\.[^.]+$'), '_previews'));
+    if (await dir.exists()) {
+      await dir.delete(recursive: true);
+      appLogger.i('Deleted scrub previews: ${dir.path}');
+    }
   }
 
   /// Delete the later files of a stacked download named after the first file
@@ -4559,6 +4811,7 @@ class DownloadManagerService {
           await subsDir.delete(recursive: true);
           appLogger.i('Deleted subtitles: ${subsDir.path}');
         }
+        await _deletePreviewSidecar(file.path);
       }
     } catch (e) {
       appLogger.w('Error deleting stacked files of $firstFilePathWithoutExt', error: e);
@@ -4617,6 +4870,7 @@ class DownloadManagerService {
   /// single-track delete must keep the file while sibling rows reference it.
   Future<void> _deleteByFilePath(DownloadedMediaItem record, {bool deleteThumb = true}) async {
     try {
+      await _deletePreviewFiles(record);
       final storedPath = record.videoFilePath;
       if (storedPath != null && !await _isVideoPathSharedWithOtherDownload(record, storedPath)) {
         if (_storageService.isSafUri(storedPath)) {

@@ -70,6 +70,7 @@ import '../utils/jellyfin_time.dart';
 import 'jellyfin_auth_header.dart';
 import 'jellyfin_endpoint_discovery.dart';
 import '../media/download_resolution.dart';
+import '../media/scrub_preview_download.dart';
 import 'api_cache.dart';
 import 'bif_thumbnail_service.dart';
 import 'download_artwork_helpers.dart';
@@ -286,6 +287,7 @@ class JellyfinClient
         SeasonEpisodePagingClient,
         MediaDeletionPermissionClient,
         ScopedMediaServerClient,
+        ScrubPreviewDownloadClient,
         GracefullyCloseable {
   JellyfinClient._({required this._connection, required this._http, FavoriteChannelsRepository? favoritesRepository})
     : _favoritesRepository = favoritesRepository ?? const SharedPreferencesFavoriteChannelsRepository(),

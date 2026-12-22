@@ -100,4 +100,30 @@ void main() {
       expect(produced, lessThan(chunkCount));
     });
   });
+
+  group('error status', () {
+    test('an error page comes back as the bytes by default', () async {
+      final client = clientFor(() => http.StreamedResponse(Stream.value(const [7, 7]), 500));
+      addTearDown(client.close);
+
+      expect(await client.getBytes('/index.bif'), [7, 7]);
+    });
+
+    test('with failOnErrorStatus it throws, carrying the status', () async {
+      final client = clientFor(() => http.StreamedResponse(Stream.value(const [7, 7]), 404));
+      addTearDown(client.close);
+
+      await expectLater(
+        client.getBytes('/index.bif', failOnErrorStatus: true),
+        throwsA(isA<MediaServerHttpException>().having((e) => e.statusCode, 'statusCode', 404)),
+      );
+    });
+
+    test('with failOnErrorStatus a success is unchanged', () async {
+      final client = clientFor(() => http.StreamedResponse(Stream.value(const [1, 2]), 200));
+      addTearDown(client.close);
+
+      expect(await client.getBytes('/index.bif', failOnErrorStatus: true), [1, 2]);
+    });
+  });
 }

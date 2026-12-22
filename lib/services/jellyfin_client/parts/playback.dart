@@ -183,15 +183,96 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
     );
   }
 
+  /// Width the previews kept for a download are taken at: the smallest the
+  /// server made that is at least this, else its largest. A tooltip is under
+  /// 200 logical pixels, so 320 still looks sharp on a dense screen without
+  /// keeping the wide sheets.
+  static const _downloadTrickplayWidth = 320;
+
+  /// More sheets than this is not a film's trickplay (10x10 tiles at one
+  /// frame per 10 s cover 55 hours); it is a broken manifest, and the sheets
+  /// are held in memory until they are written.
+  static const _maxDownloadSheets = 200;
+
+  /// [ScrubPreviewDownloadClient] for Jellyfin and Emby.
+  Future<FetchedScrubPreview?> fetchScrubPreviewForDownload({
+    required MediaItem item,
+    int mediaIndex = 0,
+    String? mediaSourceId,
+    int partIndex = 0,
+  }) async {
+    // Jellyfin and Emby give a version one file.
+    if (partIndex != 0 || !capabilities.scrubThumbnails) return null;
+    final bundle = await fetchPlaybackBundle(item.id, sourceIndex: mediaIndex, sourceId: mediaSourceId);
+    if (bundle == null) return null;
+    final mediaInfo = jellyfinMediaSourceToMediaSourceInfo(
+      bundle.selectedSource,
+      chapters: bundle.chapters,
+      trickplay: bundle.trickplay,
+      mediaIndex: bundle.selectedSourceIndex,
+    );
+
+    if (dialect == MediaBrowserDialect.emby) {
+      final Uint8List? bytes;
+      try {
+        bytes = await _downloadEmbyBifFile(
+          item.id,
+          maxBytes: BifThumbnailService.maxFileBytes,
+          failOnErrorStatus: true,
+        );
+      } on MediaServerHttpException catch (e) {
+        if (e.statusCode == 404) return null;
+        rethrow;
+      }
+      if (bytes == null || !bifHasFrames(bytes)) return null;
+      return FetchedScrubPreview.bif(bytes: bytes, aspectRatio: mediaInfo.videoAspectRatio);
+    }
+
+    final manifest = mediaInfo.trickplayByWidth;
+    if (manifest == null || manifest.isEmpty) return null;
+    final widths = manifest.keys.toList()..sort();
+    final width = widths.firstWhere((w) => w >= _downloadTrickplayWidth, orElse: () => widths.last);
+    final info = manifest[width];
+    final tilesPerSheet = info == null ? 0 : info.tileWidth * info.tileHeight;
+    if (info == null || info.thumbnailCount <= 0 || info.interval <= 0 || tilesPerSheet <= 0) return null;
+    final sheetCount = (info.thumbnailCount + tilesPerSheet - 1) ~/ tilesPerSheet;
+    if (sheetCount > _maxDownloadSheets) return null;
+
+    final sheets = <Uint8List>[];
+    for (var index = 0; index < sheetCount; index++) {
+      final url = buildTrickplayTileUrl(item.id, info.width, index, mediaSourceId: bundle.pinnedSourceId);
+      try {
+        sheets.add(
+          await _http.getBytes(
+            url,
+            timeout: const Duration(seconds: 30),
+            maxBytes: 16 * 1024 * 1024,
+            failOnErrorStatus: true,
+          ),
+        );
+      } on MediaServerHttpException catch (e) {
+        // The manifest promises sheets the server has not written (yet).
+        if (e.statusCode == 404 && index == 0) return null;
+        rethrow;
+      }
+    }
+    return FetchedScrubPreview.trickplay(trickplay: info, sheets: sheets, aspectRatio: mediaInfo.videoAspectRatio);
+  }
+
   /// Fetch Emby's scrub-preview BIF for [itemId], failing once the body exceeds
   /// [maxBytes]. [Width] is required by Emby's `GET /Videos/{id}/index.bif`;
   /// 320 is the width its extraction task generates (`<name>-320-10.bif`).
   /// Returns null when the server answers with an empty body.
-  Future<Uint8List?> _downloadEmbyBifFile(String itemId, {required int maxBytes}) async {
+  Future<Uint8List?> _downloadEmbyBifFile(
+    String itemId, {
+    required int maxBytes,
+    bool failOnErrorStatus = false,
+  }) async {
     final bytes = await _http.getBytes(
       '/Videos/${Uri.encodeComponent(itemId)}/index.bif?Width=320',
       timeout: const Duration(seconds: 30),
       maxBytes: maxBytes,
+      failOnErrorStatus: failOnErrorStatus,
     );
     return bytes.isEmpty ? null : bytes;
   }
