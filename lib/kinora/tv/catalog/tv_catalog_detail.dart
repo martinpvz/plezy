@@ -15,6 +15,7 @@ import '../tv_side_panel.dart';
 import '../tv_tokens.dart';
 import 'tv_catalog_data.dart';
 import 'tv_catalog_info.dart';
+import '../../../utils/route_lookup.dart';
 
 /// The TV page of a title that is not in the library (it comes from Explore): the title page's look
 /// (`KinoraTvDetail`), one full-screen page with no scrolling. The backdrop is one baked bitmap; bottom left, the
@@ -51,7 +52,7 @@ class _KTvCatalogDetailState extends State<KTvCatalogDetail> {
     // Focus rests on the first button until the viewer moves it: a button that arrives in front of it takes it.
     if (_signature(oldWidget.data) != _signature(widget.data) && _actionsRow.hasFocus && _actionsRow.last == 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && ModalRoute.of(context)?.isCurrent != false) _actionsRow.focusAt(0);
+        if (mounted && routeOf(context)?.isCurrent != false) _actionsRow.focusAt(0);
       });
     }
     if (_screensOpen == 0) {

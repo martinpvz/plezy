@@ -129,6 +129,7 @@ import '../kinora/tv/tv_tokens.dart';
 import '../services/deep_links/item_links.dart';
 import '../widgets/deep_link_dialog.dart';
 import '../kinora/loader.dart';
+import '../utils/route_lookup.dart';
 
 part 'media_detail/action_buttons.dart';
 part 'media_detail/phone_layout.dart';
@@ -949,7 +950,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   /// avoids removing a route already leaving for another reason. `isFirst`
   /// retains the unavailable state instead of stranding a blank navigator.
   void _closeDeletedDetail() {
-    final route = _route ?? ModalRoute.of(context);
+    final route = _route ?? routeOf(context);
     if (route == null || route.isFirst || !route.isActive) return;
     final navigator = Navigator.of(context);
     if (route.isCurrent) {
@@ -1101,7 +1102,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final routeObserver = ProfileNavigationScope.of(context).routeObserver;
-    final route = ModalRoute.of(context);
+    final route = routeOf(context);
     _trackTvDetailRouteSettled(route);
     _trackPhoneRouteSettled(route);
     _warmPhoneHeroLogo(_fullMetadata ?? _metadata);
@@ -1211,11 +1212,38 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     });
   }
 
+  bool _returnRebuildPending = false;
+
+  /// Rebuilds the page once the one above it has gone (the rebuild is what
+  /// probes the target again). This page is the heaviest one: on the frame
+  /// the return starts, its build would hold back the first step of the
+  /// player or sheet page leaving.
+  void _rebuildAfterReturn() {
+    final cover = _route?.secondaryAnimation;
+    if (cover == null || cover.isDismissed) {
+      setStateIfMounted(() {});
+      return;
+    }
+    if (_returnRebuildPending) return;
+    _returnRebuildPending = true;
+    void onStatus(AnimationStatus status) {
+      if (!status.isDismissed) return;
+      cover.removeStatusListener(onStatus);
+      _returnRebuildPending = false;
+      // Not inside the transition's last frame either.
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => setStateIfMounted(() {}))
+        ..ensureVisualUpdate();
+    }
+
+    cover.addStatusListener(onStatus);
+  }
+
   @override
   void didPopNext() {
     _invalidatePlaybackProbes(refreshItems: true);
     _resyncPlaybackChoices();
-    setStateIfMounted(() {});
+    _rebuildAfterReturn();
     _suppressBackAfterPop = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1249,7 +1277,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   /// next one finds the navigator empty and throws (#2937, #2370) — and one that
   /// reaches it under a dialog closes the dialog.
   void _popMediaDetail() {
-    final route = _route ?? ModalRoute.of(context);
+    final route = _route ?? routeOf(context);
     if (route == null || !route.isCurrent) return;
     Navigator.pop(context, _watchStateChanged);
   }

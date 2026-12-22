@@ -75,6 +75,7 @@ import 'settings_utils.dart';
 import 'supporter_settings_tile.dart';
 import 'tracker_service_info.dart';
 import '../../widgets/loading_indicator_box.dart';
+import '../../utils/route_lookup.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -226,7 +227,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     if (!_pagePushes.contains(id)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !context.mounted) return;
-      if (ModalRoute.of(context)?.isCurrent != true) return;
+      if (routeOf(context)?.isCurrent != true) return;
       Navigator.of(context).push(MaterialPageRoute<void>(builder: _sectionPage(id)));
     });
   }
@@ -331,7 +332,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     _stageDecided = true;
     // A route is built offstage once before it starts to move (its animation
     // reads as complete then), so offstage counts as "on its way in" too.
-    final route = ModalRoute.of(context);
+    final route = routeOf(context);
     final arriving = route != null && (route.offstage || !route.animation!.isCompleted);
     _stageSections = useKinoraSettingsLook(context) && !kinoraTvLayout(context) && arriving;
     if (_stageSections) {
@@ -1444,6 +1445,7 @@ class _SectionPageState extends State<_SectionPage> {
       _moving = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        // Subscribes on purpose: coming back to the front rebuilds this page, which tries again.
         final route = ModalRoute.of(context);
         if (route == null || !route.isCurrent) {
           // A deeper page is open above: leave it all as it is.

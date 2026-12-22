@@ -33,7 +33,7 @@ extension _PlexVideoControlsVisibilityMethods on _PlexVideoControlsState {
   void _restoreChromeFocusAfterOpen() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_focusNode.hasPrimaryFocus || _sheetIsOpen()) return;
-      if (ModalRoute.of(context)?.isCurrent != true) return;
+      if (routeOf(context)?.isCurrent != true) return;
       if (widget.playNextFocusNode != null || widget.playbackPromptOpen || _isSkipMarkerButtonVisible) return;
       _focusPlayPauseIfKeyboardMode();
     });
@@ -349,7 +349,7 @@ extension _PlexVideoControlsVisibilityMethods on _PlexVideoControlsState {
       // Re-check: a sheet or a route can open during the frame we deferred
       // over, and the retry must not pull the remote back out of it.
       if (!mounted || _focusNode.hasPrimaryFocus || _sheetIsOpen()) return;
-      if (ModalRoute.of(context)?.isCurrent != true) return;
+      if (routeOf(context)?.isCurrent != true) return;
       _focusNode.requestFocus();
     });
   }

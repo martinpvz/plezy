@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'route_lookup.dart';
+
 final _owners = <Route<dynamic>, Set<Route<dynamic>>>{};
 
 /// Pushes [route] (a dialog, sheet or side panel) on [navigator] and remembers
@@ -7,7 +9,7 @@ final _owners = <Route<dynamic>, Set<Route<dynamic>>>{};
 /// can close it when that page is replaced. Ownership is captured when the
 /// route is pushed, before its builder runs.
 Future<T?> pushOwnedRoute<T>(BuildContext context, NavigatorState navigator, Route<T> route) {
-  final owner = ModalRoute.of(context);
+  final owner = routeOf(context);
   if (owner != null) {
     // Snapshot ancestry so descendants remain owned even if their parent dialog
     // completes first and its registration is removed.

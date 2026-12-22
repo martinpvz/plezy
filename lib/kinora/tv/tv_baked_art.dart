@@ -10,6 +10,7 @@ import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
 import 'tv_page_route.dart';
 import 'tv_perf.dart';
+import '../../utils/route_lookup.dart';
 
 /// A dark gradient laid over artwork (the left and bottom scrims of the pages).
 @immutable
@@ -222,7 +223,7 @@ class KTvBakedArtState extends State<KTvBakedArt> {
   bool get released => _released;
 
   /// The route this backdrop is on.
-  Route<dynamic>? get route => mounted ? ModalRoute.of(context) : null;
+  Route<dynamic>? get route => mounted ? routeOf(context) : null;
 
   /// Drops the bake (and what is in flight) and draws nothing until
   /// [restoreAfterPlayer]: the page is covered by the player, so neither the

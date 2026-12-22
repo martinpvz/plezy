@@ -47,6 +47,7 @@ import 'package:plezy/navigation/profile_navigation_scope.dart';
 import 'package:plezy/services/playback_initialization_types.dart';
 import 'package:plezy/services/plex_mappers.dart';
 
+import '../test_helpers/frame_audit.dart';
 import '../test_helpers/download_fixtures.dart';
 import '../test_helpers/layer_audit.dart';
 import '../test_helpers/paged_fakes.dart';
@@ -84,6 +85,32 @@ import '../test_helpers/multi_server_fixtures.dart';
 /// A desktop-OS theme: [PlatformDetector.isMobile] reads the theme platform,
 /// so narrow-window layouts can be exercised without the phone layout.
 ThemeData _desktopTheme() => monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.macOS);
+
+/// Pushes a bare page over the title page and takes it off again: a sheet, the player or the cast page. The title
+/// page is the heaviest one, and a rebuild of it would land on the first frame of each of those transitions.
+Future<FrameCost> openAndCloseOver(WidgetTester tester, NavigatorState navigator) async {
+  Future<void> frames(int count) async {
+    for (var i = 0; i < count; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+  }
+
+  final route = MaterialPageRoute<void>(builder: (_) => const SizedBox(key: ValueKey('over')));
+  final cost = await auditFrames(() async {
+    unawaited(navigator.push(route));
+    while (!route.animation!.isCompleted) {
+      await frames(1);
+    }
+    await frames(5);
+    navigator.pop();
+    while (route.animation!.value > 0.1) {
+      await frames(1);
+    }
+  });
+  await frames(30);
+  expect(find.byKey(const ValueKey('over')), findsNothing);
+  return cost;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1603,6 +1630,15 @@ void main() {
       await tester.pump();
     }
 
+    testWidgets('a page opened over the TV title page does not rebuild it', (tester) async {
+      final raw = _previewItem('movie');
+      final movie = PlexMappers.mediaItemFromCacheJson(raw, serverId: ServerId('server_1'));
+      final client = _FakeMediaServerClient(show: movie, childrenByParent: {}, rawItems: {'movie': raw});
+      final navigator = await pumpDetail(tester, client);
+      final cost = await openAndCloseOver(tester, navigator.currentState!);
+      expect(cost.built(MediaDetailScreen), 0, reason: '$cost');
+    });
+
     testWidgets('nonzero movie selection changes both picture and tracks, including reverse and removed preference', (
       tester,
     ) async {
@@ -2071,6 +2107,16 @@ void main() {
         },
       );
     }
+
+    testWidgets('a page opened over the phone title page does not rebuild it', (tester) async {
+      debugKinoraPhoneLayoutOverride = null;
+      final show = buildShow();
+      await pumpPhoneDetail(tester, singleSeasonClient(show), show);
+      await tester.pump(const Duration(seconds: 1));
+      final navigator = Navigator.of(tester.element(find.byType(MediaDetailScreen)));
+      final cost = await openAndCloseOver(tester, navigator);
+      expect(cost.built(MediaDetailScreen), 0, reason: '$cost');
+    });
 
     testWidgets('phone hero title fallback uses the light theme foreground', (tester) async {
       // The hero scrim washes artwork toward the near-white light background;

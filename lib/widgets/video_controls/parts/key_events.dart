@@ -173,7 +173,7 @@ extension _PlexVideoControlsKeyEventMethods on _PlexVideoControlsState {
   /// Global key event handler for focus-independent shortcuts (desktop only)
   bool _handleGlobalKeyEvent(KeyEvent event) {
     if (!mounted) return false;
-    if (ModalRoute.of(context)?.isCurrent != true) return false;
+    if (routeOf(context)?.isCurrent != true) return false;
 
     // Any actionable key (keyboard / dpad / controller) cancels an in-progress
     // auto-skip countdown. Non-consuming — we fall through so the key still

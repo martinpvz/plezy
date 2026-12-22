@@ -104,6 +104,7 @@ import '../../providers/shader_provider.dart';
 import '../../services/shader_service.dart';
 import '../../watch_together/providers/watch_together_provider.dart';
 import '../../utils/error_message_utils.dart';
+import '../../utils/route_lookup.dart';
 
 part 'parts/key_events.dart';
 part 'parts/kinora_touch.dart';
@@ -1225,7 +1226,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
     // controls mounted; re-activating the window must not pull the remote off
     // the top route. (A root-navigator cover is handled for the whole session
     // by CoveredRouteFocusBoundary, which makes the claim a no-op.)
-    if (ModalRoute.of(context)?.isCurrent != true) return;
+    if (routeOf(context)?.isCurrent != true) return;
     _claimPlayerSurfaceFocus();
   }
 

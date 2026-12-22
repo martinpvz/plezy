@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../utils/platform_detector.dart';
 import 'dpad_navigator.dart';
+import '../utils/route_lookup.dart';
 
 /// Handles back key events by popping the current route.
 ///
@@ -108,13 +109,13 @@ KeyEventResult handleBackKeyNavigation<T>(BuildContext context, KeyEvent event, 
   }
   // Don't handle back when a dialog/overlay is on top of our route —
   // the overlay handles its own dismissal via DismissAction.
-  if (ModalRoute.of(context)?.isCurrent != true) {
+  if (routeOf(context)?.isCurrent != true) {
     return KeyEventResult.ignored;
   }
   // Handle on KeyUpEvent to prevent double-pop when returning from child screens
   // (KeyDownEvent can be received by both the popping screen and the returned-to screen)
   return handleBackKeyAction(event, () {
-    if (ModalRoute.of(context)?.popDisposition != RoutePopDisposition.doNotPop) {
+    if (routeOf(context)?.popDisposition != RoutePopDisposition.doNotPop) {
       Navigator.pop(context, result);
       return;
     }

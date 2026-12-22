@@ -70,6 +70,7 @@ import 'watchlist_source_chooser.dart';
 import '../widgets/rating_bottom_sheet.dart';
 import '../i18n/strings.g.dart';
 import '../utils/error_message_utils.dart';
+import '../utils/route_lookup.dart';
 
 class _MenuAction {
   final String value;
@@ -316,7 +317,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
     _menuWarmTimer = Timer(_menuWarmDelay, () {
       _menuWarmTimer = null;
       if (!mounted || _isContextMenuOpen) return;
-      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return; // the touch was a tap
+      if (!(routeOf(context)?.isCurrent ?? true)) return; // the touch was a tap
       for (
         ScrollableState? scrollable = Scrollable.maybeOf(context);
         scrollable != null;

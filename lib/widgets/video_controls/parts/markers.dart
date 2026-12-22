@@ -99,7 +99,7 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
         // the player owns the remote; the button stays reachable, but a marker
         // appearing must not pull focus out from under them.
         if (OverlaySheetController.maybeOf(context)?.isOpen ?? false) return;
-        if (ModalRoute.of(context)?.isCurrent == false) return;
+        if (routeOf(context)?.isCurrent == false) return;
         _skipMarkerFocusNode.requestFocus();
       });
     }

@@ -27,6 +27,7 @@ import 'tv_detail_episodes.dart';
 import 'tv_detail_info.dart';
 import 'tv_detail_parts.dart';
 import 'tv_detail_widgets.dart';
+import '../../../utils/route_lookup.dart';
 
 /// The Kinora movie / series page on a TV (Detalle.dc.html and Serie.dc.html):
 /// Netflix-style and minimal, ONE screen with no scrolling. The artwork is
@@ -298,7 +299,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
     if (!_guard.hasFocus && _autoPlayFiring && _autoPlayArmed) _cancelAutoPlay();
   }
 
-  bool get _pageOwnsFocus => ModalRoute.of(context)?.isCurrent != false && _guard.hasFocus;
+  bool get _pageOwnsFocus => routeOf(context)?.isCurrent != false && _guard.hasFocus;
 
   /// Resolves once [slot]'s image has loaded (and finished its fade-in), or
   /// after [KinoraTvDetail.artworkWait]. Resolves immediately when null/empty.
@@ -352,7 +353,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
     _autoPlayTimer = null;
     final play = widget.onAutoPlay;
     if (!mounted || !_autoPlayArmed || play == null || !widget.autoPlayReady) return;
-    if (ModalRoute.of(context)?.isCurrent == false) {
+    if (routeOf(context)?.isCurrent == false) {
       _cancelAutoPlay();
       return;
     }
@@ -400,7 +401,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
 
   void _focusPlayWhenBack() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      if (!mounted || routeOf(context)?.isCurrent == false) return;
       focusInitial();
     });
   }

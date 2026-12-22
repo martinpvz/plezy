@@ -9,6 +9,7 @@ import '../motion.dart';
 import '../tokens.dart';
 import '../tv/tv_focus.dart';
 import '../tv/tv_tokens.dart';
+import '../../utils/route_lookup.dart';
 
 /// One section of the two-column TV settings (Ajustes.dc.html): an entry of
 /// the list on the left and, built only while selected, the page on the right.
@@ -280,7 +281,7 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (!event.logicalKey.isBackKey) return KeyEventResult.ignored;
-    if (_pane.hasFocus && ModalRoute.of(context)?.isCurrent != false) {
+    if (_pane.hasFocus && routeOf(context)?.isCurrent != false) {
       return handleBackKeyAction(event, _leavePane);
     }
     return handleBackKeyNavigation(context, event);
