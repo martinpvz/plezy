@@ -1,9 +1,6 @@
 part of '../media_detail_screen.dart';
 
 extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
-  /// The Kinora TV page (Pelicula.dc.html / Detalle.dc.html): the screen
-  /// supplies the data, the playback and the navigation, [KinoraTvDetail]
-  /// draws and focuses it. See `lib/kinora/tv/detail/tv_detail.dart`.
   /// One season of the TV tabs, with its watched progress (a check, or a ring
   /// and "3 de 8 episodios" while it is partly watched).
   KTvSeasonOption _tvSeasonOption(int i, MediaItem season) {
@@ -22,6 +19,9 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
     );
   }
 
+  /// The Kinora TV page (Pelicula.dc.html / Detalle.dc.html): the screen
+  /// supplies the data, the playback and the navigation, [KinoraTvDetail]
+  /// draws and focuses it. See `lib/kinora/tv/detail/tv_detail.dart`.
   Widget _buildKinoraTvDetail(BuildContext context, MediaItem metadata) {
     final blockSystemBack = InputModeTracker.shouldBlockSystemBack(context);
     return OverlaySheetHost(

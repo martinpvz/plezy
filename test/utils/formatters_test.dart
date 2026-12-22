@@ -168,8 +168,9 @@ void main() {
       expect(formatSeasonEpisodeLabel(0, 10), 'S0 E10');
     });
 
-    test('follows the language: T1 E2 in Spanish', () {
-      LocaleSettings.setLocaleSync(AppLocale.es);
+    test('follows the language: T1 E2 in Spanish', () async {
+      await LocaleSettings.setLocale(AppLocale.es);
+      addTearDown(() => LocaleSettings.setLocale(AppLocale.en));
       expect(seasonEpisodeCode(1, 2), 'T1 E2');
     });
 

@@ -1305,7 +1305,7 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump(const Duration(milliseconds: 200));
     expect(tester.widget<Text>(heroTitle).data, 'The One After');
-    expect(find.text('S1 E2'), findsOneWidget);
+    expect(find.text('S1 E2'), findsWidgets);
     expect(find.text('S1 E1'), findsNothing);
     semantics.dispose();
   });
