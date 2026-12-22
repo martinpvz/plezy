@@ -87,3 +87,9 @@ class KTablet {
   /// Widest Search field.
   static const double searchFieldMaxWidth = 560;
 }
+
+/// Side padding of the poster grid of a second-level page (hub, collection,
+/// actor, downloads): the Kinora look puts the posters on the 20 px page margin
+/// (the cards pad themselves by 3, as in the Películas and Series grids), Plezy
+/// keeps its own [plezy] inset.
+double kinoraGridSideInset(BuildContext context, {double plezy = 8}) => kinoraPhoneLayout(context) ? 17 : plezy;

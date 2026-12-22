@@ -1,3 +1,4 @@
+import '../kinora/phone_layout.dart';
 import 'package:flutter/material.dart';
 import '../focus/focusable_action_bar.dart';
 import '../focus/input_mode_tracker.dart';
@@ -285,7 +286,7 @@ mixin FocusableDetailScreenMixin<T extends StatefulWidget> on State<T>, GridFocu
           viewMode: viewMode,
           itemCount: totalItems,
           density: libraryDensity,
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.symmetric(horizontal: kinoraGridSideInset(context), vertical: 8),
           fullBleedImage: useFullCardLayout,
           shape: shape,
           itemBuilder: (context, position) => buildTile(position),

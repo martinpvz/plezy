@@ -24,6 +24,7 @@ import '../utils/media_server_http_client.dart';
 import '../utils/provider_extensions.dart';
 import '../widgets/collapsible_text.dart';
 import '../widgets/desktop_app_bar.dart';
+import '../widgets/scroll_reveal_title.dart';
 import '../widgets/optimized_media_image.dart';
 import '../utils/media_image_helper.dart';
 import '../i18n/app_locale_utils.dart';
@@ -319,7 +320,8 @@ class _ActorMediaScreenState extends BaseMediaListDetailScreen<ActorMediaScreen>
     return buildDetailScaffold(
       slivers: [
         CustomAppBar(
-          title: Text(widget.actorName),
+          // The header below already names the actor: the bar shows it once that scrolls away.
+          title: ScrollRevealTitle(controller: scrollController, start: 40, child: Text(widget.actorName)),
           pinned: true,
           actions: buildFocusableAppBarActions(),
           onBackPressed: popFromAppBar,

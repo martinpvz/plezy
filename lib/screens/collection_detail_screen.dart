@@ -1,3 +1,4 @@
+import '../kinora/phone_layout.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
@@ -579,7 +580,14 @@ class _CollectionDetailScreenState extends BaseMediaListDetailScreen<CollectionD
         ...buildStateSlivers(),
         if (hasItems)
           SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: isTv ? inset - 8 : 8),
+            // The grid pads itself on the Kinora look (kinoraGridSideInset).
+            padding: EdgeInsets.symmetric(
+              horizontal: isTv
+                  ? inset - 8
+                  : kinoraPhoneLayout(context)
+                  ? 0
+                  : 8,
+            ),
             sliver: buildSparseFocusableGrid(
               totalItems: totalSize,
               itemAt: (index) => loadedItems[index],

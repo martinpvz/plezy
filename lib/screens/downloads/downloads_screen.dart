@@ -6,6 +6,7 @@ import '../../media/ids.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import '../../focus/focusable_action_bar.dart';
+import '../../kinora/phone_layout.dart';
 import '../../media/media_item.dart';
 import '../../media/media_server_client.dart';
 import '../../providers/download_provider.dart';
@@ -552,7 +553,8 @@ class _DownloadsGridContentState extends State<_DownloadsGridContent>
     VoidCallback? firstRowUp,
   }) {
     // Extra top padding for focus decoration (scale + border extends beyond item bounds)
-    const effectivePadding = EdgeInsets.only(left: 8, right: 8, top: 8);
+    final side = kinoraGridSideInset(context);
+    final effectivePadding = EdgeInsets.only(left: side, right: side, top: 8);
     return MediaCardSliverLayout(
       viewMode: viewMode,
       itemCount: items.length,
@@ -942,7 +944,8 @@ class _DownloadedMusicContentState extends State<_DownloadedMusicContent>
     if (sections.isEmpty) return [_emptySliver()];
 
     // Extra top padding for focus decoration (scale + border extends beyond item bounds)
-    const effectivePadding = EdgeInsets.only(left: 8, right: 8, top: 8);
+    final side = kinoraGridSideInset(context);
+    final effectivePadding = EdgeInsets.only(left: side, right: side, top: 8);
     return [
       for (var i = 0; i < sections.length; i++) ...[
         SliverToBoxAdapter(child: DownloadsLibrarySectionHeader(section: sections[i])),

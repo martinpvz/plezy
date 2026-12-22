@@ -358,15 +358,16 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
       backgroundColor: c.bg,
       elevation: 0,
       scrolledUnderElevation: 0,
-      centerTitle: false,
+      // Kinora look: a small centred title like the collapsed bar of the settings pages.
+      centerTitle: kinora,
       foregroundColor: c.text,
       titleTextStyle: TextStyle(
         fontFamily: kinoraFontFamily,
         fontFamilyFallback: kinoraFontFamilyFallback,
         color: c.text,
-        fontSize: 18,
-        fontWeight: .w700,
-        letterSpacing: -0.2,
+        fontSize: kinora ? 17 : 18,
+        fontWeight: kinora ? .w600 : .w700,
+        letterSpacing: kinora ? -0.3 : -0.2,
       ),
     ),
     textTheme: baseText.copyWith(
@@ -404,6 +405,13 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
       // ignore: deprecated_member_use — opting into the 2024 slider appearance until the default flips
       year2023: false,
     ),
+    // Inter is wider than the system fonts: Material's 24 px segment padding broke
+    // "Reproducir" mid-word in a three-segment control on a phone.
+    segmentedButtonTheme: kinora
+        ? const SegmentedButtonThemeData(
+            style: ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8))),
+          )
+        : null,
     dividerTheme: DividerThemeData(space: 0, thickness: 1, color: c.outline),
     listTileTheme: ListTileThemeData(
       dense: true,

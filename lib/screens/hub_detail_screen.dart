@@ -1,3 +1,4 @@
+import '../kinora/phone_layout.dart';
 import 'dart:async';
 import '../kinora/glass.dart';
 import '../kinora/tokens.dart';
@@ -663,7 +664,7 @@ class _HubDetailScreenState extends State<HubDetailScreen>
                           return index < 0 ? null : index;
                         },
                         density: libraryDensity,
-                        padding: const EdgeInsets.all(8),
+                        padding: EdgeInsets.symmetric(horizontal: kinoraGridSideInset(context), vertical: 8),
                         useWideAspectRatio: useWideLayout,
                         fullBleedImage: fullCardLayout,
                         shape: isSquareHub ? CardShape.square : null,

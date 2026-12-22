@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/glass.dart';
+import 'package:plezy/kinora/phone_layout.dart';
+import 'package:plezy/widgets/desktop_app_bar.dart';
 import 'package:plezy/widgets/app_bar_back_button.dart';
 
 void main() {
@@ -134,5 +137,55 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     expect(activations, 1);
+  });
+
+  group('Kinora layout', () {
+    setUp(() => debugKinoraPhoneLayoutOverride = true);
+    tearDown(() => debugKinoraPhoneLayoutOverride = null);
+
+    testWidgets('a page with a real back route draws the flat glass chevron in a 56 px box and pops', (tester) async {
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const Scaffold(
+                      body: CustomScrollView(slivers: [CustomAppBar(title: Text('Page title'), pinned: true)]),
+                    ),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppBarBackButton), findsOneWidget);
+      expect(find.byType(GlassCircle), findsOneWidget);
+      expect(tester.getSize(find.byType(GlassCircle)), const Size(40, 40));
+      expect(tester.getSize(find.byType(AppBarBackButton)).width, greaterThanOrEqualTo(44));
+      expect(FlatGlassScope.of(tester.element(find.byType(GlassCircle))), isTrue);
+      // The theme centres the bar title on the Kinora look.
+      expect(find.text('Page title'), findsOneWidget);
+
+      await tester.tap(find.byType(AppBarBackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Page title'), findsNothing);
+    });
+
+    testWidgets('the video style keeps its own look', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: AppBarBackButton(style: BackButtonStyle.video)),
+        ),
+      );
+      expect(find.byType(GlassCircle), findsNothing);
+    });
   });
 }

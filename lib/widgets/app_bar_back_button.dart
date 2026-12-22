@@ -4,6 +4,9 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../focus/focusable_wrapper.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/glass.dart';
+import '../kinora/phone_layout.dart';
+import '../kinora/tokens.dart';
 import 'app_icon.dart';
 
 /// Defines the visual style of the back button
@@ -102,6 +105,41 @@ class _AppBarBackButtonState extends State<AppBarBackButton> {
     };
 
     final semanticLabel = widget.semanticLabel ?? t.common.back;
+    // Kinora look (phone, tablet, desktop): the glass chevron of the settings pages in
+    // the same 56 px box, so every second-level page backs out the same way. Flat
+    // glass: the bar sits over a list that scrolls, where a backdrop read would
+    // cost a blur per frame.
+    final kinora = widget.style != BackButtonStyle.video && kinoraPhoneLayout(context);
+    final Widget face = kinora
+        ? SizedBox.square(
+            dimension: 56,
+            child: Center(
+              child: AnimatedScale(
+                scale: _hovered ? 1.06 : 1,
+                duration: const Duration(milliseconds: 150),
+                child: FlatGlassScope(
+                  child: GlassCircle(
+                    size: 40,
+                    child: AppIcon(
+                      Symbols.arrow_back_ios_new_rounded,
+                      fill: 1,
+                      size: 18,
+                      color: widget.color ?? KColors.text,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeInOut,
+            margin: const EdgeInsets.all(8),
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: _hovered ? hover : base, shape: BoxShape.circle),
+            child: AppIcon(Symbols.arrow_back_rounded, fill: 1, color: icon, size: 20),
+          );
     final button = FocusableWrapper(
       focusNode: widget.focusNode,
       semanticLabel: semanticLabel,
@@ -117,19 +155,7 @@ class _AppBarBackButtonState extends State<AppBarBackButton> {
         child: MouseRegion(
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            onTap: _handlePressed,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              curve: Curves.easeInOut,
-              margin: const EdgeInsets.all(8),
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: _hovered ? hover : base, shape: BoxShape.circle),
-              child: AppIcon(Symbols.arrow_back_rounded, fill: 1, color: icon, size: 20),
-            ),
-          ),
+          child: GestureDetector(excludeFromSemantics: true, onTap: _handlePressed, child: face),
         ),
       ),
     );

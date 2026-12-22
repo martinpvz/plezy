@@ -223,21 +223,23 @@ class _RemoteControlContentState extends State<_RemoteControlContent> {
             children: [
               SegmentedButton<int>(
                 showSelectedIcon: false,
+                // Three labelled segments in 380 px: Inter's "Reproducir" needs the room.
+                style: const ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4))),
                 segments: [
                   ButtonSegment(
                     value: 0,
-                    label: Text(t.companionRemote.remote.tabRemote),
-                    icon: const AppIcon(Symbols.navigation_rounded),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(t.companionRemote.remote.tabRemote)),
+                    icon: const AppIcon(Symbols.navigation_rounded, size: 18),
                   ),
                   ButtonSegment(
                     value: 1,
-                    label: Text(t.companionRemote.remote.tabPlay),
-                    icon: const AppIcon(Symbols.play_arrow_rounded),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(t.companionRemote.remote.tabPlay)),
+                    icon: const AppIcon(Symbols.play_arrow_rounded, size: 18),
                   ),
                   ButtonSegment(
                     value: 2,
-                    label: Text(t.companionRemote.remote.tabMore),
-                    icon: const AppIcon(Symbols.flash_on_rounded),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(t.companionRemote.remote.tabMore)),
+                    icon: const AppIcon(Symbols.flash_on_rounded, size: 18),
                   ),
                 ],
                 selected: {widget.selectedTab},

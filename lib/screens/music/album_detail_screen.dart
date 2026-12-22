@@ -30,6 +30,7 @@ import '../../utils/platform_detector.dart';
 import '../../utils/provider_extensions.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../widgets/app_icon.dart';
+import '../../widgets/scroll_reveal_title.dart';
 import '../../widgets/background_download_warning_banner.dart';
 import '../../widgets/desktop_app_bar.dart';
 import '../../widgets/download_status_icon.dart';
@@ -436,7 +437,16 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
     if (kinoraTvLayout(context)) return _buildKinoraTv();
     return buildDetailScaffold(
       slivers: [
-        CustomAppBar(title: Text(widget.album.displayTitle), onBackPressed: popFromAppBar),
+        CustomAppBar(
+          // The header below already names the album: the bar shows it once that scrolls away.
+          title: ScrollRevealTitle(
+            controller: scrollController,
+            start: 220,
+            distance: 60,
+            child: Text(widget.album.displayTitle),
+          ),
+          onBackPressed: popFromAppBar,
+        ),
         SliverToBoxAdapter(child: _buildHeader()),
         ...buildStateSlivers(),
         if (hasItems) _buildTrackList(),
