@@ -157,6 +157,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   void dispose() {
     _arrival?.removeStatusListener(_onArrival);
     _arrived.dispose();
+    _selection.dispose();
     _focusTracker.dispose();
     super.dispose();
   }
@@ -189,6 +190,46 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   }
 
   settings.SettingsService get _settingsService => settings.SettingsService.instance;
+
+  /// The category the user opened in the tablet's two columns, or null while
+  /// only the first one is on show by default. Turning the tablet upright
+  /// opens that page over the list, and turning it back lands on it again.
+  String? _openedSection;
+  final KinoraSettingsController _selection = KinoraSettingsController();
+
+  /// The pages the single column opens from its list.
+  static const _pagePushes = <String>{'general', 'appearance', 'playback', 'services', 'about'};
+
+  Widget _pageFor(String id) => switch (id) {
+    'general' => const GeneralSettingsScreen(),
+    'appearance' => const AppearanceSettingsScreen(),
+    'playback' => const PlaybackSettingsScreen(),
+    'services' => const ServicesSettingsScreen(),
+    _ => const AboutScreen(),
+  };
+
+  /// A page of the single column, told apart so that turning to landscape can
+  /// move it into the right pane (see [_SectionPage]).
+  WidgetBuilder _sectionPage(String id) =>
+      (_) => _SectionPage(id: id, onLandscape: _moveToPane, child: _pageFor(id));
+
+  void _moveToPane(String id) {
+    _openedSection = id;
+    _selection.select(id);
+  }
+
+  /// Portrait after the user had a page open in the two columns: open it.
+  void _restorePortraitPage(BuildContext context) {
+    final id = _openedSection;
+    if (id == null) return;
+    _openedSection = null;
+    if (!_pagePushes.contains(id)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !context.mounted) return;
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: _sectionPage(id)));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +266,19 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
         sections: _tvSections(hasLibraries: hasLibraries),
       );
     }
+    if (KinoraDesktopSettings.tabletTwoPane(sheetContext)) {
+      // Tablet held landscape: the categories at the left, the page at the right.
+      return KinoraDesktopSettings(
+        tablet: true,
+        title: t.settings.title,
+        sections: _tvSections(hasLibraries: hasLibraries),
+        initialId: _openedSection,
+        controller: _selection,
+        onOpened: (id) => _openedSection = id,
+        listHeader: const KSettingsProfileCard(),
+      );
+    }
+    if (kinoraTablet(sheetContext)) _restorePortraitPage(sheetContext);
     if (useKinoraSettingsLook(sheetContext)) {
       // Phone: iOS inset-grouped list under a large title, the active
       // profile first (docs/design/Ajustes.dc.html).
@@ -369,7 +423,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
               icon: Symbols.info_rounded,
               title: t.settings.about,
               subtitle: t.settings.aboutDescription,
-              destinationBuilder: (context) => const AboutScreen(),
+              destinationBuilder: _sectionPage('about'),
             ),
           ],
         ),
@@ -480,7 +534,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
       icon: Symbols.settings_rounded,
       title: t.settings.general,
       subtitle: t.settings.generalDescription,
-      destinationBuilder: (context) => const GeneralSettingsScreen(),
+      destinationBuilder: _sectionPage('general'),
     );
   }
 
@@ -515,7 +569,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
             icon: Symbols.palette_rounded,
             title: t.settings.appearance,
             subtitle: summary,
-            destinationBuilder: (context) => const AppearanceSettingsScreen(),
+            destinationBuilder: _sectionPage('appearance'),
           );
         },
       ),
@@ -528,7 +582,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
       icon: Symbols.play_circle_rounded,
       title: t.settings.videoPlayback,
       subtitle: t.settings.videoPlaybackDescription,
-      destinationBuilder: (context) => const PlaybackSettingsScreen(),
+      destinationBuilder: _sectionPage('playback'),
     );
   }
 
@@ -557,7 +611,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
           icon: Symbols.sync_rounded,
           title: t.settings.services,
           subtitle: subtitle,
-          destinationBuilder: (_) => const ServicesSettingsScreen(),
+          destinationBuilder: _sectionPage('services'),
         );
       },
     );
@@ -1364,5 +1418,42 @@ class _RelayUrlDialogState extends State<_RelayUrlDialog> {
         DialogActionButton(focusNode: _saveFocusNode, onPressed: _save, label: t.common.save),
       ],
     );
+  }
+}
+
+/// A page opened from the single column. When the device turns to a landscape
+/// tablet while it is the page on top, it closes and the two columns show the
+/// same category (its state lives in the settings, so nothing is lost).
+class _SectionPage extends StatefulWidget {
+  const _SectionPage({required this.id, required this.onLandscape, required this.child});
+
+  final String id;
+  final ValueChanged<String> onLandscape;
+  final Widget child;
+
+  @override
+  State<_SectionPage> createState() => _SectionPageState();
+}
+
+class _SectionPageState extends State<_SectionPage> {
+  bool _moving = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_moving && KinoraDesktopSettings.tabletTwoPane(context)) {
+      _moving = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final route = ModalRoute.of(context);
+        if (route == null || !route.isCurrent) {
+          // A deeper page is open above: leave it all as it is.
+          _moving = false;
+          return;
+        }
+        widget.onLandscape(widget.id);
+        Navigator.of(context).pop();
+      });
+    }
+    return widget.child;
   }
 }

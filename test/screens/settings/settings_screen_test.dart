@@ -8,6 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plezy/kinora/desktop/settings_two_pane.dart';
+import 'package:plezy/screens/settings/appearance_settings_screen.dart';
+import 'package:plezy/screens/settings/general_settings_screen.dart';
 import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/connection/connection_registry.dart';
 import 'package:plezy/database/app_database.dart';
@@ -307,6 +310,65 @@ void main() {
         expect(frame.built(KSettingsRow), 0, reason: 'pop frame $i: $frame');
         expect(frame.buildCount, lessThan(130), reason: 'pop frame $i: $frame');
       }
+    });
+  });
+
+  group('tablet two columns', () {
+    Future<void> rotate(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size * 2;
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pumpTablet(WidgetTester tester, Size size) async {
+      debugKinoraPhoneLayoutOverride = true;
+      final harness = await _pumpSettingsScreen(
+        tester,
+        size: size,
+        dpr: 2,
+        pushSettingsRoute: true,
+        kinoraPageTransitions: true,
+      );
+      addTearDown(() => harness.dispose(tester));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('portrait keeps the single column, landscape shows two', (tester) async {
+      await pumpTablet(tester, const Size(834, 1194));
+      expect(find.byType(KinoraDesktopSettings), findsNothing);
+      await rotate(tester, const Size(1194, 834));
+      expect(find.byType(KinoraDesktopSettings), findsOneWidget);
+      // First category on show.
+      expect(find.byType(GeneralSettingsScreen), findsOneWidget);
+      await rotate(tester, const Size(834, 1194));
+      expect(find.byType(KinoraDesktopSettings), findsNothing);
+      // Nothing was opened by the user: still the list.
+      expect(find.byType(GeneralSettingsScreen), findsNothing);
+    });
+
+    testWidgets('a page open in the single column moves into the right pane and back', (tester) async {
+      await pumpTablet(tester, const Size(834, 1194));
+      await tester.tap(find.text(t.settings.appearance));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppearanceSettingsScreen), findsOneWidget);
+
+      await rotate(tester, const Size(1194, 834));
+      expect(find.byType(KinoraDesktopSettings), findsOneWidget);
+      expect(find.byType(AppearanceSettingsScreen), findsOneWidget);
+      expect(find.byType(GeneralSettingsScreen), findsNothing);
+
+      await rotate(tester, const Size(834, 1194));
+      expect(find.byType(KinoraDesktopSettings), findsNothing);
+      expect(find.byType(AppearanceSettingsScreen), findsOneWidget);
+      // One step back reaches the list, then the launcher.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AppearanceSettingsScreen), findsNothing);
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    });
+
+    testWidgets('a split-screen width in landscape keeps the single column', (tester) async {
+      await pumpTablet(tester, const Size(780, 640));
+      expect(find.byType(KinoraDesktopSettings), findsNothing);
     });
   });
 
@@ -1073,7 +1135,7 @@ Future<_SettingsHarness> _pumpSettingsScreen(
   double dpr = 1,
 }) async {
   tester.view.physicalSize = size * dpr;
-  debugKinoraPhoneLayoutOverride = size.shortestSide < 600 ? null : false;
+  debugKinoraPhoneLayoutOverride = size.shortestSide < 600 ? null : (debugKinoraPhoneLayoutOverride ?? false);
   tester.view.devicePixelRatio = dpr;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
