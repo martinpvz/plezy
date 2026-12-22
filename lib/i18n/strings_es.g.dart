@@ -2763,8 +2763,8 @@ class _Translations$deepLinks$es extends Translations$deepLinks$en {
 	@override String get unsupportedItem => 'Este enlace no se puede reproducir.';
 	@override String get noLiveTv => 'Ningún servidor de TV en vivo está disponible para este enlace.';
 	@override String channelNotFound({required Object channel}) => 'No se encontró el canal "${channel}".';
-	@override String get showLink => 'Ver enlace';
-	@override String get showProfileLink => 'Ver enlace del perfil';
+	@override String get showLink => 'Mostrar enlace';
+	@override String get showProfileLink => 'Mostrar enlace del perfil';
 	@override String get dialogTitle => 'Enlace';
 	@override String get showHint => 'Al abrir este enlace se reproduce el siguiente episodio. Agrega &mode=shuffle para reproducir la serie al azar.';
 	@override String get movieHint => 'Al abrir este enlace se reproduce la película.';
@@ -6454,8 +6454,8 @@ extension on TranslationsEs {
 			'deepLinks.unsupportedItem' => 'Este enlace no se puede reproducir.',
 			'deepLinks.noLiveTv' => 'Ningún servidor de TV en vivo está disponible para este enlace.',
 			'deepLinks.channelNotFound' => ({required Object channel}) => 'No se encontró el canal "${channel}".',
-			'deepLinks.showLink' => 'Ver enlace',
-			'deepLinks.showProfileLink' => 'Ver enlace del perfil',
+			'deepLinks.showLink' => 'Mostrar enlace',
+			'deepLinks.showProfileLink' => 'Mostrar enlace del perfil',
 			'deepLinks.dialogTitle' => 'Enlace',
 			'deepLinks.showHint' => 'Al abrir este enlace se reproduce el siguiente episodio. Agrega &mode=shuffle para reproducir la serie al azar.',
 			'deepLinks.movieHint' => 'Al abrir este enlace se reproduce la película.',
