@@ -134,6 +134,7 @@ final class _Screen {
   final List<_OpenPlayer> players = [];
   int exits = 0;
   int ends = 0;
+  int opens = 0;
   bool refusePlay = false;
 
   WatchTogetherProvider get _provider => member.provider;
@@ -142,6 +143,7 @@ final class _Screen {
   void listen() => _provider.navigatorOpener = open;
 
   Future<bool> open(WatchCopy copy) async {
+    opens++;
     // A route push: the player reports back after the room's update.
     await Future<void>.delayed(Duration.zero);
     final opened = _openPlayer(copy, refusePlay: () => refusePlay);
@@ -695,6 +697,39 @@ void main() {
       expect(screen.exits, 1);
       expect(h.provider.isFollowing, isFalse);
       expect(g.provider.isInSession, isTrue);
+    });
+
+    _roomTest('a host stop while the guest is away closes the guest player', (world) async {
+      final (host: h, guest: g, :hostPlayer, :screen) = await world.following();
+
+      g.provider.setBackgrounded(true);
+      await world.until(() => !g.provider.isFollowing, 'the room stops waiting for the guest');
+      await world.settle(h.provider.playerClosed(hostPlayer.adapter, continuing: false));
+      await world.until(() => !g.provider.hasMedia, 'the room has no media');
+
+      expect(screen.exits, 1);
+    });
+
+    _roomTest('a guest who comes back opens the file the room moved to meanwhile', (world) async {
+      final (host: h, guest: g, :hostPlayer, :screen) = await world.following();
+
+      g.provider.setBackgrounded(true);
+      await world.until(() => !g.provider.isFollowing, 'the room stops waiting for the guest');
+      world.guestAnswer = (_) async => libraryLookupResult(
+        [_alien('g-alien-2', 'guest-nas', durationMs: _alienMs + 800, version: 'g-2')],
+        succeeded: {'guest-nas'},
+      );
+      await world.settle(h.provider.playerClosed(hostPlayer.adapter, continuing: true));
+      await world.hostPlays(h, _alien('alien-2', 'host-nas', version: 'remux'));
+      await world.until(() => world.guestQueries.length == 2, 'the guest searches for the next media');
+      expect(screen.players, hasLength(1), reason: 'an away guest opens nothing');
+
+      expect(screen.opens, 1);
+      g.provider.setBackgrounded(false);
+      // At once, not with the next room update.
+      expect(screen.opens, 2);
+      await world.until(() => screen.players.length == 2, 'the guest opens the room\'s new file');
+      await world.until(() => g.provider.isFollowing, 'the guest follows the new file');
     });
 
     _roomTest('a host player that hands over to the next file keeps the room media', (world) async {

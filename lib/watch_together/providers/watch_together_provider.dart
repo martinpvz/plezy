@@ -605,6 +605,8 @@ class WatchTogetherProvider extends ChangeNotifier {
       notifyListeners();
     } else if (player != null) {
       playerOpened(player.adapter, shareable: player.shareable, roomLaunch: false);
+      // The room may have moved to another file while this user was away.
+      _openChoice();
     }
   }
 
@@ -671,14 +673,17 @@ class WatchTogetherProvider extends ChangeNotifier {
   void _onState(owp.PartyState<WatchCopy> next) {
     final previous = _state;
     final wasFollowing = isFollowing;
+    // The room's file is open in this user's player, followed or away from it.
+    final roomFile = previous.choice?.ref;
+    final hadRoomFile = roomFile != null && _player?.adapter.copy == roomFile;
     _state = next;
     if (next.connection != previous.connection) {
       final reason = next.connection == owp.Connection.ended ? ' (${next.endReason?.name})' : '';
       appLogger.i('WatchTogether: connection ${next.connection.name}$reason');
     }
     if (next.connection == owp.Connection.ended || next.room?.phase != owp.Phase.playing) _playBlocked = false;
-    // The room stopped the media this guest was watching with it.
-    if (wasFollowing &&
+    // The room stopped the media this guest has open, followed or away from it.
+    if (hadRoomFile &&
         previous.media != null &&
         next.media == null &&
         next.connection == owp.Connection.connected &&
