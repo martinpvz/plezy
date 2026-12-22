@@ -1846,7 +1846,9 @@ class PlexClient
       }
       result.add(item);
     }
-    return _backfillMissingLogos(result);
+    // Same budget as the hubs: past it the row (and the hero) show with the
+    // logos they have, and the lookup still lands in the logo cache.
+    return _backfillMissingLogos(result).timeout(_hubLogoBudget, onTimeout: () => result);
   }
 
   /// Some PMS versions (before the ~1.43 hub refresh) omit the show's
