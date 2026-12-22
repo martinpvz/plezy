@@ -4,6 +4,8 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../focus/focusable_wrapper.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/tv/player/tv_settings_panel.dart';
+import '../kinora/tv/tv_layout.dart';
 import '../media/media_file_info.dart';
 import '../theme/mono_tokens.dart';
 import '../utils/formatters.dart';
@@ -11,6 +13,7 @@ import '../utils/scroll_utils.dart';
 import '../utils/snackbar_helper.dart';
 import 'app_icon.dart';
 import 'bottom_sheet_page_scaffold.dart';
+import 'overlay_sheet.dart';
 import 'stat_chip.dart';
 
 /// Full technical breakdown of an item's files.
@@ -51,6 +54,9 @@ class _FileInfoBottomSheetState extends State<FileInfoBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final versions = widget.fileInfo.versions;
+    if (kinoraTvLayout(context)) {
+      return _TvFileInfo(fileInfo: widget.fileInfo, title: widget.title, onBack: widget.onBack);
+    }
     return BottomSheetPageScaffold(
       title: t.fileInfo.title,
       icon: Symbols.info_rounded,
@@ -759,5 +765,192 @@ class _InfoField {
   static _InfoField? boolean(String label, bool? value) {
     if (value == null) return null;
     return _InfoField(label: label, value: value ? t.common.yes : t.common.no);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// TV: the same data as a side panel that can be read from the sofa
+// ---------------------------------------------------------------------------
+
+/// The file info on a TV: the side panel's page, groups of one row per fact (the label quiet at the left, the
+/// value at the right, both 24 px), no copy button and no close button (Back closes). Rows take focus with the
+/// quiet fill so the D-pad can walk (and scroll) the list; there is nothing to activate.
+class _TvFileInfo extends StatelessWidget {
+  final MediaFileInfo fileInfo;
+  final String title;
+  final VoidCallback? onBack;
+
+  const _TvFileInfo({required this.fileInfo, required this.title, this.onBack});
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = _groups(context);
+    return KTvSettingsPage(
+      title: t.fileInfo.title,
+      subtitle: title.isEmpty ? null : title,
+      onBack: onBack,
+      onClose: () => OverlaySheetController.of(context).close(),
+      groups: groups,
+    );
+  }
+
+  List<KTvSettingsGroup> _groups(BuildContext context) {
+    final versions = fileInfo.versions;
+    var first = true;
+    bool takeFocus() {
+      final result = first;
+      first = false;
+      return result;
+    }
+
+    KTvSettingsGroup group(String? groupTitle, List<_InfoField?> fields, {String? path}) {
+      final rows = <Widget>[
+        if (path != null) _TvFactRow(path: path, autofocus: takeFocus()),
+        for (final field in _distinct(fields)) _TvFactRow(field: field, autofocus: takeFocus()),
+      ];
+      return KTvSettingsGroup(title: groupTitle, children: rows);
+    }
+
+    final out = <KTvSettingsGroup>[];
+    for (var v = 0; v < versions.length; v++) {
+      final version = versions[v];
+      final prefix = versions.length > 1 ? '${t.fileInfo.versionCounter(index: v + 1, count: versions.length)} · ' : '';
+      final block = _VersionBlock(version: version, index: v, versionCount: versions.length, isLast: false);
+      for (var p = 0; p < version.parts.length; p++) {
+        final part = version.parts[p];
+        final partBlock = _PartBlock(part: part, index: p, partCount: version.parts.length);
+        final fileTitle = version.parts.length > 1
+            ? t.fileInfo.fileCounter(index: p + 1, count: version.parts.length)
+            : t.fileInfo.file;
+        // The container and the size are in the overview and in the file: say each once.
+        out.add(
+          group('$prefix$fileTitle', [
+            for (final field in partBlock._fileFields())
+              // The path already says the name; a single file's size is also the total.
+              if (!(part.filePath != null && field?.label == t.fileInfo.fileName)) field,
+            if (p == 0)
+              for (final field in block._overviewFields(version))
+                if (!(version.parts.length == 1 && field?.label == t.fileInfo.totalSize)) field,
+          ], path: part.filePath),
+        );
+        const order = [MediaStreamKind.video, MediaStreamKind.audio, MediaStreamKind.subtitle];
+        for (final kind in order) {
+          final streams = part.streamsOfKind(kind).toList(growable: false);
+          final streamGroup = _StreamGroup(kind: kind, streams: streams);
+          for (final stream in streams) {
+            final name = streams.length > 1
+                ? '${streamGroup._groupTitle(kind)} ${stream.ordinal}'
+                : streamGroup._groupTitle(kind);
+            final detail = [
+              if (stream.headline.isNotEmpty && stream.headline.toLowerCase() != stream.codec?.toLowerCase())
+                stream.headline,
+              ...streamGroup._flagChips(stream),
+            ].join(' · ');
+            out.add(group(detail.isEmpty ? name : '$name · $detail', streamGroup._streamFields(stream)));
+          }
+        }
+      }
+      out.add(group(t.fileInfo.delivery, block._deliveryFields(context, version)));
+    }
+    return out;
+  }
+
+  /// One row per fact: the first of a repeated label wins and identifiers (monospace) are left to the phone.
+  List<_InfoField> _distinct(List<_InfoField?> fields) {
+    final seen = <String>{};
+    return [
+      for (final field in fields)
+        if (field != null && !field.monospace && seen.add(field.label)) field,
+    ];
+  }
+}
+
+/// One fact, or the file path, as a focusable row.
+class _TvFactRow extends StatefulWidget {
+  final _InfoField? field;
+  final String? path;
+  final bool autofocus;
+
+  const _TvFactRow({this.field, this.path, this.autofocus = false});
+
+  @override
+  State<_TvFactRow> createState() => _TvFactRowState();
+}
+
+class _TvFactRowState extends State<_TvFactRow> {
+  bool _focused = false;
+
+  void _onFocus(bool focused) {
+    if (_focused != focused) setState(() => _focused = focused);
+    if (focused && mounted) {
+      Scrollable.ensureVisible(context, alignment: 0.5, duration: const Duration(milliseconds: 120));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const white = Color(0xFFFFFFFF);
+    const quiet = Color(0x99FFFFFF);
+    final field = widget.field;
+    final path = widget.path;
+    final label = path != null ? t.fileInfo.path : field!.label;
+    final value = path ?? field!.value;
+    // A path or a long value gets its own lines under the label; a short one sits at the right edge.
+    final stacked = path != null || value.length > 28;
+    final labelStyle = TextStyle(
+      fontFamily: 'Inter',
+      fontSize: stacked ? 22 : 24,
+      fontWeight: FontWeight.w500,
+      height: 1.25,
+      color: quiet,
+    );
+    final valueStyle = TextStyle(
+      fontFamily: 'Inter',
+      fontSize: stacked ? 22 : 24,
+      fontWeight: stacked ? FontWeight.w500 : FontWeight.w600,
+      height: 1.3,
+      color: white,
+    );
+    return Focus(
+      autofocus: widget.autofocus,
+      onFocusChange: _onFocus,
+      child: Semantics(
+        label: '$label, $value',
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 68),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+          alignment: Alignment.centerLeft,
+          color: _focused ? const Color(0x1FFFFFFF) : const Color(0x00000000),
+          child: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(label, style: labelStyle),
+                    const SizedBox(height: 4),
+                    Text(value, style: valueStyle),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: labelStyle),
+                    ),
+                    const SizedBox(width: 24),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      child: Text(
+                        value,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: valueStyle,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
   }
 }
