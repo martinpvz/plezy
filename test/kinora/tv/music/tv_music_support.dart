@@ -8,10 +8,17 @@ import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/tv/music/tv_music_art.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
+import 'package:plezy/media/artist_discography.dart';
+import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/lyrics.dart';
 import 'package:plezy/media/media_backend.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
+import 'package:plezy/media/media_server_client.dart';
+import 'package:plezy/media/server_capabilities.dart';
+import 'package:plezy/services/multi_server_manager.dart';
+import 'package:plezy/services/playback_launch_observer.dart';
+import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/providers/multi_server_provider.dart';
 import 'package:plezy/services/music/music_playback_service.dart';
 import 'package:plezy/theme/mono_theme.dart';
@@ -88,6 +95,22 @@ class FakeMusic extends StubMusicPlaybackService {
   Future<void> togglePlayPause() async {
     calls.add('toggle');
     playing = !playing;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> playFromList({
+    required List<MediaItem> tracks,
+    MediaItem? startTrack,
+    required MusicPlayContext playContext,
+    bool shuffle = false,
+    Duration? initialPosition,
+    bool offline = false,
+    PlaybackLaunchObserver? launchObserver,
+  }) async {
+    calls.add('playFromList:${startTrack?.id}:$shuffle');
+    items = tracks;
+    index = startTrack == null ? 0 : tracks.indexWhere((t) => t.id == startTrack.id);
     notifyListeners();
   }
 
@@ -233,4 +256,87 @@ class SolidArt extends ImageProvider<SolidArt> {
 
   @override
   int get hashCode => name.hashCode;
+}
+
+/// A Plex-like server with one album's tracks and an artist's discography.
+class FakeMusicClient implements MediaServerClient {
+  FakeMusicClient({this.tracks = const [], this.groups = const [], this.failTracks = false});
+
+  final List<MediaItem> tracks;
+  final List<ArtistDiscographyGroup> groups;
+  bool failTracks;
+  int trackFetches = 0;
+
+  @override
+  ServerId get serverId => ServerId('server_1');
+
+  @override
+  String? get serverName => 'Server';
+
+  @override
+  MediaBackend get backend => MediaBackend.plex;
+
+  @override
+  ServerCapabilities get capabilities => ServerCapabilities.plex;
+
+  @override
+  Future<List<MediaItem>> fetchAlbumTracks(String albumId) async {
+    trackFetches++;
+    if (failTracks) throw Exception('offline');
+    return tracks;
+  }
+
+  @override
+  Future<List<ArtistDiscographyGroup>> fetchArtistDiscography(MediaItem artist) async => groups;
+
+  @override
+  Future<List<MediaItem>> fetchPlayableDescendants(String id) async => tracks;
+
+  @override
+  String thumbnailUrl(String? path, {int? width, int? height, bool cover = true}) => '';
+
+  @override
+  String externalImageUrl(String url, {int? width, int? height, bool cover = true}) => url;
+
+  @override
+  void close() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Registers [client] and pumps [home] on the TV, with [service] as the music session.
+Future<void> pumpTvMusicWithClient(
+  WidgetTester tester,
+  FakeMusicClient client,
+  FakeMusic service,
+  Widget home, {
+  double textScale = 1,
+}) async {
+  await SettingsService.getInstance();
+  final manager = MultiServerManager()..debugRegisterClientForTesting(client);
+  final provider = testMultiServerProvider(manager);
+  addTearDown(provider.dispose);
+  addTearDown(service.dispose);
+  await tester.pumpWidget(
+    InputModeTracker(
+      child: TranslationProvider(
+        child: MultiProvider(
+          providers: [
+            ChangeNotifierProvider<MultiServerProvider>.value(value: provider),
+            ChangeNotifierProvider<MusicPlaybackService>.value(value: service),
+          ],
+          child: MaterialApp(
+            theme: monoTheme(MonoPalette.oled),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
+            home: home,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
 }

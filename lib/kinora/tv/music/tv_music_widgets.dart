@@ -93,6 +93,7 @@ class KTvMusicButton extends StatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.onKeyEvent,
+    this.onFocusChange,
     this.loading = false,
   });
 
@@ -111,6 +112,7 @@ class KTvMusicButton extends StatefulWidget {
   final FocusNode? focusNode;
   final bool autofocus;
   final FocusOnKeyEventCallback? onKeyEvent;
+  final ValueChanged<bool>? onFocusChange;
 
   /// A spinner instead of the glyph.
   final bool loading;
@@ -142,6 +144,7 @@ class _KTvMusicButtonState extends State<KTvMusicButton> {
         onKeyEvent: widget.onKeyEvent,
         onFocusChange: (focused) {
           if (_focused != focused) setState(() => _focused = focused);
+          widget.onFocusChange?.call(focused);
         },
         child: SizedBox(
           width: widget.diameter,
@@ -289,11 +292,17 @@ class KTvIndexFocus {
   final Map<int, FocusNode> _nodes = {};
   int count = 0;
 
-  /// The row that had focus last (where Left / Back from elsewhere returns).
-  int last = 0;
+  /// The row that had focus last (where Left / Back from elsewhere returns); -1 before any.
+  int last = -1;
   int _token = 0;
 
-  FocusNode nodeAt(int index) => _nodes.putIfAbsent(index, () => FocusNode(debugLabel: '$debugLabel[$index]'));
+  FocusNode nodeAt(int index) => _nodes.putIfAbsent(index, () {
+    final node = FocusNode(debugLabel: '$debugLabel[$index]');
+    node.addListener(() {
+      if (node.hasFocus) last = index;
+    });
+    return node;
+  });
 
   bool get hasFocus => _nodes.values.any((node) => node.hasFocus);
 

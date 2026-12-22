@@ -5,6 +5,11 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../focus/focus_theme.dart';
+import '../../kinora/glass.dart' show FlatGlassScope;
+import '../../kinora/tokens.dart' show KColors;
+import '../../kinora/tv/music/tv_album_page.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_tokens.dart' show KTvCanvas;
 import '../../focus/focusable_action_bar.dart';
 import '../../focus/input_mode_tracker.dart';
 import '../../focus/key_event_utils.dart';
@@ -34,6 +39,7 @@ import '../../widgets/music/music_detail_header.dart';
 import '../../widgets/music/music_actions.dart';
 import '../../widgets/music/track_row.dart';
 import '../../widgets/optimized_media_image.dart';
+import '../../widgets/overlay_sheet.dart';
 import '../base_media_list_detail_screen.dart';
 import '../focusable_detail_screen_mixin.dart';
 import '../../utils/error_message_utils.dart';
@@ -95,7 +101,8 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
   @override
   Future<void> loadItems() async {
     await super.loadItems();
-    autoFocusFirstItemAfterLoad();
+    // The TV page owns its focus (Reproducir first).
+    if (mounted && !kinoraTvLayout(context)) autoFocusFirstItemAfterLoad();
   }
 
   @override
@@ -394,8 +401,39 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
     );
   }
 
+  /// The Kinora TV page ([KTvAlbumPage]): same data and actions, drawn on the TV canvas.
+  Widget _buildKinoraTv() {
+    final client = context.tryGetMediaClientWithFallback(serverIdOrNull(widget.album.serverId));
+    return OverlaySheetHost(
+      canPop: true,
+      child: Scaffold(
+        backgroundColor: KColors.bg,
+        body: FlatGlassScope(
+          child: KTvCanvas(
+            child: KTvAlbumPage(
+              album: widget.album,
+              client: client,
+              tracks: items,
+              loading: isLoading,
+              error: errorMessage,
+              isOffline: widget.isOffline,
+              onRetry: loadItems,
+              onPlay: () => unawaited(_playAll()),
+              onShuffle: () => unawaited(_playAll(shuffle: true)),
+              onPlayTrack: (track) =>
+                  unawaited(playTracks(context, tracks: items, startTrack: track, playContext: _playContext)),
+              onRefresh: updateItem,
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildKinoraTv();
     return buildDetailScaffold(
       slivers: [
         CustomAppBar(title: Text(widget.album.displayTitle), onBackPressed: popFromAppBar),
