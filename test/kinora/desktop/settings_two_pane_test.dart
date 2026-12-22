@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/kinora/desktop/desktop.dart';
@@ -167,5 +168,42 @@ void main() {
     expect(KinoraDesktopSettings.canPopPane, isFalse);
     // Nothing left in the pane: the profile navigator is next (a single page).
     expect(await registry.maybePopProfileRoute(), isFalse);
+  });
+
+  testWidgets('Tab reaches the category list, the focused row wears the ring and Enter opens it', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    await tester.pumpWidget(_app());
+
+    bool ringed(String label) {
+      final hover = find.ancestor(of: find.text(label).first, matching: find.byType(KDesktopHover));
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: hover.first,
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is DecoratedBox && w.position == DecorationPosition.foreground && w.decoration is ShapeDecoration,
+              ),
+            )
+            .first,
+      );
+      return (box.decoration as ShapeDecoration).shape.dimensions != EdgeInsets.zero;
+    }
+
+    expect(ringed('Playback'), isFalse);
+    var presses = 0;
+    // Tab until the "Playback" row takes the focus (the pane has controls too).
+    while (!ringed('Playback') && presses++ < 12) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(ringed('Playback'), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('playback rows'), findsOneWidget);
   });
 }

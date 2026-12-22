@@ -12,6 +12,7 @@ import '../settings/settings_style.dart';
 import '../settings/tv_settings.dart';
 import '../tokens.dart';
 import 'geometry.dart';
+import 'hover.dart';
 
 /// Lets the page that hosts [KinoraDesktopSettings] choose its category from
 /// outside (a page that was open in the single column when the tablet turned).
@@ -456,8 +457,6 @@ class _NavRow extends StatefulWidget {
 }
 
 class _NavRowState extends State<_NavRow> {
-  bool _hover = false;
-
   Widget _tabletRow(BuildContext context, KTvSettingsSection s) {
     return Semantics(
       button: true,
@@ -513,69 +512,63 @@ class _NavRowState extends State<_NavRow> {
   Widget build(BuildContext context) {
     final s = widget.section;
     if (widget.tablet) return _tabletRow(context, s);
-    final fill = widget.selected
-        ? const Color(0x1AFFFFFF)
-        : _hover
-        ? const Color(0x0DFFFFFF)
-        : const Color(0x00FFFFFF);
-    return Semantics(
-      button: true,
+    // Hover, Enter / Space and the keyboard ring are the ones of the other desktop lists.
+    return KDesktopHover(
+      onTap: widget.onTap,
+      semanticLabel: s.label,
       selected: widget.selected,
-      label: s.label,
-      excludeSemantics: true,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: KMotion.d(context, const Duration(milliseconds: 120)),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              color: fill,
-              border: widget.last ? null : const Border(bottom: BorderSide(color: Color(0x0FFFFFFF))),
-            ),
-            child: Row(
-              children: [
-                AppIcon(s.icon, size: 18, weight: 500, fill: 0, color: KColors.text),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: KColors.text,
+      shape: const RoundedRectangleBorder(),
+      builder: (hover) {
+        final fill = widget.selected
+            ? const Color(0x1AFFFFFF)
+            : hover
+            ? const Color(0x0DFFFFFF)
+            : const Color(0x00FFFFFF);
+        return AnimatedContainer(
+          duration: KMotion.d(context, const Duration(milliseconds: 120)),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: fill,
+            border: widget.last ? null : const Border(bottom: BorderSide(color: Color(0x0FFFFFFF))),
+          ),
+          child: Row(
+            children: [
+              AppIcon(s.icon, size: 18, weight: 500, fill: 0, color: KColors.text),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: KColors.text,
+                      ),
+                    ),
+                    if (s.subtitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          s.subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0x99EBEBF5)),
                         ),
                       ),
-                      if (s.subtitle != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            s.subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0x99EBEBF5)),
-                          ),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                const AppIcon(Icons.chevron_right_rounded, size: 14, weight: 600, color: Color(0x73EBEBF5)),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              const AppIcon(Icons.chevron_right_rounded, size: 14, weight: 600, color: Color(0x73EBEBF5)),
+            ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
