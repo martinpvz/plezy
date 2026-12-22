@@ -11,7 +11,7 @@ class SystemCaptionStyleMapperTest {
 
   // What CaptioningManager returns on a device nobody touched: scale 1.0, the stock preset, every part "set".
   private val stock = RawCaptionStyle(
-    enabled = false, fontScale = 1f, textColor = white, backgroundColor = black, edgeType = 0, edgeColor = black,
+    fontScale = 1f, textColor = white, backgroundColor = black, edgeType = 0, edgeColor = black,
   )
 
   @Test
@@ -21,30 +21,21 @@ class SystemCaptionStyleMapperTest {
 
   @Test
   fun `a style with every part unset follows nothing`() {
-    val unset = RawCaptionStyle(false, 1f, null, null, null, null)
+    val unset = RawCaptionStyle(1f, null, null, null, null)
     assertNull(SystemCaptionStyleMapper.toChannel(unset))
   }
 
   @Test
-  fun `captions switched on follow the style as reported`() {
-    val style = SystemCaptionStyleMapper.toChannel(stock.copy(enabled = true))!!
-    assertEquals(1.0, style["textScale"])
-    assertEquals(white, style["textColor"])
-    assertEquals(black, style["backgroundColor"])
-    assertEquals("none", style["edge"])
-    assertEquals(black, style["edgeColor"])
+  fun `a chosen style is followed whole, its black background included`() {
+    val style = SystemCaptionStyleMapper.toChannel(stock.copy(textColor = yellow))!!
+    assertEquals(
+      mapOf<String, Any>("textColor" to yellow, "backgroundColor" to black, "edge" to "none", "edgeColor" to black),
+      style,
+    )
   }
 
   @Test
-  fun `captions off follow only what differs from the stock style`() {
-    val style = SystemCaptionStyleMapper.toChannel(stock.copy(textColor = yellow, edgeType = 1))!!
-    assertEquals(setOf("textColor", "edge"), style.keys)
-    assertEquals(yellow, style["textColor"])
-    assertEquals("outline", style["edge"])
-  }
-
-  @Test
-  fun `a font scale other than one is followed even with captions off`() {
+  fun `a font scale other than one is followed on its own`() {
     val style = SystemCaptionStyleMapper.toChannel(stock.copy(fontScale = 1.5f))!!
     assertEquals(mapOf<String, Any>("textScale" to 1.5), style)
   }
@@ -52,7 +43,7 @@ class SystemCaptionStyleMapperTest {
   @Test
   fun `a part the style leaves unset is left out`() {
     val style = SystemCaptionStyleMapper.toChannel(
-      RawCaptionStyle(true, 2f, textColor = yellow, backgroundColor = null, edgeType = null, edgeColor = null),
+      RawCaptionStyle(2f, textColor = yellow, backgroundColor = null, edgeType = null, edgeColor = null),
     )!!
     assertEquals(setOf("textScale", "textColor"), style.keys)
   }
@@ -62,7 +53,7 @@ class SystemCaptionStyleMapperTest {
     for (type in listOf(2, 3, 4)) {
       assertEquals("shadow", SystemCaptionStyleMapper.toChannel(stock.copy(edgeType = type))!!["edge"])
     }
-    assertNull(SystemCaptionStyleMapper.toChannel(stock.copy(edgeType = 9)))
+    assertNull(SystemCaptionStyleMapper.toChannel(stock.copy(edgeType = 9))!!["edge"])
   }
 
   @Test

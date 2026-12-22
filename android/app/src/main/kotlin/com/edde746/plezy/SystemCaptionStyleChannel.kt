@@ -39,7 +39,6 @@ internal class SystemCaptionStyleChannel(private val context: Context) {
       val style = it.userStyle
       SystemCaptionStyleMapper.toChannel(
         RawCaptionStyle(
-          enabled = it.isEnabled,
           fontScale = it.fontScale,
           textColor = style.foregroundColor.takeIf { style.hasForegroundColor() },
           backgroundColor = style.backgroundColor.takeIf { style.hasBackgroundColor() },

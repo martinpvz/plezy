@@ -116,7 +116,6 @@ void main() {
         (SettingsService.subtitleBackgroundOpacity, 40),
         (SettingsService.subtitleBold, true),
         (SettingsService.subtitleItalic, true),
-        (SettingsService.subtitlePosition, 90),
       ];
       expect(changes.length, EffectiveSubtitleStyle.lookPrefs.length);
       for (final (pref, value) in changes) {
@@ -240,8 +239,16 @@ void main() {
         expect(mpv.followsSystem, isTrue);
         expect(mpv.position, settings.read(SettingsService.subtitlePosition));
 
-        // The viewer customises: both fall back to Kinora's settings together, nothing is left over.
+        // Moving the subtitles is not customising their look: the system's stays, at the new place.
         await settings.write(SettingsService.subtitlePosition, 80);
+        final moved = await EffectiveSubtitleStyle.refreshed(settings);
+        expect(moved.followsSystem, isTrue);
+        expect(moved.fontSize, 57);
+        expect(moved.position, 80);
+        expect(EffectiveSubtitleStyle.current(settings), moved);
+
+        // The viewer customises: both fall back to Kinora's settings together, nothing is left over.
+        await settings.write(SettingsService.subtitleBold, true);
         final mpvAfter = await EffectiveSubtitleStyle.refreshed(settings);
         final exoAfter = EffectiveSubtitleStyle.current(settings);
         expect(exoAfter, mpvAfter);

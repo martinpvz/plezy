@@ -182,8 +182,8 @@ class EffectiveSubtitleStyle {
   /// Whether [system] shaped this style.
   final bool followsSystem;
 
-  /// The subtitle look settings: those the system style stands in for, and the
-  /// placement setting of the same page.
+  /// The subtitle look settings, which the system style stands in for. Not the
+  /// placement: moving the subtitles up says nothing about their look.
   static List<Pref<Object?>> get lookPrefs => [
     SettingsService.subtitleFontSize,
     SettingsService.subtitleTextColor,
@@ -193,7 +193,6 @@ class EffectiveSubtitleStyle {
     SettingsService.subtitleBackgroundOpacity,
     SettingsService.subtitleBold,
     SettingsService.subtitleItalic,
-    SettingsService.subtitlePosition,
   ];
 
   /// Whether the viewer has changed any subtitle look setting.
