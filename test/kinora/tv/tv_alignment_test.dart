@@ -27,6 +27,7 @@ import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/media/media_hub.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/models/download_models.dart';
+import 'package:plezy/models/download_summary.dart';
 import 'package:plezy/models/plex/plex_home_user.dart';
 import 'package:plezy/profiles/active_profile_provider.dart';
 import 'package:plezy/profiles/avatar_catalog.dart';
@@ -468,7 +469,6 @@ void main() {
             onPause: (_) {},
             onResume: (k) => resumedKey = k,
             onRetry: (_) {},
-            onCancel: (_) {},
             onDelete: (_) {},
             onSyncRules: () {},
             onFocusTopBar: () => topBar++,
@@ -499,10 +499,8 @@ void main() {
       await press(tester, LogicalKeyboardKey.arrowRight);
       await press(tester, LogicalKeyboardKey.select);
       expect(find.byType(KTvListRow), findsOneWidget);
-      expect(find.text('45%'), findsOneWidget);
-      // A paused download says so (not the verb), and the percentage appears once.
+      // A paused download says so (not the verb), under the title, with its bar.
       expect(find.text(t.downloads.pausedTooltip), findsOneWidget);
-      expect(find.textContaining('45%'), findsOneWidget);
 
       // Down enters manage row, Select opens menu, Select on Resume fires callback.
       await press(tester, LogicalKeyboardKey.arrowDown);
@@ -516,6 +514,63 @@ void main() {
       expect(_focusLabel(), 'ktv-downloads-chip-3');
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(topBar, 1);
+    });
+  });
+
+  group('KTvDownloadsPage progress', () {
+    testWidgets('the state cell follows a one-second tick, not each progress event', (tester) async {
+      tvScreen(tester);
+      final movies = _items('Mov', 1);
+      var minutes = 30;
+      await tester.pumpWidget(
+        host(
+          KTvDownloadsPage(
+            initialTab: KTvDownloadsTab.manage,
+            movies: movies,
+            shows: const [],
+            musicAlbums: const [],
+            downloads: {
+              movies.first.globalKey: DownloadProgress(
+                globalKey: movies.first.globalKey,
+                status: DownloadStatus.downloading,
+                progress: 10,
+              ),
+            },
+            metadata: {movies.first.globalKey: movies.first},
+            localArtworkFor: (_) => null,
+            onOpenItem: (_) {},
+            onOpenAlbum: (_) {},
+            onPause: (_) {},
+            onResume: (_) {},
+            onRetry: (_) {},
+            onDelete: (_) {},
+            onSyncRules: () {},
+            onFocusTopBar: () {},
+            summaryOf: (g) => DownloadSummary(
+              state: DownloadGroupState.downloading,
+              itemsDone: 0,
+              itemsTotal: 1,
+              bytesOnDisk: 100,
+              bytesTotal: 1000,
+              fraction: 0.1,
+              failedCount: 0,
+              timeLeft: Duration(minutes: minutes),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(t.tvHome.timeLeft(time: t.tvHome.minutes(minutes: 30))), findsOneWidget);
+
+      // The estimate drops, but nothing is read before the next tick.
+      minutes = 20;
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(t.tvHome.timeLeft(time: t.tvHome.minutes(minutes: 30))), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.text(t.tvHome.timeLeft(time: t.tvHome.minutes(minutes: 30))), findsNothing);
+
+      // Leaving the page stops the timer (no pending timers at the end).
+      await tester.pumpWidget(const SizedBox());
     });
   });
 

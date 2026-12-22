@@ -44,6 +44,7 @@ import '../libraries/state_messages.dart';
 import '../libraries/content_state_builder.dart';
 import 'downloads_options.dart';
 import 'downloads_page.dart';
+import '../../providers/offline_mode_provider.dart';
 import '../../media/media_backend.dart';
 import '../../media/media_kind.dart';
 import '../../models/download_summary.dart';
@@ -199,8 +200,13 @@ class DownloadsScreenState extends State<DownloadsScreen>
   }
 
   Widget _buildKinoraTv(BuildContext context) {
-    return Consumer<DownloadProvider>(
-      builder: (context, downloadProvider, _) => Material(
+    // Rebuilds on what can change the list, not on every progress event: the
+    // rows follow the progress on the page's own one-second tick.
+    context.select<DownloadProvider, int>((p) => p.structureVersion);
+    final downloadProvider = context.read<DownloadProvider>();
+    final offline = context.watch<OfflineModeProvider?>();
+    return Builder(
+      builder: (context) => Material(
         color: KColors.bg,
         child: FlatGlassScope(
           child: KTvCanvas(
@@ -211,6 +217,9 @@ class DownloadsScreenState extends State<DownloadsScreen>
               musicAlbums: downloadProvider.downloadedAlbums,
               downloads: downloadProvider.downloads,
               metadata: downloadProvider.metadata,
+              groups: downloadProvider.downloadGroups,
+              summaryOf: downloadProvider.summaryFor,
+              heldForNetwork: downloadsHeldForNetwork(offline),
               localArtworkFor: (item) => item.serverId == null
                   ? null
                   : downloadProvider.getArtworkLocalPath(ServerId(item.serverId!), item.thumbPath),
@@ -239,7 +248,6 @@ class DownloadsScreenState extends State<DownloadsScreen>
                 globalKey,
                 (client) => unawaited(downloadProvider.retryDownload(globalKey, client)),
               ),
-              onCancel: downloadProvider.cancelDownload,
               onDelete: downloadProvider.deleteDownload,
               onSyncRules: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SyncRulesScreen())),
               onRetryAllFailed: downloadProvider.hasFailedDownloads

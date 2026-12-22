@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -8,7 +9,12 @@ import '../../../focus/dpad_navigator.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_item.dart';
 import '../../../models/download_models.dart';
+import '../../../models/download_summary.dart';
+import '../../../screens/downloads/downloads_page.dart' show downloadDetailLine;
+import '../../../utils/download_eta.dart';
+import '../../../utils/download_format.dart';
 import '../../../widgets/app_icon.dart';
+import '../../../widgets/optimized_media_image.dart';
 import '../../tokens.dart';
 import '../home/tv_rows.dart';
 import '../tv_list.dart';
@@ -37,11 +43,13 @@ class KTvDownloadsPage extends StatefulWidget {
     required this.onPause,
     required this.onResume,
     required this.onRetry,
-    required this.onCancel,
     required this.onDelete,
     required this.onSyncRules,
     this.onRetryAllFailed,
     required this.onFocusTopBar,
+    this.groups,
+    this.summaryOf,
+    this.heldForNetwork = false,
   });
 
   final KTvDownloadsTab initialTab;
@@ -56,11 +64,21 @@ class KTvDownloadsPage extends StatefulWidget {
   final void Function(String globalKey) onPause;
   final void Function(String globalKey) onResume;
   final void Function(String globalKey) onRetry;
-  final void Function(String globalKey) onCancel;
   final void Function(String globalKey) onDelete;
   final VoidCallback onSyncRules;
   final VoidCallback? onRetryAllFailed;
   final VoidCallback onFocusTopBar;
+
+  /// Movies, series and albums of the Manage tab. Null: grouped here from
+  /// [downloads] and [metadata].
+  final List<DownloadGroup>? groups;
+
+  /// Counts, bytes and progress of a group. Null: computed from [downloads].
+  /// The host passes the provider's, which smooths the speed.
+  final DownloadSummary Function(DownloadGroup group)? summaryOf;
+
+  /// Running downloads wait for a connection (offline, or Wi-Fi only).
+  final bool heldForNetwork;
 
   @override
   State<KTvDownloadsPage> createState() => KTvDownloadsPageState();
@@ -72,6 +90,43 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
   final GlobalKey<KTvFocusGridState> _gridKey = GlobalKey<KTvFocusGridState>();
 
   late KTvDownloadsTab _tab = widget.initialTab;
+
+  /// Ticks once a second while a download runs on the Manage tab. Rows follow
+  /// it, not the provider: the Fire TV redraws the whole window on any
+  /// change, so the progress repaints at most once a second.
+  final ValueNotifier<int> _tick = ValueNotifier<int>(0);
+  Timer? _timer;
+  List<DownloadGroup>? _groupsCache;
+  Object? _groupsFor;
+
+  List<DownloadGroup> get _groups {
+    final given = widget.groups;
+    if (given != null) return given;
+    if (_groupsCache == null || !identical(_groupsFor, widget.downloads)) {
+      _groupsFor = widget.downloads;
+      _groupsCache = groupDownloads(downloads: widget.downloads, metadata: widget.metadata);
+    }
+    return _groupsCache!;
+  }
+
+  DownloadSummary _summary(DownloadGroup group) =>
+      widget.summaryOf?.call(group) ?? summarizeGroup(group, widget.downloads);
+
+  void _syncTimer() {
+    final need = _tab == KTvDownloadsTab.manage && _groups.any((g) => _summary(g).isActive);
+    if (need && _timer == null) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick.value++);
+    } else if (!need && _timer != null) {
+      _timer!.cancel();
+      _timer = null;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTimer();
+  }
 
   FocusNode _chipNode(int index) {
     while (_chipNodes.length <= index) {
@@ -89,6 +144,8 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
 
   @override
   void dispose() {
+    _timer?.cancel();
+    _tick.dispose();
     for (final node in _chipNodes) {
       node.dispose();
     }
@@ -101,6 +158,7 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
   void _selectTab(KTvDownloadsTab tab) {
     if (_tab == tab) return;
     setState(() => _tab = tab);
+    _syncTimer();
   }
 
   void _focusChips() => _chipNode(_tab.index).requestFocus();
@@ -124,65 +182,73 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
     _gridKey.currentState?.focusInitial();
   }
 
-  List<MapEntry<String, DownloadProgress>> _sortedDownloads() {
-    int rank(DownloadStatus status) => switch (status) {
-      DownloadStatus.downloading => 0,
-      DownloadStatus.queued => 1,
-      DownloadStatus.paused => 2,
-      DownloadStatus.failed => 3,
-      DownloadStatus.cancelled => 4,
-      DownloadStatus.partial => 5,
-      DownloadStatus.completed => 6,
+  /// Running first, then waiting, stopped, failed, and what is stored last.
+  List<DownloadGroup> _sortedGroups() {
+    int rank(DownloadGroupState state) => switch (state) {
+      DownloadGroupState.downloading => 0,
+      DownloadGroupState.queued => 1,
+      DownloadGroupState.paused => 2,
+      DownloadGroupState.failed => 3,
+      DownloadGroupState.completed => 4,
     };
-    final list = widget.downloads.entries.toList()
-      ..sort((a, b) => rank(a.value.status).compareTo(rank(b.value.status)));
+    final list = [..._groups];
+    final ranks = {for (final g in list) g.key: rank(_summary(g).state)};
+    list.sort((a, b) {
+      final r = ranks[a.key]!.compareTo(ranks[b.key]!);
+      return r != 0 ? r : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
     return list;
   }
 
-  Future<void> _openManageMenu(String key, DownloadProgress progress) async {
-    final item = widget.metadata[key];
-    final entries = <KTvMenuEntry<String>>[];
-    switch (progress.status) {
-      case DownloadStatus.downloading || DownloadStatus.queued:
-        entries.add(KTvMenuEntry(value: 'pause', label: t.common.pause, icon: Symbols.pause_rounded));
-        entries.add(KTvMenuEntry(value: 'cancel', label: t.common.cancel, icon: Symbols.cancel_rounded));
-      case DownloadStatus.paused:
-        entries.add(KTvMenuEntry(value: 'resume', label: t.common.resume, icon: Symbols.play_arrow_rounded));
-        entries.add(KTvMenuEntry(value: 'cancel', label: t.common.cancel, icon: Symbols.cancel_rounded));
-      case DownloadStatus.failed || DownloadStatus.cancelled:
-        entries.add(KTvMenuEntry(value: 'retry', label: t.downloads.retryDownload, icon: Symbols.refresh_rounded));
-        entries.add(KTvMenuEntry(value: 'delete', label: t.downloads.deleteDownload, icon: Symbols.delete_rounded));
-      case DownloadStatus.completed || DownloadStatus.partial:
-        if (item != null) {
-          entries.add(KTvMenuEntry(value: 'open', label: t.common.play, icon: Symbols.play_arrow_rounded));
-        }
-        entries.add(KTvMenuEntry(value: 'delete', label: t.downloads.deleteDownload, icon: Symbols.delete_rounded));
-    }
-    if (entries.isEmpty) return;
+  List<String> _leavesIn(DownloadGroup group, Set<DownloadStatus> statuses) => [
+    for (final k in group.leafKeys)
+      if (statuses.contains(widget.downloads[k]?.status)) k,
+  ];
 
-    final action = await showKTvMenu<String>(context, title: item?.displayTitle ?? key, entries: entries);
+  Future<void> _openManageMenu(DownloadGroup group) async {
+    final summary = _summary(group);
+    final running = _leavesIn(group, {DownloadStatus.downloading, DownloadStatus.queued}).isNotEmpty;
+    final stopped = _leavesIn(group, {DownloadStatus.paused, DownloadStatus.partial}).isNotEmpty;
+    final failed = _leavesIn(group, {DownloadStatus.failed}).isNotEmpty;
+    final item = group.item;
+    final canOpen = item != null && summary.itemsDone > 0;
+    final entries = <KTvMenuEntry<String>>[
+      if (canOpen) KTvMenuEntry(value: 'open', label: t.common.play, icon: Symbols.play_arrow_rounded),
+      if (running) KTvMenuEntry(value: 'pause', label: t.common.pause, icon: Symbols.pause_rounded),
+      if (stopped) KTvMenuEntry(value: 'resume', label: t.common.resume, icon: Symbols.play_arrow_rounded),
+      if (failed) KTvMenuEntry(value: 'retry', label: t.common.retry, icon: Symbols.refresh_rounded),
+      if (item != null && group.kind != DownloadGroupKind.movie)
+        KTvMenuEntry(value: 'view', label: t.downloads.viewTitle, icon: Symbols.info_rounded),
+      KTvMenuEntry(value: 'delete', label: t.downloads.deleteDownload, icon: Symbols.delete_rounded),
+    ];
+    final action = await showKTvMenu<String>(context, title: group.title, entries: entries);
     if (!mounted) return;
     _ensureManageFocusAfterFrame();
     if (action == null) return;
     switch (action) {
       case 'pause':
-        widget.onPause(key);
+        _leavesIn(group, {DownloadStatus.downloading, DownloadStatus.queued}).forEach(widget.onPause);
       case 'resume':
-        widget.onResume(key);
+        _leavesIn(group, {DownloadStatus.paused, DownloadStatus.partial}).forEach(widget.onResume);
       case 'retry':
-        widget.onRetry(key);
-      case 'cancel':
-        widget.onCancel(key);
+        _leavesIn(group, {DownloadStatus.failed}).forEach(widget.onRetry);
       case 'delete':
-        widget.onDelete(key);
+        widget.onDelete(group.key);
       case 'open':
-        if (item != null) widget.onOpenItem(item);
+        if (group.kind == DownloadGroupKind.album) {
+          widget.onOpenAlbum(item!);
+        } else {
+          widget.onOpenItem(item!);
+        }
+      case 'view':
+        widget.onOpenItem(item!);
     }
   }
 
   @override
   void didUpdateWidget(KTvDownloadsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncTimer();
     // A row can leave the Manage list (a deleted or cancelled download) while
     // it holds focus; without this the D-pad would be left on nothing.
     if (_tab == KTvDownloadsTab.manage && _manageNodes.any((n) => n.hasFocus)) _ensureManageFocusAfterFrame();
@@ -192,7 +258,7 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _tab != KTvDownloadsTab.manage) return;
       if (_manageNodes.any((n) => n.hasFocus) || _chipNodes.any((n) => n.hasFocus)) return;
-      final count = _sortedDownloads().length;
+      final count = _groups.length;
       for (var i = count - 1; i >= 0; i--) {
         final node = _manageNode(i);
         if (node.context != null) {
@@ -320,67 +386,40 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
     );
   }
 
-  String _statusSubtitle(DownloadProgress progress, MediaItem? item) {
-    switch (progress.status) {
-      case DownloadStatus.queued:
-        return t.downloads.queuedTooltip;
-      // The percentage is the row's value at the right edge: say it once.
-      case DownloadStatus.downloading:
-        return progress.speed > 0
-            ? '${t.downloads.downloadingTooltip} · ${progress.speedFormatted}'
-            : t.downloads.downloadingTooltip;
-      case DownloadStatus.paused:
-        return t.downloads.pausedTooltip;
-      case DownloadStatus.failed:
-        return progress.errorMessage ?? t.common.error;
-      case DownloadStatus.cancelled:
-        return t.downloads.cancelledDownload;
-      case DownloadStatus.partial:
-        return t.downloads.partialTooltip;
-      case DownloadStatus.completed:
-        return item?.year?.toString() ?? '100%';
-    }
-  }
-
-  IconData _statusIcon(DownloadStatus status) => switch (status) {
-    DownloadStatus.queued => Symbols.schedule_rounded,
-    DownloadStatus.downloading => Symbols.downloading_rounded,
-    DownloadStatus.paused => Symbols.pause_circle_rounded,
-    DownloadStatus.failed => Symbols.error_rounded,
-    DownloadStatus.cancelled => Symbols.cancel_rounded,
-    DownloadStatus.partial => Symbols.incomplete_circle_rounded,
-    DownloadStatus.completed => Symbols.download_done_rounded,
-  };
-
   Widget _manageList() {
-    final entries = _sortedDownloads();
-    if (entries.isEmpty) return _emptyState(Symbols.download_rounded);
+    final groups = _sortedGroups();
+    if (groups.isEmpty) return _emptyState(Symbols.download_rounded);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(KTv.padH, 16, KTv.padH, KTv.padV * 2),
       children: [
         KTvListGroup(
           color: KTvList.pageGroup,
-          children: [for (var i = 0; i < entries.length; i++) _buildManageRow(entries[i].key, entries[i].value, i)],
+          children: [for (var i = 0; i < groups.length; i++) _buildManageRow(groups[i], i)],
         ),
       ],
     );
   }
 
-  Widget _buildManageRow(String key, DownloadProgress progress, int index) {
-    final item = widget.metadata[key];
+  Widget _buildManageRow(DownloadGroup group, int index) {
+    final summary = _summary(group);
+    final first = group.leaves.isEmpty ? null : group.leaves.first;
+    final item = group.item;
+    final thumb = switch (group.kind) {
+      DownloadGroupKind.movie => item?.thumbPath,
+      DownloadGroupKind.series => item?.thumbPath ?? first?.grandparentThumbPath,
+      DownloadGroupKind.album => item?.thumbPath ?? first?.parentThumbPath ?? first?.thumbPath,
+    };
+    final art = item ?? first;
+    final local = art == null ? null : widget.localArtworkFor(art);
+    final square = group.kind == DownloadGroupKind.album;
+    const thumbH = 84.0;
+    final thumbW = square ? thumbH : 56.0;
     return KTvListRow(
-      key: ValueKey('ktv-download-row-$key'),
+      key: ValueKey('ktv-download-row-${group.key}'),
       focusNode: _manageNode(index),
-      icon: _statusIcon(progress.status),
-      label: item?.displayTitle ?? key,
-      subtitle: _statusSubtitle(progress, item),
-      // One percentage, at the right edge; a finished, failed or cancelled download has none to show.
-      value: switch (progress.status) {
-        DownloadStatus.completed || DownloadStatus.failed || DownloadStatus.cancelled => null,
-        _ => '${progress.progress}%',
-      },
-      chevron: true,
+      height: 108,
+      semanticLabel: group.title,
       onKeyEvent: index == 0
           ? (_, event) {
               if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowUp) {
@@ -390,7 +429,64 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
               return KeyEventResult.ignored;
             }
           : null,
-      onSelect: () => unawaited(_openManageMenu(key, progress)),
+      onSelect: () => unawaited(_openManageMenu(group)),
+      child: Row(
+        children: [
+          // One column for posters and square covers, so titles line up.
+          SizedBox(
+            width: thumbH,
+            height: thumbH,
+            child: Center(
+              child: ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(6)),
+                child: SizedBox(
+                  width: thumbW,
+                  height: thumbH,
+                  child: OptimizedMediaImage.poster(
+                    client: null,
+                    imagePath: thumb,
+                    localFilePath: local,
+                    width: thumbW,
+                    height: thumbH,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  group.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 27, fontWeight: FontWeight.w600, height: 1.2),
+                ),
+                const SizedBox(height: 4),
+                Builder(
+                  builder: (context) => Text(
+                    downloadDetailLine(group, summary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 20,
+                      height: 1.3,
+                      color: DefaultTextStyle.of(context).style.color?.withValues(alpha: 0.6),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 24),
+          _TvStateCell(group: group, summaryOf: _summary, tick: _tick, held: widget.heldForNetwork, initial: summary),
+        ],
+      ),
     );
   }
 
@@ -414,6 +510,123 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
           const SizedBox(height: 22),
           Expanded(child: _content(context)),
         ],
+      ),
+    );
+  }
+}
+
+/// The right end of a Manage row: the state in words and a thin bar. It follows
+/// the page's one-second tick instead of every progress event, inside its own
+/// repaint boundary.
+class _TvStateCell extends StatefulWidget {
+  const _TvStateCell({
+    required this.group,
+    required this.summaryOf,
+    required this.tick,
+    required this.held,
+    required this.initial,
+  });
+
+  final DownloadGroup group;
+  final DownloadSummary Function(DownloadGroup group) summaryOf;
+  final ValueListenable<int> tick;
+  final bool held;
+  final DownloadSummary initial;
+
+  @override
+  State<_TvStateCell> createState() => _TvStateCellState();
+}
+
+class _TvStateCellState extends State<_TvStateCell> {
+  final TimeLeftStabilizer _stabilizer = TimeLeftStabilizer();
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: SizedBox(
+        width: 260,
+        child: ValueListenableBuilder<int>(
+          valueListenable: widget.tick,
+          builder: (context, _, _) {
+            // The first build uses the row's own summary; ticks read fresh.
+            final s = widget.summaryOf(widget.group);
+            final state = s.state;
+            final waiting = widget.held && s.isActive;
+            final color = DefaultTextStyle.of(context).style.color ?? KColors.text;
+            final grey = color.withValues(alpha: 0.6);
+            if (state == DownloadGroupState.completed) {
+              _stabilizer.reset();
+              return const SizedBox.shrink();
+            }
+            final String text;
+            final IconData icon;
+            if (waiting) {
+              _stabilizer.reset();
+              (icon, text) = (Symbols.wifi_off_rounded, t.downloads.stateWaiting);
+            } else {
+              switch (state) {
+                case DownloadGroupState.paused:
+                  _stabilizer.reset();
+                  (icon, text) = (Symbols.pause_circle_rounded, t.downloads.pausedTooltip);
+                case DownloadGroupState.queued:
+                  _stabilizer.reset();
+                  (icon, text) = (Symbols.schedule_rounded, t.downloads.queuedTooltip);
+                case DownloadGroupState.failed:
+                  _stabilizer.reset();
+                  (icon, text) = (Symbols.error_outline_rounded, t.downloads.stateFailed);
+                default:
+                  final left = _stabilizer.update(s.timeLeft);
+                  icon = Symbols.arrow_downward_rounded;
+                  text = left != null
+                      ? formatDownloadTimeLeft(left)
+                      : t.downloads.percent(n: (s.fraction * 100).round());
+              }
+            }
+            final showBar = state != DownloadGroupState.queued && state != DownloadGroupState.failed;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    AppIcon(icon, size: 22, color: grey),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: 'Inter', fontSize: 20, color: grey),
+                      ),
+                    ),
+                  ],
+                ),
+                if (showBar) ...[
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: const BorderRadius.all(Radius.circular(3)),
+                    child: SizedBox(
+                      height: 5,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ColoredBox(color: color.withValues(alpha: 0.22)),
+                          FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: s.fraction.clamp(0.0, 1.0),
+                            child: ColoredBox(color: waiting || state == DownloadGroupState.paused ? grey : color),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }
