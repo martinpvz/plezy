@@ -180,4 +180,22 @@ void main() {
     expect(builds, everyElement(0));
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('the first and the last key do not rebuild the whole page', (tester) async {
+    final field = await _mount(tester);
+    field.text = 'a';
+    final first = await auditFrame(tester);
+    // The page used to rebuild for the clear button: 275 builds.
+    expect(first.buildCount, lessThan(60), reason: '$first');
+    // The dock field still shows its clear button on its own.
+    expect(find.byKey(const ValueKey('clear')), findsOneWidget);
+    field.text = 'al';
+    expect((await auditFrame(tester)).buildCount, lessThan(60));
+    field.clear();
+    final cleared = await auditFrame(tester);
+    expect(cleared.buildCount, lessThan(400));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('clear')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

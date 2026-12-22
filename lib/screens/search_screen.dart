@@ -562,6 +562,10 @@ class _SearchScreenState extends State<SearchScreen>
     );
   }
 
+  /// The phone layout's dock field follows the controller itself.
+  @override
+  bool get rebuildForClearAffordance => !kinoraPhoneLayout(context);
+
   @override
   Widget build(BuildContext context) {
     if (kinoraTvLayout(context)) return _buildKinoraTv(context);

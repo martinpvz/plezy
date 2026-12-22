@@ -45,6 +45,13 @@ mixin DebouncedMediaSearch<T extends StatefulWidget, R> on State<T> {
   /// Names the focus nodes and log lines.
   String get searchDebugLabel => widget.runtimeType.toString();
 
+  /// Whether the page itself must be rebuilt when the field goes from empty to
+  /// filled (and back) so its clear affordance follows. A screen whose field
+  /// listens to the controller on its own returns false: the page-wide rebuild
+  /// then costs the whole page for nothing (275 builds on the first key of the
+  /// phone Search page).
+  bool get rebuildForClearAffordance => true;
+
   /// Run the actual search. Non-cancellation errors flip [lastSearchFailed].
   Future<List<R>> performSearchQuery(String query);
 
@@ -94,7 +101,7 @@ mixin DebouncedMediaSearch<T extends StatefulWidget, R> on State<T> {
     // only appeared when a search landed ~500ms later.
     if (query.isNotEmpty != _showedClearButton) {
       _showedClearButton = query.isNotEmpty;
-      setState(() {});
+      if (rebuildForClearAffordance) setState(() {});
     }
 
     if (query.isEmpty) {
