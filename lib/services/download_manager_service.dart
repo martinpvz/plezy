@@ -3674,6 +3674,38 @@ class DownloadManagerService {
     await _deleteDownloadRowAndRelease(globalKey);
   }
 
+  /// The stored video files of [record] that are still on disk although its
+  /// download was just deleted. A file that is already gone does not count, nor
+  /// one another download still records (it stays on purpose).
+  Future<List<String>> _storedFilesStillPresent(DownloadedMediaItem? record) async {
+    if (record == null) return const [];
+    final remaining = <String>[];
+    for (final stored in record.storedPartPaths) {
+      try {
+        if (await _database.isVideoFilePathRecordedByOtherDownload(stored, excludingGlobalKey: record.globalKey)) {
+          continue;
+        }
+        final present = _storageService.isSafUri(stored)
+            ? await _safStorage.exists(stored, isDir: false)
+            : await File(await _storageService.ensureAbsolutePath(stored)).exists();
+        if (present) remaining.add(stored);
+      } catch (e) {
+        appLogger.w('Could not check whether $stored was deleted', error: e);
+        remaining.add(stored);
+      }
+    }
+    return remaining;
+  }
+
+  /// Throws when a file of [record] survived its deletion, so the row (the
+  /// only thing pointing at the file) is kept and the failure reported.
+  Future<void> _throwIfStoredFilesRemain(DownloadedMediaItem? record) async {
+    final remaining = await _storedFilesStillPresent(record);
+    if (remaining.isEmpty) return;
+    appLogger.e('Download ${record?.globalKey} kept: could not delete ${remaining.join(', ')}');
+    throw _DownloadFilesRemainException(remaining.first);
+  }
+
   Future<void> deleteDownload(String globalKey) {
     return _withCancellation(
       globalKey,
@@ -3694,6 +3726,7 @@ class DownloadManagerService {
         if (metadata == null) {
           // Fallback deletion without progress
           await _deleteMediaFilesWithMetadata(serverId, ratingKey, downloadRecord: downloadRecord, metadata: null);
+          await _throwIfStoredFilesRemain(downloadRecord);
           await _deleteForItemByServer(serverId, ratingKey, clientScopeId: clientScopeId);
           await _deleteDownloadRowAndRelease(globalKey);
           return;
@@ -3719,6 +3752,7 @@ class DownloadManagerService {
           children: children,
         );
 
+        await _throwIfStoredFilesRemain(downloadRecord);
         await _deleteForItemByServer(serverId, ratingKey, clientScopeId: clientScopeId);
 
         await _deleteDownloadRowAndRelease(globalKey);
@@ -3815,6 +3849,8 @@ class DownloadManagerService {
         default:
           appLogger.w('Unknown type for deletion: ${metadata.kind.id}');
       }
+    } on _DownloadFilesRemainException {
+      rethrow;
     } catch (e, stack) {
       appLogger.e('Error deleting files', error: e, stackTrace: stack);
     }
@@ -4004,6 +4040,8 @@ class DownloadManagerService {
       } else {
         await _deleteShowStorageDirectory(container);
       }
+    } on _DownloadFilesRemainException {
+      rethrow;
     } catch (e, stack) {
       final storageLabel = _storageService.isUsingSaf ? 'SAF ' : '';
       appLogger.e('Error deleting $storageLabel$label files', error: e, stackTrace: stack);
@@ -4073,6 +4111,7 @@ class DownloadManagerService {
     required Future<void> Function(DownloadedMediaItem leaf, String? scopeId) deleteFiles,
   }) async {
     final containerGlobalKey = buildGlobalKey(ServerId(serverId), containerKey);
+    DownloadedMediaItem? failedLeaf;
     for (int i = 0; i < leaves.length; i++) {
       final leaf = leaves[i];
       final scopeId = leaf.clientScopeId ?? clientScopeId;
@@ -4088,9 +4127,16 @@ class DownloadManagerService {
       );
 
       await deleteFiles(leaf, scopeId);
+      // A leaf whose file survived keeps its row; the rest are still deleted.
+      if ((await _storedFilesStillPresent(leaf)).isNotEmpty) {
+        appLogger.e('Download ${leaf.globalKey} kept: its file could not be deleted');
+        failedLeaf ??= leaf;
+        continue;
+      }
       await _deleteForItemByServer(ServerId(serverId), leaf.ratingKey, clientScopeId: scopeId);
       await _deleteDownloadRowAndRelease(buildGlobalKey(ServerId(serverId), leaf.ratingKey));
     }
+    if (failedLeaf != null) await _throwIfStoredFilesRemain(failedLeaf);
   }
 
   /// Delete a single downloaded track. File deletion runs off the DB record
@@ -4604,4 +4650,9 @@ String? _safeDownloadExtension(String raw) {
   final ext = raw.split(RegExp(r'[,|]')).first.trim().replaceFirst(RegExp(r'^\.+'), '').toLowerCase();
   if (ext.isEmpty || !RegExp(r'^[a-z0-9][a-z0-9._-]{0,39}$').hasMatch(ext)) return null;
   return ext;
+}
+
+/// A downloaded file could not be deleted, so its row was kept.
+class _DownloadFilesRemainException extends FileSystemException {
+  const _DownloadFilesRemainException(String path) : super('Could not delete the downloaded file', path);
 }

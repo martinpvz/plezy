@@ -2029,21 +2029,25 @@ void main() {
       );
     });
 
-    test('SAF deletion failure still cleans sidecars, cache, and database state', () async {
-      final result = await _runEpisodeDeletion(saf: true, failVideoDeletion: true);
+    test(
+      'a video that cannot be deleted keeps its row and cache, reports the failure, and still cleans sidecars',
+      () async {
+        final result = await _runEpisodeDeletion(saf: true, failVideoDeletion: true);
 
-      expect(
-        result,
-        const _DeletionResult(
-          rowDeleted: true,
-          cacheDeleted: true,
-          videoDeleted: false,
-          thumbnailDeleted: true,
-          subtitlesDeleted: true,
-          progressItems: [0, 1],
-        ),
-      );
-    });
+        expect(
+          result,
+          const _DeletionResult(
+            failed: true,
+            rowDeleted: false,
+            cacheDeleted: false,
+            videoDeleted: false,
+            thumbnailDeleted: true,
+            subtitlesDeleted: true,
+            progressItems: [0],
+          ),
+        );
+      },
+    );
 
     test('movie, season, and show deletion agree across filesystem and SAF', () async {
       for (final kind in [MediaKind.movie, MediaKind.season, MediaKind.show]) {
@@ -4030,9 +4034,15 @@ Future<_DeletionResult> _runEpisodeDeletion({required bool saf, bool failVideoDe
   final subscription = manager.deletionProgressStream.listen(progress.add);
 
   try {
-    await manager.deleteDownload(globalKey);
+    var failed = false;
+    try {
+      await manager.deleteDownload(globalKey);
+    } on FileSystemException {
+      failed = true;
+    }
     await Future<void>.delayed(Duration.zero);
     return _DeletionResult(
+      failed: failed,
       rowDeleted: await db.getDownloadedMedia(globalKey) == null,
       cacheDeleted: await PlexApiCache.instance.getMetadata(serverId, 'episode-1') == null,
       videoDeleted: saf ? !safStorage.existsSync(safVideoUri) : !await File(filesystemVideoPath).exists(),
@@ -4485,6 +4495,7 @@ class _DeletionResult {
     required this.thumbnailDeleted,
     required this.subtitlesDeleted,
     required this.progressItems,
+    this.failed = false,
   });
 
   final bool rowDeleted;
@@ -4494,6 +4505,9 @@ class _DeletionResult {
   final bool subtitlesDeleted;
   final List<int> progressItems;
 
+  /// The deletion reported a failure to its caller.
+  final bool failed;
+
   @override
   bool operator ==(Object other) =>
       other is _DeletionResult &&
@@ -4502,6 +4516,7 @@ class _DeletionResult {
       videoDeleted == other.videoDeleted &&
       thumbnailDeleted == other.thumbnailDeleted &&
       subtitlesDeleted == other.subtitlesDeleted &&
+      failed == other.failed &&
       _listEquals(progressItems, other.progressItems);
 
   @override
@@ -4511,6 +4526,7 @@ class _DeletionResult {
     videoDeleted,
     thumbnailDeleted,
     subtitlesDeleted,
+    failed,
     Object.hashAll(progressItems),
   );
 }

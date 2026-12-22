@@ -2188,17 +2188,30 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     if (isStale()) return;
     if (container == null && descendantKeys.isEmpty) return;
     _batchDeletionDepth++;
+    Object? firstError;
+    StackTrace? firstStack;
     try {
       for (final key in descendantKeys) {
         if (isStale()) return;
         final meta = _metadata[key];
-        await _deleteDownload(key, notify: false, profileGeneration: profileGeneration);
+        try {
+          await _deleteDownload(key, notify: false, profileGeneration: profileGeneration);
+        } catch (e, st) {
+          // One file that cannot be deleted keeps its own row only; the rest go.
+          firstError ??= e;
+          firstStack ??= st;
+          continue;
+        }
         if (meta != null) DeletionNotifier().notifyDeletedItem(item: meta, isDownloadOnly: true);
       }
     } finally {
       _batchDeletionDepth--;
     }
 
+    if (firstError != null) {
+      safeNotifyListeners();
+      Error.throwWithStackTrace(firstError, firstStack!);
+    }
     if (container != null) DeletionNotifier().notifyDeletedItem(item: container, isDownloadOnly: true);
     safeNotifyListeners();
   }
