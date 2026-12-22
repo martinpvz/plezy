@@ -2524,23 +2524,77 @@ void main() {
     });
   });
 
+  group('network loss', () {
+    Future<({AppDatabase db, DownloadManagerService manager, List<MediaServerClient> drains, List<Task> resumed})>
+    setUpLoss({bool resumeSucceeds = false}) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      await db.insertDownload(
+        serverId: ServerId('srv'),
+        ratingKey: 'item-1',
+        globalKey: 'srv:item-1',
+        type: 'movie',
+        status: DownloadStatus.downloading.index,
+      );
+      await db.updateBgTaskId('srv:item-1', 'current-task');
+      await db.updateDownloadProgress('srv:item-1', 40, 400, 1000);
+      await db.addToQueue(mediaGlobalKey: 'srv:item-1');
+      final drains = <MediaServerClient>[];
+      final manager = DownloadManagerService(
+        database: db,
+        storageService: DownloadStorageService.instance,
+        clientResolver: (serverId, {clientScopeId}) => null,
+        downloadsSupportedOverride: true,
+        queueProcessorOverride: (client) async => drains.add(client),
+      );
+      addTearDown(manager.dispose);
+      return (db: db, manager: manager, drains: drains, resumed: <Task>[]);
+    }
+
+    for (final description in [
+      "SocketException: Failed host lookup: 'plex.example.com' (OS Error: nodename nor servname provided, errno = 8)",
+      'java.net.UnknownHostException: Unable to resolve host "plex.example.com": No address associated with hostname',
+      'Connection refused',
+      'Network is unreachable',
+    ]) {
+      test('"$description" puts the download back in the queue, not failed, and waits for the server', () async {
+        final f = await setUpLoss();
+        await f.manager.debugHandleTaskStatus(
+          TaskStatusUpdate(_downloadTask('current-task', 'srv:item-1'), TaskStatus.failed, TaskException(description)),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        final row = await f.db.getDownloadedMedia('srv:item-1');
+        expect(row?.status, DownloadStatus.queued.index);
+        expect(row?.errorMessage, isNull);
+        expect(await f.db.getNextQueueItem(), isNotNull);
+        // No retry storm: nothing re-drives the queue by itself.
+        expect(f.drains, isEmpty);
+
+        // The server's status changed: now it is driven once.
+        f.manager.resumeQueuedDownloads(_ArtworkRepairClient(serverId: ServerId('srv'), items: const {}));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(f.drains, hasLength(1));
+      });
+    }
+
+    test('real failures (a 404, a refusal) still fail the download', () async {
+      final f = await setUpLoss();
+      await f.manager.debugHandleTaskStatus(
+        TaskStatusUpdate(
+          _downloadTask('current-task', 'srv:item-1'),
+          TaskStatus.failed,
+          TaskHttpException('gone', 404),
+        ),
+      );
+      final row = await f.db.getDownloadedMedia('srv:item-1');
+      expect(row?.status, DownloadStatus.failed.index);
+    });
+  });
+
   group('native failure copy', () {
     // Descriptions as each platform's downloader actually reports them.
     final cases = <(String, TaskException, String Function())>[
-      (
-        'Android DNS failure, typed as a file-system error',
-        TaskFileSystemException(
-          'java.net.UnknownHostException: Unable to resolve host "plex.example.com": No address associated with hostname',
-        ),
-        () => t.errors.reasonUnreachable,
-      ),
-      (
-        'desktop DNS failure, typed as a file-system error',
-        TaskFileSystemException(
-          "SocketException: Failed host lookup: 'plex.example.com' (OS Error: nodename nor servname provided, errno = 8)",
-        ),
-        () => t.errors.reasonUnreachable,
-      ),
       ('native timeout', TaskConnectionException('Task timed out'), () => t.errors.reasonTimedOut),
       (
         "Android's catch-all quoting the tokenized URL",

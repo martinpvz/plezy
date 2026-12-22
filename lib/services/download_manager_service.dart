@@ -1450,6 +1450,18 @@ class DownloadManagerService {
     }
   }
 
+  /// Downloads that went back to the queue because the network or their server
+  /// was unreachable. A drain skips them (they would fail again at once, a
+  /// retry storm); only [resumeQueuedDownloads], called when a server's status
+  /// changes, lets them run again.
+  final Set<String> _heldAfterNetworkLoss = {};
+
+  /// The subset of [_heldAfterNetworkLoss] whose partial file was kept, so the
+  /// next drain first tries to continue the interrupted transfer (a server
+  /// without range support, or a downloader without resume data, falls back to
+  /// a fresh download).
+  final Set<String> _resumableAfterNetworkLoss = {};
+
   /// Resume queued downloads that have no active processing.
   /// Call after a [MediaServerClient] becomes available (e.g. after server connect on launch).
   void resumeQueuedDownloads(MediaServerClient client) {
@@ -1461,6 +1473,9 @@ class DownloadManagerService {
       appLogger.d('Skipping resumeQueuedDownloads — offline');
       return;
     }
+
+    // A server status change is the signal that held downloads may run again.
+    _heldAfterNetworkLoss.clear();
 
     unawaited(repairPendingSupplementaryDownloads());
     unawaited(repairMissingArtworkForDownloads());
@@ -1899,7 +1914,7 @@ class DownloadManagerService {
         _queueRerunRequested = false;
         // Heads whose client could not be resolved this cycle: excluded from the
         // next lookup so the drain advances instead of re-reading the same row.
-        final skippedGlobalKeys = <String>{};
+        final skippedGlobalKeys = <String>{..._heldAfterNetworkLoss};
         while (!_queueBlockedByStorageFailure) {
           if (_consecutiveQueueFailures >= _maxConsecutiveFailures) {
             appLogger.w('Circuit breaker: $_consecutiveQueueFailures consecutive failures, pausing queue');
@@ -1914,6 +1929,10 @@ class DownloadManagerService {
           if (itemClient == null) {
             appLogger.d('Skipping queued download ${nextItem.mediaGlobalKey}: server offline');
             skippedGlobalKeys.add(nextItem.mediaGlobalKey);
+            continue;
+          }
+          if (await _tryContinueAfterNetworkLoss(nextItem.mediaGlobalKey)) {
+            _consecutiveQueueFailures = 0;
             continue;
           }
           final enqueued = await _prepareAndEnqueueDownload(nextItem.mediaGlobalKey, itemClient, nextItem);
@@ -1948,6 +1967,8 @@ class DownloadManagerService {
   }
 
   Future<void> _requeueDownload(String globalKey, {MediaServerClient? fallbackClient}) async {
+    _heldAfterNetworkLoss.remove(globalKey);
+    _resumableAfterNetworkLoss.remove(globalKey);
     final row = await _database.getDownloadedMedia(globalKey);
     await _transitionStatus(globalKey, DownloadStatus.queued, progress: row == null ? null : _storedPartsPercent(row));
     await _database.addToQueue(mediaGlobalKey: globalKey);
@@ -2782,12 +2803,15 @@ class DownloadManagerService {
     final retryCount = existing.retryCount;
 
     // DNS/connection errors fail instantly and exhaust native retries in milliseconds,
-    // creating a retry storm. Treat them as permanent failures.
+    // so they are never retried on a timer (a retry storm): the download goes back
+    // to the queue and waits for its server to become reachable again.
     final isNetworkError =
         httpStatus == null &&
         description != null &&
         (description.contains('Unable to resolve host') ||
+            description.contains('UnknownHostException') ||
             description.contains('No address associated with hostname') ||
+            description.contains('Failed host lookup') ||
             description.contains('Network is unreachable') ||
             description.contains('Connection refused'));
     final isServerError = httpStatus == 500 && (description?.contains('500 Internal Server Error') ?? false);
@@ -2795,14 +2819,16 @@ class DownloadManagerService {
     final client = await _getClientForDownloadKey(globalKey);
     final hadProgress = existing.downloadedBytes > 0;
 
+    if (isNetworkError) {
+      await _requeueAfterNetworkLoss(globalKey, existing);
+      return;
+    }
+
     if (!isNetworkError && !isServerError && retryCount < _maxAppRetries && client != null) {
       // App-level auto-retry: schedule a fresh download after a delay.
       // Each new task gets 5 native retries with Range-based resume.
       await _scheduleDownloadRetry(globalKey, client, retryCount, errorMessage, processQueueAfterProgress: hadProgress);
     } else {
-      if (isNetworkError) {
-        appLogger.w('Network error for $globalKey, failing permanently (no auto-retry)');
-      }
       final userMessage = isServerError ? t.downloads.serverErrorBitrate : errorMessage;
       await _onDownloadPermanentlyFailed(globalKey, taskId, userMessage);
     }
@@ -2855,6 +2881,35 @@ class DownloadManagerService {
     // Try to enqueue more items from the queue
     final client = await _getClientForDownloadKey(globalKey);
     if (client != null) unawaited(_processQueue(client));
+  }
+
+  /// Puts a download that lost its network (or whose server went away) back in
+  /// the queue without processing it. It runs again when [resumeQueuedDownloads]
+  /// is called on a server status change, never in a loop.
+  Future<void> _requeueAfterNetworkLoss(String globalKey, DownloadedMediaItem existing) async {
+    appLogger.w('Network error for $globalKey, back to the queue until its server is reachable');
+    _heldAfterNetworkLoss.add(globalKey);
+    // The task id and partial file stay, so the next pass can continue from the bytes already stored.
+    if (existing.downloadedBytes > 0 && existing.bgTaskId != null) _resumableAfterNetworkLoss.add(globalKey);
+    await _transitionStatus(globalKey, DownloadStatus.queued, progress: existing.progress);
+    if (await _queueItemFor(globalKey) == null) await _database.addToQueue(mediaGlobalKey: globalKey);
+  }
+
+  /// Continues the interrupted native transfer of [globalKey] from its stored
+  /// bytes, if it was set aside by [_requeueAfterNetworkLoss]. False when there
+  /// is nothing to continue or the downloader cannot (no resume data, a server
+  /// without range support): the caller starts the download afresh.
+  Future<bool> _tryContinueAfterNetworkLoss(String globalKey) async {
+    if (!_resumableAfterNetworkLoss.remove(globalKey)) return false;
+    final bgTaskId = await _database.getBgTaskId(globalKey);
+    if (bgTaskId == null) return false;
+    if (await _tryResumeNativeTask(globalKey, bgTaskId)) return true;
+    // A failed attempt leaves the row paused; it is still waiting in the queue.
+    final row = await _database.getDownloadedMedia(globalKey);
+    if (row != null && row.status == DownloadStatus.paused.index) {
+      await _transitionStatus(globalKey, DownloadStatus.queued);
+    }
+    return false;
   }
 
   /// Execute an app-level auto-retry: transition back to queued and re-enqueue.
@@ -3477,6 +3532,8 @@ class DownloadManagerService {
     // Mark as pausing synchronously so callbacks from holding-queue promotions
     // can detect and cancel promoted tasks before any await yields.
     _pausingKeys.add(globalKey);
+    _heldAfterNetworkLoss.remove(globalKey);
+    _resumableAfterNetworkLoss.remove(globalKey);
 
     try {
       _cancelDownloadTimers(globalKey);
@@ -3584,6 +3641,8 @@ class DownloadManagerService {
     required Future<void> Function() body,
   }) async {
     _cancellingKeys.add(globalKey);
+    _heldAfterNetworkLoss.remove(globalKey);
+    _resumableAfterNetworkLoss.remove(globalKey);
     try {
       _cancelDownloadTimers(globalKey);
       final bgTaskId = await _database.getBgTaskId(globalKey);
