@@ -8,6 +8,10 @@ import 'package:provider/provider.dart';
 import '../focus/dpad_navigator.dart';
 import '../focus/focusable_button.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/settings/choice_sheets.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_list.dart';
+import '../kinora/tv/tv_side_panel.dart';
 import '../media/media_kind.dart';
 import '../models/seerr/seerr_details.dart';
 import '../models/seerr/seerr_media.dart';
@@ -45,12 +49,19 @@ Future<void> showSeerrRequestSheet(
   required int tmdbId,
   required String title,
 }) async {
-  final close = await OverlaySheetController.showAdaptive<SeerrRequestSheetClose>(
-    context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => SeerrRequestSheet(source: source, kind: kind, tmdbId: tmdbId, title: title),
-  );
+  // Kinora TV: the same form as a right-hand side panel (`_buildTvPanel`).
+  final Future<SeerrRequestSheetClose?> opened = kinoraTvLayout(context)
+      ? showKTvSidePanel<SeerrRequestSheetClose>(
+          context,
+          builder: (_) => SeerrRequestSheet(source: source, kind: kind, tmdbId: tmdbId, title: title),
+        )
+      : OverlaySheetController.showAdaptive<SeerrRequestSheetClose>(
+          context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (_) => SeerrRequestSheet(source: source, kind: kind, tmdbId: tmdbId, title: title),
+        );
+  final close = await opened;
   if (close == SeerrRequestSheetClose.permissionRevoked && context.mounted) {
     showErrorSnackBar(context, t.seerr.permissionRevoked);
   }
@@ -588,6 +599,7 @@ class _SeerrRequestSheetState extends State<SeerrRequestSheet> {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildTvPanel();
     final theme = Theme.of(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -651,6 +663,300 @@ class _SeerrRequestSheetState extends State<SeerrRequestSheet> {
         ],
       ),
     );
+  }
+
+  // ---------- Kinora TV side panel ----------
+
+  /// The same form as [build], in the TV list language: season rows with a
+  /// check, the 4K row, one row per destination setting (each opens a choice
+  /// panel) and the Request button as the panel footer. Every state and rule
+  /// above (availability, permissions, 4K gates, submit) is shared.
+  Widget _buildTvPanel() {
+    var autofocus = true;
+    bool take() {
+      final value = autofocus;
+      autofocus = false;
+      return value;
+    }
+
+    final body = <Widget>[];
+    Widget? footer;
+    if (_loading) {
+      body.add(
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Center(child: LoadingIndicatorBox()),
+        ),
+      );
+    } else if (_loadFailed) {
+      body.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 20),
+          child: Text(t.seerr.requestsLoadFailed, style: _tvBody),
+        ),
+      );
+      body.add(
+        KTvListGroup(
+          children: [
+            KTvListRow(
+              label: t.common.retry,
+              icon: Symbols.refresh_rounded,
+              autofocus: true,
+              onSelect: () => unawaited(_load()),
+            ),
+          ],
+        ),
+      );
+    } else if (_nothingToRequest) {
+      body.add(
+        Row(
+          children: [
+            const AppIcon(Symbols.check_circle_rounded, fill: 1, color: Color(0xFFFFFFFF)),
+            const SizedBox(width: 14),
+            Expanded(child: Text((_isMovie ? _movieBlockedLabel : null) ?? t.seerr.nothingToRequest, style: _tvBody)),
+          ],
+        ),
+      );
+    } else {
+      if (!_isMovie && _partialSeasons) {
+        final requestable = _requestableSeasons;
+        final allSelected = requestable.isNotEmpty && requestable.every(_selectedSeasons.contains);
+        body.add(_tvHeading(t.seerr.seasons));
+        body.add(
+          KTvListGroup(
+            children: [
+              KTvListRow(
+                key: const ValueKey('seerr-tv-all-seasons'),
+                label: t.seerr.allSeasons,
+                selected: allSelected,
+                autofocus: take(),
+                enabled: !_submitting,
+                onSelect: () => setState(() {
+                  if (allSelected) {
+                    _selectedSeasons.clear();
+                  } else {
+                    _selectedSeasons.addAll(requestable);
+                  }
+                }),
+              ),
+              for (final season in _seasons) _tvSeasonRow(season),
+            ],
+          ),
+        );
+        body.add(const SizedBox(height: 28));
+      }
+      if (_can4k) {
+        body.add(
+          KTvListGroup(
+            children: [
+              KTvListRow(
+                key: const ValueKey('seerr-tv-4k'),
+                label: t.seerr.request4k,
+                icon: Symbols.four_k_rounded,
+                selected: _is4k,
+                autofocus: take(),
+                enabled: !_submitting,
+                onSelect: () => _toggle4k(!_is4k),
+              ),
+            ],
+          ),
+        );
+        body.add(const SizedBox(height: 28));
+      }
+      if (_advancedAllowed && _serversForVariant.isNotEmpty) {
+        final rows = _tvAdvancedRows(take);
+        if (rows.isNotEmpty) {
+          body.add(_tvHeading(t.seerr.advancedOptions));
+          body.add(KTvListGroup(children: rows));
+          body.add(const SizedBox(height: 28));
+        }
+        if (_isAnime) {
+          body.add(Text(t.seerr.animeNote, style: _tvBody.copyWith(fontSize: 22, color: const Color(0x99FFFFFF))));
+        }
+      }
+      if (_errorText case final String error) {
+        body.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(error, style: _tvBody.copyWith(color: KTvList.destructive)),
+          ),
+        );
+      }
+      footer = KTvPanelButton(
+        key: const ValueKey('seerr-tv-submit'),
+        label: t.seerr.request,
+        autofocus: take(),
+        onSelect: () {
+          if (_canSubmit) unawaited(_submit());
+        },
+      );
+    }
+    return KTvPanelScaffold(
+      title: t.seerr.request,
+      subtitle: widget.title,
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
+      footer: footer,
+    );
+  }
+
+  static const TextStyle _tvBody = TextStyle(fontSize: 25, fontWeight: FontWeight.w500, color: Color(0xFFFFFFFF));
+
+  Widget _tvHeading(String text) => Padding(
+    padding: const EdgeInsets.only(left: 4, bottom: 12),
+    child: Text(
+      text,
+      style: _tvBody.copyWith(fontSize: 22, fontWeight: FontWeight.w700, color: const Color(0x99FFFFFF)),
+    ),
+  );
+
+  Widget _tvSeasonRow(SeerrSeason season) {
+    final number = season.seasonNumber;
+    final blocked = _seasonBlockedLabel(number);
+    final episodes = season.episodeCount;
+    return KTvListRow(
+      key: ValueKey('seerr-tv-season-$number'),
+      label: season.name ?? t.common.seasonNumber(number: number),
+      subtitle: episodes == null ? null : t.explore.episodeCount(n: episodes),
+      value: blocked,
+      selected: blocked != null || _selectedSeasons.contains(number),
+      enabled: blocked == null && !_submitting,
+      onSelect: () => setState(() {
+        if (!_selectedSeasons.remove(number)) _selectedSeasons.add(number);
+      }),
+    );
+  }
+
+  List<Widget> _tvAdvancedRows(bool Function() take) {
+    final authorityGeneration = _authorityGeneration;
+    final selectionGeneration = _serverSelectionGeneration;
+    bool canSelect() =>
+        mounted &&
+        _connected &&
+        _advancedAllowed &&
+        !_submitting &&
+        authorityGeneration == _authorityGeneration &&
+        selectionGeneration == _serverSelectionGeneration;
+    final servers = _serversForVariant;
+    final detail = _serverDetail;
+    final server = detail?.server ?? _server;
+    final profiles = detail?.profiles ?? const <SeerrServiceProfile>[];
+    final folders = detail?.rootFolders ?? const <SeerrRootFolder>[];
+    final languages = detail?.languageProfiles ?? const <SeerrServiceProfile>[];
+    final tags = detail?.tags ?? const <SeerrServiceTag>[];
+    final defaultProfileId = _defaultProfileId(server);
+    final defaultRootFolder = _defaultRootFolder(server);
+    final defaultLanguageProfileId = _defaultLanguageProfileId(server);
+
+    Widget picker<T>({
+      required String key,
+      required IconData icon,
+      required String label,
+      required String value,
+      required List<T> options,
+      required String Function(T) describe,
+      required bool Function(T) isSelected,
+      required void Function(T) onSelected,
+    }) {
+      return KTvListRow(
+        key: ValueKey('seerr-tv-$key'),
+        label: label,
+        icon: icon,
+        subtitle: value.isEmpty ? null : value,
+        chevron: true,
+        autofocus: take(),
+        enabled: !_submitting,
+        onSelect: () async {
+          final picked = await showKChoiceSheet(
+            context,
+            title: label,
+            options: [for (final option in options) KChoiceOption(title: describe(option))],
+            selectedIndex: options.indexWhere(isSelected),
+          );
+          if (picked != null && picked >= 0 && picked < options.length && canSelect()) onSelected(options[picked]);
+        },
+      );
+    }
+
+    String describeProfile(SeerrServiceProfile p) =>
+        _describeOption(p.name ?? '#${p.id}', isDefault: p.id == defaultProfileId);
+    String describeFolder(SeerrRootFolder f) =>
+        _describeOption(f.path ?? '#${f.id}', isDefault: f.path == defaultRootFolder);
+    String describeLanguage(SeerrServiceProfile p) =>
+        _describeOption(p.name ?? '#${p.id}', isDefault: p.id == defaultLanguageProfileId);
+    return [
+      if (servers.length > 1)
+        picker<SeerrServiceInstance>(
+          key: 'server',
+          icon: Symbols.dns_rounded,
+          label: t.seerr.destinationServer,
+          value: _server?.name ?? '',
+          options: servers,
+          describe: (s) => s.name ?? '#${s.id}',
+          isSelected: (s) => s.id == _server?.id,
+          onSelected: _adoptServer,
+        ),
+      if (profiles.isNotEmpty)
+        picker<SeerrServiceProfile>(
+          key: 'profile',
+          icon: Symbols.high_quality_rounded,
+          label: t.seerr.qualityProfile,
+          value: profiles.where((p) => p.id == _profileId).map(describeProfile).firstOrNull ?? '',
+          options: profiles,
+          describe: describeProfile,
+          isSelected: (p) => p.id == _profileId,
+          onSelected: (p) => setState(() => _profileId = p.id),
+        ),
+      if (folders.isNotEmpty)
+        picker<SeerrRootFolder>(
+          key: 'folder',
+          icon: Symbols.folder_rounded,
+          label: t.seerr.rootFolder,
+          value: folders.where((f) => f.path == _rootFolder).map(describeFolder).firstOrNull ?? _rootFolder ?? '',
+          options: folders,
+          describe: describeFolder,
+          isSelected: (f) => f.path == _rootFolder,
+          onSelected: (f) => setState(() => _rootFolder = f.path),
+        ),
+      if (languages.isNotEmpty)
+        picker<SeerrServiceProfile>(
+          key: 'language',
+          icon: Symbols.language_rounded,
+          label: t.seerr.languageProfile,
+          value: languages.where((p) => p.id == _languageProfileId).map(describeLanguage).firstOrNull ?? '',
+          options: languages,
+          describe: describeLanguage,
+          isSelected: (p) => p.id == _languageProfileId,
+          onSelected: (p) => setState(() => _languageProfileId = p.id),
+        ),
+      if (tags.isNotEmpty)
+        KTvListRow(
+          key: const ValueKey('seerr-tv-tags'),
+          label: t.seerr.tags,
+          icon: Symbols.label_rounded,
+          subtitle: _tagsSummary(tags),
+          chevron: true,
+          autofocus: take(),
+          enabled: !_submitting,
+          onSelect: () async {
+            final selected = {...?_tags};
+            final picked = await showKChecklistSheet(
+              context,
+              title: t.seerr.tags,
+              options: [for (final tag in tags) KChoiceOption(title: tag.label ?? '#${tag.id}')],
+              checked: {
+                for (final (i, tag) in tags.indexed)
+                  if (selected.contains(tag.id)) i,
+              },
+            );
+            if (picked == null || !canSelect()) return;
+            setState(() {
+              _tags = [
+                for (final i in [...picked]..sort()) tags[i].id,
+              ];
+            });
+          },
+        ),
+    ];
   }
 
   Widget _buildLoadError(ThemeData theme) => Padding(

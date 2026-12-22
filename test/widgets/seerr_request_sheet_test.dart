@@ -7,6 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:plezy/focus/focusable_button.dart';
+import 'package:plezy/kinora/tv/tv_layout.dart';
+import 'package:plezy/kinora/tv/tv_list.dart';
+import 'package:plezy/kinora/tv/tv_side_panel.dart';
+import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/models/seerr/seerr_session.dart';
@@ -1249,6 +1253,178 @@ void main() {
       'rootFolder': '/tv',
       'languageProfileId': 1,
       'tags': <int>[],
+    });
+  });
+
+  group('Kinora TV side panel', () {
+    setUp(() {
+      debugKinoraTvLookOverride = true;
+      TvDetectionService.debugSetAppleTVOverride(true);
+    });
+
+    tearDown(() {
+      debugKinoraTvLookOverride = null;
+      TvDetectionService.debugReset();
+    });
+
+    Future<void> key(WidgetTester tester, LogicalKeyboardKey logicalKey) async {
+      await tester.sendKeyEvent(logicalKey);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows seasons as rows, disables the available ones and posts the selected ones', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Map<String, dynamic>? postedBody;
+      final mock = MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/v1/settings/public':
+            return _json(_publicSettings());
+          case '/api/v1/tv/1396':
+            return _json({
+              'id': 1396,
+              'name': 'Breaking Bad',
+              'seasons': [
+                {'seasonNumber': 0, 'episodeCount': 5, 'name': 'Specials'},
+                {'seasonNumber': 1, 'episodeCount': 7, 'name': 'Season 1'},
+                {'seasonNumber': 2, 'episodeCount': 13, 'name': 'Season 2'},
+              ],
+              'mediaInfo': {
+                'status': 4,
+                'status4k': 1,
+                'seasons': [
+                  {'seasonNumber': 1, 'status': 5, 'status4k': 1},
+                ],
+                'requests': [],
+              },
+            });
+          case '/api/v1/request':
+            postedBody = jsonDecode(request.body) as Map<String, dynamic>;
+            return _json({'id': 10, 'status': 1}, status: 201);
+        }
+        fail('unexpected request ${request.url.path}');
+      });
+      final source = _source(mock);
+
+      await _pumpSheet(tester, source: source, kind: MediaKind.show, tmdbId: 1396, title: 'Breaking Bad');
+
+      expect(find.byType(KTvSidePanelSurface), findsOneWidget);
+      expect(find.byType(KTvPanelScaffold), findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsNothing, reason: 'not the Plezy-look form');
+      expect(find.text('Specials'), findsNothing);
+      expect(find.text('Season 1'), findsOneWidget);
+      expect(find.text('Available'), findsOneWidget);
+      expect(tester.widget<KTvListRow>(find.byKey(const ValueKey('seerr-tv-season-1'))).enabled, isFalse);
+      expect(tester.widget<KTvListRow>(find.byKey(const ValueKey('seerr-tv-season-1'))).selected, isTrue);
+      expect(
+        FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<KTvListRow>()?.key,
+        const ValueKey('seerr-tv-all-seasons'),
+      );
+
+      // Nothing selected: the footer button does nothing yet.
+      await tester.tap(find.byKey(const ValueKey('seerr-tv-submit')));
+      await tester.pumpAndSettle();
+      expect(postedBody, isNull);
+
+      await tester.tap(find.text('Season 2'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('seerr-tv-submit')));
+      await tester.pumpAndSettle();
+      expect(postedBody, {
+        'mediaType': 'tv',
+        'mediaId': 1396,
+        'is4k': false,
+        'seasons': [2],
+      });
+      expect(find.byType(KTvSidePanelSurface), findsNothing, reason: 'the panel closes after the request');
+    });
+
+    testWidgets('Back closes the panel', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final mock = MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/v1/settings/public':
+            return _json(_publicSettings());
+          case '/api/v1/movie/603':
+            return _json({'id': 603, 'title': 'The Matrix'});
+        }
+        fail('unexpected request ${request.url.path}');
+      });
+      await _pumpSheet(tester, source: _source(mock), kind: MediaKind.movie, tmdbId: 603, title: 'The Matrix');
+      expect(find.byType(KTvPanelScaffold), findsOneWidget);
+      expect(find.text('The Matrix'), findsWidgets);
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(find.byType(KTvPanelScaffold), findsNothing);
+    });
+
+    testWidgets('advanced options are rows that open a choice panel and change the destination', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Map<String, dynamic>? postedBody;
+      const server = {
+        'id': 0,
+        'name': 'Radarr Main',
+        'is4k': false,
+        'isDefault': true,
+        'activeProfileId': 6,
+        'activeDirectory': '/movies',
+      };
+      final mock = MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/v1/settings/public':
+            return _json(_publicSettings());
+          case '/api/v1/movie/550':
+            return _json({'id': 550, 'title': 'Fight Club'});
+          case '/api/v1/service/radarr':
+            return _json([server]);
+          case '/api/v1/service/radarr/0':
+            return _json({
+              'server': server,
+              'profiles': [
+                {'id': 6, 'name': '1080p'},
+                {'id': 7, 'name': '4K Remux'},
+              ],
+              'rootFolders': [
+                {'id': 1, 'path': '/movies'},
+              ],
+            });
+          case '/api/v1/request':
+            postedBody = jsonDecode(request.body) as Map<String, dynamic>;
+            return _json({'id': 11, 'status': 2}, status: 201);
+        }
+        fail('unexpected request ${request.url.path}');
+      });
+      final source = _source(mock, permissions: SeerrPermission.admin);
+
+      await _pumpSheet(tester, source: source, kind: MediaKind.movie, tmdbId: 550, title: 'Fight Club');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(KTvPanelScaffold), findsOneWidget);
+      expect(find.text('Quality profile'), findsOneWidget);
+      expect(find.text('1080p (Default)'), findsOneWidget);
+      expect(find.text('Destination server'), findsNothing);
+
+      await tester.tap(find.text('Quality profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('4K Remux'), findsOneWidget);
+      await tester.tap(find.text('4K Remux'));
+      await tester.pumpAndSettle();
+      expect(find.text('4K Remux'), findsOneWidget, reason: 'the row now shows the pick');
+
+      await tester.tap(find.byKey(const ValueKey('seerr-tv-submit')));
+      await tester.pumpAndSettle();
+      expect(postedBody, {
+        'mediaType': 'movie',
+        'mediaId': 550,
+        'is4k': false,
+        'serverId': 0,
+        'profileId': 7,
+        'rootFolder': '/movies',
+      });
     });
   });
 }
