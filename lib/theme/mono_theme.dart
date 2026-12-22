@@ -322,8 +322,12 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform, requ
       onSecondary: c.bg,
       surface: c.surface,
       onSurface: c.text,
-      error: const Color(0xFFB00020),
+      // Same red as destructive rows (6.2:1 on black); #B00020 was 2.9:1.
+      error: const Color(0xFFFF453A),
       onError: Colors.white,
+      // Filled banners keep the deep red behind white text (white on #FF453A is only 3:1).
+      errorContainer: const Color(0xFFB00020),
+      onErrorContainer: Colors.white,
       tertiary: c.text,
       onTertiary: c.bg,
       primaryContainer: c.surface,

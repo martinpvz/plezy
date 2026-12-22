@@ -9,6 +9,7 @@ import '../../media/media_server_client.dart';
 import '../../models/livetv_channel.dart';
 import '../../models/livetv_program.dart';
 import '../../screens/livetv/live_tv_actions_mixin.dart';
+import '../../screens/libraries/state_messages.dart';
 import '../../screens/livetv/live_tv_refresh_mixin.dart';
 import '../../utils/formatters.dart';
 import '../../utils/live_tv_grouping.dart';
@@ -185,9 +186,10 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
     if (widget.isLoading && widget.allChannels.isEmpty) {
       body = const Center(child: KLoader());
     } else if (widget.error != null && widget.allChannels.isEmpty) {
-      body = _message(
-        widget.error!,
+      body = StateMessageWidget(
+        message: widget.error!,
         actionLabel: t.common.retry,
+        actionIcon: Symbols.refresh_rounded,
         onAction: widget.onRetry,
         icon: Symbols.error_rounded,
       );
@@ -210,28 +212,6 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
     return Scaffold(
       backgroundColor: KColors.bg,
       body: FlatGlassScope(child: body),
-    );
-  }
-
-  Widget _message(String text, {String? actionLabel, VoidCallback? onAction, IconData? icon}) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[Icon(icon, size: 52, color: KColors.textTertiary), const SizedBox(height: 14)],
-            Text(text, style: KText.callout.copyWith(fontSize: 16), textAlign: TextAlign.center),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 16),
-              Pressable(
-                onTap: onAction,
-                child: GlassCapsule(height: 40, child: Text(actionLabel, style: KText.button.copyWith(fontSize: 15))),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 

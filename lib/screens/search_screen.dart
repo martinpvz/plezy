@@ -1084,18 +1084,8 @@ class _SearchScreenState extends State<SearchScreen>
   Widget _phoneMessage(String title, String? subtitle, IconData icon) {
     return SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 72, 32, 0),
-        child: Column(
-          children: [
-            Icon(icon, size: 56, color: KColors.textTertiary),
-            const SizedBox(height: 16),
-            Text(title, style: KText.title, textAlign: TextAlign.center),
-            if (subtitle != null) ...[
-              const SizedBox(height: 6),
-              Text(subtitle, style: KText.callout, textAlign: TextAlign.center),
-            ],
-          ],
-        ),
+        padding: const EdgeInsets.only(top: 48),
+        child: StateMessageWidget(message: title, subtitle: subtitle, icon: icon),
       ),
     );
   }

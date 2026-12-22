@@ -4,6 +4,9 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../focus/focusable_button.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/phone_layout.dart';
+import '../../kinora/pressable.dart';
+import '../../kinora/tokens.dart';
 
 /// Base widget for displaying state messages (empty, error, etc.)
 /// Provides a consistent UI pattern for showing icons, messages, and actions
@@ -63,8 +66,57 @@ class StateMessageWidget extends StatelessWidget {
     this.actionUseBackgroundFocus = false,
   });
 
+  /// Phone, tablet and desktop: the Kinora empty state (quiet outline icon, white
+  /// title, one grey line, white capsule). Errors are not red here: the words say
+  /// what went wrong. The action stays a [FocusableButton] for keyboard and D-pad.
+  Widget _buildKinora() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+        child: Column(
+          mainAxisAlignment: .center,
+          children: [
+            if (icon != null) ...[AppIcon(icon, size: 52, color: KColors.textTertiary), const SizedBox(height: 16)],
+            Text(message, textAlign: TextAlign.center, style: KText.title.copyWith(fontSize: 20)),
+            if (subtitle != null) ...[
+              const SizedBox(height: 6),
+              Text(subtitle!, textAlign: TextAlign.center, style: KText.callout),
+            ],
+            if (onAction != null && actionLabel != null) ...[
+              const SizedBox(height: 20),
+              FocusableButton(
+                focusNode: actionFocusNode,
+                onNavigateUp: onActionNavigateUp,
+                onNavigateLeft: onActionNavigateLeft,
+                onBack: onActionBack,
+                onPressed: onAction,
+                autofocus: actionAutofocus,
+                useBackgroundFocus: actionUseBackgroundFocus,
+                child: Pressable(
+                  onTap: onAction,
+                  child: Container(
+                    key: const ValueKey('state-message-action'),
+                    constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    decoration: const BoxDecoration(
+                      color: KColors.text,
+                      borderRadius: BorderRadius.all(Radius.circular(KRadii.capsule)),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(actionLabel!, style: KText.button.copyWith(color: KColors.bg, fontSize: 15)),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraPhoneLayout(context)) return _buildKinora();
     final theme = Theme.of(context);
     return Center(
       child: Padding(

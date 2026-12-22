@@ -4,13 +4,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/focus/focusable_button.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/phone_layout.dart';
+import 'package:plezy/kinora/tokens.dart';
 import 'package:plezy/screens/libraries/state_messages.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() => LocaleSettings.setLocaleSync(AppLocale.en));
-  tearDown(() => LocaleSettings.setLocaleSync(AppLocale.en));
+  setUp(() {
+    // These pin Plezy's layout (TV); the Kinora group below opts in.
+    debugKinoraPhoneLayoutOverride = false;
+    LocaleSettings.setLocaleSync(AppLocale.en);
+  });
+  tearDown(() {
+    debugKinoraPhoneLayoutOverride = null;
+    LocaleSettings.setLocaleSync(AppLocale.en);
+  });
 
   testWidgets('StateMessageWidget forwards action focus behavior to FocusableButton', (tester) async {
     await _pump(
@@ -59,6 +68,50 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump();
     expect(retries, 2);
+  });
+
+  group('Kinora phone layout', () {
+    setUp(() => debugKinoraPhoneLayoutOverride = true);
+
+    testWidgets('error state is white and quiet, with a 44 px capsule that keeps focus and taps', (tester) async {
+      var retries = 0;
+      await _pump(
+        tester,
+        ErrorStateWidget(
+          message: 'Could not load',
+          retryLabel: 'Try again',
+          onRetry: () => retries++,
+          actionAutofocus: true,
+          actionUseBackgroundFocus: true,
+        ),
+      );
+
+      final title = tester.widget<Text>(find.text('Could not load'));
+      expect(title.style!.color, KColors.text);
+      expect(title.style!.fontSize, 20);
+      final button = tester.widget<FocusableButton>(find.byType(FocusableButton));
+      expect(button.autofocus, isTrue);
+      expect(button.useBackgroundFocus, isTrue);
+      expect(tester.getSize(find.byKey(const ValueKey('state-message-action'))).height, greaterThanOrEqualTo(44));
+      expect(find.byType(FilledButton), findsNothing);
+
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(retries, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(retries, 2);
+    });
+
+    testWidgets('empty state shows icon, title and subtitle without an action', (tester) async {
+      await _pump(
+        tester,
+        const EmptyStateWidget(message: 'Nothing here', subtitle: 'Add something', icon: Icons.search),
+      );
+      expect(find.text('Nothing here'), findsOneWidget);
+      expect(find.text('Add something'), findsOneWidget);
+      expect(find.byType(FocusableButton), findsNothing);
+    });
   });
 
   group('ErrorStateWidget localized defaults', () {

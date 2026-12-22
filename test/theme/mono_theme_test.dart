@@ -258,6 +258,10 @@ void main() {
         expect(e.value!.fontFamily, 'Inter', reason: e.key);
         expect(e.value!.fontFamilyFallback, kinoraFontFamilyFallback, reason: e.key);
       }
+      // Errors read at 6:1 on black; filled banners keep their deep red behind white text.
+      expect(theme.colorScheme.error, const Color(0xFFFF453A));
+      expect(theme.colorScheme.errorContainer, const Color(0xFFB00020));
+      expect(theme.colorScheme.onErrorContainer, const Color(0xFFFFFFFF));
       expect(theme.textTheme.bodyLarge!.letterSpacing, 0);
       expect(theme.textTheme.bodyMedium!.letterSpacing, 0);
       expect(theme.textTheme.labelLarge!.letterSpacing, 0);
