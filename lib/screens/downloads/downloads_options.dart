@@ -28,6 +28,7 @@ import '../../widgets/overlay_sheet.dart';
 import '../libraries/filters_bottom_sheet.dart';
 import '../libraries/library_browse_grouping.dart';
 import '../libraries/sort_bottom_sheet.dart';
+import '../../utils/sort_key.dart';
 
 /// The surface a downloads content tab exposes to the screen's app bar: the
 /// mobile options sheet and the D-pad entry point into the tab's top chrome
@@ -650,7 +651,7 @@ List<DownloadsLibrarySection> bucketDownloadsByLibrary(
       }(),
   ];
   sections.sort((a, b) {
-    final byTitle = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    final byTitle = foldedSortKey(a.title).compareTo(foldedSortKey(b.title));
     if (byTitle != 0) return byTitle;
     return a.key.compareTo(b.key);
   });

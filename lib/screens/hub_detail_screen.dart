@@ -40,6 +40,7 @@ import 'libraries/content_state_builder.dart';
 import '../mixins/refreshable.dart';
 import '../i18n/strings.g.dart';
 import 'focusable_detail_screen_mixin.dart';
+import '../utils/sort_key.dart';
 
 /// Screen to display full content of a recommendation hub
 class HubDetailScreen extends StatefulWidget {
@@ -197,7 +198,7 @@ class _HubDetailScreenState extends State<HubDetailScreen>
     Comparator<MediaItem> by(Comparable<Object> Function(MediaItem item) value) =>
         (a, b) => value(a).compareTo(value(b));
     return switch (key) {
-      'titleSort' || 'title' => by((item) => (item.titleSort ?? item.title ?? '').toLowerCase()),
+      'titleSort' || 'title' => by((item) => foldedSortKey(item.titleSort ?? item.title ?? '')),
       'addedAt' => by((item) => item.addedAt ?? 0),
       'year' => by((item) => item.year ?? 0),
       // ISO dates order lexically; an undated item sorts by its year.

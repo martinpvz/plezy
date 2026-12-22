@@ -54,6 +54,18 @@ void main() {
       expect(_sortedIds(items, mediaSortKeyTitle), ['b', 'a', 'c']);
     });
 
+    test('accented titles sort with their base letter, not after Z', () {
+      final items = [
+        _item(id: 'z', title: 'Zorro'),
+        _item(id: 'e', title: 'Élite'),
+        _item(id: 'a', title: 'Ángel'),
+        _item(id: 'd', title: 'Dune'),
+        _item(id: 'n', title: 'Ñandú'),
+        _item(id: 'o', title: 'Ocho'),
+      ];
+      expect(_sortedIds(items, mediaSortKeyTitle), ['a', 'd', 'e', 'n', 'o', 'z']);
+    });
+
     test('descending reverses the order', () {
       final items = [_item(id: 'a', title: 'Alpha'), _item(id: 'b', title: 'Beta')];
       expect(_sortedIds(items, mediaSortKeyTitle, descending: true), ['b', 'a']);

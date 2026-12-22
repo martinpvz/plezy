@@ -1,6 +1,7 @@
 import 'ids.dart';
 import 'media_item.dart';
 import '../utils/global_key_utils.dart';
+import '../utils/sort_key.dart';
 
 /// A collection that holds downloaded titles: its display metadata and the
 /// ids of those titles (movies or shows) in the collection's own order.
@@ -50,7 +51,7 @@ List<MediaItem> groupByDownloadedCollection(List<MediaItem> items, Iterable<Down
   }
 
   if (foldersAt.isEmpty) return items;
-  String titleKey(MediaItem item) => (item.titleSort ?? item.title ?? '').toLowerCase();
+  String titleKey(MediaItem item) => foldedSortKey(item.titleSort ?? item.title ?? '');
   return [
     for (final (index, item) in items.indexed) ...[
       ...?foldersAt[index]?..sort((a, b) => titleKey(a).compareTo(titleKey(b))),

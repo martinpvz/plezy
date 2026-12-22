@@ -1,5 +1,6 @@
 import 'media_item.dart';
 import 'media_sort.dart';
+import '../utils/sort_key.dart';
 
 /// Sort keys understood by [mediaItemSortComparator]. These are local,
 /// backend-neutral keys — unlike the server sort keys on [MediaSort] they are
@@ -76,11 +77,11 @@ int _compareValues(Object a, Object b) {
 }
 
 /// Case-insensitive display title, preferring the backend's sort title.
-String _titleKey(MediaItem item) => (item.titleSort ?? item.title ?? '').toLowerCase();
+String _titleKey(MediaItem item) => foldedSortKey(item.titleSort ?? item.title ?? '');
 
 /// Library grouping label: the section title when known, else the server
 /// name so items still cluster per server.
-String _libraryKey(MediaItem item) => (item.libraryTitle ?? item.serverName ?? '').toLowerCase();
+String _libraryKey(MediaItem item) => foldedSortKey(item.libraryTitle ?? item.serverName ?? '');
 
 /// Deterministic fallback for equal primary values: title, then id.
 int _tiebreak(MediaItem a, MediaItem b, bool descending) {
