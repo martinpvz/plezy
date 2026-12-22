@@ -282,6 +282,78 @@ class KTvPrimaryPill extends StatelessWidget {
   }
 }
 
+/// A pill with an icon and a label ("Ver tráiler", "Pedir"). Only the focus is solid white: at rest it is a 20 %
+/// white fill with white text, focused it is white with dark text, a little larger.
+class KTvLabelButton extends StatefulWidget {
+  const KTvLabelButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onSelect,
+    this.index,
+    this.autofocus = false,
+    this.fill = 1,
+    this.onFocusChange,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onSelect;
+  final int? index;
+  final bool autofocus;
+  final double fill;
+  final ValueChanged<bool>? onFocusChange;
+
+  @override
+  State<KTvLabelButton> createState() => _KTvLabelButtonState();
+}
+
+class _KTvLabelButtonState extends State<KTvLabelButton> {
+  bool _focused = false;
+
+  void _onFocus(bool focused) {
+    if (_focused != focused) setState(() => _focused = focused);
+    widget.onFocusChange?.call(focused);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _focused ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
+    return KTvFocusable(
+      index: widget.index,
+      autofocus: widget.autofocus,
+      ring: false,
+      shadow: false,
+      scale: 1.05,
+      scrollIntoView: false,
+      borderRadius: const BorderRadius.all(Radius.circular(34)),
+      semanticLabel: widget.label,
+      onSelect: widget.onSelect,
+      onFocusChange: _onFocus,
+      child: Container(
+        height: KTvIconButton.size,
+        padding: const EdgeInsets.fromLTRB(26, 0, 34, 0),
+        decoration: BoxDecoration(
+          color: _focused ? const Color(0xFFFFFFFF) : const Color(0x33FFFFFF),
+          borderRadius: const BorderRadius.all(Radius.circular(34)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIcon(widget.icon, size: 34, fill: widget.fill, weight: 500, color: color),
+            const SizedBox(width: 12),
+            Text(
+              widget.label,
+              maxLines: 1,
+              style: _inter.copyWith(fontSize: 26, fontWeight: FontWeight.w700, height: 1.1, color: color),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A round icon-only button. Unfocused it is the bare glyph; focused it is a
 /// solid white circle with a dark glyph, a little larger, and a white tooltip
 /// with its [label] above it (small pointer). Only transform and a one-off
@@ -296,9 +368,18 @@ class KTvIconButton extends StatefulWidget {
     this.fill = 0,
     this.text,
     this.onFocusChange,
+    this.autofocus = false,
+    this.tooltipFromStart = false,
   });
 
   final IconData icon;
+
+  /// Lines the tooltip's left edge up with the button instead of centring it (the first button of a row at the
+  /// screen margin, whose centred tooltip would run off the left edge).
+  final bool tooltipFromStart;
+
+  /// Takes focus when mounted (a page whose first button is an icon).
+  final bool autofocus;
 
   /// Tooltip and semantic label.
   final String label;
@@ -337,6 +418,7 @@ class _KTvIconButtonState extends State<KTvIconButton> {
           Positioned.fill(
             child: KTvFocusable(
               index: widget.index,
+              autofocus: widget.autofocus,
               ring: false,
               shadow: false,
               scale: 1.1,
@@ -379,7 +461,9 @@ class _KTvIconButtonState extends State<KTvIconButton> {
               left: 0,
               right: 0,
               bottom: KTvIconButton.size + 12,
-              child: IgnorePointer(child: KTvTooltip(label: widget.label)),
+              child: IgnorePointer(
+                child: KTvTooltip(label: widget.label, fromStart: widget.tooltipFromStart),
+              ),
             ),
         ],
       ),
@@ -389,9 +473,12 @@ class _KTvIconButtonState extends State<KTvIconButton> {
 
 /// The white label pill above a focused icon button, with its pointer.
 class KTvTooltip extends StatelessWidget {
-  const KTvTooltip({super.key, required this.label});
+  const KTvTooltip({super.key, required this.label, this.fromStart = false});
 
   final String label;
+
+  /// Left edge on the anchor's left edge, the pointer over the middle of a [KTvIconButton.size] anchor.
+  final bool fromStart;
 
   @override
   Widget build(BuildContext context) {
@@ -409,9 +496,10 @@ class KTvTooltip extends StatelessWidget {
           maxWidth: 520,
           minWidth: 0,
           maxHeight: 64,
-          alignment: Alignment.bottomCenter,
+          alignment: fromStart ? Alignment.bottomLeft : Alignment.bottomCenter,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: fromStart ? CrossAxisAlignment.start : CrossAxisAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
@@ -428,7 +516,7 @@ class KTvTooltip extends StatelessWidget {
                 ),
               ),
               Transform.translate(
-                offset: const Offset(0, -7),
+                offset: Offset(fromStart ? KTvIconButton.size / 2 - 7 : 0, -7),
                 child: Transform.rotate(
                   angle: 0.7853981633974483,
                   child: const SizedBox(width: 14, height: 14, child: ColoredBox(color: Color(0xFFFFFFFF))),

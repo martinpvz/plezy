@@ -113,7 +113,7 @@ class _KTvInfoScreenState extends State<KTvInfoScreen> {
                         children: [
                           for (final (i, tab) in tabs.indexed) ...[
                             if (i > 0) const SizedBox(width: 10),
-                            _TabPill(
+                            KTvInfoTabPill<_InfoTab>(
                               key: ValueKey('ktv-info-tab-${tab.name}'),
                               index: i,
                               label: _tabLabel(tab),
@@ -138,13 +138,13 @@ class _KTvInfoScreenState extends State<KTvInfoScreen> {
                   builder: (context, tab, _) {
                     final shown = tabs.contains(tab) ? tab : _InfoTab.info;
                     _castRow.count = shown == _InfoTab.cast ? d.cast.length : 0;
-                    final cut = shown == _InfoTab.info && _synopsisIsCut(context, d.synopsis);
+                    final cut = shown == _InfoTab.info && kTvSynopsisIsCut(context, d.synopsis);
                     _synopsisRow.count = cut ? 1 : 0;
                     // Only what is on this tab can be reached (a row that is not built would stop the D-pad).
                     _nav.targets = [_tabsRow, if (shown == _InfoTab.cast) _castRow else if (cut) _synopsisRow];
                     return switch (shown) {
-                      _InfoTab.info => _InfoPage(d: d, cut: cut, row: _synopsisRow, nav: _nav),
-                      _InfoTab.cast => _CastPage(d: d, row: _castRow, nav: _nav),
+                      _InfoTab.info => KTvInfoPage(d: d, cut: cut, row: _synopsisRow, nav: _nav),
+                      _InfoTab.cast => KTvCastPage(d: d, row: _castRow, nav: _nav),
                       _InfoTab.file => _FilePage(d: d),
                     };
                   },
@@ -160,8 +160,8 @@ class _KTvInfoScreenState extends State<KTvInfoScreen> {
 
 /// One tab pill: white with dark text while focused, a faint fill while its
 /// page is the one shown and the focus is below it.
-class _TabPill extends StatefulWidget {
-  const _TabPill({
+class KTvInfoTabPill<T> extends StatefulWidget {
+  const KTvInfoTabPill({
     super.key,
     required this.index,
     required this.label,
@@ -173,16 +173,16 @@ class _TabPill extends StatefulWidget {
 
   final int index;
   final String label;
-  final ValueListenable<_InfoTab> selected;
-  final _InfoTab tab;
+  final ValueListenable<T> selected;
+  final T tab;
   final VoidCallback onFocus;
   final bool autofocus;
 
   @override
-  State<_TabPill> createState() => _TabPillState();
+  State<KTvInfoTabPill<T>> createState() => _KTvInfoTabPillState<T>();
 }
 
-class _TabPillState extends State<_TabPill> {
+class _KTvInfoTabPillState<T> extends State<KTvInfoTabPill<T>> {
   bool _focused = false;
 
   @override
@@ -200,7 +200,7 @@ class _TabPillState extends State<_TabPill> {
         setState(() => _focused = focused);
         if (focused) widget.onFocus();
       },
-      child: ValueListenableBuilder<_InfoTab>(
+      child: ValueListenableBuilder<T>(
         valueListenable: widget.selected,
         builder: (context, tab, _) {
           final shown = tab == widget.tab;
@@ -232,7 +232,7 @@ class _TabPillState extends State<_TabPill> {
 
 // ------------------------------------------------------------------ pages ---
 
-Widget _label(String text) => Padding(
+Widget kTvInfoLabel(String text) => Padding(
   padding: const EdgeInsets.only(bottom: 6),
   child: Text(
     text,
@@ -240,25 +240,25 @@ Widget _label(String text) => Padding(
   ),
 );
 
-Widget _value(String text, {int maxLines = 2}) => Text(
+Widget kTvInfoValue(String text, {int maxLines = 2}) => Text(
   text,
   maxLines: maxLines,
   overflow: TextOverflow.ellipsis,
   style: _inter.copyWith(fontSize: 23, fontWeight: FontWeight.w600, height: 1.4),
 );
 
-Widget _field(String label, Widget value, {double? width}) {
+Widget kTvInfoField(String label, Widget value, {double? width}) {
   final column = Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
-    children: [_label(label), value],
+    children: [kTvInfoLabel(label), value],
   );
   return width == null ? column : SizedBox(width: width, child: column);
 }
 
-const int _synopsisLines = 7;
-const double _synopsisWidth = 900;
-final TextStyle _synopsisStyle = _inter.copyWith(
+const int kTvInfoSynopsisLines = 7;
+const double kTvInfoSynopsisWidth = 900;
+final TextStyle kTvInfoSynopsisStyle = _inter.copyWith(
   fontSize: 26,
   height: 1.5,
   fontWeight: FontWeight.w500,
@@ -266,28 +266,28 @@ final TextStyle _synopsisStyle = _inter.copyWith(
 );
 
 /// Whether the synopsis does not fit in the lines Más info gives it (so the rest is behind OK).
-bool _synopsisIsCut(BuildContext context, String? synopsis) {
+bool kTvSynopsisIsCut(BuildContext context, String? synopsis) {
   if (synopsis == null || synopsis.isEmpty) return false;
   final painter = TextPainter(
-    text: TextSpan(text: synopsis, style: _synopsisStyle),
+    text: TextSpan(text: synopsis, style: kTvInfoSynopsisStyle),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
-    maxLines: _synopsisLines,
-  )..layout(maxWidth: _synopsisWidth);
+    maxLines: kTvInfoSynopsisLines,
+  )..layout(maxWidth: kTvInfoSynopsisWidth);
   final cut = painter.didExceedMaxLines;
   painter.dispose();
   return cut;
 }
 
 /// The whole synopsis in the side panel; Up / Down on its button scroll the text.
-void _openSynopsis(BuildContext context, KinoraTvDetail d) {
+void kTvOpenSynopsis(BuildContext context, KinoraTvDetail d) {
   final synopsis = d.synopsis;
   if (synopsis == null || synopsis.isEmpty) return;
   showKTvSidePanel<void>(
     context,
     builder: (panelContext) => KTvPanelScaffold(
       title: d.item.displayTitle,
-      body: Text(synopsis, style: _synopsisStyle),
+      body: Text(synopsis, style: kTvInfoSynopsisStyle),
       footer: KTvPanelButton(
         label: t.common.close,
         primary: false,
@@ -298,8 +298,8 @@ void _openSynopsis(BuildContext context, KinoraTvDetail d) {
   );
 }
 
-class _InfoPage extends StatelessWidget {
-  const _InfoPage({required this.d, required this.cut, required this.row, required this.nav});
+class KTvInfoPage extends StatelessWidget {
+  const KTvInfoPage({super.key, required this.d, required this.cut, required this.row, required this.nav, this.lead});
 
   final KinoraTvDetail d;
 
@@ -307,6 +307,9 @@ class _InfoPage extends StatelessWidget {
   final bool cut;
   final KTvRowFocus row;
   final KTvNav nav;
+
+  /// Above the meta line (a catalogue title's tagline).
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -320,6 +323,7 @@ class _InfoPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (lead != null) ...[lead!, const SizedBox(height: 14)],
             if (d.metaParts.isNotEmpty)
               Text(
                 d.metaParts.join('   •   '),
@@ -339,11 +343,11 @@ class _InfoPage extends StatelessWidget {
                         scrollIntoView: false,
                         borderRadius: const BorderRadius.all(Radius.circular(12)),
                         semanticLabel: synopsis,
-                        onSelect: () => _openSynopsis(context, d),
-                        child: _synopsisText(synopsis),
+                        onSelect: () => kTvOpenSynopsis(context, d),
+                        child: kTvInfoSynopsisText(synopsis),
                       ),
                     )
-                  : _synopsisText(synopsis),
+                  : kTvInfoSynopsisText(synopsis),
             ],
             if (d.directors.isNotEmpty || castNames.isNotEmpty) ...[
               const SizedBox(height: 30),
@@ -351,14 +355,16 @@ class _InfoPage extends StatelessWidget {
                 spacing: 72,
                 runSpacing: 22,
                 children: [
-                  if (d.directors.isNotEmpty) _field(t.tvDetail.director, _value(d.directors.join(', ')), width: 340),
-                  if (castNames.isNotEmpty) _field(t.tvDetail.cast, _value(castNames.join(', ')), width: 560),
+                  if (d.directors.isNotEmpty)
+                    kTvInfoField(t.tvDetail.director, kTvInfoValue(d.directors.join(', ')), width: 340),
+                  if (castNames.isNotEmpty)
+                    kTvInfoField(t.tvDetail.cast, kTvInfoValue(castNames.join(', ')), width: 560),
                 ],
               ),
             ],
             if (rating != null && rating.isNotEmpty) ...[
               const SizedBox(height: 26),
-              _field(t.tvDetail.rating, KTvOutlineBadge(rating)),
+              kTvInfoField(t.tvDetail.rating, KTvOutlineBadge(rating)),
             ],
           ],
         ),
@@ -367,13 +373,13 @@ class _InfoPage extends StatelessWidget {
   }
 }
 
-Widget _synopsisText(String synopsis) => SizedBox(
-  width: _synopsisWidth,
-  child: Text(synopsis, maxLines: _synopsisLines, overflow: TextOverflow.ellipsis, style: _synopsisStyle),
+Widget kTvInfoSynopsisText(String synopsis) => SizedBox(
+  width: kTvInfoSynopsisWidth,
+  child: Text(synopsis, maxLines: kTvInfoSynopsisLines, overflow: TextOverflow.ellipsis, style: kTvInfoSynopsisStyle),
 );
 
-class _CastPage extends StatelessWidget {
-  const _CastPage({required this.d, required this.row, required this.nav});
+class KTvCastPage extends StatelessWidget {
+  const KTvCastPage({super.key, required this.d, required this.row, required this.nav});
 
   final KinoraTvDetail d;
   final KTvRowFocus row;
@@ -426,7 +432,7 @@ class _FilePage extends StatelessWidget {
       if (traits.ad) const KTvOutlineBadge('AD'),
     ];
     Widget section(String title, List<Widget> badges, List<String> tracks) {
-      return _field(
+      return kTvInfoField(
         title,
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -434,7 +440,7 @@ class _FilePage extends StatelessWidget {
           children: [
             if (badges.isNotEmpty) Wrap(spacing: 10, runSpacing: 8, children: badges),
             if (badges.isNotEmpty && tracks.isNotEmpty) const SizedBox(height: 14),
-            if (tracks.isNotEmpty) _value(tracks.join('\n'), maxLines: 8),
+            if (tracks.isNotEmpty) kTvInfoValue(tracks.join('\n'), maxLines: 8),
           ],
         ),
         width: 520,

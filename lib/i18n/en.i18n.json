@@ -1418,6 +1418,13 @@
       "other": "${n} titles"
     }
   },
+  "tvCatalog": {
+    "tabDetails": "Details",
+    "tabLinks": "Tags and links",
+    "openInLibrary": "Open in your library",
+    "inLibrary": "In your library",
+    "requestButton": "Request"
+  },
   "tvDetail": {
     "resume": "Continue",
     "watchEpisode": "Watch S${season}: E${episode}",

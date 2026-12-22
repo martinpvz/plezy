@@ -10,6 +10,10 @@ import 'package:http/testing.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:plezy/focus/focusable_action_bar.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/tv/catalog/tv_catalog_detail.dart';
+import 'package:plezy/kinora/tv/catalog/tv_catalog_info.dart';
+import 'package:plezy/kinora/tv/detail/tv_detail_widgets.dart';
+import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_server_client.dart';
@@ -1810,5 +1814,153 @@ void main() {
     await _pumpDetail(tester, _FakeCatalogSource());
 
     expect(tester.getSize(find.byType(MediaCard).first).width, lessThan(210));
+  });
+
+  group('TV page (Kinora TV look)', () {
+    const trailerItem = CatalogItem(
+      source: CatalogSourceId.trakt,
+      kind: MediaKind.movie,
+      title: 'Trailer Movie',
+      overview: 'A short synopsis.',
+      year: 2024,
+      ids: CatalogItemIds(tmdb: 51),
+      trailerUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    );
+
+    setUp(() {
+      debugKinoraTvLookOverride = true;
+    });
+
+    tearDown(() {
+      debugKinoraTvLookOverride = null;
+    });
+
+    Future<void> pumpTv(
+      WidgetTester tester, {
+      CatalogItem item = _item,
+      SeerrCatalogSource? seerr,
+      List<MediaItem> matches = const [],
+    }) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pumpDetail(
+        tester,
+        _FakeCatalogSource(detail: CatalogDetail(item: item)),
+        item: item,
+        seerr: seerr,
+        matches: matches,
+      );
+    }
+
+    String? focusedKey() {
+      final context = FocusManager.instance.primaryFocus?.context;
+      final key =
+          (context?.findAncestorWidgetOfExactType<KTvLabelButton>()?.key ??
+          context?.findAncestorWidgetOfExactType<KTvIconButton>()?.key);
+      return key is ValueKey<String> ? key.value : null;
+    }
+
+    testWidgets('is the one-screen page: title, synopsis, note and buttons, no scroll view', (tester) async {
+      await pumpTv(tester, item: trailerItem);
+      expect(find.byType(KTvCatalogDetail), findsOneWidget);
+      expect(find.byKey(const Key('catalog_detail_scroll')), findsNothing);
+      expect(find.text('Trailer Movie'), findsOneWidget);
+      expect(find.text('A short synopsis.'), findsOneWidget);
+      expect(find.text(t.explore.notInLibrary), findsOneWidget);
+      expect(focusedKey(), 'ktv-catalog-trailer-button');
+      expect(find.byKey(const ValueKey('ktv-catalog-request-button')), findsNothing);
+    });
+
+    testWidgets('shows the item at once, before the detail load answers', (tester) async {
+      final completer = Completer<CatalogDetail>();
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pumpDetail(tester, _FakeCatalogSource(detailCompleter: completer), item: trailerItem);
+      expect(find.text('Trailer Movie'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
+    testWidgets('without a trailer the first button is the watchlist, and Más información is last', (tester) async {
+      await pumpTv(tester);
+      expect(find.byKey(const ValueKey('ktv-catalog-trailer-button')), findsNothing);
+      expect(focusedKey(), 'ktv-catalog-watchlist-button');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(focusedKey(), 'ktv-catalog-info-button');
+    });
+
+    testWidgets('Pedir appears when the account may request, and not without the permission', (tester) async {
+      await pumpTv(tester, item: trailerItem, seerr: _seerrSource());
+      expect(find.byKey(const ValueKey('ktv-catalog-request-button')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpTv(tester, item: trailerItem, seerr: _seerrSource(permissions: 0));
+      expect(find.byKey(const ValueKey('ktv-catalog-request-button')), findsNothing);
+    });
+
+    testWidgets('a library copy is the first button and the note says so', (tester) async {
+      await pumpTv(
+        tester,
+        matches: [_libraryCopy(id: 'copy-1', libraryTitle: 'Movies')],
+      );
+      expect(focusedKey(), 'ktv-catalog-library-button');
+      expect(find.text(t.tvCatalog.openInLibrary), findsOneWidget);
+      expect(find.text(t.tvCatalog.inLibrary), findsOneWidget);
+    });
+
+    testWidgets('Más información opens the info page and Back returns focus to its button', (tester) async {
+      await pumpTv(tester, item: trailerItem);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(focusedKey(), 'ktv-catalog-watchlist-button');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTvCatalogInfoScreen), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTvCatalogInfoScreen), findsNothing);
+      expect(focusedKey(), 'ktv-catalog-info-button');
+    });
+
+    testWidgets('Back leaves the screen', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pumpDetail(tester, _FakeCatalogSource(), pushedRoute: true);
+      expect(find.byType(KTvCatalogDetail), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTvCatalogDetail), findsNothing);
+      expect(find.text('Open catalog'), findsOneWidget);
+    });
+
+    testWidgets('a long title and synopsis at text scale 1.3 do not overflow', (tester) async {
+      const item = CatalogItem(
+        source: CatalogSourceId.trakt,
+        kind: MediaKind.movie,
+        title: 'El extraordinario y larguísimo caso de la guardiana del faro de Cabo Norte y los barcos',
+        overview:
+            'Una sinopsis muy larga que no cabe en dos lineas. Una sinopsis muy larga que no cabe en dos lineas. '
+            'Una sinopsis muy larga que no cabe en dos lineas. Una sinopsis muy larga que no cabe en dos lineas.',
+        ids: CatalogItemIds(tmdb: 77),
+        trailerUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      addTearDown(tester.view.reset);
+      await _pumpDetail(
+        tester,
+        _FakeCatalogSource(detail: const CatalogDetail(item: item)),
+        item: item,
+        seerr: _seerrSource(),
+        matches: [_libraryCopy(id: 'copy-1', libraryTitle: 'Movies')],
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 }

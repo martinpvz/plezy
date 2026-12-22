@@ -583,74 +583,6 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
 
   // ---------------------------------------------------------------- content ---
 
-  /// Widest the title may be, and the sizes a text title steps down through.
-  static const double _titleWidth = 900;
-  static const List<double> _titleSizes = [104, 80, 64];
-
-  TextStyle _titleStyle(double size) => TextStyle(
-    fontFamily: 'Inter',
-    fontSize: size,
-    fontWeight: FontWeight.w800,
-    height: 1,
-    letterSpacing: -3,
-    color: KColors.text,
-    shadows: const [Shadow(color: Color(0x73000000), blurRadius: 30, offset: Offset(0, 6))],
-  );
-
-  /// The biggest size of [_titleSizes] at which [title] fits on one line; the
-  /// smallest one (then up to two lines) when none does.
-  double _titleSizeFor(String title, TextScaler scaler, TextDirection direction) {
-    for (final size in _titleSizes) {
-      final painter = TextPainter(
-        text: TextSpan(text: title, style: _titleStyle(size)),
-        textDirection: direction,
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout(maxWidth: _titleWidth);
-      final fits = !painter.didExceedMaxLines;
-      painter.dispose();
-      if (fits) return size;
-    }
-    return _titleSizes.last;
-  }
-
-  Widget _title(BuildContext context) {
-    if (widget.logo != null) {
-      return ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _titleWidth, maxHeight: 190),
-        child: widget.logo!,
-      );
-    }
-    final title = widget.item.displayTitle;
-    final size = _titleSizeFor(title, MediaQuery.textScalerOf(context), Directionality.of(context));
-    return SizedBox(
-      width: _titleWidth,
-      child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _titleStyle(size)),
-    );
-  }
-
-  Widget _metaLine() {
-    final parts = [...widget.metaParts, if (widget.contentRating != null) widget.contentRating!];
-    if (parts.isEmpty) return const SizedBox.shrink();
-    return Text.rich(
-      TextSpan(
-        children: [
-          for (final (i, part) in parts.indexed) ...[
-            if (i > 0)
-              const TextSpan(
-                text: '   •   ',
-                style: TextStyle(color: Color(0x8CFFFFFF)),
-              ),
-            TextSpan(text: part),
-          ],
-        ],
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontFamily: 'Inter', fontSize: 24, fontWeight: FontWeight.w700, color: KColors.text),
-    );
-  }
-
   /// The action row: the pill and every round button, in order.
   Widget _actionRow() {
     final choice = widget.playbackChoice;
@@ -746,9 +678,11 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _title(context),
+                KTvDetailTitle(title: widget.item.displayTitle, logo: widget.logo),
                 const SizedBox(height: 26),
-                _metaLine(),
+                KTvDetailMetaLine(
+                  parts: [...widget.metaParts, if (widget.contentRating != null) widget.contentRating!],
+                ),
                 if (widget.badges.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Wrap(
@@ -760,21 +694,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
                 ],
                 if (synopsis != null && synopsis.isNotEmpty) ...[
                   const SizedBox(height: 20),
-                  SizedBox(
-                    width: 860,
-                    child: Text(
-                      synopsis,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 26,
-                        height: 1.45,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xE6FFFFFF),
-                      ),
-                    ),
-                  ),
+                  KTvDetailSynopsis(synopsis),
                 ],
               ],
             ),

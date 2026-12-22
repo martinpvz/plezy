@@ -19,6 +19,7 @@ import '../i18n/strings.g.dart';
 import '../media/ids.dart';
 import '../media/media_hub.dart';
 import '../media/media_item.dart';
+import '../media/media_kind.dart';
 import '../media/media_item_merge.dart';
 import '../media/media_rating.dart';
 import '../media/primary_trailer.dart';
@@ -61,6 +62,12 @@ import '../widgets/seerr_request_sheet.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/stat_chip.dart';
 import '../kinora/loader.dart';
+import '../kinora/tv/catalog/tv_catalog_data.dart';
+import '../kinora/tv/catalog/tv_catalog_detail.dart';
+import '../kinora/tv/detail/tv_detail_parts.dart' show KTvCastEntry, KTvDetailAction;
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_tokens.dart' show KTvCanvas;
+import '../kinora/tokens.dart' show KColors;
 
 /// Detail screen for a catalog item (Explore tab). Renders from provider
 /// data — no media server required — and resolves library availability in
@@ -822,13 +829,22 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
   /// Headline score, leaderboard context, audience counts, availability and
   /// release-shape facts that fit the established compact chip treatment.
   Widget? _buildStatsChips() {
+    final chips = [
+      for (final spec in _statChipSpecs()) StatChip(icon: spec.icon, iconColor: spec.iconColor, label: spec.label),
+    ];
+    if (chips.isEmpty) return null;
+    return Wrap(spacing: 8, runSpacing: 8, children: chips);
+  }
+
+  /// The stats chips as plain values: the phone draws them as [StatChip]s, the TV page as its own pills.
+  List<({String label, IconData? icon, Color? iconColor})> _statChipSpecs() {
     final item = _item;
     final locale = LocaleSettings.currentLocale.intlLocaleName;
     final compact = NumberFormat.compact(locale: locale);
-    final chips = <Widget>[];
+    final chips = <({String label, IconData? icon, Color? iconColor})>[];
     void add(String? label, {IconData? icon, Color? iconColor}) {
       if (label?.trim().isNotEmpty ?? false) {
-        chips.add(StatChip(icon: icon, iconColor: iconColor, label: label!));
+        chips.add((label: label!, icon: icon, iconColor: iconColor));
       }
     }
 
@@ -895,8 +911,7 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
       }
     }
 
-    if (chips.isEmpty) return null;
-    return Wrap(spacing: 8, runSpacing: 8, children: chips);
+    return chips;
   }
 
   /// Attributed scores, each behind its own brand badge where the source has
@@ -904,28 +919,21 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
   /// trackers' scores merged in as they arrive. Sources without a mark
   /// (`critic`, `audience`) keep their written label.
   Widget? _buildRatingsSection(ThemeData theme) {
-    final compact = NumberFormat.compact(locale: LocaleSettings.currentLocale.intlLocaleName);
     final chips = <Widget>[];
-    for (final rating in withCommunityRatings(_item.ratings ?? const [], _communityRatings)) {
-      final source = ratingSourceLabel(rating.source);
-      final badge = ratingInfoForSource(rating.source, rating.value);
-      if (source == null && badge == null) continue;
-      var label = badge == null ? '$source ${rating.value.toStringAsFixed(1)}' : badge.formattedValue;
-      if (rating.votes case final votes?) {
-        label = '$label (${t.explore.stats.votes(n: compact.format(votes))})';
-      }
+    for (final rating in _ratingSpecs()) {
+      final badge = rating.badge;
       chips.add(
         badge == null
-            ? StatChip(icon: Symbols.star_rounded, iconColor: Colors.amber, label: label)
+            ? StatChip(icon: Symbols.star_rounded, iconColor: Colors.amber, label: rating.label)
             : StatChip(
                 leading: SvgPicture.asset(
                   badge.assetPath,
                   width: 14,
                   height: 14,
-                  semanticsLabel: source,
+                  semanticsLabel: rating.source,
                   theme: SvgTheme(currentColor: theme.colorScheme.onSurface),
                 ),
-                label: label,
+                label: rating.label,
               ),
       );
     }
@@ -940,9 +948,41 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
     );
   }
 
+  /// Attributed scores as plain values, with the connected trackers' scores merged in; [badge] is the source's
+  /// brand mark when it has one.
+  List<({String label, String? source, RatingInfo? badge})> _ratingSpecs() {
+    final compact = NumberFormat.compact(locale: LocaleSettings.currentLocale.intlLocaleName);
+    final specs = <({String label, String? source, RatingInfo? badge})>[];
+    for (final rating in withCommunityRatings(_item.ratings ?? const [], _communityRatings)) {
+      final source = ratingSourceLabel(rating.source);
+      final badge = ratingInfoForSource(rating.source, rating.value);
+      if (source == null && badge == null) continue;
+      var label = badge == null ? '$source ${rating.value.toStringAsFixed(1)}' : badge.formattedValue;
+      if (rating.votes case final votes?) {
+        label = '$label (${t.explore.stats.votes(n: compact.format(votes))})';
+      }
+      specs.add((label: label, source: source, badge: badge));
+    }
+    return specs;
+  }
+
   Widget? _buildScheduleSection(ThemeData theme) {
+    final labels = _scheduleLabels();
+    if (labels.isEmpty) return null;
+    return Column(
+      crossAxisAlignment: .start,
+      children: [
+        Text(t.explore.detail.schedule, style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [for (final label in labels) StatChip(label: label)]),
+      ],
+    );
+  }
+
+  /// When it airs and when the next episode comes, as plain text.
+  List<String> _scheduleLabels() {
     final item = _item;
-    final chips = <Widget>[];
+    final labels = <String>[];
     final locale = LocaleSettings.currentLocale.intlLocaleName;
     final broadcast = item.broadcast;
     if (broadcast?.weekday case final weekday? when weekday >= DateTime.monday && weekday <= DateTime.sunday) {
@@ -950,34 +990,22 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
       if (time?.isNotEmpty ?? false) {
         final day = DateFormat.EEEE(locale).format(DateTime.utc(2024, 1, weekday));
         final timezone = broadcast.timezone?.trim();
-        chips.add(
-          StatChip(
-            label: timezone?.isNotEmpty ?? false
-                ? t.explore.broadcastWithZone(day: day, time: time!, timezone: timezone!)
-                : t.explore.broadcast(day: day, time: time!),
-          ),
+        labels.add(
+          timezone?.isNotEmpty ?? false
+              ? t.explore.broadcastWithZone(day: day, time: time!, timezone: timezone!)
+              : t.explore.broadcast(day: day, time: time!),
         );
       }
     }
     if (item.nextEpisode case final next?) {
       final duration = formatDurationTextual(next.timeUntil(DateTime.now()).inMilliseconds);
-      chips.add(
-        StatChip(
-          label: next.episode == null
-              ? t.explore.badge.nextAiringIn(duration: duration)
-              : t.explore.badge.nextEpisodeIn(episode: next.episode!, duration: duration),
-        ),
+      labels.add(
+        next.episode == null
+            ? t.explore.badge.nextAiringIn(duration: duration)
+            : t.explore.badge.nextEpisodeIn(episode: next.episode!, duration: duration),
       );
     }
-    if (chips.isEmpty) return null;
-    return Column(
-      crossAxisAlignment: .start,
-      children: [
-        Text(t.explore.detail.schedule, style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: chips),
-      ],
-    );
+    return labels;
   }
 
   Widget _buildFactRow(ThemeData theme, String label, String value) {
@@ -1040,6 +1068,13 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
   }
 
   Widget? _buildFactsSection(ThemeData theme) {
+    final facts = _factList();
+    if (facts.isEmpty) return null;
+    return _buildFactGrid(theme, facts);
+  }
+
+  /// The label / value facts (original title, studios, dates, budget…), as plain text.
+  List<({String label, String value})> _factList() {
     final item = _item;
     final locale = LocaleSettings.currentLocale.intlLocaleName;
     final dateFormat = DateFormat.yMMMd(locale);
@@ -1063,41 +1098,57 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
     if (item.budget case final budget?) add(t.explore.detail.budget, currency.format(budget));
     if (item.revenue case final revenue?) add(t.explore.detail.revenue, currency.format(revenue));
     add(t.explore.detail.contentAdvisory, item.contentAdvisory);
-    if (facts.isEmpty) return null;
-    return _buildFactGrid(theme, facts);
+    return facts;
   }
 
   Widget? _buildRecommendersSection(ThemeData theme) {
-    final recommenders = _item.recommenders;
-    if (recommenders == null || recommenders.isEmpty) return null;
+    final lines = _recommenderLines();
+    if (lines.isEmpty) return null;
     return Column(
       crossAxisAlignment: .start,
       children: [
-        for (var index = 0; index < recommenders.length; index++) ...[
+        for (var index = 0; index < lines.length; index++) ...[
           if (index > 0) const SizedBox(height: 10),
-          Text(switch (recommenders[index].reason) {
-            CatalogRecommendationReason.favorited => t.explore.detail.favoritedBy(who: recommenders[index].displayName),
-            CatalogRecommendationReason.recommended => t.explore.detail.recommendedBy(
-              who: recommenders[index].displayName,
-            ),
-          }, style: theme.textTheme.titleSmall),
-          if (recommenders[index].note?.trim().isNotEmpty ?? false) ...[
+          Text(lines[index].title, style: theme.textTheme.titleSmall),
+          if (lines[index].note case final note?) ...[
             const SizedBox(height: 4),
-            Text(recommenders[index].note!.trim(), style: theme.textTheme.bodyMedium),
+            Text(note, style: theme.textTheme.bodyMedium),
           ],
         ],
       ],
     );
   }
 
-  Widget? _buildCrewSection(ThemeData theme) {
+  /// Who recommended or favourited it, with their note.
+  List<({String title, String? note})> _recommenderLines() {
+    final recommenders = _item.recommenders;
+    if (recommenders == null) return const [];
+    return [
+      for (final recommender in recommenders)
+        (
+          title: switch (recommender.reason) {
+            CatalogRecommendationReason.favorited => t.explore.detail.favoritedBy(who: recommender.displayName),
+            CatalogRecommendationReason.recommended => t.explore.detail.recommendedBy(who: recommender.displayName),
+          },
+          note: recommender.note?.trim().isNotEmpty ?? false ? recommender.note!.trim() : null,
+        ),
+    ];
+  }
+
+  /// Crew by role, as plain text.
+  List<({String label, String value})> _crewRows() {
     final credits = _item.credits;
-    if (credits == null || credits.isEmpty) return null;
+    if (credits == null || credits.isEmpty) return const [];
     final rows = <({String label, String value})>[];
     for (final role in CatalogCreditRole.values) {
       final names = _joinValues(credits.where((credit) => credit.role == role).map((credit) => credit.name));
       if (names != null) rows.add((label: creditRoleLabel(role), value: names));
     }
+    return rows;
+  }
+
+  Widget? _buildCrewSection(ThemeData theme) {
+    final rows = _crewRows();
     if (rows.isEmpty) return null;
     return Column(
       crossAxisAlignment: .start,
@@ -1374,6 +1425,154 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
     );
   }
 
+  // ------------------------------------------------------------------- TV ---
+
+  /// The Kinora TV page (`lib/kinora/tv/catalog/`): the same state and actions as the other layouts, drawn like the
+  /// title page. The request sheet and the library copies open from here as they do elsewhere.
+  Widget _buildTv() {
+    return OverlaySheetHost(
+      canPop: false,
+      onSystemBack: _handleSystemBack,
+      child: Builder(
+        builder: (hostContext) => Focus(
+          onKeyEvent: (_, event) => handleBackKeyNavigation(hostContext, event),
+          child: Scaffold(
+            backgroundColor: KColors.bg,
+            body: KTvCanvas(child: KTvCatalogDetail(data: _tvData(hostContext))),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The small grey line under the synopsis: where the title stands in the libraries and, when Seerr knows, its
+  /// availability and request state.
+  String? _tvNote() {
+    final matches = _matches;
+    final unchecked = _uncheckedServerIds.length;
+    final parts = <String>[];
+    if (matches == null || (matches.isEmpty && _resolvingMatches)) {
+      parts.add(t.explore.checkingLibrary);
+    } else if (matches.isEmpty) {
+      parts.add(unchecked == 0 ? t.explore.notInLibrary : t.explore.libraryCheckFailed(n: unchecked));
+    } else {
+      parts.add(t.tvCatalog.inLibrary);
+      if (unchecked > 0) parts.add(t.explore.libraryCheckFailed(n: unchecked));
+    }
+    final server = _item.serverState;
+    if (server?.availability case final availability?) {
+      if (availabilityLabel(availability, is4k: false) case final label?) parts.add(label);
+    }
+    if (server?.request case final request?) {
+      parts.add(requestStateLabel(request, is4k: false));
+    }
+    return parts.join(' · ');
+  }
+
+  KTvCatalogData _tvData(BuildContext hostContext) {
+    final item = _item;
+    final onWatchlist = _isOnWatchlist;
+    final tmdbId = item.ids.tmdb;
+    final locale = LocaleSettings.currentLocale.intlLocaleName;
+    final kind = switch (item.kind) {
+      MediaKind.show => t.common.mediaKind.show,
+      _ => t.common.mediaKind.movie,
+    };
+    final cast = _cast ?? const <CatalogCastMember>[];
+    final overview = item.overview?.trim();
+    final seerr = _requestSource;
+    return KTvCatalogData(
+      item: item,
+      title: item.title,
+      logoPath: item.logoUrl,
+      backdropPath: item.backdropFor(1920),
+      metaParts: [
+        kind,
+        ...?item.genres?.take(2),
+        if (item.year != null) '${item.year}',
+        if (item.runtimeMinutes != null) formatDurationTextual(Duration(minutes: item.runtimeMinutes!).inMilliseconds),
+      ],
+      contentRating: item.certification?.trim().isNotEmpty ?? false ? item.certification!.trim() : null,
+      score: item.rating == null ? null : NumberFormat('0.0', locale).format(item.rating),
+      synopsis: overview == null || overview.isEmpty ? null : overview,
+      note: _tvNote(),
+      copies: [
+        for (final match in _matches ?? const <MediaItem>[])
+          KTvCatalogCopy(
+            title: match.libraryTitle ?? match.serverName ?? match.backend.dialect?.productName ?? 'Plex',
+            details: [
+              ?libraryCopyQualityLabel(match),
+              ?(match.libraryTitle == null ? null : match.serverName),
+            ].join(' • '),
+            onOpen: () => unawaited(navigateToMediaItemDetails(hostContext, match)),
+          ),
+      ],
+      copiesTitle: t.explore.inTheseLibraries,
+      openCopyLabel: t.tvCatalog.openInLibrary,
+      onTrailer: _hasTrailer ? () => unawaited(_playTrailer()) : null,
+      trailerLabel: t.explore.detail.watchTrailer,
+      onRequest: seerr != null && tmdbId != null
+          ? () => unawaited(
+              showSeerrRequestSheet(hostContext, source: seerr, kind: item.kind, tmdbId: tmdbId, title: item.title),
+            )
+          : null,
+      requestLabel: t.tvCatalog.requestButton,
+      watchlist: _watchlistSource == null
+          ? null
+          : KTvDetailAction(
+              icon: onWatchlist ?? false ? Symbols.bookmark_added_rounded : Symbols.bookmark_add_rounded,
+              fill: onWatchlist ?? false ? 1 : 0,
+              label: onWatchlist ?? false ? t.explore.removeFromWatchlist : t.explore.addToWatchlist,
+              onSelect: () => unawaited(_toggleWatchlist()),
+            ),
+      tagline: item.tagline,
+      background: item.background,
+      facts: [for (final fact in _factList()) KTvCatalogFact(fact.label, fact.value)],
+      crew: [for (final row in _crewRows()) KTvCatalogFact(row.label, row.value)],
+      directors: [
+        for (final credit in item.credits ?? const <CatalogCredit>[])
+          if (credit.role == CatalogCreditRole.director) credit.name,
+      ],
+      chips: [
+        for (final spec in _statChipSpecs()) KTvCatalogChip(spec.label, icon: spec.icon),
+        for (final label in _scheduleLabels()) KTvCatalogChip(label),
+      ],
+      ratings: [
+        for (final spec in _ratingSpecs())
+          spec.badge == null
+              ? KTvCatalogChip(spec.label, icon: Symbols.star_rounded)
+              : KTvCatalogChip(spec.label, asset: spec.badge!.assetPath, semanticLabel: spec.source),
+      ],
+      recommenders: [for (final line in _recommenderLines()) KTvCatalogRecommender(line.title, line.note)],
+      tags: [
+        for (final tag in _orderedTags)
+          if (!tag.isSpoiler || _showSpoilerTags) KTvCatalogChip(tag.name),
+      ],
+      onRevealSpoilers: _hasSpoilerReveal ? () => setState(() => _showSpoilerTags = true) : null,
+      links: [
+        for (final link in _streamingLinks)
+          KTvCatalogLink(label: '${t.explore.detail.watchOn} ${link.label}', url: link.url),
+        for (final link in _otherLinks)
+          KTvCatalogLink(
+            label: t.explore.detail.openOn(site: link.label),
+            url: link.url,
+          ),
+      ],
+      onOpenLink: (url) => unawaited(_openExternalUrl(url)),
+      cast: [
+        for (final member in cast) KTvCastEntry(name: member.name, role: member.secondary, imagePath: member.imageUrl),
+      ],
+      castTitle: const {CatalogSourceId.mal, CatalogSourceId.anilist}.contains(item.source)
+          ? t.explore.characters
+          : t.explore.cast,
+      relations: [
+        for (final entry in _relationEntries) KTvCatalogRelation(label: relationLabel(entry.type), item: entry.item),
+      ],
+      related: _related ?? const [],
+      onOpenItem: (next) => unawaited(navigateToCatalogItem(hostContext, next)),
+    );
+  }
+
   void _handleSystemBack() {
     if (BackKeyCoordinator.consumeIfHandled()) return;
     Navigator.pop(context);
@@ -1389,6 +1588,7 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
     // the permission mask (grant/revoke), both adopted in place upstream.
     context.select<CatalogSourcesProvider, SeerrCatalogSource?>((sources) => sources.seerrSource);
     context.select<SeerrAccountProvider?, int?>((account) => account?.permissions);
+    if (kinoraTvLayout(context)) return _buildTv();
     // The backdrop strip spans the full screen width (Positioned left/right: 0
     // below), and backdropFor is width-keyed: target the rendered width, not
     // the 320px slot height.

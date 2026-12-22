@@ -68,6 +68,136 @@ class KTvSeasonOption {
   KSeasonProgress? get progress => KSeasonProgress.from(total: episodes, viewed: viewed);
 }
 
+// ----------------------------------------------------------------- text ---
+
+/// The title of a TV detail page: the [logo] when there is one, otherwise the
+/// title in big bold type, stepping down in size before it wraps.
+class KTvDetailTitle extends StatelessWidget {
+  const KTvDetailTitle({super.key, required this.title, this.logo});
+
+  final String title;
+  final Widget? logo;
+
+  /// Widest the title may be, and the sizes a text title steps down through.
+  static const double width = 900;
+  static const List<double> sizes = [104, 80, 64];
+
+  static TextStyle style(double size) => TextStyle(
+    fontFamily: 'Inter',
+    fontSize: size,
+    fontWeight: FontWeight.w800,
+    height: 1,
+    letterSpacing: -3,
+    color: KColors.text,
+    shadows: const [Shadow(color: Color(0x73000000), blurRadius: 30, offset: Offset(0, 6))],
+  );
+
+  /// The biggest size of [sizes] at which [title] fits on one line; the
+  /// smallest one (then up to two lines) when none does.
+  static double sizeFor(String title, TextScaler scaler, TextDirection direction) {
+    for (final size in sizes) {
+      final painter = TextPainter(
+        text: TextSpan(text: title, style: style(size)),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout(maxWidth: width);
+      final fits = !painter.didExceedMaxLines;
+      painter.dispose();
+      if (fits) return size;
+    }
+    return sizes.last;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (logo != null) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: width, maxHeight: 190),
+        child: logo!,
+      );
+    }
+    final size = sizeFor(title, MediaQuery.textScalerOf(context), Directionality.of(context));
+    return SizedBox(
+      width: width,
+      child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: style(size)),
+    );
+  }
+}
+
+/// The meta line under the title: [parts] joined with bullets, then (when given) a white star and the [score].
+class KTvDetailMetaLine extends StatelessWidget {
+  const KTvDetailMetaLine({super.key, required this.parts, this.score});
+
+  final List<String> parts;
+  final String? score;
+
+  static const TextStyle _style = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    color: KColors.text,
+  );
+  static const TextSpan _bullet = TextSpan(
+    text: '   •   ',
+    style: TextStyle(color: Color(0x8CFFFFFF)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final score = this.score;
+    if (parts.isEmpty && score == null) return const SizedBox.shrink();
+    return Text.rich(
+      TextSpan(
+        children: [
+          for (final (i, part) in parts.indexed) ...[if (i > 0) _bullet, TextSpan(text: part)],
+          if (score != null) ...[
+            if (parts.isNotEmpty) _bullet,
+            const WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: AppIcon(Symbols.star_rounded, size: 26, fill: 1, color: Color(0xFFFFFFFF)),
+              ),
+            ),
+            TextSpan(text: score),
+          ],
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: _style,
+    );
+  }
+}
+
+/// The page's synopsis: [maxLines] (three) lines, 860 wide.
+class KTvDetailSynopsis extends StatelessWidget {
+  const KTvDetailSynopsis(this.text, {super.key, this.maxLines = 3});
+
+  final String text;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 860,
+      child: Text(
+        text,
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 26,
+          height: 1.45,
+          fontWeight: FontWeight.w500,
+          color: Color(0xE6FFFFFF),
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------- badges ---
 
 /// `.ob`: outlined badge (30 px tall, 2 px border, radius 7).

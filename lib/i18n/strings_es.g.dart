@@ -72,6 +72,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$tvSearch$es tvSearch = _Translations$tvSearch$es._(_root);
 	@override late final _Translations$tvSettings$es tvSettings = _Translations$tvSettings$es._(_root);
 	@override late final _Translations$kinoraChannels$es kinoraChannels = _Translations$kinoraChannels$es._(_root);
+	@override late final _Translations$tvCatalog$es tvCatalog = _Translations$tvCatalog$es._(_root);
 	@override late final _Translations$tvDetail$es tvDetail = _Translations$tvDetail$es._(_root);
 	@override late final _Translations$kinoraDetail$es kinoraDetail = _Translations$kinoraDetail$es._(_root);
 	@override late final _Translations$errors$es errors = _Translations$errors$es._(_root);
@@ -1517,6 +1518,20 @@ class _Translations$kinoraChannels$es extends Translations$kinoraChannels$en {
 		one: '${n} título',
 		other: '${n} títulos',
 	);
+}
+
+// Path: tvCatalog
+class _Translations$tvCatalog$es extends Translations$tvCatalog$en {
+	_Translations$tvCatalog$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get tabDetails => 'Detalles';
+	@override String get tabLinks => 'Etiquetas y enlaces';
+	@override String get openInLibrary => 'Abrir en tu biblioteca';
+	@override String get inLibrary => 'Está en tu biblioteca';
+	@override String get requestButton => 'Pedir';
 }
 
 // Path: tvDetail
@@ -5171,6 +5186,11 @@ extension on TranslationsEs {
 			'kinoraChannels.movies' => 'Películas',
 			'kinoraChannels.shows' => 'Series',
 			'kinoraChannels.titleCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} título', other: '${n} títulos', ), 
+			'tvCatalog.tabDetails' => 'Detalles',
+			'tvCatalog.tabLinks' => 'Etiquetas y enlaces',
+			'tvCatalog.openInLibrary' => 'Abrir en tu biblioteca',
+			'tvCatalog.inLibrary' => 'Está en tu biblioteca',
+			'tvCatalog.requestButton' => 'Pedir',
 			'tvDetail.resume' => 'Continuar',
 			'tvDetail.watchEpisode' => ({required Object season, required Object episode}) => 'Ver T${season}: E${episode}',
 			'tvDetail.resumeEpisode' => ({required Object season, required Object episode}) => 'Continuar T${season}: E${episode}',
@@ -5411,13 +5431,13 @@ extension on TranslationsEs {
 			'startup.repairConfirm' => 'Reparar',
 			'startup.repairSucceeded' => 'Almacenamiento reparado',
 			'startup.repairNeedsRestart' => 'Almacenamiento reparado: es necesario reiniciar',
+			_ => null,
+		} ?? switch (path) {
 			'startup.restartRequiredBody' => 'Tus datos se repararon, pero Kinora debe iniciarse de nuevo antes de poder usarlos. Cierra Kinora y ábrelo otra vez.',
 			'startup.quitPlezy' => 'Salir de Kinora',
 			'startup.repairFailed' => 'Error en la reparación',
 			'startup.repairKeptSignIns' => 'Tus servidores y perfiles siguen con la sesión iniciada.',
 			'startup.repairLostSignIns' => 'La clave que protege tus inicios de sesión guardados no se pudo recuperar. Tendrás que iniciar sesión de nuevo en cada servidor y perfil.',
-			_ => null,
-		} ?? switch (path) {
 			'startup.repairLostSessions' => 'Se perdió al menos una conexión de rastreador o de Seerr y hay que volver a conectarla.',
 			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
 			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
@@ -5925,13 +5945,13 @@ extension on TranslationsEs {
 			'downloads.deleteCollectionDownloads' => 'Eliminar descargas',
 			'downloads.deleteCollectionDownloadsConfirm' => ({required Object title}) => '¿Eliminar todas las descargas de "${title}" de este dispositivo?',
 			'downloads.collectionDownloadsDeleted' => 'Descargas eliminadas',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.cancelledDownloadTitle' => 'Descarga cancelada',
 			'downloads.cancelledDownloadMessage' => 'Esta descarga se canceló. ¿Qué quieres hacer?',
 			'downloads.allEpisodesAlreadyDownloaded' => 'Todos los episodios ya están descargados',
 			'downloads.resumeDownload' => 'Reanudar descarga',
 			'downloads.cancelledDownload' => 'Descarga cancelada',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.syncingFile' => ({required Object file, required Object status}) => '${file} (sincronizando ${status})',
 			'downloads.downloadedFileClickToComplete' => ({required Object file}) => '${file} descargado — haz clic para completar',
 			'downloads.partialDownloadClickToComplete' => 'Descarga parcial — haz clic para completar',
@@ -6439,13 +6459,13 @@ extension on TranslationsEs {
 			'addServer.probeFailed' => ({required Object error}) => 'No se pudo conectar con el servidor: ${error}',
 			'addServer.enterAtLeastOneUrl' => ({required Object product}) => 'Introduce al menos una URL de servidor ${product}',
 			'addServer.noReachableServer' => ({required Object product}) => 'No se encontró ningún servidor ${product} accesible',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.urlsPointToDifferentServers' => ({required Object product}) => 'Estas URL apuntan a servidores ${product} distintos',
 			'addServer.urlDoesNotMatchServer' => ({required Object product}) => 'Esta URL no corresponde al servidor ${product}',
 			'addServer.redirectUnsupported' => 'El servidor redirigió a una URL no compatible',
 			'addServer.redirectDifferentHost' => ({required Object product}) => 'El servidor redirigió a un host diferente. Introduce directamente la URL final de ${product}.',
 			'addServer.redirectInsecure' => 'El servidor redirigió de HTTPS a una URL no segura',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.redirectUnsupportedEnterFinal' => ({required Object product}) => 'El servidor redirigió a una URL no compatible. Introduce directamente la URL final de ${product}.',
 			'deepLinks.invalid' => 'Este enlace de Kinora no es válido.',
 			'deepLinks.profileNotFound' => ({required Object profile}) => 'Ningún perfil coincide con "${profile}".',
