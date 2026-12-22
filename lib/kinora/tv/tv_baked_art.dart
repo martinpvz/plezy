@@ -9,6 +9,7 @@ import '../../services/device_performance.dart';
 import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
 import 'tv_page_route.dart';
+import 'tv_perf.dart';
 
 /// A dark gradient laid over artwork (the left and bottom scrims of the pages).
 @immutable
@@ -61,13 +62,18 @@ abstract final class KTvBake {
   /// the compositor): 8 MB at most per image.
   static const double maxWidth = 1920;
 
+  /// The widest on the reduced tier ([KTvPerf.tight]): the artwork there is
+  /// requested at most 1280 x 720, so a wider bitmap only holds interpolated
+  /// pixels (1920 x 1080 = 8.3 MB against 3.7 MB, CPU copy and texture alike).
+  static const double reducedMaxWidth = 1280;
+
   /// How many bakes finished (tests).
   @visibleForTesting
   static int debugBakes = 0;
 
   /// Device pixels per canvas pixel for a [logical] box: the canvas' own pixel
   /// ratio (the real one times the canvas scale), never more than the physical
-  /// screen has, never wider than [maxWidth] (or [capWidth]).
+  /// screen has, never wider than [maxWidth] ([reducedMaxWidth] on the reduced tier, or [capWidth]).
   static double ratioFor(BuildContext context, Size logical, {double? capWidth}) {
     if (logical.isEmpty) return 1;
     var ratio = MediaQuery.devicePixelRatioOf(context);
@@ -75,7 +81,8 @@ abstract final class KTvBake {
     if (physical != null && !physical.isEmpty) {
       ratio = math.min(ratio, math.min(physical.width / logical.width, physical.height / logical.height));
     }
-    ratio = math.min(ratio, math.min(maxWidth, capWidth ?? maxWidth) / logical.width);
+    final widest = KTvPerf.tight ? reducedMaxWidth : maxWidth;
+    ratio = math.min(ratio, math.min(widest, capWidth ?? widest) / logical.width);
     return math.max(ratio, 0.1);
   }
 

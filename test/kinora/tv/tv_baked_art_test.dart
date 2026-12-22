@@ -14,6 +14,7 @@ import 'package:plezy/kinora/tv/home/tv_hero.dart';
 import 'package:plezy/kinora/tv/tv_baked_art.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_page_route.dart';
+import 'package:plezy/kinora/tv/tv_perf.dart';
 import 'package:plezy/screens/video_player/player_intro.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/utils/platform_detector.dart';
@@ -135,6 +136,54 @@ Widget _detail({required String art, bool revealContent = true, List<Object?>? c
             },
     );
 
+/// A 1280 x 720 "photo" with edges, diagonals, a bright frame hugging its border and a circle, so a squashed,
+/// shifted or edge-lined bake shows in the pixels.
+Future<ui.Image> _photo() {
+  const w = 1280.0, h = 720.0;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  canvas.drawRect(
+    const Rect.fromLTWH(0, 0, w, h),
+    Paint()
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        const Offset(w, h),
+        const [Color(0xFF204060), Color(0xFFD0A060), Color(0xFF305030)],
+        const [0, 0.5, 1],
+      ),
+  );
+  final stripe = Paint()
+    ..color = const Color(0xFFFFFFFF)
+    ..strokeWidth = 18
+    ..style = PaintingStyle.stroke;
+  for (var x = -h; x < w; x += 160) {
+    canvas.drawLine(Offset(x, h), Offset(x + h, 0), stripe);
+  }
+  canvas.drawCircle(const Offset(w * 0.62, h * 0.4), 130, Paint()..color = const Color(0xFFB02020));
+  canvas.drawRect(
+    const Rect.fromLTWH(3, 3, w - 6, h - 6),
+    Paint()
+      ..color = const Color(0xFFFFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6,
+  );
+  return recorder.endRecording().toImage(w.toInt(), h.toInt());
+}
+
+Future<Uint8List> _rgba(ui.Image image) async => (await image.toByteData())!.buffer.asUint8List();
+
+/// [image] drawn into a [width] x [height] bitmap (the compositor's upscale).
+Future<ui.Image> _scaledTo(ui.Image image, int width, int height) {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawImageRect(
+    image,
+    Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+    Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+  return recorder.endRecording().toImage(width, height);
+}
+
 void main() {
   late ui.Image image;
   late ui.Image other;
@@ -191,6 +240,85 @@ void main() {
       expect(await ratio(const Size(3840, 2160), 2, const Size(1920, 1080)), 1);
       // 720p screen: the canvas is drawn at 2/3, and so is the bake.
       expect(await ratio(const Size(1280, 720), 1, const Size(1920, 1080)), closeTo(1280 / 1920, 0.001));
+    });
+
+    testWidgets('the reduced tier caps the bake at 1280 wide; the full tier keeps 1920', (tester) async {
+      late BuildContext ctx;
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(() => KTvPerf.debugTightOverride = null);
+      await tester.pumpWidget(
+        Builder(
+          builder: (c) {
+            ctx = c;
+            return const SizedBox();
+          },
+        ),
+      );
+      KTvPerf.debugTightOverride = false;
+      expect(KTvBake.ratioFor(ctx, const Size(1920, 1080)), 1);
+      KTvPerf.debugTightOverride = true;
+      expect(KTvBake.ratioFor(ctx, const Size(1920, 1080)), closeTo(1280 / 1920, 0.0001));
+      // A tighter cap of its own still wins.
+      expect(KTvBake.ratioFor(ctx, const Size(1920, 1080), capWidth: 960), 0.5);
+    });
+
+    testWidgets('title bake on the reduced tier is 1280 x 720 (3.7 MB, was 8.3 MB)', (tester) async {
+      KTvPerf.debugTightOverride = true;
+      addTearDown(() => KTvPerf.debugTightOverride = null);
+      await images(tester);
+      await _mount(tester, _detail(art: 'a'));
+      await _bake(tester);
+      final bitmap = tester.state<KTvBakedArtState>(find.byType(KTvBakedArt)).image!;
+      expect((bitmap.width, bitmap.height), (1280, 720));
+      expect(bitmap.width * bitmap.height * 4, 3686400);
+    });
+
+    testWidgets('hero bake: 1280 wide, same picture as the 1920 one (aspect, edges, scrim bleed)', (tester) async {
+      const logical = Size(1920, 820);
+      final photo = (await tester.runAsync(_photo))!;
+      addTearDown(photo.dispose);
+      final (wide, narrow, up) = (await tester.runAsync(() async {
+        final wide = await KTvBake.render(source: photo, logical: logical, ratio: 1, scrims: KTvHero.scrims);
+        final narrow = await KTvBake.render(
+          source: photo,
+          logical: logical,
+          ratio: 1280 / 1920,
+          scrims: KTvHero.scrims,
+        );
+        return (wide, narrow, await _scaledTo(narrow, 1920, 820));
+      }))!;
+      addTearDown(wide.dispose);
+      addTearDown(narrow.dispose);
+      addTearDown(up.dispose);
+      expect((wide.width, wide.height), (1920, 820));
+      expect((narrow.width, narrow.height), (1280, 547));
+      expect(narrow.width * narrow.height * 4, lessThan(wide.width * wide.height * 4 * 0.45));
+
+      final a = (await tester.runAsync(() => _rgba(wide)))!;
+      final b = (await tester.runAsync(() => _rgba(up)))!;
+      var sum = 0, edgeSum = 0, edgeN = 0, bottomMax = 0;
+      for (var y = 0; y < 820; y++) {
+        for (var x = 0; x < 1920; x++) {
+          final i = (y * 1920 + x) * 4;
+          var d = 0;
+          for (var c = 0; c < 3; c++) {
+            d += (a[i + c] - b[i + c]).abs();
+          }
+          sum += d;
+          // The photo's frame hugs its border: any squash or shift moves it.
+          if (x < 8 || x >= 1912 || y < 8 || y >= 812) {
+            edgeSum += d;
+            edgeN++;
+          }
+          if (y >= 816 && d > bottomMax) bottomMax = d;
+        }
+      }
+      final mean = sum / (1920 * 820 * 3);
+      expect(mean, lessThan(2.0), reason: 'mean abs error per channel of 255, 1280 bake upscaled vs 1920 bake');
+      expect(edgeSum / (edgeN * 3), lessThan(8.0), reason: 'the border frame lands in the same place');
+      expect(bottomMax, lessThan(24), reason: 'no light line along the scrim\'s bottom edge');
     });
 
     testWidgets('renders artwork and scrims into one bitmap of the requested size', (tester) async {
