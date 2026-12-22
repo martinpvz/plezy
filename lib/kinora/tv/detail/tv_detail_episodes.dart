@@ -32,6 +32,9 @@ const TextStyle _inter = TextStyle(fontFamily: 'Inter', color: Color(0xFFFFFFFF)
 const double kTvEpisodeThumbW = 420;
 const double kTvEpisodeThumbH = 236;
 
+/// The next page is asked for when focus is this close to the end of the loaded episodes.
+const int kTvEpisodesPrefetch = 20;
+
 /// "Temporadas y episodios" (Episodios.dc.html): a dim, soft backdrop, the
 /// show's title and totals, the season tabs (the selected one says how many
 /// episodes it has), a row of 16:9 episode thumbnails and, below it, the
@@ -315,6 +318,9 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
                           onFocus: () {
                             _flushSeason();
                             _focusedEp.value = i;
+                            final live = widget.detail.value;
+                            if (i >= (live.episodes?.length ?? 0) - kTvEpisodesPrefetch)
+                              live.onLoadMoreEpisodes?.call();
                           },
                           onSelect: () => d.onPlayEpisode?.call(episodes[i]),
                         ),

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:plezy/kinora/loader.dart';
+import 'package:plezy/kinora/tv/detail/tv_detail_episodes.dart';
+import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/kinora/settings/choice_sheets.dart';
 import 'package:plezy/widgets/media_progress_bar.dart';
@@ -956,6 +958,102 @@ void main() {
 
     expect(find.text('Season 1'), findsOneWidget);
     expect(find.text('Season 2'), findsOneWidget);
+  });
+
+  group('Kinora TV episodes screen', () {
+    setUp(() {
+      debugKinoraTvLookOverride = true;
+      // The page would autoplay its content on arrival.
+      resetSharedPreferencesForTest(initialAsync: {'tv_detail_autoplay_content': false});
+      SettingsService.resetForTesting();
+    });
+    tearDown(() => debugKinoraTvLookOverride = null);
+
+    final show = testMediaItem(
+      id: 'show_1',
+      backend: MediaBackend.jellyfin,
+      kind: MediaKind.show,
+      title: 'The Show',
+      serverId: 'server_1',
+      serverName: 'Server',
+    );
+    final season1 = testMediaItem(
+      id: 'season_1',
+      backend: MediaBackend.jellyfin,
+      kind: MediaKind.season,
+      title: 'Season 1',
+      index: 1,
+      parentId: show.id,
+      serverId: show.serverId,
+      serverName: show.serverName,
+    );
+    List<MediaItem> episodesOf(int n) => [
+      for (var i = 0; i < n; i++)
+        testMediaItem(
+          id: 'episode_${i + 1}',
+          backend: MediaBackend.jellyfin,
+          kind: MediaKind.episode,
+          title: 'Episode ${i + 1}',
+          index: i + 1,
+          parentId: season1.id,
+          parentIndex: 1,
+          grandparentId: show.id,
+          serverId: show.serverId,
+          serverName: show.serverName,
+        ),
+    ];
+
+    Future<void> pumpPage(WidgetTester tester, _FakeMediaServerClient client) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: ChangeNotifierProvider<MultiServerProvider>.value(
+            value: testMultiServer(clients: [client]).provider,
+            child: MaterialApp(
+              theme: monoTheme(MonoPalette.dark),
+              home: withProfileNavigationScope(child: MediaDetailScreen(metadata: show)),
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    Future<void> openEpisodes(WidgetTester tester) async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a season of more than one page keeps loading as focus nears the end of the row', (tester) async {
+      await SettingsService.getInstance();
+      final client = _FakeMediaServerClient(
+        show: show,
+        childrenByParent: {
+          show.id: [season1],
+          season1.id: episodesOf(450),
+        },
+      );
+      await pumpPage(tester, client);
+      await openEpisodes(tester);
+      expect(find.byType(KTvEpisodesScreen), findsOneWidget);
+      List<int?> starts() => [
+        for (final c in client.childrenPageCalls)
+          if (c.parentId == season1.id) c.start,
+      ];
+      expect(starts(), [0], reason: 'one page of 200 so far');
+      for (var i = 0; i < 185; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      await tester.pumpAndSettle();
+      expect(starts(), contains(200), reason: 'the second page was asked for before the row ran out');
+    });
   });
 
   testWidgets('TV detail completes adjacent prefetch after focus moves to that season', (tester) async {

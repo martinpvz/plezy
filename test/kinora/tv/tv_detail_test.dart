@@ -173,6 +173,24 @@ Widget _manySeasons({int seasons = 14, int selected = 11, ValueChanged<int>? onS
   );
 }
 
+/// A season of [count] episodes (the on-deck one is the first); [more] is told whenever the page asks for more.
+Widget _longSeason(int count, {VoidCallback? more}) {
+  return KinoraTvDetail(
+    item: testMediaItem(id: 'show', kind: MediaKind.show, title: 'Marea Alta', serverId: 's1'),
+    client: null,
+    playLabel: 'Continuar',
+    onPlay: () {},
+    seasons: const [KTvSeasonOption(label: 'Temporada 1', episodes: 400)],
+    episodes: [
+      for (var i = 0; i < count; i++)
+        testMediaItem(id: 'e$i', kind: MediaKind.episode, title: 'Ep $i', serverId: 's1', index: i + 1, parentIndex: 1),
+    ],
+    nextEpisodeId: 'e0',
+    onPlayEpisode: (_) {},
+    onLoadMoreEpisodes: more,
+  );
+}
+
 /// Every season tab sits whole inside the safe area (80 px of margin, on both sides).
 void _expectFocusedTabInSafeArea(WidgetTester tester) {
   final focused = FocusManager.instance.primaryFocus!.context!;
@@ -736,6 +754,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(_focusLabel(), 'episodes-tabs[0]');
       _expectFocusedTabInSafeArea(tester);
+    });
+
+    testWidgets('near the end of the row it asks for the next page and keeps focus and scroll when it arrives', (
+      tester,
+    ) async {
+      var asked = 0;
+      await openEpisodes(tester, _longSeason(60, more: () => asked++));
+      expect(asked, 0, reason: 'the first episode is far from the end');
+      for (var k = 0; k < 39; k++) {
+        await _key(tester, LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+      }
+      expect(_focusLabel(), 'episodes[39]');
+      expect(asked, 0);
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), 'episodes[40]');
+      expect(asked, 1, reason: 'within ${kTvEpisodesPrefetch} of the end');
+      final scroll = tester.state<ScrollableState>(find.byType(Scrollable).last).position.pixels;
+      // The next page lands.
+      double px() => tester.state<ScrollableState>(find.byType(Scrollable).last).position.pixels;
+      await _pump(tester, _longSeason(120, more: () => asked++));
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), 'episodes[40]');
+      expect(tester.state<ScrollableState>(find.byType(Scrollable).last).position.pixels, scroll);
+      await _key(tester, LogicalKeyboardKey.arrowRight, 3);
+      expect(_focusLabel(), 'episodes[43]');
+      expect(asked, 1, reason: 'now 80 episodes from the end');
     });
 
     testWidgets('hide spoilers keeps the synopsis of an unwatched episode back', (tester) async {

@@ -209,6 +209,10 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
                 episodes: _isLoadingEpisodes && !seriesWithSeasons ? null : _episodes,
                 directEpisodes: directEpisodes,
                 episodesLoading: episodesLoading,
+                onLoadMoreEpisodes: () {
+                  // Focus near the end of the row: one more page, as the phone does at the end of its list.
+                  if (_episodeListHasMore && !_episodeListLoadingMore) unawaited(_loadMoreEpisodeList());
+                },
                 nextEpisodeId: metadata.isShow ? _showPlayEpisode()?.id : null,
                 hideSpoilers: hideSpoilers,
                 onPlayEpisode: (episode) => unawaited(

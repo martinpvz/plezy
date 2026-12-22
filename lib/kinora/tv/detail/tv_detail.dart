@@ -81,6 +81,7 @@ class KinoraTvDetail extends StatefulWidget {
     this.episodesLoading = false,
     this.nextEpisodeId,
     this.onPlayEpisode,
+    this.onLoadMoreEpisodes,
     this.hideSpoilers = false,
     this.cast = const [],
     this.onCast,
@@ -156,6 +157,11 @@ class KinoraTvDetail extends StatefulWidget {
   /// The episode Play would start: the episodes screen opens on it.
   final String? nextEpisodeId;
   final void Function(MediaItem episode)? onPlayEpisode;
+
+  /// Asks for the next page of [episodes]: called as focus nears the end of the row (a season or a show
+  /// of more than one page of episodes), as often as that happens, so it must ignore a call with nothing
+  /// more to load or a page already on its way.
+  final VoidCallback? onLoadMoreEpisodes;
   final bool hideSpoilers;
 
   final List<KTvCastEntry> cast;
