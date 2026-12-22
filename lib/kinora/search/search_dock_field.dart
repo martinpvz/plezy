@@ -50,24 +50,37 @@ class _KSearchDockFieldState extends State<KSearchDockField> with SingleTickerPr
 
   bool _wasActive = false;
 
+  /// The tab went inactive because a page was pushed above it (its route is no
+  /// longer the current one), not because another tab was selected.
+  bool _coveredByPage = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final reduced = KMotion.reduced(context);
 
     // TickerMode flips when the main shell shows/hides this tab: replay the
-    // reveal each time the tab becomes active (interruptible spring).
+    // reveal each time another tab hands it over (interruptible spring). It
+    // also flips when a page is pushed above the shell and popped again; the
+    // field was on screen under that page all along and must not grow back
+    // out of the circle on return.
     final active = TickerMode.valuesOf(context).enabled;
     if (active && !_wasActive) {
-      if (reduced) {
+      if (_coveredByPage && (_reveal.value - 1).abs() < 0.001) {
+        // Back from a page above: as it was.
+      } else if (reduced) {
         _reveal.value = 1;
       } else {
         _reveal.value = 0;
         KMotion.animateTo(_reveal, 1, spring: KMotion.bouncy);
       }
+      _coveredByPage = false;
     } else if (!active && _wasActive) {
-      _reveal.stop();
-      _reveal.value = 0;
+      _coveredByPage = !(ModalRoute.of(context)?.isCurrent ?? true);
+      if (!_coveredByPage) {
+        _reveal.stop();
+        _reveal.value = 0;
+      }
     }
     _wasActive = active;
   }
@@ -193,7 +206,11 @@ class _KSearchDockFieldState extends State<KSearchDockField> with SingleTickerPr
           alignment: Alignment.centerRight,
           // A spring overshoot reads as a slight stretch toward the dock.
           transform: Matrix4.diagonal3Values(v > 1 ? 1 + (v - 1) * 0.05 : 1, 1, 1),
-          child: child,
+          // While the reveal moves, the field's glass is the flat fill: its
+          // blurred area would change size on every frame (and with it the
+          // render targets the engine reuses only at an exact size). At rest
+          // the real glass is back, easing in from the flat tint.
+          child: GlassHold(held: (v - 1).abs() > 0.001 || _reveal.isAnimating, child: child!),
         );
         return PositionedDirectional(
           start: start + (sideStartOverride ?? sideStart),
