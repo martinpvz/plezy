@@ -109,11 +109,37 @@ class _TabSlot extends StatelessWidget {
             ignoring: !selected,
             child: TickerMode(
               enabled: selected,
-              child: FadeTransition(opacity: opacity, child: child),
+              child: _HiddenInsets(
+                hidden: !visible,
+                child: FadeTransition(opacity: opacity, child: child),
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Hides the keyboard from a tab nobody can see. Every page that reads
+/// `MediaQuery` (or sits in a resizing Scaffold) is rebuilt on each frame the
+/// keyboard moves; for a hidden tab that was hundreds of widgets per frame
+/// (live TV: 381-645) for a result that is never painted. A visible tab,
+/// the outgoing one during the fade included, gets the real insets, so what
+/// is painted never changes. The [MediaQuery] is always inserted so the tree
+/// keeps its shape when a tab is shown or hidden.
+class _HiddenInsets extends StatelessWidget {
+  const _HiddenInsets({required this.hidden, required this.child});
+
+  final bool hidden;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return MediaQuery(
+      data: hidden ? mq.copyWith(viewInsets: EdgeInsets.zero) : mq,
+      child: child,
     );
   }
 }
