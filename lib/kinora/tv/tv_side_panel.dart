@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../focus/dpad_navigator.dart';
 import '../../focus/key_event_utils.dart';
+import '../../widgets/rasterized_gradient.dart';
 import '../motion.dart';
 import 'tv_focus.dart';
 import 'tv_tokens.dart';
 
-/// The TV side panel (Acciones, Ajustes and Detalle mockups): 680 px of the
+/// The TV side panel (Acciones, Ajustes and Detalle mockups): 720 px of the
 /// 1920 canvas on the right edge, full height, over a dim scrim.
 abstract final class KTvPanel {
-  static const double width = 680;
+  static const double width = 720;
   static const Color surface = Color(0xFF1C1C1E);
   static const Color scrim = Color(0x8C000000); // .55
   static const Duration duration = Duration(milliseconds: 250);
@@ -171,7 +173,7 @@ class KTvSidePanelRoute<T> extends PopupRoute<T> {
   }
 }
 
-/// The usual panel contents: a title (800 / 40), an optional quiet subtitle,
+/// The usual panel contents: a title (800 / 36), an optional quiet subtitle,
 /// a scrolling [body] and an optional [footer] pinned to the bottom (the
 /// "Cerrar" / "Guardar" button).
 ///
@@ -204,10 +206,34 @@ class KTvPanelScaffold extends StatefulWidget {
 class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
   final ScrollController _scroll = ScrollController();
 
+  /// More of the list below the visible part: a short fade says the list goes on instead of cutting a row.
+  final ValueNotifier<bool> _moreBelow = ValueNotifier(false);
+
+  // The fade is one 48 px strip, drawn as a pre-rasterized texture.
+  static const double _fadeHeight = 48;
+  static final LinearGradient _fade = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [KTvPanel.surface.withValues(alpha: 0), KTvPanel.surface],
+  );
+
   @override
   void dispose() {
     _scroll.dispose();
+    _moreBelow.dispose();
     super.dispose();
+  }
+
+  bool _onMetrics(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.vertical) return false;
+    final more = metrics.extentAfter > 1;
+    if (more != _moreBelow.value) {
+      // Metrics notifications arrive while the frame is laid out: notify after it.
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _moreBelow.value = more;
+      });
+    }
+    return false;
   }
 
   /// Footer focus + Up / Down: scroll the body.
@@ -247,7 +273,7 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 40,
+                  fontSize: 36,
                   fontWeight: FontWeight.w800,
                   height: 1.15,
                   color: Color(0xFFFFFFFF),
@@ -273,11 +299,34 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
             const SizedBox(height: 28),
           ],
           Expanded(
-            child: SingleChildScrollView(
-              controller: _scroll,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              clipBehavior: Clip.hardEdge,
-              child: widget.body,
+            child: Stack(
+              children: [
+                NotificationListener<ScrollMetricsNotification>(
+                  onNotification: (n) => _onMetrics(n.metrics),
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (n) => _onMetrics(n.metrics),
+                    child: SingleChildScrollView(
+                      controller: _scroll,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      clipBehavior: Clip.hardEdge,
+                      child: widget.body,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: _fadeHeight,
+                  child: IgnorePointer(
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _moreBelow,
+                      builder: (context, more, _) =>
+                          more ? RasterizedGradient(gradient: _fade) : const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           if (widget.footer != null) ...[

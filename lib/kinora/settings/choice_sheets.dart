@@ -171,7 +171,7 @@ class KSheetTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (kinoraTvLayout(context)) {
-      // The panel's header: left aligned, 40 / 800, the message quiet under it.
+      // The panel's header: left aligned, 36 / 800, the message quiet under it.
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,7 +184,7 @@ class KSheetTitle extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 40,
+                fontSize: 36,
                 fontWeight: FontWeight.w800,
                 height: 1.15,
                 color: KColors.text,

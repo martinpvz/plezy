@@ -10,7 +10,7 @@ import '../tv_list.dart';
 import '../tv_side_panel.dart';
 
 /// The pieces of the TV player's settings panel (Kinora TV look): the same
-/// right-hand panel as the audio / subtitles one ([KTvPanelScaffold], 40 px
+/// right-hand panel as the audio / subtitles one ([KTvPanelScaffold], 36 px
 /// title, white-focus rows of 76 px, grouped in 7 % cards), drawn from
 /// ready-made rows so the logic (what appears when, what each pick does)
 /// stays with `VideoSettingsSheet`, which builds these on a TV.
@@ -94,7 +94,7 @@ class _Header extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           fontFamily: 'Inter',
-          fontSize: 40,
+          fontSize: 36,
           fontWeight: FontWeight.w800,
           height: 1.15,
           color: Color(0xFFFFFFFF),
@@ -193,6 +193,7 @@ class KTvSettingRow extends StatelessWidget {
     this.autofocus = false,
     this.destructive = false,
     this.enabled = true,
+    this.stacked = false,
   });
 
   static const double fontSize = 26;
@@ -210,6 +211,10 @@ class KTvSettingRow extends StatelessWidget {
   final bool destructive;
   final bool enabled;
 
+  /// The value goes on a second line under the label (a long one, like a version and its quality) instead of
+  /// sharing the row's width.
+  final bool stacked;
+
   @override
   Widget build(BuildContext context) {
     final value = this.value;
@@ -226,20 +231,30 @@ class KTvSettingRow extends StatelessWidget {
           return Row(
             children: [
               Expanded(
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: fontSize,
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                    color: fg,
-                  ),
-                ),
+                child: stacked && value != null && value.isNotEmpty
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _label(fg),
+                          const SizedBox(height: 4),
+                          Text(
+                            value,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 22,
+                              fontWeight: FontWeight.w500,
+                              height: 1.25,
+                              color: fg.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ],
+                      )
+                    : _label(fg),
               ),
-              if (value != null && value.isNotEmpty) ...[
+              if (!stacked && value != null && value.isNotEmpty) ...[
                 const SizedBox(width: 16),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 200),
@@ -272,4 +287,11 @@ class KTvSettingRow extends StatelessWidget {
       ),
     );
   }
+
+  Widget _label(Color fg) => Text(
+    label,
+    maxLines: 2,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(fontFamily: 'Inter', fontSize: fontSize, fontWeight: FontWeight.w600, height: 1.2, color: fg),
+  );
 }

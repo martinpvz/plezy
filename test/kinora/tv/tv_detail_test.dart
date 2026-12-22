@@ -37,6 +37,10 @@ const _long =
     'Una sinopsis muy larga que no cabe en tres lineas. Una sinopsis muy larga que no cabe en tres lineas. '
     'Una sinopsis muy larga que no cabe en tres lineas. Una sinopsis muy larga que no cabe en tres lineas. '
     'Una sinopsis muy larga que no cabe en tres lineas. Una sinopsis muy larga que no cabe en tres lineas. '
+    'Una sinopsis muy larga que no cabe en tres lineas. Una sinopsis muy larga que no cabe en tres lineas. '
+    'Una sinopsis muy larga que no cabe en tres lineas. Una sinopsis muy larga que no cabe en tres lineas. '
+    'Una sinopsis muy larga que no cabe en tres lineas. Una sinopsis muy larga que no cabe en tres lineas. '
+    'Una sinopsis muy larga que no cabe en tres lineas. Una sinopsis muy larga que no cabe en tres lineas. '
     'Una sinopsis muy larga que no cabe en tres lineas. Una sinopsis muy larga que no cabe en tres lineas.';
 
 bool _onPlay() => FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<KTvPrimaryPill>() != null;

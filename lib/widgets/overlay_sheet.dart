@@ -352,7 +352,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
   bool _kStyle = false;
   double _kCloseVelocity = 0;
 
-  // Kinora TV: every sheet is the 680 px right side panel (see [KTvPanel]).
+  // Kinora TV: every sheet is the 720 px right side panel (see [KTvPanel]).
   bool _tvPanel = false;
   final _sheetKey = GlobalKey();
 

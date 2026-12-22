@@ -62,9 +62,10 @@ extension _VideoSettingsTv on _VideoSettingsSheetState {
 
   // Rows ---------------------------------------------------------------------
 
-  KTvSettingRow _tvNav(_SettingsView view, String label, String value) => KTvSettingRow(
+  KTvSettingRow _tvNav(_SettingsView view, String label, String value, {bool stacked = false}) => KTvSettingRow(
     label: label,
     value: value,
+    stacked: stacked,
     chevron: true,
     autofocus: _tvReturnTo == view,
     onSelect: () => _tvOpen(view),
@@ -119,7 +120,7 @@ extension _VideoSettingsTv on _VideoSettingsSheetState {
           if (_state.onVideoZoomChanged != null || _state.onResetVideoZoom != null)
             _tvNav(_SettingsView.zoom, t.videoSettings.zoom, _formatZoomScale(_zoomScale)),
           if (_hasVersionQuality)
-            _tvNav(_SettingsView.versionQuality, _versionQualityTitle(), _versionQualityValueText()),
+            _tvNav(_SettingsView.versionQuality, _versionQualityTitle(), _versionQualityValueText(), stacked: true),
           ListenableBuilder(
             listenable: sleepTimer,
             builder: (context, _) =>

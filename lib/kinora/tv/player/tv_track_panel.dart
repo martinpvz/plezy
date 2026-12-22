@@ -18,7 +18,7 @@ import '../tv_side_panel.dart';
 import '../../tokens.dart';
 
 /// Panel width on the 1920 canvas (Reproductor mockup).
-const double kTvTrackPanelWidth = 680;
+const double kTvTrackPanelWidth = KTvPanel.width;
 
 /// One selectable row of the panel.
 class _Opt {
