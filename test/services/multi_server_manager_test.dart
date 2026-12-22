@@ -1205,7 +1205,58 @@ void main() {
       expect(server.discoveryCalls, 3, reason: 'nothing is left to retry once the server is online');
     });
 
-    test('the retries give up after about a minute, and a profile refresh does not restart them', () async {
+    test(
+      'the retries slow to a capped cadence instead of giving up, and a profile refresh does not restart them',
+      () async {
+        await _prepareFreshPlexManagerTest();
+        final server = _ControlledPlexServer(
+          serverId: 'asleep-server',
+          endpoints: [_plexEndpoint('asleep')],
+          discoveryStreams: [],
+        );
+        final manager = newManager();
+        final account = _plexAccount('asleep-account', [server]);
+        expect(await manager.refreshTokensForProfile(account, profileId: 'profile-a'), isEmpty);
+
+        fakeAsync((async) {
+          manager.scheduleOfflineReconnectRetries();
+          // Burst: attempts 2, 4, 8, 15 and 30 seconds after the previous one.
+          async.elapse(const Duration(seconds: 58));
+          expect(server.discoveryCalls, 5);
+          async.elapse(const Duration(seconds: 1));
+          expect(server.discoveryCalls, 6);
+
+          // Tail: 1, 2 then every 5 minutes, never faster.
+          async.elapse(const Duration(seconds: 59));
+          expect(server.discoveryCalls, 6);
+          async.elapse(const Duration(seconds: 1));
+          expect(server.discoveryCalls, 7);
+          async.elapse(const Duration(minutes: 2));
+          expect(server.discoveryCalls, 8);
+          async.elapse(const Duration(minutes: 5));
+          expect(server.discoveryCalls, 9);
+          async.elapse(const Duration(minutes: 5));
+          expect(server.discoveryCalls, 10);
+          async.elapse(const Duration(minutes: 4, seconds: 59));
+          expect(server.discoveryCalls, 10);
+
+          // A failed reconnect re-fetches the server list through this path, so
+          // restarting the retries from it would renew the loop and double the
+          // cadence. The refresh is one connect of its own, the loop stays one.
+          unawaited(manager.refreshTokensForProfile(account, profileId: 'profile-a'));
+          async.elapse(const Duration(seconds: 10));
+          expect(server.discoveryCalls, 12);
+          async.elapse(const Duration(minutes: 5));
+          expect(server.discoveryCalls, 13);
+          async.elapse(const Duration(minutes: 4));
+          expect(server.discoveryCalls, 13);
+          async.elapse(const Duration(minutes: 1));
+          expect(server.discoveryCalls, 14);
+        });
+      },
+    );
+
+    test('the tail does not refetch the plex.tv list on every attempt', () async {
       await _prepareFreshPlexManagerTest();
       final server = _ControlledPlexServer(
         serverId: 'asleep-server',
@@ -1213,26 +1264,64 @@ void main() {
         discoveryStreams: [],
       );
       final manager = newManager();
-      final account = _plexAccount('asleep-account', [server]);
-      expect(await manager.refreshTokensForProfile(account, profileId: 'profile-a'), isEmpty);
+      expect(await manager.refreshTokensForProfile(_plexAccount('a', [server]), profileId: 'profile-a'), isEmpty);
+      final refreshedAt = <Duration>[];
+
+      fakeAsync((async) {
+        manager.plexServerListRefresher = (_) async => refreshedAt.add(async.elapsed);
+        manager.scheduleOfflineReconnectRetries();
+        async.elapse(const Duration(minutes: 40));
+      });
+
+      final tail = refreshedAt.where((t) => t > const Duration(minutes: 1)).toList();
+      expect(tail, isNotEmpty);
+      for (var i = 1; i < tail.length; i++) {
+        expect(tail[i] - tail[i - 1], greaterThanOrEqualTo(const Duration(minutes: 10)));
+      }
+    });
+
+    test('the retries pause in the background and carry on in the foreground', () async {
+      await _prepareFreshPlexManagerTest();
+      final server = _ControlledPlexServer(
+        serverId: 'asleep-server',
+        endpoints: [_plexEndpoint('asleep')],
+        discoveryStreams: [],
+      );
+      final manager = newManager();
+      expect(await manager.refreshTokensForProfile(_plexAccount('a', [server]), profileId: 'profile-a'), isEmpty);
 
       fakeAsync((async) {
         manager.scheduleOfflineReconnectRetries();
-        // Attempts 2, 4, 8, 15 and 30 seconds after the previous one.
-        async.elapse(const Duration(seconds: 58));
-        expect(server.discoveryCalls, 5);
-        async.elapse(const Duration(seconds: 1));
-        expect(server.discoveryCalls, 6);
-        async.elapse(const Duration(hours: 1));
-        expect(server.discoveryCalls, 6);
+        async.elapse(const Duration(minutes: 3));
+        final before = server.discoveryCalls;
 
-        // A failed reconnect re-fetches the server list through this path, so
-        // restarting the retries from it would retry forever.
-        unawaited(manager.refreshTokensForProfile(account, profileId: 'profile-a'));
-        async.elapse(const Duration(seconds: 10));
-        expect(server.discoveryCalls, 7);
+        manager.setAppForeground(false);
+        async.elapse(const Duration(hours: 2));
+        expect(server.discoveryCalls, before);
+
+        manager.setAppForeground(true);
+        async.elapse(const Duration(minutes: 5));
+        expect(server.discoveryCalls, greaterThan(before));
+      });
+    });
+
+    test('the retries stop once the server is removed', () async {
+      await _prepareFreshPlexManagerTest();
+      final server = _ControlledPlexServer(
+        serverId: 'asleep-server',
+        endpoints: [_plexEndpoint('asleep')],
+        discoveryStreams: [],
+      );
+      final manager = newManager();
+      expect(await manager.refreshTokensForProfile(_plexAccount('a', [server]), profileId: 'profile-a'), isEmpty);
+
+      fakeAsync((async) {
+        manager.scheduleOfflineReconnectRetries();
+        async.elapse(const Duration(minutes: 3));
+        manager.removeServer(ServerId('asleep-server'));
+        final before = server.discoveryCalls;
         async.elapse(const Duration(hours: 1));
-        expect(server.discoveryCalls, 7);
+        expect(server.discoveryCalls, before);
       });
     });
 
@@ -1255,7 +1344,7 @@ void main() {
       fakeAsync((async) {
         manager.scheduleOfflineReconnectRetries();
         async.elapse(const Duration(minutes: 2));
-        expect(asleep.discoveryCalls, 6);
+        expect(asleep.discoveryCalls, 7);
         expect(refusing.discoveryCalls, 1);
       });
     });

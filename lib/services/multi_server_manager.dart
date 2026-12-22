@@ -62,11 +62,13 @@ class MultiServerManager {
     Stream<List<ConnectivityResult>> Function()? connectivityChanges,
     Duration connectivityDebounceDuration = const Duration(seconds: 2),
     List<Duration>? offlineRetryDelays,
+    List<Duration>? offlineRetryTailDelays,
   }) : this._(
          plexClientFactory,
          connectivityChanges ?? _defaultConnectivityChanges,
          connectivityDebounceDuration,
          offlineRetryDelays ?? _defaultOfflineRetryDelays,
+         offlineRetryTailDelays ?? _defaultOfflineRetryTailDelays,
        );
 
   MultiServerManager._(
@@ -74,6 +76,7 @@ class MultiServerManager {
     this._connectivityChanges,
     this._connectivityDebounceDuration,
     this._offlineRetryDelays,
+    this._offlineRetryTailDelays,
   );
 
   static Stream<List<ConnectivityResult>> _defaultConnectivityChanges() => ConnectivityProbe.changes;
@@ -82,6 +85,7 @@ class MultiServerManager {
   final Stream<List<ConnectivityResult>> Function() _connectivityChanges;
   final Duration _connectivityDebounceDuration;
   final List<Duration> _offlineRetryDelays;
+  final List<Duration> _offlineRetryTailDelays;
   FutureOr<void> Function(JellyfinConnection connection)? onJellyfinConnectionUpdated;
 
   final Map<String, MediaServerClient> _clients = {};
@@ -248,6 +252,12 @@ class MultiServerManager {
   int _offlineRetryAttempt = 0;
   int _offlineRetryGeneration = 0;
 
+  /// A retry loop was started and has not ended (the server answered, was
+  /// removed or refused). Lets the foreground resume a loop the background
+  /// paused.
+  bool _offlineRetryWanted = false;
+  bool _appInForeground = true;
+
   /// About a minute of attempts, each delay measured from the end of the
   /// previous attempt: a sleeping server woken by the bind's own probes
   /// typically answers within seconds of them giving up (#3075).
@@ -258,6 +268,17 @@ class MultiServerManager {
     Duration(seconds: 15),
     Duration(seconds: 30),
   ];
+
+  /// After the burst the loop keeps looking while the app is in the foreground
+  /// (a server that restarts while the app stays open, typical on TV, would
+  /// otherwise stay offline until the user acts), but slowly: every probe can
+  /// wake a sleeping NAS, so the cadence grows to a cap of minutes and stays
+  /// there. The last entry repeats.
+  static const _defaultOfflineRetryTailDelays = [Duration(minutes: 1), Duration(minutes: 2), Duration(minutes: 5)];
+
+  /// The plex.tv server list is not refetched on every tail attempt: at most
+  /// this often (the burst keeps [_plexServerListRefreshInterval]).
+  static const _tailServerListRefreshInterval = Duration(minutes: 10);
 
   /// Get all registered server IDs (Plex + MediaBrowser).
   ///
@@ -1446,7 +1467,11 @@ class MultiServerManager {
   /// the endpoint that answers, as [_reoptimizeServer] does for an online one:
   /// the player, scrobblers and downloads hold that instance, and replacing it
   /// would close it under them for the rest of their work.
-  Future<void> _reconnectServer(ServerId serverId, PlexServer server) async {
+  Future<void> _reconnectServer(
+    ServerId serverId,
+    PlexServer server, {
+    Duration listRefreshInterval = _plexServerListRefreshInterval,
+  }) async {
     final clientId = _resolveClientIdentifier(serverId);
     if (clientId == null) {
       appLogger.w('Cannot reconnect ${server.name}: no client identifier cached');
@@ -1491,7 +1516,9 @@ class MultiServerManager {
       // Leave status as offline — will retry on next trigger. The endpoints
       // just tried are from the last bind, and a server that restarted can
       // come back on a new LAN address or remote-access port (#2616).
-      if (identical(_plexServers[serverId], server)) await _refreshPlexServerList(serverId);
+      if (identical(_plexServers[serverId], server)) {
+        await _refreshPlexServerList(serverId, minInterval: listRefreshInterval);
+      }
     }
   }
 
@@ -1527,7 +1554,7 @@ class MultiServerManager {
   /// Run [plexServerListRefresher] for the account that owns [serverId],
   /// joining a call already in flight and skipping one started less than
   /// [_plexServerListRefreshInterval] ago. Never completes with an error.
-  Future<void> _refreshPlexServerList(ServerId serverId) {
+  Future<void> _refreshPlexServerList(ServerId serverId, {Duration minInterval = _plexServerListRefreshInterval}) {
     final refresher = plexServerListRefresher;
     final accountId = _plexAccountByServer[serverId]?.id;
     if (refresher == null || accountId == null) return Future<void>.value();
@@ -1535,7 +1562,7 @@ class MultiServerManager {
     if (inFlight != null) return inFlight;
     final now = clock.now();
     final startedAt = _plexServerListRefreshStartedAt[accountId];
-    if (startedAt != null && now.difference(startedAt) < _plexServerListRefreshInterval) {
+    if (startedAt != null && now.difference(startedAt) < minInterval) {
       return Future<void>.value();
     }
     _plexServerListRefreshStartedAt[accountId] = now;
@@ -1645,33 +1672,59 @@ class MultiServerManager {
 
   /// The single-flight reconnect task for one Plex server, shared by the
   /// reconnect sweep and the offline retry burst.
-  Future<void> _reconnectPlexServerTask(String serverId, PlexServer server) => _runServerTask(
+  Future<void> _reconnectPlexServerTask(
+    String serverId,
+    PlexServer server, {
+    Duration listRefreshInterval = _plexServerListRefreshInterval,
+  }) => _runServerTask(
     serverId,
-    () => _reconnectServer(ServerId(serverId), server),
+    () => _reconnectServer(ServerId(serverId), server, listRefreshInterval: listRefreshInterval),
     timeout: const Duration(seconds: 15),
     timeoutLabel: 'Reconnection',
   );
 
-  /// Retry the Plex servers left offline by a connect pass on a short,
-  /// bounded backoff ([_defaultOfflineRetryDelays]). Restarting resets the
-  /// schedule; a no-op when no such server exists.
+  /// Retry the Plex servers left offline by a connect pass: first a short
+  /// burst ([_defaultOfflineRetryDelays]), then, while the app is in the
+  /// foreground, a slow tail that grows to a cap of minutes
+  /// ([_defaultOfflineRetryTailDelays]). Restarting resets the schedule; a
+  /// no-op when no such server exists. The loop ends when every such server
+  /// answered, was removed or refused, and pauses while the app is in the
+  /// background ([setAppForeground]).
   ///
   /// A server that sleeps to save power can be woken by the bind's probes yet
   /// answer only after they gave up (#3075), and nothing else retries a
   /// server whose bind failed: it has no client to raise endpoint
-  /// exhaustion, and a stable network fires no connectivity event.
+  /// exhaustion, and a stable network fires no connectivity event. A server
+  /// that restarts while the app stays open is the same case.
   ///
-  /// The burst is finite because every probe can wake the server again, so
-  /// only user-presence triggers (a bind pass, the app returning to the
-  /// foreground) start it. [refreshTokensForProfile] must never start it: a
-  /// failed reconnect re-fetches the server list through that method, which
-  /// would renew the burst forever.
+  /// Every probe can wake a sleeping server again, hence the capped tail and
+  /// the rule that only user-presence triggers (a bind pass, the app returning
+  /// to the foreground) start the loop. [refreshTokensForProfile] must never
+  /// start it: a failed reconnect re-fetches the server list through that
+  /// method, which would renew the loop. The tail also leaves the plex.tv
+  /// list alone except every [_tailServerListRefreshInterval].
   ///
   /// MediaBrowser servers are left out: an offline [JellyfinClient] stays
   /// registered and re-arms its own retry through endpoint exhaustion.
   void scheduleOfflineReconnectRetries() {
     _cancelOfflineReconnectRetries();
+    _offlineRetryWanted = true;
     _scheduleNextOfflineRetry();
+  }
+
+  /// The app moved to the foreground or background. The background stops the
+  /// retry timer (probes from a backgrounded app wake servers for nobody); the
+  /// foreground picks the loop up where it was.
+  void setAppForeground(bool foreground) {
+    if (_appInForeground == foreground) return;
+    _appInForeground = foreground;
+    if (!foreground) {
+      _offlineRetryGeneration++;
+      _offlineRetryTimer?.cancel();
+      _offlineRetryTimer = null;
+    } else if (_offlineRetryWanted && _offlineRetryTimer == null) {
+      _scheduleNextOfflineRetry();
+    }
   }
 
   void _cancelOfflineReconnectRetries() {
@@ -1688,10 +1741,21 @@ class MultiServerManager {
       if (_serverStatus[serverId] == false && !_refusedServers.containsKey(serverId)) serverId: server,
   };
 
+  Duration _offlineRetryDelay(int attempt) {
+    if (attempt < _offlineRetryDelays.length) return _offlineRetryDelays[attempt];
+    final tail = attempt - _offlineRetryDelays.length;
+    return _offlineRetryTailDelays[tail < _offlineRetryTailDelays.length ? tail : _offlineRetryTailDelays.length - 1];
+  }
+
   void _scheduleNextOfflineRetry() {
-    if (_offlineRetryAttempt >= _offlineRetryDelays.length || _offlineRetryTargets().isEmpty) return;
+    if (_offlineRetryTargets().isEmpty ||
+        _offlineRetryTailDelays.isEmpty && _offlineRetryAttempt >= _offlineRetryDelays.length) {
+      _offlineRetryWanted = false;
+      return;
+    }
+    if (!_appInForeground) return;
     final generation = _offlineRetryGeneration;
-    _offlineRetryTimer = Timer(_offlineRetryDelays[_offlineRetryAttempt], () {
+    _offlineRetryTimer = Timer(_offlineRetryDelay(_offlineRetryAttempt), () {
       _offlineRetryTimer = null;
       unawaited(_runOfflineRetry(generation));
     });
@@ -1699,6 +1763,7 @@ class MultiServerManager {
 
   Future<void> _runOfflineRetry(int generation) async {
     final attempt = ++_offlineRetryAttempt;
+    final inTail = attempt > _offlineRetryDelays.length;
     // A profile refresh connects these servers itself, outside the per-server
     // task guard; retrying alongside it would build a second client. The
     // refresh is itself an attempt, so the skipped one still counts.
@@ -1707,7 +1772,11 @@ class MultiServerManager {
       appLogger.d('Retrying offline Plex servers', error: {'attempt': attempt, 'servers': targets.length});
       await Future.wait([
         for (final MapEntry(key: serverId, value: server) in targets.entries)
-          _reconnectPlexServerTask(serverId, server),
+          _reconnectPlexServerTask(
+            serverId,
+            server,
+            listRefreshInterval: inTail ? _tailServerListRefreshInterval : _plexServerListRefreshInterval,
+          ),
       ]);
     }
     if (generation != _offlineRetryGeneration) return;
@@ -1824,6 +1893,7 @@ class MultiServerManager {
     _relayEscapeTimers.clear();
     _relayEscapeAttempts.clear();
     _cancelOfflineReconnectRetries();
+    _offlineRetryWanted = false;
     _activeHealthCheck = null;
     _activeReconnect = null;
     final clients = <MediaServerClient>{..._clients.values, ..._jellyfinByCompoundId.values};

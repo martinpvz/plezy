@@ -1706,6 +1706,7 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
+        _serverManager.setAppForeground(true);
         FrameworkBackSync.invalidate();
         // App came back to foreground - trigger sync check
         _offlineWatchSyncService.onAppResumed();
@@ -1737,6 +1738,8 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
         }
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
+        // Probes from a backgrounded app only wake servers for nobody.
+        _serverManager.setAppForeground(false);
         // Backgrounded: drop the library push sockets — they are
         // foreground-only, and the stale-resume refresh covers the gap.
         _libraryEventService.suspend();
