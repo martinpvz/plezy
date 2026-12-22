@@ -208,7 +208,7 @@ void main() {
       watched.clear();
       addTearDown(() => guideFailed = false);
       await pumpLive(tester, [channel('c1'), channel('c2')]);
-      expect(find.text(t.errors.unableToLoad(context: t.liveTv.title)), findsNWidgets(2));
+      expect(find.text(t.liveTv.guideReloadFailed), findsNWidgets(2));
       expect(find.text(t.common.retry), findsOneWidget);
       tester.state<KinoraTvLiveState>(find.byType(KinoraTvLive)).focusInitial();
       await tester.pump();

@@ -828,7 +828,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                widget.guideFailed ? t.errors.unableToLoad(context: t.liveTv.title) : t.liveTv.noPrograms,
+                widget.guideFailed ? t.liveTv.guideReloadFailed : t.liveTv.noPrograms,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: KText.callout.copyWith(fontSize: 18, color: KColors.textSecondary),

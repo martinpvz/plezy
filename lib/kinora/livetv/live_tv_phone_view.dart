@@ -336,9 +336,7 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
       padding: const EdgeInsets.fromLTRB(KSpace.screenH, 12, KSpace.screenH, 0),
       child: Row(
         children: [
-          Expanded(
-            child: Text(t.errors.unableToLoad(context: t.liveTv.title), style: KText.callout, maxLines: 2),
-          ),
+          Expanded(child: Text(t.liveTv.guideReloadFailed, style: KText.callout, maxLines: 2)),
           const SizedBox(width: 12),
           Pressable(
             onTap: () => unawaited(guide.retry()),

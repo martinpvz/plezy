@@ -206,7 +206,7 @@ void main() {
       final seen = await both(tester, (view) async {
         final server = _server()..failSchedule = true;
         final run = await LiveTvRun.start(tester, server, view);
-        final error = find.text(t.errors.unableToLoad(context: t.liveTv.title)).evaluate().isNotEmpty;
+        final error = find.text(t.liveTv.guideReloadFailed).evaluate().isNotEmpty;
         final retry = find.text(t.common.retry).evaluate().length;
         // The page is still the guide (phone: its scroll view, TV: the channel rows), not an error screen.
         final channels = run.isTv
