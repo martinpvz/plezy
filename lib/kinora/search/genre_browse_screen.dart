@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../i18n/strings.g.dart';
 import '../../services/settings_service.dart';
 import '../../widgets/media_card.dart';
+import '../../widgets/sliver_cross_axis_layout_builder.dart';
 import '../../widgets/media_grid_delegate.dart';
 import '../../utils/media_navigation_helper.dart';
 import '../data/k_genre_browse_controller.dart';
@@ -153,11 +154,12 @@ class _KGenreBrowseScreenState extends State<KGenreBrowseScreen> {
     final items = _controller.items;
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH - 3),
-      sliver: SliverLayoutBuilder(
-        builder: (context, constraints) {
+      // Cross-axis only: a plain SliverLayoutBuilder re-runs on every scroll tick.
+      sliver: SliverCrossAxisLayoutBuilder(
+        builder: (context, crossAxisExtent) {
           const spacing = KSpace.rowGap - 6;
-          final columns = kinoraGenreBrowseColumns(context, constraints.crossAxisExtent, spacing);
-          final cellWidth = (constraints.crossAxisExtent - spacing * (columns - 1)) / columns;
+          final columns = kinoraGenreBrowseColumns(context, crossAxisExtent, spacing);
+          final cellWidth = (crossAxisExtent - spacing * (columns - 1)) / columns;
           final cellHeight = MediaGridDelegate.cellHeightFor(
             context: context,
             itemWidth: cellWidth,

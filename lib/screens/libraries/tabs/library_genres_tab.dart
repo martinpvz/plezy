@@ -18,6 +18,7 @@ import '../../../utils/media_image_helper.dart';
 import '../../../utils/platform_detector.dart';
 import '../../../utils/provider_extensions.dart';
 import '../../../widgets/nested_tab_scrollbar.dart';
+import '../../../widgets/sliver_cross_axis_layout_builder.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../main_screen.dart';
 import 'base_library_tab.dart';
@@ -122,9 +123,8 @@ class _LibraryGenresTabState extends BaseLibraryTabState<LibraryGenre, LibraryGe
               kinoraPhoneLayout(context) ? KSpace.screenH : _horizontalInset,
               16,
             ),
-            sliver: SliverLayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.crossAxisExtent;
+            sliver: SliverCrossAxisLayoutBuilder(
+              builder: (context, width) {
                 final columns = math.max(_minColumns, ((width + _gap) / (_maxTileWidth + _gap)).ceil());
                 final tileWidth = (width - _gap * (columns - 1)) / columns;
                 return SliverGrid.builder(
