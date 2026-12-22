@@ -112,7 +112,7 @@ void main() {
     // navigateToAppBar contract.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pumpAndSettle();
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'music_play');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'list_header_play');
   });
 }
 

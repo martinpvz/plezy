@@ -5,7 +5,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../focus/focusable_action_bar.dart';
+import '../../kinora/detail/list_header.dart';
 import '../../kinora/glass.dart' show FlatGlassScope;
+import '../../kinora/phone_layout.dart';
 import '../../kinora/tokens.dart' show KColors;
 import '../../kinora/tv/music/tv_artist_page.dart';
 import '../../kinora/tv/tv_layout.dart';
@@ -31,6 +33,7 @@ import '../../widgets/music/music_detail_header.dart';
 import '../../widgets/music/music_actions.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../../widgets/overlay_sheet.dart';
+import '../../widgets/scroll_reveal_title.dart';
 import '../base_media_list_detail_screen.dart';
 import '../focusable_detail_screen_mixin.dart';
 
@@ -52,6 +55,9 @@ class _ArtistDetailScreenState extends BaseMediaListDetailScreen<ArtistDetailScr
         FocusableDetailScreenMixin<ArtistDetailScreen>,
         StandardItemLoader<ArtistDetailScreen> {
   final FocusNode _bioFocusNode = FocusNode(debugLabel: 'artist_bio');
+
+  /// The header's title, which the top bar takes over from once it scrolls away.
+  final GlobalKey _titleKey = GlobalKey(debugLabel: 'artist_title');
 
   /// Discography sections in display order. A single flat `albums` group
   /// (Plex with no singles/live/compilations, or any Jellyfin/Emby artist)
@@ -189,6 +195,44 @@ class _ArtistDetailScreenState extends BaseMediaListDetailScreen<ArtistDetailScr
     );
   }
 
+  /// Header of the Kinora phone, tablet and desktop pages: round portrait, name,
+  /// genres and the Play capsule with shuffle; Instant Mix is behind "…".
+  Widget _buildKinoraHeader() {
+    final artist = widget.artist;
+    final client = context.tryGetMediaClientWithFallback(serverIdOrNull(artist.serverId));
+    final instantMix = client?.capabilities.instantMix ?? false;
+    return KListHeader(
+      key: listHeaderKey,
+      title: artist.displayTitle,
+      titleKey: _titleKey,
+      subtitle: klistMeta(artist.genres ?? const []),
+      summary: artist.summary,
+      summaryFocusNode: _bioFocusNode,
+      artworkAspect: 1,
+      artwork: (size) => ClipOval(
+        child: OptimizedMediaImage(
+          client: client,
+          imagePath: artist.thumbPath,
+          imageType: ImageType.square,
+          width: size.width,
+          height: size.height,
+          fallbackIcon: Symbols.artist_rounded,
+        ),
+      ),
+      onPlay: hasItems ? () => unawaited(_playAll()) : null,
+      onShuffle: hasItems ? () => unawaited(_playAll(shuffle: true)) : null,
+      menuEntries: [
+        if (instantMix)
+          KListMenuEntry(
+            icon: Symbols.wand_stars_rounded,
+            label: t.music.instantMix,
+            onTap: () => unawaited(playInstantMix(context, artist)),
+          ),
+      ],
+      onNavigateDown: navigateToGrid,
+    );
+  }
+
   /// Discography slivers. One group (or a backend without grouping) renders
   /// exactly today's flat grid; multiple groups render a titled section per
   /// group. Every section's grid shares the screen-global focus index space
@@ -271,8 +315,19 @@ class _ArtistDetailScreenState extends BaseMediaListDetailScreen<ArtistDetailScr
     if (kinoraTvLayout(context)) return _buildKinoraTv();
     return buildDetailScaffold(
       slivers: [
-        CustomAppBar(title: Text(widget.artist.displayTitle), onBackPressed: popFromAppBar),
-        SliverToBoxAdapter(child: _buildHeader()),
+        CustomAppBar(
+          // The header below already names the artist: the bar shows it once that scrolls away.
+          title: ScrollRevealTitle(
+            controller: scrollController,
+            anchor: _titleKey,
+            child: Text(widget.artist.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          pinned: kinoraPhoneLayout(context),
+          // As wide as the back button, so the title sits in the middle of the screen.
+          actions: kinoraPhoneLayout(context) ? const [SizedBox(width: 56)] : null,
+          onBackPressed: popFromAppBar,
+        ),
+        SliverToBoxAdapter(child: kinoraPhoneLayout(context) ? _buildKinoraHeader() : _buildHeader()),
         ...buildStateSlivers(),
         // Albums arrive newest-first from both backends — no client-side sort.
         if (hasItems) ..._buildDiscographySlivers(context),
