@@ -234,6 +234,7 @@ class DownloadManagerService {
   // Keyed by globalKey; each timer fires a fresh re-enqueue after a delay.
   final Map<String, Timer> _autoRetryTimers = {};
   final Duration _autoRetryDelay;
+  final Duration? _networkRedriveOverride;
 
   // Circuit breaker: consecutive instant failures in _processQueue.
   // Stops the queue when all items fail with the same error (e.g. DNS).
@@ -299,8 +300,10 @@ class DownloadManagerService {
     @visibleForTesting Future<void> Function(String?)? downloadPathTypeWriter,
     @visibleForTesting Future<void> Function()? downloadStorageRefresher,
     @visibleForTesting Duration autoRetryDelay = _defaultAutoRetryDelay,
+    @visibleForTesting Duration? networkRedriveDelay,
   }) : _queueProcessorOverride = queueProcessorOverride,
        _autoRetryDelay = autoRetryDelay,
+       _networkRedriveOverride = networkRedriveDelay,
        _nativeRecoveryOverride = nativeRecoveryOverride,
        _database = database,
        _fileDownloaderInitializerOverride = fileDownloaderInitializerOverride,
@@ -1462,6 +1465,47 @@ class DownloadManagerService {
   /// a fresh download).
   final Set<String> _resumableAfterNetworkLoss = {};
 
+  /// Servers of the held downloads: their other queued items wait too (they
+  /// would fail the same way), while the items of other servers carry on.
+  Set<String> get _heldServerIds => {for (final key in _heldAfterNetworkLoss) ?parseGlobalKey(key)?.serverId.value};
+
+  /// The single timer that tries held downloads again when no server status
+  /// change does: after 1 min, then 2, then every 5 min while anything is held.
+  Timer? _networkRedriveTimer;
+  int _networkRedriveStep = 0;
+  static const _networkRedriveDelays = [Duration(minutes: 1), Duration(minutes: 2), Duration(minutes: 5)];
+
+  void _scheduleNetworkRedrive() {
+    if (_disposed || _networkRedriveTimer != null || _heldAfterNetworkLoss.isEmpty) return;
+    final delay = _networkRedriveDelays[_networkRedriveStep.clamp(0, _networkRedriveDelays.length - 1)];
+    _networkRedriveTimer = Timer(_networkRedriveOverride ?? delay, _onNetworkRedrive);
+  }
+
+  void _onNetworkRedrive() {
+    _networkRedriveTimer = null;
+    if (_disposed || _heldAfterNetworkLoss.isEmpty) return;
+    _networkRedriveStep++;
+    final client = _fallbackClient;
+    if (_isOffline ||
+        _queueBlockedByStorageFailure ||
+        client == null ||
+        _skipDownloadsUnsupported('network re-drive')) {
+      // Nothing may run now; look again later, with the same backoff.
+      _scheduleNetworkRedrive();
+      return;
+    }
+    appLogger.i('Trying ${_heldAfterNetworkLoss.length} held download(s) again');
+    _heldAfterNetworkLoss.clear();
+    // A download that fails again is held again and arms the timer anew.
+    unawaited(_processQueue(client));
+  }
+
+  void _resetNetworkRedrive() {
+    _networkRedriveTimer?.cancel();
+    _networkRedriveTimer = null;
+    _networkRedriveStep = 0;
+  }
+
   /// Resume queued downloads that have no active processing.
   /// Call after a [MediaServerClient] becomes available (e.g. after server connect on launch).
   void resumeQueuedDownloads(MediaServerClient client) {
@@ -1476,6 +1520,7 @@ class DownloadManagerService {
 
     // A server status change is the signal that held downloads may run again.
     _heldAfterNetworkLoss.clear();
+    _resetNetworkRedrive();
 
     unawaited(repairPendingSupplementaryDownloads());
     unawaited(repairMissingArtworkForDownloads());
@@ -1923,6 +1968,11 @@ class DownloadManagerService {
 
           final nextItem = await _database.getNextQueueItem(excludedGlobalKeys: skippedGlobalKeys);
           if (nextItem == null) break;
+          if (_heldServerIds.contains(parseGlobalKey(nextItem.mediaGlobalKey)?.serverId.value)) {
+            // Its server just failed: wait with the held downloads.
+            skippedGlobalKeys.add(nextItem.mediaGlobalKey);
+            continue;
+          }
 
           // Resolve the correct client for the item's server/scope — skip if unavailable.
           final itemClient = await _getClientForDownloadKey(nextItem.mediaGlobalKey);
@@ -2815,6 +2865,10 @@ class DownloadManagerService {
             description.contains('Network is unreachable') ||
             description.contains('Connection refused'));
     final isServerError = httpStatus == 500 && (description?.contains('500 Internal Server Error') ?? false);
+    // Other transport failures (reset, abort, timeout) go through the app
+    // retries first; once those are spent they are held like the network
+    // errors above rather than failed. TLS problems and HTTP errors still fail.
+    final isTransientTransport = httpStatus == null && exception != null && _isTransientTransportFailure(exception);
 
     final client = await _getClientForDownloadKey(globalKey);
     final hadProgress = existing.downloadedBytes > 0;
@@ -2828,6 +2882,8 @@ class DownloadManagerService {
       // App-level auto-retry: schedule a fresh download after a delay.
       // Each new task gets 5 native retries with Range-based resume.
       await _scheduleDownloadRetry(globalKey, client, retryCount, errorMessage, processQueueAfterProgress: hadProgress);
+    } else if (isTransientTransport && retryCount >= _maxAppRetries) {
+      await _requeueAfterNetworkLoss(globalKey, existing);
     } else {
       final userMessage = isServerError ? t.downloads.serverErrorBitrate : errorMessage;
       await _onDownloadPermanentlyFailed(globalKey, taskId, userMessage);
@@ -2856,6 +2912,25 @@ class DownloadManagerService {
     'clientexception',
     'unexpected end of stream',
   ];
+
+  static const _transientTransportMarkers = [
+    'connection reset',
+    'connection closed',
+    'connection abort',
+    'broken pipe',
+    'socketexception',
+    'unexpected end of stream',
+    'timed out',
+    'timeout',
+  ];
+
+  /// A native failure that says the transfer died on the network, not that the
+  /// server refused it (TLS and certificate failures are not transient).
+  static bool _isTransientTransportFailure(TaskException exception) {
+    final text = exception.description.toLowerCase();
+    if (text.contains('handshake') || text.contains('ssl') || text.contains('certificate')) return false;
+    return exception is TaskConnectionException || _transientTransportMarkers.any(text.contains);
+  }
 
   /// The localized reason a download row gives for a non-HTTP native failure.
   /// The description only picks the phrase; it is never shown.
@@ -2893,6 +2968,10 @@ class DownloadManagerService {
     if (existing.downloadedBytes > 0 && existing.bgTaskId != null) _resumableAfterNetworkLoss.add(globalKey);
     await _transitionStatus(globalKey, DownloadStatus.queued, progress: existing.progress);
     if (await _queueItemFor(globalKey) == null) await _database.addToQueue(mediaGlobalKey: globalKey);
+    _scheduleNetworkRedrive();
+    // The items of other servers go on meanwhile; the held server's wait.
+    final client = await _getClientForDownloadKey(globalKey) ?? _fallbackClient;
+    if (client != null && !_disposed) unawaited(_processQueue(client));
   }
 
   /// Continues the interrupted native transfer of [globalKey] from its stored
@@ -2943,6 +3022,7 @@ class DownloadManagerService {
   /// mark the download done.
   Future<void> _onDownloadComplete(String globalKey, Task task) async {
     _consecutiveQueueFailures = 0;
+    _resetNetworkRedrive();
     // Prevent duplicate concurrent completions (e.g. trackTasks replaying events)
     if (_completingKeys.contains(globalKey)) {
       appLogger.d('Already processing completion for $globalKey, skipping');
@@ -4612,6 +4692,7 @@ class DownloadManagerService {
 
   void dispose() {
     _disposed = true;
+    _resetNetworkRedrive();
     for (final timer in _progressDebounceTimers.values) {
       timer.cancel();
     }

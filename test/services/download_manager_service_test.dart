@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
+
 import 'dart:convert';
 import 'package:plezy/media/ids.dart';
 import 'dart:io';
@@ -2530,7 +2532,7 @@ void main() {
 
   group('network loss', () {
     Future<({AppDatabase db, DownloadManagerService manager, List<MediaServerClient> drains, List<Task> resumed})>
-    setUpLoss({bool resumeSucceeds = false}) async {
+    setUpLoss({MediaServerClient? client}) async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
       await db.insertDownload(
@@ -2547,7 +2549,7 @@ void main() {
       final manager = DownloadManagerService(
         database: db,
         storageService: DownloadStorageService.instance,
-        clientResolver: (serverId, {clientScopeId}) => null,
+        clientResolver: (serverId, {clientScopeId}) => client,
         downloadsSupportedOverride: true,
         queueProcessorOverride: (client) async => drains.add(client),
       );
@@ -2581,6 +2583,175 @@ void main() {
         expect(f.drains, hasLength(1));
       });
     }
+
+    group('without a status change', () {
+      final lost = TaskException('Connection refused');
+      final client = _ArtworkRepairClient(serverId: ServerId('srv'), items: const {});
+
+      test('a blip is tried again after a minute, and not before', () {
+        fakeAsync((async) {
+          late ({AppDatabase db, DownloadManagerService manager, List<MediaServerClient> drains, List<Task> resumed}) f;
+          setUpLoss(client: client).then((value) => f = value);
+          async.flushMicrotasks();
+          f.manager.resumeQueuedDownloads(client); // learns the client, as the app does
+          async.flushMicrotasks();
+          f.drains.clear();
+
+          f.manager.debugHandleTaskStatus(
+            TaskStatusUpdate(_downloadTask('current-task', 'srv:item-1'), TaskStatus.failed, lost),
+          );
+          async.flushMicrotasks();
+          final afterHold = f.drains.length; // the queue moves on to other servers right away
+
+          async.elapse(const Duration(seconds: 59));
+          expect(f.drains.length, afterHold, reason: 'not before a minute');
+          async.elapse(const Duration(seconds: 2));
+          expect(f.drains.length, afterHold + 1, reason: 'the re-drive');
+
+          // Nothing failed again, so nothing is left to wait for: no loop.
+          async.elapse(const Duration(minutes: 30));
+          expect(f.drains.length, afterHold + 1);
+          f.manager.dispose();
+        });
+      });
+
+      test('a download that keeps failing is tried after 1, then 2, then every 5 minutes, never faster', () {
+        fakeAsync((async) {
+          late ({AppDatabase db, DownloadManagerService manager, List<MediaServerClient> drains, List<Task> resumed}) f;
+          setUpLoss(client: client).then((value) => f = value);
+          async.flushMicrotasks();
+          f.manager.resumeQueuedDownloads(client);
+          async.flushMicrotasks();
+
+          void lose() {
+            f.db.updateDownloadStatus('srv:item-1', DownloadStatus.downloading.index);
+            async.flushMicrotasks();
+            f.manager.debugHandleTaskStatus(
+              TaskStatusUpdate(_downloadTask('current-task', 'srv:item-1'), TaskStatus.failed, lost),
+            );
+            async.flushMicrotasks();
+          }
+
+          final redrives = <int>[];
+          var last = f.drains.length;
+          lose();
+          last = f.drains.length;
+          for (var minute = 1; minute <= 20; minute++) {
+            async.elapse(const Duration(minutes: 1));
+            if (f.drains.length != last) {
+              redrives.add(minute);
+              last = f.drains.length;
+              lose(); // the retry fails again
+              last = f.drains.length;
+            }
+          }
+          expect(redrives, [1, 3, 8, 13, 18]);
+          f.manager.dispose();
+        });
+      });
+
+      test('nothing is left running after dispose', () {
+        fakeAsync((async) {
+          late ({AppDatabase db, DownloadManagerService manager, List<MediaServerClient> drains, List<Task> resumed}) f;
+          setUpLoss(client: client).then((value) => f = value);
+          async.flushMicrotasks();
+          f.manager.debugHandleTaskStatus(
+            TaskStatusUpdate(_downloadTask('current-task', 'srv:item-1'), TaskStatus.failed, lost),
+          );
+          async.flushMicrotasks();
+          expect(async.pendingTimers, isNotEmpty);
+
+          f.manager.dispose();
+          expect(async.pendingTimers, isEmpty);
+          final drains = f.drains.length;
+          async.elapse(const Duration(minutes: 30));
+          expect(f.drains.length, drains);
+        });
+      });
+    });
+
+    for (final description in [
+      'java.net.SocketException: Connection reset',
+      'Connection abort',
+      'Task timed out',
+      'java.io.IOException: unexpected end of stream',
+    ]) {
+      test('"$description" is held in the queue once the app retries are spent', () async {
+        final f = await setUpLoss(
+          client: _ArtworkRepairClient(serverId: ServerId('srv'), items: const {}),
+        );
+        await f.db.customStatement('UPDATE downloaded_media SET retry_count = 3 WHERE global_key = ?', ['srv:item-1']);
+        await f.manager.debugHandleTaskStatus(
+          TaskStatusUpdate(_downloadTask('current-task', 'srv:item-1'), TaskStatus.failed, TaskException(description)),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect((await f.db.getDownloadedMedia('srv:item-1'))?.status, DownloadStatus.queued.index);
+      });
+    }
+
+    test('a TLS failure with no retries left still fails', () async {
+      final f = await setUpLoss(
+        client: _ArtworkRepairClient(serverId: ServerId('srv'), items: const {}),
+      );
+      await f.db.customStatement('UPDATE downloaded_media SET retry_count = 3 WHERE global_key = ?', ['srv:item-1']);
+      await f.manager.debugHandleTaskStatus(
+        TaskStatusUpdate(
+          _downloadTask('current-task', 'srv:item-1'),
+          TaskStatus.failed,
+          TaskException('javax.net.ssl.SSLHandshakeException: handshake failed'),
+        ),
+      );
+      expect((await f.db.getDownloadedMedia('srv:item-1'))?.status, DownloadStatus.failed.index);
+    });
+
+    test('with one server down, another server\'s queued download still runs', () async {
+      final fixture = await _createSupplementaryFixture();
+      final client = _SupplementaryClient(
+        metadata: fixture.metadata,
+        resolution: () => const DownloadResolution(videoUrl: 'https://example.test/video'),
+      );
+      Future<void> row(String server, String id, DownloadStatus status) async {
+        await fixture.db.insertDownload(
+          serverId: ServerId(server),
+          ratingKey: id,
+          globalKey: '$server:$id',
+          type: 'movie',
+          status: status.index,
+        );
+        await fixture.db.addToQueue(mediaGlobalKey: '$server:$id');
+      }
+
+      await row('down', 'running', DownloadStatus.downloading);
+      await fixture.db.updateBgTaskId('down:running', 'down-task');
+      await row('down', 'waiting', DownloadStatus.queued);
+      // Nothing is cached for this one, so trying it ends as failed: proof it was attempted.
+      await row('up', 'other', DownloadStatus.queued);
+
+      final manager = DownloadManagerService(
+        database: fixture.db,
+        storageService: fixture.storage,
+        clientResolver: (serverId, {clientScopeId}) => client,
+        downloadsSupportedOverride: true,
+        fileDownloaderInitializerOverride: () async {},
+      );
+      addTearDown(manager.dispose);
+      final attempted = manager.progressStream.firstWhere(
+        (event) => event.globalKey == 'up:other' && event.status == DownloadStatus.failed,
+      );
+
+      await manager.debugHandleTaskStatus(
+        TaskStatusUpdate(
+          _downloadTask('down-task', 'down:running'),
+          TaskStatus.failed,
+          TaskException('Connection refused'),
+        ),
+      );
+      await attempted.timeout(const Duration(seconds: 5));
+
+      expect((await fixture.db.getDownloadedMedia('down:running'))?.status, DownloadStatus.queued.index);
+      expect((await fixture.db.getDownloadedMedia('down:waiting'))?.status, DownloadStatus.queued.index);
+    });
 
     test('real failures (a 404, a refusal) still fail the download', () async {
       final f = await setUpLoss();
