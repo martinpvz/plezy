@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import '../../utils/platform_detector.dart';
 import '../motion.dart';
 import '../tv/tv_layout.dart';
+import '../tv/tv_perf.dart';
 import 'font_warmup.dart';
 import 'kinora_logo.dart';
 
@@ -172,6 +173,11 @@ class _KinoraLaunchRevealState extends State<KinoraLaunchReveal> with SingleTick
   late final AnimationController _controller = AnimationController(vsync: this);
   bool? _active;
   bool _reduced = false;
+
+  /// A TV on the reduced effects tier: the app is not scaled under the mark.
+  /// Scaling needs the whole app drawn offscreen and composited scaled every
+  /// frame (about 25-30 ms a frame there); the mark's mask still opens over it.
+  bool _flatApp = false;
   _Phase _phase = _Phase.waiting;
 
   // Covering: frames seen, when the cover went up and how many frames in a
@@ -191,6 +197,7 @@ class _KinoraLaunchRevealState extends State<KinoraLaunchReveal> with SingleTick
       // build the font instances the app will ask for, while a long frame
       // cannot be seen.
       final tv = kinoraTvLayout(context);
+      _flatApp = tv && KTvPerf.tight;
       WidgetsBinding.instance.addPostFrameCallback((_) => KFontWarmup.run(tv: tv));
       KinoraLaunchReveal._armed.addListener(_onArmed);
       if (KinoraLaunchReveal._armed.value) WidgetsBinding.instance.addPostFrameCallback((_) => _onArmed());
@@ -277,7 +284,7 @@ class _KinoraLaunchRevealState extends State<KinoraLaunchReveal> with SingleTick
   double get _ms => _controller.value * (_reduced ? _S.reducedTotal : _S.total);
 
   double _appScale() {
-    if (_phase != _Phase.revealing || _reduced) return 1;
+    if (_phase != _Phase.revealing || _reduced || _flatApp) return 1;
     final afterDip = _ms - _S.hold - _S.dip;
     // Until the mark starts to grow the app is fully covered: leave it alone.
     if (afterDip < 0) return 1;

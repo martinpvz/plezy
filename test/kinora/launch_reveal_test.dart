@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/kinora/splash/kinora_launch_reveal.dart';
 import 'package:plezy/kinora/splash/kinora_logo.dart';
+import 'package:plezy/kinora/tv/tv_layout.dart';
+import 'package:plezy/kinora/tv/tv_perf.dart';
+import 'package:plezy/utils/platform_detector.dart';
 
 void main() {
   setUp(KinoraLaunchReveal.debugReset);
@@ -152,5 +156,62 @@ void main() {
     await tester.tap(find.text('splash'));
     await tester.pump();
     expect(overlay(), findsNothing);
+  });
+
+  group('on a TV', () {
+    setUp(() {
+      debugKinoraTvLookOverride = true;
+      TvDetectionService.debugSetAppleTVOverride(true);
+    });
+    tearDown(() {
+      debugKinoraTvLookOverride = null;
+      KTvPerf.debugTightOverride = null;
+      TvDetectionService.debugReset();
+    });
+
+    /// Plays the reveal and returns (frames with an ImageFilterLayer, frames with the mark over the app).
+    Future<(int, int)> play(WidgetTester tester) async {
+      await tester.pumpWidget(app());
+      await tester.tap(find.text('splash'));
+      await tester.pump();
+      var filtered = 0;
+      var covered = 0;
+      for (var i = 0; i < 300; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (overlay().evaluate().isEmpty) break;
+        covered++;
+        final root = tester.binding.renderViews.first.debugLayer!;
+        var found = false;
+        void walk(Layer l) {
+          if (l is ImageFilterLayer) found = true;
+          if (l is ContainerLayer) {
+            Layer? c = l.firstChild;
+            while (c != null) {
+              walk(c);
+              c = c.nextSibling;
+            }
+          }
+        }
+
+        walk(root);
+        if (found) filtered++;
+      }
+      return (filtered, covered);
+    }
+
+    testWidgets('reduced tier: the app is never scaled, so no offscreen filter layer', (tester) async {
+      KTvPerf.debugTightOverride = true;
+      final (filtered, covered) = await play(tester);
+      expect(covered, greaterThan(20), reason: 'the mark still opens');
+      expect(filtered, 0);
+      await tester.pumpAndSettle();
+      expect(find.text('home'), findsOneWidget);
+    });
+
+    testWidgets('full tier: the app still settles from 1.1 through a filter layer', (tester) async {
+      KTvPerf.debugTightOverride = false;
+      final (filtered, _) = await play(tester);
+      expect(filtered, greaterThan(20));
+    });
   });
 }
