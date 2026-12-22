@@ -511,7 +511,7 @@ class _StepButtonState extends State<_StepButton> {
   }
 }
 
-/// TV chip: 72 px tall, focusable; focused it is white with black text.
+/// TV chip: 72 px tall, focusable; focused it is solid white with black text, chosen a translucent white.
 class _TvChip extends StatefulWidget {
   const _TvChip({required this.label, required this.selected, this.onTap});
   final Widget label;
@@ -527,8 +527,8 @@ class _TvChipState extends State<_TvChip> {
 
   @override
   Widget build(BuildContext context) {
-    final white = widget.selected || _focused;
-    final fg = white ? const Color(0xFF000000) : KColors.text;
+    // Only focus is solid white; the chosen chip is a translucent white fill.
+    final fg = _focused ? const Color(0xFF000000) : KColors.text;
     return KTvFocusable(
       scrollIntoView: false,
       borderRadius: const BorderRadius.all(Radius.circular(16)),
@@ -541,7 +541,9 @@ class _TvChipState extends State<_TvChip> {
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: white ? const Color(0xFFFFFFFF) : const Color(0x1FFFFFFF),
+          color: _focused
+              ? const Color(0xFFFFFFFF)
+              : (widget.selected ? const Color(0x3DFFFFFF) : const Color(0x1FFFFFFF)),
           borderRadius: const BorderRadius.all(Radius.circular(16)),
         ),
         child: DefaultTextStyle.merge(

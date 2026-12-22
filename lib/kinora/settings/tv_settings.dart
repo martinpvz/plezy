@@ -532,8 +532,9 @@ class _NavItemState extends State<_NavItem> {
   @override
   Widget build(BuildContext context) {
     final on = _focused;
-    final fg = on ? const Color(0xFF000000) : const Color(0xD9FFFFFF);
-    final bg = on ? const Color(0xFFFFFFFF) : (widget.selected ? const Color(0x24FFFFFF) : const Color(0x00000000));
+    // Only focus is solid white; the open section is a translucent fill once focus is in the pane.
+    final fg = on ? const Color(0xFF000000) : (widget.selected ? const Color(0xFFFFFFFF) : const Color(0xD9FFFFFF));
+    final bg = on ? const Color(0xFFFFFFFF) : (widget.selected ? const Color(0x3DFFFFFF) : const Color(0x00000000));
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: KTvFocusable(

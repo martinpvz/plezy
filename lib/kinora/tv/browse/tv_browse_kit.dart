@@ -21,7 +21,7 @@ class KTvChipSpec {
 
   final String label;
 
-  /// The chip of the open view: white on black.
+  /// The chip of the open view: a translucent white fill with white text (only focus is solid white).
   final bool selected;
   final IconData? icon;
 
@@ -99,7 +99,7 @@ class KTvChipRow extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
+class _Chip extends StatefulWidget {
   const _Chip({required this.spec, required this.node, required this.height, required this.onKey});
 
   final KTvChipSpec spec;
@@ -108,21 +108,33 @@ class _Chip extends StatelessWidget {
   final KeyEventResult Function(KeyEvent event) onKey;
 
   @override
+  State<_Chip> createState() => _ChipState();
+}
+
+class _ChipState extends State<_Chip> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
-    final selected = spec.selected;
-    final fg = selected ? const Color(0xFF000000) : KColors.text;
+    final spec = widget.spec;
+    final height = widget.height;
+    // One rule: only focus is solid white. The open view's chip is a translucent white fill, the others grey glass.
+    final fg = _focused ? const Color(0xFF000000) : KColors.text;
+    final fill = _focused
+        ? const Color(0xFFFFFFFF)
+        : (spec.selected ? const Color(0x3DFFFFFF) : const Color(0xBF3C3C42));
     return KTvFocusable(
-      focusNode: node,
+      focusNode: widget.node,
       scrollIntoView: false,
       borderRadius: BorderRadius.circular(height / 2),
       semanticLabel: spec.label,
       onSelect: spec.onSelect,
-      onKeyEvent: (_, event) => onKey(event),
+      onFocusChange: (focused) {
+        if (_focused != focused) setState(() => _focused = focused);
+      },
+      onKeyEvent: (_, event) => widget.onKey(event),
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFFFFFFFF) : const Color(0xBF3C3C42),
-          borderRadius: BorderRadius.circular(height / 2),
-        ),
+        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(height / 2)),
         child: SizedBox(
           height: height,
           child: Padding(
