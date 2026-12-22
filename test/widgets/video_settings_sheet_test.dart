@@ -117,6 +117,7 @@ void main() {
     final scrollable = find.byType(Scrollable).last;
     for (final label in ['3.5x', '4x', '4.5x', '5x', '6x', '7x', '8x']) {
       await tester.scrollUntilVisible(find.text(label), 200, scrollable: scrollable);
+      await tester.pumpAndSettle();
       expect(find.text(label), findsOneWidget);
     }
 
