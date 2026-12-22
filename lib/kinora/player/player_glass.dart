@@ -82,6 +82,7 @@ class PlayerIconButton extends StatelessWidget {
     this.semanticValue,
     this.checked,
     this.active = false,
+    this.open = false,
     this.size = 40,
     this.iconSize = 21,
     this.child,
@@ -95,6 +96,9 @@ class PlayerIconButton extends StatelessWidget {
 
   /// Draws a small white dot under the icon (a setting is on).
   final bool active;
+
+  /// Its panel is open (desktop): the button is a white disc with a dark icon.
+  final bool open;
   final VoidCallback? onPressed;
   final double size;
   final double iconSize;
@@ -105,7 +109,7 @@ class PlayerIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    final color = enabled ? Colors.white : Colors.white.withValues(alpha: 0.35);
+    final color = open ? Colors.black : (enabled ? Colors.white : Colors.white.withValues(alpha: 0.35));
     final content = child ?? AppIcon(icon, fill: 0, weight: 500, color: color, size: iconSize);
     return Tooltip(
       message: tooltip,
@@ -126,21 +130,27 @@ class PlayerIconButton extends StatelessWidget {
             enabled: enabled,
             child: SizedBox.square(
               dimension: size,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  content,
-                  if (active)
-                    const Positioned(
-                      bottom: 5,
-                      child: SizedBox.square(
-                        dimension: 4,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: open ? Colors.white : null, shape: BoxShape.circle),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    content,
+                    if (active)
+                      Positioned(
+                        bottom: 5,
+                        child: SizedBox.square(
+                          dimension: 4,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: open ? Colors.black : Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

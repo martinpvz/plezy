@@ -346,10 +346,39 @@ class MobileVideoControlsState extends State<MobileVideoControls>
     return side > 0 ? side + 6 : 24;
   }
 
-  void _openSheet(WidgetBuilder builder) {
+  // Desktop: the settings, audio, subtitle and chapter sheets are one glass panel over the button that opened it.
+  final _capsuleKey = GlobalKey();
+  final _chaptersKey = GlobalKey();
+  String? _openPanelId;
+  int _panelToken = 0;
+
+  Rect? _rectOf(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// Opens [builder] as a sheet; on the desktop, with [anchor], as the anchored panel (its button turns white and
+  /// the controls stay up while it is open).
+  void _openSheet(WidgetBuilder builder, {GlobalKey? anchor, bool anchorEnd = true, String? id}) {
     _state.onCancelAutoHide?.call();
+    final rect = widget.desktop && anchor != null ? _rectOf(anchor) : null;
+    final chrome = widget.chromeController;
+    final token = ++_panelToken;
+    if (rect != null) {
+      chrome?.hold(PlayerChromeHold.panel);
+      setState(() => _openPanelId = id);
+    }
     unawaited(
-      OverlaySheetController.of(context).show(builder: builder).whenComplete(() => _state.onStartAutoHide?.call()),
+      OverlaySheetController.of(context).show(builder: builder, anchorRect: rect, anchorEnd: anchorEnd).whenComplete(
+        () {
+          if (token == _panelToken && rect != null) {
+            chrome?.release(PlayerChromeHold.panel);
+            if (mounted) setState(() => _openPanelId = null);
+          }
+          _state.onStartAutoHide?.call();
+        },
+      ),
     );
   }
 
@@ -832,7 +861,11 @@ class MobileVideoControlsState extends State<MobileVideoControls>
     final s = _state;
     final m = _m;
     final player = widget.player;
-    void openTracks() => _openSheet((_) => TrackSheet(player: player, trackControlsState: s));
+    void openTracks(String id) => _openSheet(
+      (_) => TrackSheet(player: player, trackControlsState: s),
+      anchor: _capsuleKey,
+      id: id,
+    );
 
     final buttons = <Widget>[
       StreamBuilder<TrackSelection>(
@@ -847,7 +880,8 @@ class MobileVideoControlsState extends State<MobileVideoControls>
             icon: hidden || !hasActive ? Symbols.subtitles_off_rounded : Symbols.subtitles_rounded,
             tooltip: t.videoControls.subtitlesLabel,
             semanticLabel: t.videoControls.tracksButton,
-            onPressed: openTracks,
+            open: _openPanelId == 'subtitles',
+            onPressed: () => openTracks('subtitles'),
           );
         },
       ),
@@ -856,7 +890,8 @@ class MobileVideoControlsState extends State<MobileVideoControls>
         icon: Symbols.graphic_eq_rounded,
         tooltip: t.videoControls.audioLabel,
         semanticLabel: t.videoControls.tracksButton,
-        onPressed: openTracks,
+        open: _openPanelId == 'audio',
+        onPressed: () => openTracks('audio'),
       ),
       if (s.canControl && !s.isLive)
         StreamBuilder<double>(
@@ -869,8 +904,12 @@ class MobileVideoControlsState extends State<MobileVideoControls>
               size: m.speedButton,
               tooltip: t.videoSettings.playbackSpeed,
               semanticValue: formatPlaybackRate(rate),
-              onPressed: () =>
-                  _openSheet((_) => VideoSettingsSheet(player: player, trackControlsState: s, startOnSpeed: true)),
+              open: _openPanelId == 'speed',
+              onPressed: () => _openSheet(
+                (_) => VideoSettingsSheet(player: player, trackControlsState: s, startOnSpeed: true),
+                anchor: _capsuleKey,
+                id: 'speed',
+              ),
               child: Text(
                 formatPlaybackRate(rate).replaceFirst('x', '×'),
                 maxLines: 1,
@@ -878,7 +917,7 @@ class MobileVideoControlsState extends State<MobileVideoControls>
                   fontFamily: 'Inter',
                   fontSize: m.speedFont,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: _openPanelId == 'speed' ? Colors.black : Colors.white,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -901,12 +940,18 @@ class MobileVideoControlsState extends State<MobileVideoControls>
             tooltip: t.videoControls.settingsButton,
             active: active,
             checked: active,
-            onPressed: () => _openSheet((_) => VideoSettingsSheet(player: player, trackControlsState: s)),
+            open: _openPanelId == 'tune',
+            onPressed: () => _openSheet(
+              (_) => VideoSettingsSheet(player: player, trackControlsState: s),
+              anchor: _capsuleKey,
+              id: 'tune',
+            ),
           );
         },
       ),
     ];
     return PlayerGlassCapsule(
+      key: _capsuleKey,
       height: m.capsuleHeight,
       padding: EdgeInsets.symmetric(horizontal: widget.desktop ? 5 : 4),
       child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
@@ -1016,10 +1061,15 @@ class MobileVideoControlsState extends State<MobileVideoControls>
         ),
       if (widget.chapters.isNotEmpty)
         PlayerPill(
+          key: _chaptersKey,
           height: m.pillHeight,
           fontSize: m.pillFont,
           label: t.videoControls.chapters,
+          filled: _openPanelId == 'chapters',
           onPressed: () => _openSheet(
+            anchor: _chaptersKey,
+            anchorEnd: false,
+            id: 'chapters',
             (_) => ChapterSheet(
               player: widget.player,
               chapters: widget.chapters,

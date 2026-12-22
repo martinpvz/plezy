@@ -222,6 +222,7 @@ class KSheetPage extends StatelessWidget {
     );
     final back = onBack;
     if (back != null) {
+      content = _PageBackRegistration(onBack: back, child: content);
       content = Focus(
         canRequestFocus: false,
         skipTraversal: true,
@@ -367,4 +368,40 @@ class KSheetSwitchRow extends StatelessWidget {
       onTap: changed == null ? null : () => changed(!value),
     );
   }
+}
+
+/// Tells the host which "one level up" the page on top has, so Esc / Back goes there first even when the keyboard
+/// focus is on the sheet itself rather than on a row (a panel opened with the mouse).
+class _PageBackRegistration extends StatefulWidget {
+  const _PageBackRegistration({required this.onBack, required this.child});
+
+  final VoidCallback onBack;
+  final Widget child;
+
+  @override
+  State<_PageBackRegistration> createState() => _PageBackRegistrationState();
+}
+
+class _PageBackRegistrationState extends State<_PageBackRegistration> {
+  OverlaySheetController? _controller;
+
+  void _register() {
+    _controller = OverlaySheetController.maybeOf(context);
+    _controller?.setPageBack(() => widget.onBack(), this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _register();
+  }
+
+  @override
+  void dispose() {
+    _controller?.setPageBack(null, this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

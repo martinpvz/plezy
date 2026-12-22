@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../focus/dpad_navigator.dart';
 import '../focus/input_mode_tracker.dart';
 import '../focus/key_event_utils.dart';
+import '../kinora/anchored_panel.dart';
 import '../kinora/motion.dart';
 import '../kinora/scroll.dart';
 import '../kinora/sheet.dart';
@@ -63,7 +64,7 @@ class OverlaySheetController {
   bool get isOpen => _state._isOpen;
 
   /// Whether the open sheet is the desktop's anchored panel rather than a bottom sheet.
-  bool get isAnchored => false;
+  bool get isAnchored => _state._anchored;
 
   /// Show a sheet with [builder] content. Returns a Future that completes
   /// when the sheet is closed (with an optional result).
@@ -78,8 +79,12 @@ class OverlaySheetController {
     FocusNode? initialFocusNode,
     Alignment alignment = Alignment.bottomCenter,
     bool showDragHandle = false,
+    Rect? anchorRect,
+    bool anchorEnd = true,
   }) {
     return _state._show<T>(
+      anchorRect: anchorRect,
+      anchorEnd: anchorEnd,
       builder: builder,
       constraints: constraints,
       backgroundColor: backgroundColor,
@@ -94,6 +99,21 @@ class OverlaySheetController {
   /// when the pushed page is popped (with an optional result).
   Future<T?> push<T>({required WidgetBuilder builder, FocusNode? initialFocusNode}) {
     return _state._push<T>(builder: builder, initialFocusNode: initialFocusNode);
+  }
+
+  /// Lets the page on top take Back / Esc itself ("one level up" inside a page that keeps its own sub-pages)
+  /// before the host closes the sheet. Pass null to unregister; [owner] guards against a page that is leaving
+  /// clearing the registration of the one arriving.
+  void setPageBack(VoidCallback? back, Object owner) {
+    if (back == null) {
+      if (identical(_state._pageBackOwner, owner)) {
+        _state._pageBack = null;
+        _state._pageBackOwner = null;
+      }
+      return;
+    }
+    _state._pageBack = back;
+    _state._pageBackOwner = owner;
   }
 
   /// Pop the top sub-page, or close the sheet if on the last page.
@@ -324,6 +344,13 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
   final _sheetFocusScopeNode = FocusScopeNode(debugLabel: 'OverlaySheetScope');
 
   bool _isOpen = false;
+
+  // The desktop's anchored glass panel (see [KAnchoredPanelLayout]): no scrim, a click outside closes it.
+  bool _anchored = false;
+  Rect? _anchorRect;
+  bool _anchorEnd = true;
+  VoidCallback? _pageBack;
+  Object? _pageBackOwner;
   bool _isClosing = false;
   bool _barrierDismissible = true;
   bool _showDragHandle = false;
@@ -408,6 +435,8 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
     FocusNode? initialFocusNode,
     Alignment alignment = Alignment.bottomCenter,
     bool showDragHandle = false,
+    Rect? anchorRect,
+    bool anchorEnd = true,
   }) {
     BackKeyCoordinator.clear();
     // If already open, close first (instant)
@@ -427,9 +456,15 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
     final horizontalAnchor = _resolveSheetHorizontalAnchor(alignment);
     // Phones get the Kinora sheet (spring, glass, grabber, drag to dismiss).
     final tvPanel = kinoraTvLayout(context);
-    final kStyle = !tvPanel && alignment.y > 0 && PlatformDetector.isMobile(context);
+    final anchored = anchorRect != null && !tvPanel;
+    final kStyle = !tvPanel && !anchored && alignment.y > 0 && PlatformDetector.isMobile(context);
 
     setState(() {
+      _anchored = anchored;
+      _anchorRect = anchorRect;
+      _anchorEnd = anchorEnd;
+      _pageBack = null;
+      _pageBackOwner = null;
       _tvPanel = tvPanel;
       _kStyle = kStyle;
       _pageStack.add(entry);
@@ -522,6 +557,9 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
         _dragOffset = 0;
         _isDragging = false;
         _sheetHorizontalAnchor = null;
+        _anchored = false;
+        _pageBack = null;
+        _pageBackOwner = null;
       });
       widget.onOpenChanged?.call(false);
       OverlaySheetController.openSheetCount.value--;
@@ -587,6 +625,11 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
   }
 
   void _handleBack() {
+    final pageBack = _pageBack;
+    if (pageBack != null) {
+      pageBack();
+      return;
+    }
     if (_pageStack.length > 1) {
       _pop();
     } else {
@@ -611,6 +654,18 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
         BackKeyCoordinator.markHandled();
       }
       return handleBackKeyAction(event, _handleBack);
+    }
+
+    // The anchored panel opened by mouse holds focus on its scope: the first arrow press enters the rows.
+    if (_anchored && event is! KeyUpEvent && _sheetFocusScopeNode.focusedChild == null) {
+      if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+        _sheetFocusScopeNode.nextFocus();
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+        _sheetFocusScopeNode.previousFocus();
+        return KeyEventResult.handled;
+      }
     }
 
     // Let all other keys pass through. Directional keys need to reach
@@ -643,7 +698,16 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
               // a tap on a "visible" row lands on the barrier instead. Flutter's
               // own ModalBarrier blocks semantics for the same reason.
               child: BlockSemantics(
-                child: _kStyle
+                child: _anchored
+                    // No dimming: the video stays as it is; a click (or right click) outside closes the panel and
+                    // goes no further, so it never reaches the player's own tap (pause).
+                    ? GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _barrierDismissible ? () => _close() : null,
+                        onSecondaryTap: _barrierDismissible ? () => _close() : null,
+                        child: const SizedBox.expand(),
+                      )
+                    : _kStyle
                     // Kinora: the scrim follows the sheet, drag included.
                     ? GestureDetector(
                         onTap: _barrierDismissible ? () => _close() : null,
@@ -896,6 +960,37 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
     );
   }
 
+  /// The desktop panel: grey glass above the button that opened it, fading and scaling in from the button's side.
+  Widget _buildAnchoredPanel(Widget pages) {
+    final layout = KAnchoredPanelLayout(anchor: _anchorRect!.shift(-_hostOrigin()), alignEnd: _anchorEnd);
+    final origin = layout.origin(MediaQuery.sizeOf(context));
+    final curve = _slideCurve;
+    return FocusScope(
+      node: _sheetFocusScopeNode,
+      onKeyEvent: _handleKeyEvent,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _handleKeyEvent,
+        child: CustomSingleChildLayout(
+          delegate: KAnchoredPanelDelegate(layout),
+          child: FadeTransition(
+            opacity: curve,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.94, end: 1).animate(curve),
+              alignment: origin,
+              // Opaque to pointers: a click on the panel's own gaps must not reach the barrier behind it.
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                child: KAnchoredPanelSurface(child: pages),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSheet(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isDesktop = size.width > 600;
@@ -943,6 +1038,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
           MediaQuery.removePadding(context: context, removeTop: !isTop, removeBottom: isTop, child: pages),
     );
     if (_tvPanel) return _buildTvPanel(content);
+    if (_anchored) return _buildAnchoredPanel(content);
     if (spansWidth) content = SafeArea(top: false, bottom: false, child: content);
 
     // A pull down at the top of a list in the sheet drags the sheet, and a
