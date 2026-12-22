@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:string_similarity/string_similarity.dart';
 import 'package:unorm_dart/unorm_dart.dart';
 
@@ -101,7 +102,53 @@ double _personScore(MediaPerson person, _NormalizedSearchQuery query) => query.s
 /// equivalents and Unicode typography compare alike.
 String normalizeSearchText(String? value) {
   if (value == null) return '';
+  return _normalizePlainLatin(value) ?? _normalizeUnicode(value);
+}
+
+/// How many strings needed the full Unicode pass; for tests of the fast path.
+@visibleForTesting
+int debugUnicodeNormalizations = 0;
+
+String _normalizeUnicode(String value) {
+  debugUnicodeNormalizations++;
   return nfkc(value).toLowerCase().replaceAll(_searchSeparatorPattern, ' ').trim();
+}
+
+/// A Latin-1 letter (U+00C0-U+00FF except × and ÷): already in normalisation
+/// form NFKC, and lower-cased to another letter of the same range.
+bool _isLatin1Letter(int unit) => unit >= 0xC0 && unit <= 0xFF && unit != 0xD7 && unit != 0xF7;
+
+/// [normalizeSearchText] for text made only of ASCII and Latin-1 letters,
+/// without NFKC and the regular expression (ranking runs this on five fields
+/// of every result on the UI isolate), or null when [value] holds anything
+/// else (compatibility forms, combining marks, other scripts) and needs the
+/// full pass. Same output as [_normalizeUnicode] on everything it accepts:
+/// ASCII and the Latin-1 letters are NFKC-stable, and what is neither a
+/// letter nor a digit is a separator run that becomes one space.
+String? _normalizePlainLatin(String value) {
+  final units = value.length;
+  for (var i = 0; i < units; i++) {
+    // Latin-1 symbols (µ ª º ¼ ², NBSP, ...) have compatibility mappings.
+    final unit = value.codeUnitAt(i);
+    if (unit >= 0x80 && !_isLatin1Letter(unit)) return null;
+  }
+  final lower = value.toLowerCase();
+  final out = StringBuffer();
+  var pendingSeparator = false;
+  var wrote = false;
+  for (var i = 0; i < lower.length; i++) {
+    final unit = lower.codeUnitAt(i);
+    final isLetterOrDigit = (unit >= 0x61 && unit <= 0x7A) || (unit >= 0x30 && unit <= 0x39) || _isLatin1Letter(unit);
+    if (isLetterOrDigit) {
+      if (pendingSeparator && wrote) out.write(' ');
+      pendingSeparator = false;
+      wrote = true;
+      out.writeCharCode(unit);
+    } else {
+      pendingSeparator = true;
+    }
+  }
+  return out.toString();
 }
 
 double _scoreNormalizedField(_NormalizedSearchQuery query, String candidate) {
