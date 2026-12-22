@@ -179,7 +179,7 @@ void main() {
     testWidgets('renders title, episode line, scrubber times and the control buttons', (tester) async {
       await pumpOsd(tester);
       expect(find.text('Marea Alta'), findsOneWidget);
-      expect(find.text('S1, E5 · Aguas quietas'), findsOneWidget);
+      expect(find.text('S1 E5 · Aguas quietas'), findsOneWidget);
       expect(find.text('20:00'), findsOneWidget);
       expect(find.text('-29:00'), findsOneWidget);
       for (final label in [

@@ -69,7 +69,7 @@ class _KTvPlayNextCardState extends State<KTvPlayNextCard> {
     final episode = widget.episode;
     final minutes = episode.durationMs == null ? null : formatDurationTextual(episode.durationMs!);
     final numbers = episode.parentIndex != null && episode.index != null
-        ? 'T${episode.parentIndex} E${episode.index}'
+        ? seasonEpisodeCode(episode.parentIndex!, episode.index!)
         : null;
     final meta = [?episode.grandparentTitle, ?numbers, ?minutes].join(' · ');
     final summary = episode.summary;

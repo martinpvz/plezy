@@ -9,6 +9,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../../focus/focusable_button.dart';
+import '../../../utils/formatters.dart';
 import '../../../kinora/player/play_next_card.dart';
 import '../../../kinora/tv/player/tv_play_next.dart';
 import '../../../kinora/tv/tv_layout.dart';
@@ -536,7 +537,7 @@ class _PlayNextEpisodeHeader extends StatelessWidget {
               const SizedBox(height: 4),
               if (episode.parentIndex != null && episode.index != null)
                 Text(
-                  'S${episode.parentIndex} E${episode.index} · ${episode.title}',
+                  '${seasonEpisodeCode(episode.parentIndex!, episode.index!)} · ${episode.title}',
                   style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: .w600),
                   maxLines: 2,
                   overflow: .ellipsis,

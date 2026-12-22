@@ -1716,7 +1716,7 @@ String _episodeCode(MediaItem mi) {
 /// follows it (" E2"; empty without an episode number).
 (String season, String rest) _episodeCodeParts(MediaItem mi) {
   final showEp = SettingsService.instance.read(SettingsService.showEpisodeNumberOnCards);
-  if (!showEp || mi.index == null) return ('S${mi.parentIndex}', '');
+  if (!showEp || mi.index == null) return (t.tvDetail.seasonShort(season: mi.parentIndex.toString()), '');
   final code = seasonEpisodeCode(mi.parentIndex!, mi.index!);
   // Where the season ends in the translated pattern ("S2" in "S2 E3").
   const seasonMark = '\u{E000}';

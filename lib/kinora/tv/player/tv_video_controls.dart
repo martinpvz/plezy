@@ -552,7 +552,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
     if (live != null) return _liveTopRow(live);
     final item = widget.metadata;
     final episodeLine = item.parentIndex != null && item.index != null
-        ? t.kinoraPlayer.episodeLine(season: item.parentIndex!, episode: item.index!)
+        ? seasonEpisodeCode(item.parentIndex!, item.index!)
         : null;
     final isEpisode = item.grandparentTitle != null;
     final title = isEpisode ? item.grandparentTitle! : (item.title ?? '');
