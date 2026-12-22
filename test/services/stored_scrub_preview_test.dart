@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/painting.dart' show FileImage;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -136,6 +137,9 @@ void main() {
       var manifest = (await StoredScrubPreview.readManifest(dir))!;
       expect(manifest.kind, StoredScrubPreviewKind.none);
       expect(manifest.wantsRetry, isFalse);
+      // Plex makes its previews at night: a week later the server is asked again.
+      expect(withClock(Clock.fixed(DateTime.now().add(const Duration(days: 6))), () => manifest.wantsRetry), isFalse);
+      expect(withClock(Clock.fixed(DateTime.now().add(const Duration(days: 8))), () => manifest.wantsRetry), isTrue);
       expect(await StoredScrubPreview.open(dir), isNull);
 
       await StoredScrubPreview.writeFailed(dir, 1);

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/painting.dart' show FileImage, ImageProvider;
 import 'package:path/path.dart' as path;
 
@@ -19,8 +20,9 @@ enum StoredScrubPreviewKind {
   /// `sheet_N.jpg` sprite sheets of one width: Jellyfin.
   trickplay,
 
-  /// The server answered and has no previews for this file. Remembered, so it
-  /// is not asked again and again.
+  /// The server answered and has no previews for this file (yet: Plex makes
+  /// them in its nightly maintenance). Remembered, so it is not asked at every
+  /// launch, but only again after [StoredScrubPreviewManifest.noneLasts].
   none,
 
   /// The server could not be asked or answered badly; [attempts] says how
@@ -31,20 +33,37 @@ enum StoredScrubPreviewKind {
 /// `previews.json` of a preview folder. It is written last, so a folder
 /// without one is an unfinished write, never a usable copy.
 class StoredScrubPreviewManifest {
-  const StoredScrubPreviewManifest({required this.kind, this.aspectRatio, this.trickplay, this.attempts = 0});
+  const StoredScrubPreviewManifest({
+    required this.kind,
+    this.aspectRatio,
+    this.trickplay,
+    this.attempts = 0,
+    this.askedAt,
+  });
 
   static const _version = 1;
 
   /// A failed copy is asked for again this many times, then left alone.
   static const maxAttempts = 3;
 
+  /// How long "the server has none" is believed.
+  static const noneLasts = Duration(days: 7);
+
   final StoredScrubPreviewKind kind;
   final double? aspectRatio;
   final TrickplayInfo? trickplay;
   final int attempts;
 
+  /// When the server said it has none; null for any other answer.
+  final DateTime? askedAt;
+
   /// Whether a repair pass should try this file again.
-  bool get wantsRetry => kind == StoredScrubPreviewKind.failed && attempts < maxAttempts;
+  bool get wantsRetry => switch (kind) {
+    StoredScrubPreviewKind.failed => attempts < maxAttempts,
+    // `abs`: a clock that was wrong and is right now must not keep it forever.
+    StoredScrubPreviewKind.none => askedAt == null || clock.now().difference(askedAt!).abs() > noneLasts,
+    StoredScrubPreviewKind.bif || StoredScrubPreviewKind.trickplay => false,
+  };
 
   bool get isUsable => kind == StoredScrubPreviewKind.bif || kind == StoredScrubPreviewKind.trickplay;
 
@@ -53,6 +72,7 @@ class StoredScrubPreviewManifest {
     'kind': kind.name,
     'aspect': ?aspectRatio,
     if (kind == StoredScrubPreviewKind.failed) 'attempts': attempts,
+    'asked': ?askedAt?.millisecondsSinceEpoch,
     if (trickplay case final info?)
       'trickplay': {
         'width': info.width,
@@ -89,6 +109,10 @@ class StoredScrubPreviewManifest {
       aspectRatio: (json['aspect'] as num?)?.toDouble(),
       trickplay: trickplay,
       attempts: (json['attempts'] as num?)?.toInt() ?? 0,
+      askedAt: switch (json['asked']) {
+        final num ms => DateTime.fromMillisecondsSinceEpoch(ms.toInt()),
+        _ => null,
+      },
     );
   }
 }
@@ -135,10 +159,10 @@ abstract final class StoredScrubPreview {
     );
   }
 
-  /// Remember that the server has no previews for this file.
+  /// Remember that the server has no previews for this file today.
   static Future<void> writeNone(Directory dir) async {
     await _reset(dir);
-    await _writeManifest(dir, const StoredScrubPreviewManifest(kind: StoredScrubPreviewKind.none));
+    await _writeManifest(dir, StoredScrubPreviewManifest(kind: StoredScrubPreviewKind.none, askedAt: clock.now()));
   }
 
   /// Remember that asking failed for the [attempts]th time.

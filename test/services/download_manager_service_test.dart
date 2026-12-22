@@ -4072,7 +4072,7 @@ void main() {
 
       await manager.repairMissingScrubPreviews();
       await manager.debugPreviewsIdle();
-      expect(client.asked, [0], reason: 'a stored "none" is final');
+      expect(client.asked, [0], reason: 'a stored "none" is not asked again for now');
     });
 
     test('a server error never fails the download, is noted, and is retried a few times only', () async {
