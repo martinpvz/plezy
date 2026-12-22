@@ -27,7 +27,9 @@ import 'package:plezy/services/jellyfin_client.dart';
 import 'package:plezy/services/jellyfin_api_cache.dart';
 import 'package:plezy/services/multi_server_manager.dart';
 import 'package:plezy/services/plex_api_cache.dart';
+import 'package:plezy/services/plex_client.dart';
 import 'package:plezy/services/settings_service.dart';
+import 'package:plezy/utils/active_client_scope.dart';
 import 'package:plezy/utils/external_ids.dart';
 import 'package:plezy/utils/media_hub_ordering.dart';
 import 'package:plezy/utils/media_server_http_client.dart';
@@ -277,6 +279,8 @@ void main() {
     await db.close();
   });
 
+  late PlexClient continueWatchingClient;
+
   /// Registers a Plex server whose `/hubs` answers a single Continue Watching
   /// hub built from [rows]; [metadata] answers `/library/metadata/<ratingKey>`
   /// for the keys it recognises. Any other request is an unexpected one.
@@ -291,6 +295,12 @@ void main() {
       serverName: 'Plex',
       handler: (req) async {
         requests.add(req.url);
+        if (req.url.path == '/') {
+          // A profile switch re-checks the server's identity.
+          return _json({
+            'MediaContainer': {'machineIdentifier': 'plex-1'},
+          });
+        }
         if (req.url.path == '/hubs') {
           return _json({
             'MediaContainer': {
@@ -322,6 +332,7 @@ void main() {
     );
     addTearDown(client.close);
     manager.debugRegisterClientForTesting(client);
+    continueWatchingClient = client;
     return requests;
   }
 
@@ -1298,8 +1309,8 @@ void main() {
 
     /// A 1080p and a 4K library holding the same movie (tmdb 777), plus an
     /// unrelated movie that stands alone.
-    void registerDuplicateMovieLibraries() {
-      registerContinueWatchingPlex(
+    List<Uri> registerDuplicateMovieLibraries({bool Function(String ratingKey)? failing}) {
+      return registerContinueWatchingPlex(
         [
           {
             'ratingKey': 'movie-hd',
@@ -1329,6 +1340,7 @@ void main() {
         ],
         metadata: (ratingKey) {
           if (ratingKey != 'movie-hd' && ratingKey != 'movie-uhd') return null;
+          if (failing?.call(ratingKey) ?? false) return null;
           return {
             'ratingKey': ratingKey,
             'type': 'movie',
@@ -1349,6 +1361,61 @@ void main() {
       expect(result.items.map((item) => item.id), ['movie-hd', 'movie-alone']);
       expect(result.copies.keys, ['plex-1:movie-hd']);
       expect(result.copies['plex-1:movie-hd']!.map((copy) => copy.id), ['movie-uhd', 'movie-hd']);
+    });
+
+    group('duplicate titles resolve their external ids once per session', () {
+      int idRequests(List<Uri> requests) => requests.where((u) => u.path.startsWith('/library/metadata/')).length;
+
+      test('a second refresh makes no id requests and groups the copies the same way', () async {
+        final requests = registerDuplicateMovieLibraries();
+
+        final first = await service.getOnDeckFromAllServers(limit: 10);
+        expect(idRequests(requests), 2, reason: 'one request per copy the first time');
+        final second = await service.getOnDeckFromAllServers(limit: 10);
+
+        expect(idRequests(requests), 2, reason: 'the second refresh asks for no ids');
+        expect(second.items.map((item) => item.id), first.items.map((item) => item.id));
+        expect(second.copies['plex-1:movie-hd']!.map((copy) => copy.id), ['movie-uhd', 'movie-hd']);
+      });
+
+      test('a failed lookup is not remembered', () async {
+        var failing = true;
+        final requests = registerDuplicateMovieLibraries(failing: (_) => failing);
+
+        await service.getOnDeckFromAllServers(limit: 10);
+        expect(idRequests(requests), 2);
+        failing = false;
+        final recovered = await service.getOnDeckFromAllServers(limit: 10);
+
+        expect(idRequests(requests), 4, reason: 'both copies were asked again');
+        expect(recovered.copies['plex-1:movie-hd']!.map((copy) => copy.id), ['movie-uhd', 'movie-hd']);
+        await service.getOnDeckFromAllServers(limit: 10);
+        expect(idRequests(requests), 4, reason: 'and the answers are kept now');
+      });
+
+      test('a profile switch starts the cache over', () async {
+        final requests = registerDuplicateMovieLibraries();
+        await service.getOnDeckFromAllServers(limit: 10);
+        expect(idRequests(requests), 2);
+
+        final scope = buildPlexProfileScopeId(serverId: ServerId('plex-1'), profileId: 'other-profile');
+        expect(await continueWatchingClient.applyProfileUpdate(newToken: 'other', newProfileScopeId: scope), isTrue);
+        await service.getOnDeckFromAllServers(limit: 10);
+
+        expect(idRequests(requests), 4);
+      });
+
+      test('a removed and re-added server starts the cache over', () async {
+        final requests = registerDuplicateMovieLibraries();
+        await service.getOnDeckFromAllServers(limit: 10);
+        expect(idRequests(requests), 2);
+
+        manager.removeServer(ServerId('plex-1'));
+        final again = registerDuplicateMovieLibraries();
+        await service.getOnDeckFromAllServers(limit: 10);
+
+        expect(idRequests(again), 2);
+      });
     });
 
     test('mergeContinueWatching regroups the copies a row absorbed with fresh rows', () async {

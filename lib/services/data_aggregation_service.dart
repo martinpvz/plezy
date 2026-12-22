@@ -140,6 +140,15 @@ Set<String> _hiddenLibraryIdsOn(String serverId, Set<String>? hiddenLibraryKeys)
   return ids;
 }
 
+/// The external ids fetched on one client and authentication session.
+class _ExternalIdCache {
+  _ExternalIdCache(this.client, this.session);
+
+  final MediaServerClient client;
+  final Object session;
+  final Map<String, Future<ExternalIds>> loads = {};
+}
+
 /// Cross-server aggregation: fans calls out to every online client and
 /// merges the results. Single-server operations now go through the
 /// [MediaServerClient] interface directly (resolved via
@@ -150,6 +159,36 @@ class DataAggregationService {
   final MultiServerManager _serverManager;
 
   DataAggregationService(this._serverManager);
+
+  /// External ids already fetched for Continue Watching's duplicate check, per
+  /// server. Without it every refresh (returning to Home, resuming) asked the
+  /// server once per copy of every repeated title before the row was
+  /// published. An entry is only good for the client and authentication
+  /// session it was fetched on: a profile switch (new session) or a removed or
+  /// replaced server starts it over. Failures are never kept.
+  final Map<String, _ExternalIdCache> _externalIdCaches = {};
+
+  /// [client]'s external ids for [itemId], from the session cache when known.
+  Future<ExternalIds> _externalIdsFor(MediaServerClient client, String serverId, String itemId) {
+    _externalIdCaches.removeWhere((id, _) => _serverManager.getClient(ServerId(id)) == null);
+    final session = client.authenticationSessionId;
+    var cache = _externalIdCaches[serverId];
+    if (cache == null || !identical(cache.client, client) || cache.session != session) {
+      cache = _externalIdCaches[serverId] = _ExternalIdCache(client, session);
+    }
+    final known = cache.loads[itemId];
+    if (known != null) return known;
+    final load = client.fetchExternalIds(itemId);
+    cache.loads[itemId] = load;
+    final owner = cache;
+    load.then<void>(
+      (_) {},
+      onError: (Object _) {
+        if (identical(owner.loads[itemId], load)) owner.loads.remove(itemId);
+      },
+    );
+    return load;
+  }
 
   /// Online clients visible to the active profile, or the online clients in
   /// [serverIds]. A supplied set is already profile-scoped: delta refreshes
@@ -512,7 +551,10 @@ class DataAggregationService {
     if (client != null && targetId != null && targetId.isNotEmpty) {
       try {
         final cacheKey = buildGlobalKey(ServerId(serverId!), targetId);
-        final externalIds = await externalIdLoads.putIfAbsent(cacheKey, () => client.fetchExternalIds(targetId));
+        final externalIds = await externalIdLoads.putIfAbsent(
+          cacheKey,
+          () => _externalIdsFor(client, serverId, targetId),
+        );
         _addExternalIdentityKeys(keys, scope, externalIds);
       } catch (e, stackTrace) {
         appLogger.d(
