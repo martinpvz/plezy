@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/sheet_menu.dart';
 import 'package:plezy/screens/settings/supporter_settings_tile.dart';
 import 'package:plezy/services/supporter/supporter_mode.dart';
 import 'package:plezy/services/supporter/supporter_service.dart';
@@ -207,7 +208,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(t.supporter.errors.nothingToRestore), findsOneWidget);
 
-    await tester.tap(find.byTooltip(t.common.close));
+    await tester.tap(find.byType(KSheetCloseButton));
     await tester.pumpAndSettle();
     expect(find.byType(SupporterSheet), findsNothing);
     await harness.open(tester);
