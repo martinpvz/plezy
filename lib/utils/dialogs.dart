@@ -12,12 +12,13 @@ import '../widgets/dialog_action_button.dart';
 import '../widgets/focusable_list_tile.dart';
 import '../widgets/scroll_ink_boundary.dart';
 import 'focus_utils.dart';
+import 'owned_routes.dart';
 import '../kinora/loader.dart';
+
+export 'owned_routes.dart' show dismissDialogsOwnedBy;
 
 const _buttonPadding = EdgeInsets.symmetric(horizontal: 18, vertical: 14);
 const _buttonShape = StadiumBorder();
-
-final _dialogOwners = <Route<dynamic>, Set<Route<dynamic>>>{};
 
 /// Shows a dialog on the nearest navigator instead of Flutter's default root
 /// navigator. Use this for profile/session-owned modal routes so they are
@@ -30,7 +31,6 @@ Future<T?> showScopedDialog<T>({
 }) {
   assert(debugCheckHasMaterialLocalizations(context));
   final navigator = Navigator.of(context);
-  final owner = ModalRoute.of(context);
   final route = DialogRoute<T>(
     context: context,
     builder: builder,
@@ -39,12 +39,7 @@ Future<T?> showScopedDialog<T>({
     barrierDismissible: barrierDismissible,
     traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
   );
-  if (owner != null) {
-    // Snapshot ancestry so descendants remain owned even if their parent dialog
-    // completes first and its registration is removed.
-    _dialogOwners[route] = {owner, ...?_dialogOwners[owner]};
-  }
-  return navigator.push(route).whenComplete(() => _dialogOwners.remove(route));
+  return pushOwnedRoute(context, navigator, route);
 }
 
 /// [showScopedDialog] on Material platforms; a Kinora sheet (phone / tablet),
@@ -60,23 +55,6 @@ Future<T?> showScopedDialogOrSheet<T>({
     return showKContentSheet<T>(context, builder: builder, dismissible: barrierDismissible);
   }
   return showScopedDialog<T>(context: context, builder: builder, barrierDismissible: barrierDismissible);
-}
-
-/// Cancels only scoped dialogs opened by [owner], including nested dialogs.
-///
-/// Remove exact routes rather than popping the navigator: another dialog or
-/// page may now be above them, and a pending dialog may not have built yet.
-void dismissDialogsOwnedBy(Route<dynamic> owner) {
-  final dialogs = _dialogOwners.entries
-      .where((entry) => entry.value.contains(owner))
-      .map((entry) => entry.key)
-      .toList();
-  for (final dialog in dialogs.reversed) {
-    _dialogOwners.remove(dialog);
-    if (dialog.isActive) {
-      dialog.navigator!.removeRoute(dialog);
-    }
-  }
 }
 
 /// Shows a confirmation dialog with consistent button sizing and autofocus.

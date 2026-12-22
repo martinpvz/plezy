@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 
+import '../utils/owned_routes.dart';
 import 'desktop/content_navigator.dart';
 import 'motion.dart';
 import 'motion/directional_drag.dart';
@@ -335,7 +336,9 @@ Future<T?> showKSheet<T>(
   // Kinora desktop: sheets cover the sidebar too (it floats over the content navigator).
   final navigator = useRootNavigator ? Navigator.of(context, rootNavigator: true) : kinoraRootNavigator(context);
   final localizations = MaterialLocalizations.of(context);
-  return navigator.push(
+  return pushOwnedRoute(
+    context,
+    navigator,
     KSheetRoute<T>(
       builder: builder,
       constraints: constraints,

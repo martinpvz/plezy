@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../focus/dpad_navigator.dart';
 import '../../focus/key_event_utils.dart';
+import '../../utils/owned_routes.dart';
 import '../../widgets/rasterized_gradient.dart';
 import '../motion.dart';
 import 'tv_focus.dart';
@@ -113,7 +114,9 @@ Future<T?> showKTvSidePanel<T>(
   bool useRootNavigator = false,
   String? barrierLabel,
 }) {
-  return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
+  return pushOwnedRoute(
+    context,
+    Navigator.of(context, rootNavigator: useRootNavigator),
     KTvSidePanelRoute<T>(
       builder: builder,
       dismissible: dismissible,

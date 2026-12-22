@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_server_client.dart';
+import 'package:plezy/models/download_models.dart';
 import 'package:plezy/providers/download_provider.dart';
 import 'package:plezy/utils/global_key_utils.dart';
 
@@ -86,6 +87,15 @@ extension DownloadFixtures on AppDatabase {
 class NoSyncRulesDownloadProvider extends ChangeNotifier implements DownloadProvider {
   @override
   bool hasSyncRule(String globalKey) => false;
+
+  @override
+  DownloadProgress? getProgress(String globalKey) => null;
+
+  @override
+  bool isQueueing(String globalKey) => false;
+
+  @override
+  bool isDownloaded(String globalKey) => false;
 
   @override
   String syncRuleKeyForClient(MediaServerClient client, String ratingKey, {ServerId? serverId}) =>

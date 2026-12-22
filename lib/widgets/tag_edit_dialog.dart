@@ -166,22 +166,26 @@ class _TagEditDialogState extends State<TagEditDialog> with ControllerDisposerMi
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: tv ? 180 : 120),
                 child: SingleChildScrollView(
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (var i = 0; i < visibleSuggestions.length; i++)
-                        FocusableFilterChip(
-                          icon: Symbols.add_rounded,
-                          label: visibleSuggestions[i],
-                          focusNode: i == 0 ? _firstChipFocusNode : null,
-                          onNavigateRight: () =>
-                              FocusManager.instance.primaryFocus?.focusInDirection(TraversalDirection.right),
-                          onNavigateDown: () =>
-                              FocusManager.instance.primaryFocus?.focusInDirection(TraversalDirection.down),
-                          onPressed: () => _addTag(visibleSuggestions[i]),
-                        ),
-                    ],
+                  // The shared chip is phone sized: 22 px text from the sofa.
+                  child: MediaQuery.withClampedTextScaling(
+                    minScaleFactor: tv ? 1.7 : 0,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var i = 0; i < visibleSuggestions.length; i++)
+                          FocusableFilterChip(
+                            icon: Symbols.add_rounded,
+                            label: visibleSuggestions[i],
+                            focusNode: i == 0 ? _firstChipFocusNode : null,
+                            onNavigateRight: () =>
+                                FocusManager.instance.primaryFocus?.focusInDirection(TraversalDirection.right),
+                            onNavigateDown: () =>
+                                FocusManager.instance.primaryFocus?.focusInDirection(TraversalDirection.down),
+                            onPressed: () => _addTag(visibleSuggestions[i]),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -196,7 +200,7 @@ class _TagEditDialogState extends State<TagEditDialog> with ControllerDisposerMi
                       for (var i = 0; i < _tags.length; i++)
                         KSettingsRow(
                           title: Text(_tags[i], style: chipStyle),
-                          trailing: const AppIcon(Symbols.close_rounded, size: 20, color: KSettings.value),
+                          trailing: AppIcon(Symbols.close_rounded, size: tv ? 28 : 20, color: KSettings.value),
                           onTap: () => _removeTag(i),
                         ),
                     ],

@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
+import '../../utils/owned_routes.dart';
 import '../../widgets/app_icon.dart';
 import '../glass.dart';
 import '../motion.dart';
@@ -78,20 +79,23 @@ Future<T?> showKDesktopDialog<T>(
   bool dismissible = true,
 }) {
   final reduced = KMotion.reduced(context);
-  return showGeneralDialog<T>(
-    context: context,
-    barrierDismissible: dismissible,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: const Color(0x73000000),
-    transitionDuration: reduced ? Duration.zero : const Duration(milliseconds: 180),
-    pageBuilder: (dialogContext, _, _) => _KDesktopDialogFrame(width: width, child: builder(dialogContext)),
-    transitionBuilder: (context, animation, _, child) {
-      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeIn);
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(scale: Tween<double>(begin: 0.96, end: 1).animate(curved), child: child),
-      );
-    },
+  return pushOwnedRoute(
+    context,
+    Navigator.of(context, rootNavigator: true),
+    RawDialogRoute<T>(
+      barrierDismissible: dismissible,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: const Color(0x73000000),
+      transitionDuration: reduced ? Duration.zero : const Duration(milliseconds: 180),
+      pageBuilder: (dialogContext, _, _) => _KDesktopDialogFrame(width: width, child: builder(dialogContext)),
+      transitionBuilder: (context, animation, _, child) {
+        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeIn);
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(scale: Tween<double>(begin: 0.96, end: 1).animate(curved), child: child),
+        );
+      },
+    ),
   );
 }
 

@@ -19,12 +19,18 @@ void main() {
     TvDetectionService.debugReset();
   });
 
-  Future<void> open(WidgetTester tester, Future<void> Function(BuildContext) run, {bool desktop = false}) async {
+  Future<void> open(
+    WidgetTester tester,
+    Future<void> Function(BuildContext) run, {
+    bool desktop = false,
+    bool tv = false,
+  }) async {
     LocaleSettings.setLocaleSync(AppLocale.en);
     debugKinoraPhoneLayoutOverride = true;
     debugKinoraPhoneLookOverride = true;
     debugKinoraPhoneDeviceOverride = true;
     PlatformDetector.debugSetIsDesktopOSOverride(desktop);
+    if (tv) TvDetectionService.setForceTVSync(true);
     debugKinoraDesktopOverride = desktop ? true : null;
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1200, 900);
@@ -110,4 +116,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, isTrue);
   });
+
+  // The next video replaces the player: the refusal of the one before must not
+  // stay over it.
+  for (final (name, desktop, tv) in [('phone', false, false), ('desktop', true, false), ('TV', false, true)]) {
+    testWidgets('replacing the page that opened it closes the message ($name)', (tester) async {
+      late BuildContext host;
+      var closed = false;
+      await open(
+        tester,
+        (c) async {
+          host = c;
+          await showServerBusyDialog(c);
+          closed = true;
+        },
+        desktop: desktop,
+        tv: tv,
+      );
+      expect(find.text(t.messages.serverBusyTitle), findsOneWidget);
+
+      dismissDialogsOwnedBy(ModalRoute.of(host)!);
+      await tester.pumpAndSettle();
+      expect(find.text(t.messages.serverBusyTitle), findsNothing);
+      expect(closed, isTrue);
+      expect(ModalRoute.of(host)!.isCurrent, isTrue);
+    });
+  }
 }
