@@ -5256,6 +5256,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
             height: containerHeight,
             child: HorizontalScrollWithArrows(
               controller: _extrasScrollController,
+              artworkCenter: 5 + 8 + posterHeight / 2,
               builder: (scrollController) => ListView.builder(
                 addAutomaticKeepAlives: false,
                 addSemanticIndexes: false,

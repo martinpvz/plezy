@@ -998,6 +998,9 @@ class HubSectionState extends State<HubSection>
                         },
                         builder: (context) => HorizontalScrollWithArrows(
                           controller: _scrollController,
+                          startInset: _sidebarInset,
+                          // Vertical padding of the list (2) + half the artwork.
+                          artworkCenter: isTv ? null : 2 + posterHeight / 2,
                           builder: (scrollController) => ListView.builder(
                             // Inert on media lists (no keep-alive clients): dropping the
                             // per-child wrappers shrinks build + semantics work per item.

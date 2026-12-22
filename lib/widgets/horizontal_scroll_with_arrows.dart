@@ -1,6 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import '../kinora/glass.dart';
+import '../kinora/phone_layout.dart';
+import '../kinora/pressable.dart';
+import '../kinora/tokens.dart';
 import '../theme/mono_tokens.dart';
 import '../utils/platform_detector.dart';
 
@@ -14,11 +20,22 @@ class HorizontalScrollWithArrows extends StatefulWidget {
   final double scrollAmount;
   final ScrollController? controller;
 
+  /// How far the start edge of this row is covered by something drawn over it
+  /// (the Kinora desktop sidebar, when the row scrolls under it). The back
+  /// arrow sits this far in, so it stays in the visible area.
+  final double startInset;
+
+  /// Distance from the top of the row to the vertical centre of its artwork,
+  /// where the arrows are centred. Null: the middle of the row.
+  final double? artworkCenter;
+
   const HorizontalScrollWithArrows({
     super.key,
     required this.builder,
     this.scrollAmount = 0.8, // Scroll by 80% of viewport width by default
     this.controller,
+    this.startInset = 0,
+    this.artworkCenter,
   });
 
   @override
@@ -111,27 +128,44 @@ class _HorizontalScrollWithArrowsState extends State<HorizontalScrollWithArrows>
   void _scrollRight() => _animateScroll(1);
 
   Widget _buildArrowButton({
-    required double position,
+    required bool start,
     required IconData icon,
     required VoidCallback onPressed,
     required bool canScroll,
+    required bool glass,
   }) {
-    return Positioned(
-      left: position < 0 ? null : position,
-      right: position < 0 ? -position : null,
+    final visible = _isHovering && canScroll;
+    final arrow = AnimatedOpacity(
+      opacity: visible ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeInOut,
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: glass
+            ? _GlassArrow(icon: icon, onPressed: onPressed)
+            : _NavigationArrow(icon: icon, onPressed: onPressed),
+      ),
+    );
+    final edge = glass ? 16.0 : 8.0;
+    final center = widget.artworkCenter;
+    // Kinora desktop: glass rings like the hero's, `edge` clear of the visible
+    // edge (past the sidebar at the start), centred on the artwork.
+    final startEdge = start ? edge + (glass ? widget.startInset : 0) : null;
+    final endEdge = start ? null : edge;
+    if (glass && center != null) {
+      return PositionedDirectional(
+        start: startEdge,
+        end: endEdge,
+        top: math.max(0, center - _GlassArrow.size / 2),
+        child: arrow,
+      );
+    }
+    return PositionedDirectional(
+      start: startEdge,
+      end: endEdge,
       top: 0,
       bottom: 0,
-      child: Center(
-        child: AnimatedOpacity(
-          opacity: (_isHovering && canScroll) ? 1.0 : 0.0,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeInOut,
-          child: IgnorePointer(
-            ignoring: !(_isHovering && canScroll),
-            child: _NavigationArrow(icon: icon, onPressed: onPressed),
-          ),
-        ),
-      ),
+      child: Center(child: arrow),
     );
   }
 
@@ -145,6 +179,7 @@ class _HorizontalScrollWithArrowsState extends State<HorizontalScrollWithArrows>
       return child;
     }
 
+    final glass = kinoraDesktop(context);
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovering = true),
       onExit: (_) => setState(() => _isHovering = false),
@@ -157,16 +192,18 @@ class _HorizontalScrollWithArrowsState extends State<HorizontalScrollWithArrows>
           children: [
             child,
             _buildArrowButton(
-              position: 8,
+              start: true,
               icon: Symbols.chevron_left_rounded,
               onPressed: _scrollLeft,
               canScroll: _canScrollLeft,
+              glass: glass,
             ),
             _buildArrowButton(
-              position: -8,
+              start: false,
               icon: Symbols.chevron_right_rounded,
               onPressed: _scrollRight,
               canScroll: _canScrollRight,
+              glass: glass,
             ),
           ],
         ),
@@ -208,6 +245,30 @@ class _NavigationArrowState extends State<_NavigationArrow> {
             boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 8, spreadRadius: 0)],
           ),
           child: AppIcon(widget.icon, fill: 1, color: Colors.white, size: 32),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Kinora desktop arrow: the same glass ring as the home hero's.
+class _GlassArrow extends StatelessWidget {
+  const _GlassArrow({required this.icon, required this.onPressed});
+
+  static const double size = 44;
+
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Pressable(
+        onTap: onPressed,
+        child: GlassCircle(
+          size: size,
+          child: AppIcon(icon, size: 22, fill: 0, weight: 700, color: KColors.text),
         ),
       ),
     );

@@ -273,6 +273,7 @@ class CastMemberStripState extends State<CastMemberStrip> {
         height: CastMemberStrip.heightForCardWidth(cardWidth),
         child: HorizontalScrollWithArrows(
           controller: _scrollController,
+          artworkCenter: 5 + CastMemberStrip._innerPadding + imageSize / 2,
           builder: (scrollController) => ListView.builder(
             addAutomaticKeepAlives: false,
             addSemanticIndexes: false,
