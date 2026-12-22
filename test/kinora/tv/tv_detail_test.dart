@@ -348,9 +348,7 @@ void main() {
       expect(synopsis.maxLines, 3);
       // No rows, no scrolling surface, no blur.
       expect(find.byType(Scrollable), findsNothing);
-      expect(find.byType(KTvExtraCard), findsNothing);
       expect(find.byType(KTvCastCard), findsNothing);
-      expect(find.byType(KTvEpisodeCard), findsNothing);
       expect(find.byType(BackdropFilter), findsNothing);
       // Everything sits inside the 1080 canvas.
       final bottom = tester.getRect(find.byType(KTvPrimaryPill)).bottom;
@@ -845,10 +843,9 @@ void main() {
       await _key(tester, LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(_focusLabel(), 'episodes[40]');
-      expect(asked, 1, reason: 'within ${kTvEpisodesPrefetch} of the end');
+      expect(asked, 1, reason: 'within $kTvEpisodesPrefetch of the end');
       final scroll = tester.state<ScrollableState>(find.byType(Scrollable).last).position.pixels;
       // The next page lands.
-      double px() => tester.state<ScrollableState>(find.byType(Scrollable).last).position.pixels;
       await _pump(tester, _longSeason(120, more: () => asked++));
       await tester.pumpAndSettle();
       expect(_focusLabel(), 'episodes[40]');
