@@ -107,10 +107,15 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
     final inset = kinoraSidebarInset(context) + 4;
     return [
       for (final section in sections)
-        Padding(
-          padding: EdgeInsetsDirectional.only(start: inset),
-          child: section,
-        ),
+        // A hub row pads itself by the sidebar's width (and scrolls under the
+        // sidebar, as on Home): padding it here too would add the inset twice.
+        if (section is RepaintBoundary && section.child is HubSection)
+          section
+        else
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: inset),
+            child: section,
+          ),
     ];
   }
 
