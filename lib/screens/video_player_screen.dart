@@ -953,6 +953,9 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   // App lifecycle state tracking
   bool _wasPlayingBeforeInactive = false;
+
+  /// Wall-clock time of the first hide of the current absence; see [shouldStayPausedAfterTvAbsence].
+  DateTime? _hiddenAtWallClock;
   bool _hiddenForBackground = false;
   bool _resumeAfterAppleAudioSessionPause = false;
   DateTime? _lastPlaybackPauseAt;

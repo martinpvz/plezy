@@ -110,6 +110,7 @@ extension _VideoPlayerLifecycleMethods on VideoPlayerScreenState {
       // onPause *and* onStop, so this runs twice, and the second pass must not
       // overwrite the latch with the already-paused state. Cleared on resume.
       final wasActive = currentPlayer.state.isActive;
+      _hiddenAtWallClock ??= DateTime.now();
       _wasPlayingBeforeInactive = _wasPlayingBeforeInactive || wasActive;
       if (wasActive) {
         try {
@@ -212,6 +213,20 @@ extension _VideoPlayerLifecycleMethods on VideoPlayerScreenState {
     }
 
     // Restore media controls and wakelock when app is resumed.
+    final hiddenAt = _hiddenAtWallClock;
+    _hiddenAtWallClock = null;
+    if (_wasPlayingBeforeInactive &&
+        shouldStayPausedAfterTvAbsence(
+          isTv: PlatformDetector.isTV(),
+          isAutomotive: PlatformDetector.isAutomotive(),
+          inWatchTogetherRoom: _watchTogetherProvider?.isInSession ?? false,
+          hiddenAt: hiddenAt,
+          now: DateTime.now(),
+        )) {
+      // The TV slept (or sat on Home) well past the grace: stay paused at the position.
+      _wasPlayingBeforeInactive = false;
+      _recordLifecycleState('resumed', action: 'tv_long_absence_stay_paused');
+    }
     if (_isPlayerInitialized && mounted && !_shuttingDown) {
       _mediaControls.resumeAfterTvBackground('app_resumed');
       await _mediaControls.restoreAfterResume();
