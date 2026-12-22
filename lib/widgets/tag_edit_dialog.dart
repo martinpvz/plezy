@@ -6,6 +6,11 @@ import '../focus/dpad_navigator.dart';
 import '../focus/focusable_button.dart';
 import '../focus/focusable_text_field.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/settings/choice_sheets.dart';
+import '../kinora/settings/settings_style.dart';
+import '../kinora/sheet_menu.dart';
+import '../kinora/tokens.dart';
+import '../kinora/tv/tv_layout.dart';
 import '../mixins/controller_disposer_mixin.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/dialog_action_button.dart';
@@ -111,8 +116,103 @@ class _TagEditDialogState extends State<TagEditDialog> with ControllerDisposerMi
     _textFieldFocusNode.requestFocus();
   }
 
+  /// Kinora: the add field (a pill), the suggestions as grey chips, the tags
+  /// as removable rows in a group, then "Guardar" (white) and "Cancelar".
+  Widget _buildKinora(BuildContext context) {
+    final tv = kinoraTvLayout(context);
+    final visibleSuggestions = _visibleSuggestions;
+    final chipStyle = TextStyle(fontFamily: 'Inter', fontSize: tv ? 22 : 14, color: KColors.text);
+    return KContentSheetBody(
+      title: widget.title,
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          KSheetCapsule(
+            key: const ValueKey('tags-save'),
+            label: t.common.save,
+            focusNode: _saveFocusNode,
+            onTap: () => Navigator.pop(context, _tags),
+          ),
+          const SizedBox(height: 10),
+          KSheetCapsule(
+            key: const ValueKey('tags-cancel'),
+            label: t.common.cancel,
+            style: KCapsuleStyle.plain,
+            onTap: () => Navigator.pop(context),
+          ),
+        ],
+      ),
+      child: Theme(
+        data: kinoraFormTheme(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FocusableTextField(
+              controller: _controller,
+              focusNode: _textFieldFocusNode,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: t.metadataEdit.addTag,
+                suffixIcon: FocusableButton(
+                  onPressed: _addTag,
+                  child: IconButton(icon: const AppIcon(Symbols.add_rounded), onPressed: _addTag),
+                ),
+              ),
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _addTag(),
+            ),
+            if (visibleSuggestions.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: tv ? 180 : 120),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (var i = 0; i < visibleSuggestions.length; i++)
+                        FocusableFilterChip(
+                          icon: Symbols.add_rounded,
+                          label: visibleSuggestions[i],
+                          focusNode: i == 0 ? _firstChipFocusNode : null,
+                          onNavigateRight: () =>
+                              FocusManager.instance.primaryFocus?.focusInDirection(TraversalDirection.right),
+                          onNavigateDown: () =>
+                              FocusManager.instance.primaryFocus?.focusInDirection(TraversalDirection.down),
+                          onPressed: () => _addTag(visibleSuggestions[i]),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            if (_tags.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: tv ? 360 : 260),
+                child: SingleChildScrollView(
+                  child: KSheetGroup(
+                    children: [
+                      for (var i = 0; i < _tags.length; i++)
+                        KSettingsRow(
+                          title: Text(_tags[i], style: chipStyle),
+                          trailing: const AppIcon(Symbols.close_rounded, size: 20, color: KSettings.value),
+                          onTap: () => _removeTag(i),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (useKinoraChoiceSheets(context)) return _buildKinora(context);
     final visibleSuggestions = _visibleSuggestions;
     return AlertDialog(
       title: Text(widget.title),

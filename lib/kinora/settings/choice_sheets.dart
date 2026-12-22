@@ -18,6 +18,7 @@ import '../tokens.dart';
 import '../tv/tv_focus.dart';
 import '../tv/tv_list.dart';
 import '../tv/tv_layout.dart';
+import '../tv/tv_side_panel.dart';
 import 'settings_style.dart';
 
 /// Whether settings pickers, confirmations and text inputs go through the
@@ -149,6 +150,74 @@ bool kSheetIsDesktopDialog(BuildContext context) => _desktopDialog(context);
 /// The padding of a form-like sheet body on this platform (phone sheet above
 /// the keyboard, desktop dialog, TV panel), for bodies that draw their own content.
 EdgeInsets kSheetBodyPadding(BuildContext context) => _bodyPadding(context);
+
+/// The shell of a Kinora content sheet (see [showKContentSheet]): the title
+/// header with a round close button (phone sheet, desktop dialog) or the TV
+/// panel's title, then [child], then [footer] (the capsules). [list] true lets
+/// [child] be a scrolling list that fills the sheet instead of a short column.
+class KContentSheetBody extends StatelessWidget {
+  const KContentSheetBody({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.child,
+    this.footer,
+    this.list = false,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+  final Widget? footer;
+  final bool list;
+
+  @override
+  Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      return KTvPanelScaffold(
+        title: title,
+        subtitle: subtitle,
+        body: child,
+        footer: footer == null ? null : Padding(padding: const EdgeInsets.only(top: 16), child: footer),
+      );
+    }
+    final header = KSheetMenuHeader(title: title, subtitle: subtitle, onClose: () => _closeSheet<Object?>(context));
+    final padding = _bodyPadding(context);
+    if (list) {
+      return Padding(
+        padding: padding,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            const SizedBox(height: 14),
+            Flexible(child: child),
+            if (footer != null) ...[const SizedBox(height: 14), footer!],
+          ],
+        ),
+      );
+    }
+    return SingleChildScrollView(
+      physics: const ClampingScrollPhysics(),
+      padding: padding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          const SizedBox(height: 18),
+          child,
+          if (footer != null) ...[const SizedBox(height: 18), footer!],
+        ],
+      ),
+    );
+  }
+}
+
+/// The theme of the form fields inside a Kinora content sheet (glass fill,
+/// 12 px radius, white text; TV sizes on TV).
+ThemeData kinoraFormTheme(BuildContext context) => _formTheme(Theme.of(context), tv: kinoraTvLayout(context));
 
 /// Closes the sheet [context] belongs to with [result], only while it is the
 /// top route (stale taps on a covered or closing sheet are dropped).

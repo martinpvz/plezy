@@ -24,6 +24,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: DeviceCodeDialog(code: code, serviceName: 'Example', onCancel: () {}),
       ),
     );
@@ -44,6 +45,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: DeviceCodeDialog(code: code, serviceName: 'Example', onCancel: () {}),
       ),
     );

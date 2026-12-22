@@ -6,6 +6,11 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../i18n/strings.g.dart';
+import '../kinora/settings/choice_sheets.dart';
+import '../kinora/settings/settings_style.dart';
+import '../kinora/sheet_menu.dart';
+import '../kinora/tokens.dart';
+import '../kinora/tv/tv_layout.dart';
 import '../media/ids.dart';
 import '../media/media_item.dart';
 import '../media/media_kind.dart';
@@ -28,7 +33,7 @@ Future<void> showItemLinkDialog(BuildContext context, MediaItem item) {
   final client = context.tryGetMediaClientForServer(serverIdOrNull(item.serverId));
   final profiles = Provider.of<ActiveProfileProvider?>(context, listen: false);
   final profile = profiles != null && profiles.hasMultipleProfiles ? profiles.active : null;
-  return showScopedDialog<void>(
+  return showScopedDialogOrSheet<void>(
     context: context,
     builder: (_) => ItemLinkDialog(item: item, client: client, profile: profile),
   );
@@ -36,7 +41,7 @@ Future<void> showItemLinkDialog(BuildContext context, MediaItem item) {
 
 /// Shows the link that switches to [profile].
 Future<void> showProfileLinkDialog(BuildContext context, Profile profile) {
-  return showScopedDialog<void>(
+  return showScopedDialogOrSheet<void>(
     context: context,
     builder: (_) => ProfileLinkDialog(profile: profile),
   );
@@ -105,6 +110,19 @@ class _ItemLinkDialogState extends State<ItemLinkDialog> {
       },
       option: profile == null
           ? null
+          : useKinoraChoiceSheets(context)
+          ? KSheetGroup(
+              children: [
+                KSettingsRow(
+                  title: Text(t.deepLinks.openAsProfile(name: profile.displayName)),
+                  trailing: KSettingsSwitch(
+                    value: _asProfile,
+                    onChanged: (value) => setState(() => _asProfile = value),
+                  ),
+                  onTap: () => setState(() => _asProfile = !_asProfile),
+                ),
+              ],
+            )
           : FocusableSwitchListTile(
               value: _asProfile,
               onChanged: (value) => setState(() => _asProfile = value),
@@ -149,8 +167,76 @@ class _LinkDialog extends StatelessWidget {
     showAppSnackBar(context, t.deepLinks.copied);
   }
 
+  /// Kinora: QR code, the link (copy on tap), the hint, then "Copiar enlace"
+  /// (white capsule) and "Cerrar" (plain).
+  Widget _buildKinora(BuildContext context) {
+    final tv = kinoraTvLayout(context);
+    final link = this.link;
+    final option = this.option;
+    final qrSize = tv ? 280.0 : 200.0;
+    final muted = TextStyle(fontFamily: 'Inter', fontSize: tv ? 22 : 14, height: 1.35, color: KSettings.value);
+    final copy = PlatformDetector.isAppleTV()
+        ? null
+        : KSheetCapsule(
+            key: const ValueKey('link-copy'),
+            label: t.deepLinks.copy,
+            enabled: link != null,
+            onTap: link == null ? null : () => _copy(context, link),
+          );
+    return KContentSheetBody(
+      title: t.deepLinks.dialogTitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            // The placeholder holds the QR code's place so the sheet keeps its size when the link arrives.
+            child: SizedBox.square(
+              dimension: qrSize,
+              child: link == null
+                  ? const Center(child: KLoader())
+                  : ClipRRect(
+                      borderRadius: const BorderRadius.all(Radius.circular(12)),
+                      child: QrImageView(
+                        data: link,
+                        size: qrSize,
+                        version: QrVersions.auto,
+                        backgroundColor: Colors.white,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (link != null)
+            Text(
+              link,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: tv ? 24 : 14,
+                fontWeight: FontWeight.w600,
+                color: KColors.text,
+              ),
+            ),
+          const SizedBox(height: 10),
+          Text(hint, textAlign: TextAlign.center, style: muted),
+          if (option != null) ...[const SizedBox(height: 16), option],
+          const SizedBox(height: 18),
+          if (copy != null) ...[copy, const SizedBox(height: 10)],
+          KSheetCapsule(
+            key: const ValueKey('link-close'),
+            label: t.common.close,
+            style: copy == null ? KCapsuleStyle.primary : KCapsuleStyle.plain,
+            autofocus: true,
+            onTap: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (useKinoraChoiceSheets(context)) return _buildKinora(context);
     final theme = Theme.of(context);
     final link = this.link;
     final option = this.option;

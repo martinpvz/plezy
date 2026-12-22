@@ -1453,7 +1453,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       await loadingDialog.dismiss();
       if (!context.mounted) return;
 
-      final result = await showScopedDialog<List<String>>(
+      final result = await showScopedDialogOrSheet<List<String>>(
         context: context,
         builder: (context) => TagEditDialog(
           title: t.metadataEdit.label,
@@ -1597,7 +1597,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
     try {
       final item = _mediaItem!;
 
-      final result = await showScopedDialog<String>(
+      final result = await showScopedDialogOrSheet<String>(
         context: context,
         builder: (context) => PlaylistSelectionDialog(client: client),
       );
@@ -1651,7 +1651,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       final resolvedLibraryId = libraryId;
       if (!context.mounted) return;
 
-      final result = await showScopedDialog<String>(
+      final result = await showScopedDialogOrSheet<String>(
         context: context,
         builder: (context) => CollectionSelectionDialog(client: client, libraryId: resolvedLibraryId),
       );

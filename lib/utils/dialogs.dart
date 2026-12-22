@@ -47,6 +47,21 @@ Future<T?> showScopedDialog<T>({
   return navigator.push(route).whenComplete(() => _dialogOwners.remove(route));
 }
 
+/// [showScopedDialog] on Material platforms; a Kinora sheet (phone / tablet),
+/// glass dialog (desktop) or side panel (TV) where [useKinoraChoiceSheets]
+/// holds. The [builder] draws whichever the gate asks for, so it opens the
+/// same widget in both.
+Future<T?> showScopedDialogOrSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+}) {
+  if (useKinoraChoiceSheets(context)) {
+    return showKContentSheet<T>(context, builder: builder, dismissible: barrierDismissible);
+  }
+  return showScopedDialog<T>(context: context, builder: builder, barrierDismissible: barrierDismissible);
+}
+
 /// Cancels only scoped dialogs opened by [owner], including nested dialogs.
 ///
 /// Remove exact routes rather than popping the navigator: another dialog or

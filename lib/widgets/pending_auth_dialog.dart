@@ -7,6 +7,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../focus/focusable_button.dart';
 import '../focus/focusable_wrapper.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/settings/choice_sheets.dart';
+import '../kinora/settings/settings_style.dart';
+import '../kinora/tokens.dart';
+import '../kinora/tv/tv_layout.dart';
 import '../utils/platform_detector.dart';
 import '../utils/snackbar_helper.dart';
 import 'app_icon.dart';
@@ -78,8 +82,88 @@ class PendingAuthDialog extends StatelessWidget {
     return text;
   }
 
+  /// Kinora: inside a sheet / glass dialog / TV panel. Title and a round close
+  /// button, the instructions, the service's own [children] (the activation
+  /// code), the QR code and its copyable address, then "Abrir" (white capsule),
+  /// the waiting line and a plain "Cancelar" capsule.
+  Widget _buildKinora(BuildContext context) {
+    final tv = kinoraTvLayout(context);
+    final qrSize = tv ? 260.0 : 190.0;
+    final muted = TextStyle(fontFamily: 'Inter', fontSize: tv ? 22 : 14, height: 1.35, color: KSettings.value);
+    final qr = Center(
+      child: SizedBox.square(
+        dimension: qrSize,
+        child: ClipRRect(
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          child: QrImageView(data: url, size: qrSize, version: QrVersions.auto, backgroundColor: Colors.white),
+        ),
+      ),
+    );
+    final urlText = CopyTapRegion(
+      onCopy: () => _copyUrl(context),
+      semanticLabel: t.services.pendingAuth.copyUrl,
+      semanticValue: url,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        child: Text(
+          _urlDisplayText,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: tv ? 26 : 15,
+            fontWeight: FontWeight.w600,
+            color: KColors.text,
+          ),
+        ),
+      ),
+    );
+    final open = PlatformDetector.isAppleTV()
+        ? null
+        : KSheetCapsule(key: const ValueKey('auth-open'), label: openLabel, onTap: _open);
+    final cancel = KSheetCapsule(
+      key: const ValueKey('auth-cancel'),
+      label: t.common.cancel,
+      style: KCapsuleStyle.plain,
+      onTap: () => Navigator.of(context).pop(),
+    );
+    final waiting = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        LoadingIndicatorBox(size: tv ? 26 : 16),
+        const SizedBox(width: 12),
+        Flexible(child: Text(t.services.deviceCode.waitingForAuthorization, style: muted)),
+      ],
+    );
+    return PopScope(
+      // As the Material dialog: the route pops normally; this only observes it.
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) onCancel();
+      },
+      child: KContentSheetBody(
+        title: title,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(body, style: muted),
+            const SizedBox(height: 16),
+            ...children,
+            qr,
+            const SizedBox(height: 4),
+            urlText,
+            const SizedBox(height: 14),
+            if (open != null) ...[open, const SizedBox(height: 10)],
+            cancel,
+            const SizedBox(height: 16),
+            waiting,
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (useKinoraChoiceSheets(context)) return _buildKinora(context);
     final theme = Theme.of(context);
     final screen = MediaQuery.sizeOf(context);
     // Side-by-side on anything wide enough (TV, desktop, phone landscape);

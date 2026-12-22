@@ -161,7 +161,7 @@ Future<_DialogResult> _pumpDialog(
     InputModeTracker(
       child: TranslationProvider(
         child: MaterialApp(
-          theme: monoTheme(MonoPalette.dark),
+          theme: monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.linux),
           home: Builder(
             builder: (context) => Scaffold(
               body: Center(

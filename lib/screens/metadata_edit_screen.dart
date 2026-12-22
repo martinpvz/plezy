@@ -211,7 +211,7 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
           ),
         )
         .catchError((_) => recent);
-    final result = await showScopedDialog<List<String>>(
+    final result = await showScopedDialogOrSheet<List<String>>(
       context: context,
       builder: (context) => TagEditDialog(
         title: field.label,

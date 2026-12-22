@@ -88,7 +88,12 @@ void main() {
     useViewport(tester, size ?? const Size(1280, 900));
     TvDetectionService.debugSetAppleTVOverride(appleTV);
     addTearDown(() => TvDetectionService.debugSetAppleTVOverride(null));
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: dialog)));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
+        home: Scaffold(body: dialog),
+      ),
+    );
   }
 
   /// Opens the item dialog the way the context menu does, as [profiles]'
@@ -104,6 +109,7 @@ void main() {
         value: profileSet,
         child: InputModeTracker(
           child: MaterialApp(
+            theme: ThemeData(platform: TargetPlatform.linux),
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
@@ -373,6 +379,7 @@ void main() {
       useViewport(tester, const Size(1280, 900));
       await tester.pumpWidget(
         MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.linux),
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(

@@ -6,6 +6,10 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../focus/focusable_text_field.dart';
 import '../focus/key_event_utils.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/settings/choice_sheets.dart';
+import '../kinora/settings/settings_style.dart';
+import '../kinora/sheet_menu.dart';
+import '../kinora/tv/tv_layout.dart';
 import '../media/library_query.dart';
 import '../media/media_item.dart';
 import '../media/media_playlist.dart';
@@ -140,9 +144,106 @@ class _PickerDialogScaffoldState<T> extends State<_PickerDialogScaffold<T>> {
         : _items.where((item) => widget.itemTitle(item).toLowerCase().contains(lower)).toList();
   }
 
+  /// Kinora: title and close, the search pill, then one grey group of rows
+  /// ("Crear nuevo" first) that keeps loading pages as it scrolls.
+  Widget _buildKinora(BuildContext context, bool showStatus) {
+    final tv = kinoraTvLayout(context);
+    final list = ListView.builder(
+      controller: _scrollController,
+      shrinkWrap: true,
+      itemCount: _filteredItems.length + 1 + (showStatus ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return KSettingsRow(
+            focusNode: _firstItemFocusNode,
+            icon: Symbols.add_rounded,
+            title: Text(t.common.createNew),
+            onTap: () => Navigator.pop(context, '_create_new'),
+          );
+        }
+        if (index <= _filteredItems.length) return widget.itemBuilder(context, _filteredItems[index - 1]);
+        if (_errorMessage != null) {
+          return KSettingsRow(
+            icon: Symbols.error_rounded,
+            title: Text(t.messages.errorLoading(error: _errorMessage!), maxLines: 3),
+            onTap: _loadNextPage,
+          );
+        }
+        if (_hasMore || _isLoading) {
+          if (_hasMore && !_isLoading) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) unawaited(_loadNextPage());
+            });
+          }
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: KLoader()),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            widget.emptyMessage,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontFamily: 'Inter', fontSize: tv ? 22 : 14, color: KSettings.value),
+          ),
+        );
+      },
+    );
+    return KContentSheetBody(
+      title: widget.title,
+      list: true,
+      footer: KSheetCapsule(
+        key: const ValueKey('picker-cancel'),
+        label: t.common.cancel,
+        style: KCapsuleStyle.plain,
+        onTap: () => Navigator.pop(context),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_showFilter) ...[
+            Theme(
+              data: kinoraFormTheme(context),
+              child: FocusableTextField(
+                controller: _filterController,
+                focusNode: _filterFocusNode,
+                tvTextInputPresentation: TvTextInputPresentation.flutterOverlay,
+                tvTextInputAutoOpenBehavior: TvTextInputAutoOpenBehavior.afterFirstFocus,
+                onNavigateDown: _firstItemFocusNode.requestFocus,
+                decoration: InputDecoration(
+                  hintText: widget.searchHint,
+                  prefixIcon: const AppIcon(Symbols.search_rounded, size: 20),
+                ),
+                onChanged: _onFilterChanged,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Flexible(
+            child: ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(KSettings.groupRadius)),
+              child: ColoredBox(
+                color: KSheetMenu.groupFill,
+                child: ScrollInkBoundary(child: list),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final showStatus = _hasMore || _isLoading || _errorMessage != null || _filteredItems.isEmpty;
+    if (useKinoraChoiceSheets(context)) {
+      return Focus(
+        onKeyEvent: (_, event) => handleBackKeyNavigation(context, event),
+        child: _buildKinora(context, showStatus),
+      );
+    }
     return Focus(
       onKeyEvent: (_, event) => handleBackKeyNavigation(context, event),
       child: AlertDialog(
@@ -241,6 +342,14 @@ class PlaylistSelectionDialog extends StatelessWidget {
       itemBuilder: (context, playlist) {
         final leafCount = playlist.leafCount;
         final subtitleText = leafCount == 1 ? t.playlists.oneItem : t.playlists.itemCount(count: leafCount ?? 0);
+        if (useKinoraChoiceSheets(context)) {
+          return KSettingsRow(
+            icon: playlist.smart ? Symbols.auto_awesome_rounded : Symbols.playlist_play_rounded,
+            title: Text(playlist.title),
+            subtitle: playlist.leafCount != null ? Text(subtitleText) : null,
+            onTap: playlist.smart ? null : () => Navigator.pop(context, playlist.id),
+          );
+        }
         return FocusableListTile(
           leading: playlist.smart
               ? const AppIcon(Symbols.auto_awesome_rounded, fill: 1)
@@ -272,12 +381,23 @@ class CollectionSelectionDialog extends StatelessWidget {
       emptyMessage: t.libraries.noCollections,
       loadPage: (start, size, abort) => client.fetchCollectionsPage(libraryId, start: start, size: size, abort: abort),
       itemTitle: (collection) => collection.title ?? '',
-      itemBuilder: (context, collection) => FocusableListTile(
-        leading: const AppIcon(Symbols.collections_rounded, fill: 1),
-        title: Text(collection.title ?? ''),
-        subtitle: collection.childCount != null ? Text(t.playlists.itemCount(count: collection.childCount!)) : null,
-        onTap: () => Navigator.pop(context, collection.id),
-      ),
+      itemBuilder: (context, collection) => useKinoraChoiceSheets(context)
+          ? KSettingsRow(
+              icon: Symbols.collections_rounded,
+              title: Text(collection.title ?? ''),
+              subtitle: collection.childCount != null
+                  ? Text(t.playlists.itemCount(count: collection.childCount!))
+                  : null,
+              onTap: () => Navigator.pop(context, collection.id),
+            )
+          : FocusableListTile(
+              leading: const AppIcon(Symbols.collections_rounded, fill: 1),
+              title: Text(collection.title ?? ''),
+              subtitle: collection.childCount != null
+                  ? Text(t.playlists.itemCount(count: collection.childCount!))
+                  : null,
+              onTap: () => Navigator.pop(context, collection.id),
+            ),
     );
   }
 }

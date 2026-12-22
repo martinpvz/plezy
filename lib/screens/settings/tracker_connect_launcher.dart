@@ -56,7 +56,7 @@ Future<void> launchTrackerConnect<T>(
       return;
     }
     dialogOpen = true;
-    showScopedDialog<void>(
+    showScopedDialogOrSheet<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => buildDialog(payload, cancelDialog),
