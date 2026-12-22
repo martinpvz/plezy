@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/kinora/glass.dart';
 import 'package:plezy/kinora/player/player_glass.dart';
 import 'package:plezy/kinora/splash/font_warmup.dart';
+import 'package:plezy/theme/kinora_look.dart';
+import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/utils/framework_back_sync.dart';
 
 void main() {
@@ -13,6 +15,29 @@ void main() {
     KFontWarmup.run();
     KFontWarmup.run();
     expect(tester.takeException(), isNull);
+  });
+
+  test('TV font warm-up never lists the bundled Go Noto families (16.7 MB), the other looks keep them', () {
+    bool usesNoto(TextStyle s) => (s.fontFamilyFallback ?? const []).any((f) => f.startsWith('Go Noto'));
+    final tv = KFontWarmup.textStyles(tv: true);
+    expect(tv, isNotEmpty);
+    expect(tv.any(usesNoto), isFalse);
+    expect(tv.every((s) => s.fontFamily == 'Inter'), isTrue);
+    final other = KFontWarmup.textStyles(tv: false);
+    expect(other.any(usesNoto), isTrue);
+    expect(other.length, tv.length * 2);
+
+    // The TV theme itself carries no fallback, so no TV text can reach them.
+    debugKinoraPhoneLookOverride = false;
+    addTearDown(() => debugKinoraPhoneLookOverride = null);
+    expect(monoTheme(MonoPalette.oled).textTheme.bodyMedium?.fontFamilyFallback, isNull);
+  });
+
+  testWidgets('TV warm-up lays out without error', (tester) async {
+    KFontWarmup.debugReset();
+    KFontWarmup.run(tv: true);
+    expect(tester.takeException(), isNull);
+    KFontWarmup.debugReset();
   });
 
   group('player glass', () {

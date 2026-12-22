@@ -190,7 +190,8 @@ class _KinoraLaunchRevealState extends State<KinoraLaunchReveal> with SingleTick
       // Once the first frame (the still mark) is out: open the font files and
       // build the font instances the app will ask for, while a long frame
       // cannot be seen.
-      WidgetsBinding.instance.addPostFrameCallback((_) => KFontWarmup.run());
+      final tv = kinoraTvLayout(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) => KFontWarmup.run(tv: tv));
       KinoraLaunchReveal._armed.addListener(_onArmed);
       if (KinoraLaunchReveal._armed.value) WidgetsBinding.instance.addPostFrameCallback((_) => _onArmed());
     }

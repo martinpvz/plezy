@@ -45,8 +45,29 @@ abstract final class KFontWarmup {
   /// script the fallback families are there for, so that they are opened too.
   static const String _sample = 'Kinora ÁÉÍÓÚÑ áéíóúñü 0123 · 漢 한';
 
-  /// Runs once per process; later calls do nothing.
-  static void run() {
+  /// The text styles laid out for the Inter weights. Themed text (with the
+  /// fallback families) and the styles that name Inter alone are different
+  /// font lists to the engine. On TV the theme never lists the bundled Go Noto
+  /// families (they are the phone look's and Linux's), so no TV text can reach
+  /// them: warming them would only inflate 16.7 MB of fonts into the native
+  /// heap, on the UI thread, under the launch mark. TV text with CJK is
+  /// resolved by the system fallback, which the Inter-only style still opens.
+  @visibleForTesting
+  static List<TextStyle> textStyles({required bool tv}) => [
+    for (final weight in _weights) ...[
+      if (!tv)
+        TextStyle(
+          fontFamily: kinoraFontFamily,
+          fontFamilyFallback: kinoraFontFamilyFallback,
+          fontWeight: weight,
+          fontSize: 16,
+        ),
+      TextStyle(fontFamily: kinoraFontFamily, fontWeight: weight, fontSize: 16),
+    ],
+  ];
+
+  /// Runs once per process; later calls do nothing. [tv]: the Kinora TV look.
+  static void run({bool tv = false}) {
     if (_done) return;
     _done = true;
     void layout(InlineSpan span) {
@@ -55,26 +76,8 @@ abstract final class KFontWarmup {
     }
 
     try {
-      for (final weight in _weights) {
-        // Themed text (with the fallback families) and the styles that name
-        // Inter alone are different font lists to the engine.
-        layout(
-          TextSpan(
-            text: _sample,
-            style: TextStyle(
-              fontFamily: kinoraFontFamily,
-              fontFamilyFallback: kinoraFontFamilyFallback,
-              fontWeight: weight,
-              fontSize: 16,
-            ),
-          ),
-        );
-        layout(
-          TextSpan(
-            text: _sample,
-            style: TextStyle(fontFamily: kinoraFontFamily, fontWeight: weight, fontSize: 16),
-          ),
-        );
+      for (final style in textStyles(tv: tv)) {
+        layout(TextSpan(text: _sample, style: style));
       }
       layout(
         const TextSpan(
