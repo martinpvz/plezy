@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph, debugOnProfilePaint;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -355,6 +356,28 @@ void main() {
       final bottom = tester.getRect(find.byType(KTvPrimaryPill)).bottom;
       expect(bottom, lessThanOrEqualTo(1080));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('moving between the buttons repaints neither the title nor the synopsis', (tester) async {
+      await _pump(tester, _movie());
+      await tester.pumpAndSettle();
+      final paints = <String, int>{};
+      debugOnProfilePaint = (object) {
+        if (object is RenderParagraph) {
+          final text = object.text.toPlainText();
+          paints[text] = (paints[text] ?? 0) + 1;
+        }
+      };
+      addTearDown(() => debugOnProfilePaint = null);
+      // One focus move: the pill's and the button's focus animations run for several frames.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      debugOnProfilePaint = null;
+      expect(paints, isNotEmpty, reason: 'the focused button did repaint');
+      expect(paints[_long] ?? 0, 0, reason: 'synopsis painted ${paints[_long]} times during one focus move');
+      expect(paints['Fjord'] ?? 0, 0, reason: 'title painted ${paints['Fjord']} times during one focus move');
     });
 
     testWidgets('a long text title steps its size down and is never clipped', (tester) async {

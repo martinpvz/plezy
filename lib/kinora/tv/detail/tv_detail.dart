@@ -737,31 +737,47 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _title(context),
-          const SizedBox(height: 26),
-          _metaLine(),
-          if (widget.badges.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: widget.badges),
-          ],
-          if (synopsis != null && synopsis.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            SizedBox(
-              width: 860,
-              child: Text(
-                synopsis,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 26,
-                  height: 1.45,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xE6FFFFFF),
-                ),
-              ),
+          // What does not change while focus moves (title, meta line, badges, synopsis): its own layer, so a
+          // button's focus animation does not record and paint it again every frame.
+          RepaintBoundary(
+            key: const ValueKey('ktv-detail-static'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _title(context),
+                const SizedBox(height: 26),
+                _metaLine(),
+                if (widget.badges.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: widget.badges,
+                  ),
+                ],
+                if (synopsis != null && synopsis.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: 860,
+                    child: Text(
+                      synopsis,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 26,
+                        height: 1.45,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xE6FFFFFF),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
           // Room for the focused icon's tooltip (64 high, 12 above the button) plus a breath: it floats in this
           // gap, never over the synopsis.
           const SizedBox(height: 100),
