@@ -58,6 +58,9 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
 
   final KTvRowFocus _tabsRow = KTvRowFocus(debugLabel: 'episodes-tabs');
   final KTvRowFocus _epsRow = KTvRowFocus(debugLabel: 'episodes');
+
+  /// The Reintentar button of a failed load (a row of one).
+  final KTvRowFocus _retryRow = KTvRowFocus(debugLabel: 'episodes-retry');
   final KTvNav _nav = KTvNav();
   final ScrollController _tabsScroll = ScrollController();
   late final ValueNotifier<int> _focusedEp;
@@ -74,6 +77,9 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
   /// Whether the episodes were on screen at the last build: their arrival
   /// (a slow first load, a season picked from the row) places focus again.
   bool _wasReady = false;
+
+  /// Whether the failure was on screen at the last build (its arrival takes the focus if nothing holds it).
+  bool _wasFailed = false;
 
   /// Focus left the tabs for an episode of the old season, whose row is
   /// swapped for the new one's: focus lands on the new row once it loads.
@@ -96,6 +102,7 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
     _seasonTimer?.cancel();
     _tabsRow.dispose();
     _epsRow.dispose();
+    _retryRow.dispose();
     _tabsScroll.dispose();
     _focusedEp.dispose();
     super.dispose();
@@ -128,6 +135,9 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
         _focusedInitial = true;
         return;
       }
+    } else if (d.episodesFailed && !d.episodesLoading && _retryRow.canFocus && _retryRow.focusAt(0)) {
+      _focusedInitial = true;
+      return;
     } else if (tries >= 8 && _tabsRow.canFocus) {
       if (_tabsRow.focusAt(d.selectedSeason.clamp(0, math.max(0, d.seasons.length - 1)))) {
         _focusedInitial = true;
@@ -171,6 +181,25 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
     } else {
       KMotion.scrollTo(_tabsScroll, target, duration: duration, curve: Curves.easeOutCubic);
     }
+  }
+
+  /// OK on a tab: its season; on the open season whose load failed, the retry.
+  void _onTabSelect(int index) {
+    final d = widget.detail.value;
+    if (index == d.selectedSeason && d.episodesFailed && !d.episodesLoading) {
+      _retry();
+    } else {
+      _selectSeason(index);
+    }
+  }
+
+  void _retry() {
+    final d = widget.detail.value;
+    _seasonTimer?.cancel();
+    // The button goes away while it loads: focus waits on the tabs, and takes the episodes when they arrive.
+    _focusedInitial = false;
+    if (_tabsRow.canFocus) _tabsRow.focusAt(d.selectedSeason.clamp(0, math.max(0, d.seasons.length - 1)));
+    d.onRetryEpisodes?.call();
   }
 
   void _onTabFocus(int index) {
@@ -242,7 +271,16 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
         if (!ready) _epsRow.count = 0;
         if (ready && !_wasReady) WidgetsBinding.instance.addPostFrameCallback((_) => _onEpisodesReady());
         _wasReady = ready;
-        _nav.targets = [_tabsRow, _epsRow];
+        final failed = d.episodesFailed && !d.episodesLoading && !ready;
+        _retryRow.count = failed ? 1 : 0;
+        if (failed && !_wasFailed) {
+          // A failure with nothing holding the focus (the reload was started from the button, with no tabs):
+          // the Reintentar button takes it.
+          if (!_tabsRow.hasFocus && !_epsRow.hasFocus) _focusedInitial = false;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _focusInitial());
+        }
+        _wasFailed = failed;
+        _nav.targets = [_tabsRow, failed ? _retryRow : _epsRow];
         final size = MediaQuery.sizeOf(context);
         return ColoredBox(
           color: const Color(0xFF050607),
@@ -292,7 +330,7 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
                                     count: i == shown ? s.count : null,
                                     selected: i == shown,
                                     onFocus: () => _onTabFocus(i),
-                                    onSelect: () => _selectSeason(i),
+                                    onSelect: () => _onTabSelect(i),
                                   ),
                                 ],
                               ],
@@ -319,11 +357,21 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
                             _flushSeason();
                             _focusedEp.value = i;
                             final live = widget.detail.value;
-                            if (i >= (live.episodes?.length ?? 0) - kTvEpisodesPrefetch)
+                            if (i >= (live.episodes?.length ?? 0) - kTvEpisodesPrefetch) {
                               live.onLoadMoreEpisodes?.call();
+                            }
                           },
                           onSelect: () => d.onPlayEpisode?.call(episodes[i]),
                         ),
+                      )
+                    else if (failed)
+                      _RowError(
+                        row: _retryRow,
+                        nav: _nav,
+                        message: d.seasons.isEmpty && !d.directEpisodes
+                            ? t.messages.seasonsLoadFailed
+                            : t.messages.episodesLoadFailed,
+                        onRetry: _retry,
                       )
                     else
                       _RowPlaceholder(loading: d.episodesLoading || episodes == null),
@@ -667,6 +715,64 @@ class _RowPlaceholder extends StatelessWidget {
                 ),
               ),
             ),
+    );
+  }
+}
+
+/// A failed load, in the page's own error look (message, then the Reintentar pill), where the row goes.
+class _RowError extends StatelessWidget {
+  const _RowError({required this.row, required this.nav, required this.message, required this.onRetry});
+
+  final KTvRowFocus row;
+  final KTvNav nav;
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: kTvEpisodeThumbH + 2 * KTv.focusBleed,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 96),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(message, style: _inter.copyWith(fontSize: 24, color: const Color(0x99FFFFFF))),
+              const SizedBox(height: 20),
+              KTvRowHost(
+                focus: row,
+                nav: nav,
+                child: KTvFocusable(
+                  index: 0,
+                  scrollIntoView: false,
+                  borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
+                  semanticLabel: t.common.retry,
+                  onSelect: onRetry,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0xBF3C3C42),
+                      borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
+                    ),
+                    child: SizedBox(
+                      height: KTv.pillHeight,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 30),
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(t.common.retry, style: KText.button.copyWith(fontSize: 24, height: 1)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1054,6 +1054,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(starts(), contains(200), reason: 'the second page was asked for before the row ran out');
     });
+
+    testWidgets('a failed season load keeps Temporadas y episodios and Reintentar loads it', (tester) async {
+      await SettingsService.getInstance();
+      final errors = <String, Object>{season1.id: Exception('season failed')};
+      final client = _FakeMediaServerClient(
+        show: show,
+        childrenByParent: {
+          show.id: [season1],
+          season1.id: episodesOf(3),
+        },
+        childrenPageErrors: errors,
+      );
+      await pumpPage(tester, client);
+      await openEpisodes(tester);
+      expect(find.byType(KTvEpisodesScreen), findsOneWidget);
+      expect(find.text(t.tvDetail.noEpisodes), findsNothing, reason: 'a failure is not "no episodes"');
+      expect(find.text(t.messages.episodesLoadFailed), findsOneWidget);
+      expect(find.text(t.common.retry), findsOneWidget);
+      errors.clear();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(find.text(t.messages.episodesLoadFailed), findsNothing);
+      expect(find.text('Episode 1'), findsWidgets);
+    });
   });
 
   testWidgets('TV detail completes adjacent prefetch after focus moves to that season', (tester) async {

@@ -191,6 +191,20 @@ Widget _longSeason(int count, {VoidCallback? more}) {
   );
 }
 
+/// A show whose load failed: with [seasons] tabs it is the open season's episodes, with none the seasons.
+Widget _failedShow({int seasons = 0, VoidCallback? retry}) {
+  return KinoraTvDetail(
+    item: testMediaItem(id: 'show', kind: MediaKind.show, title: 'Marea Alta', serverId: 's1'),
+    client: null,
+    playLabel: 'Continuar',
+    onPlay: () {},
+    seasons: [for (var i = 0; i < seasons; i++) KTvSeasonOption(label: 'Temporada ${i + 1}', episodes: 6)],
+    episodes: const [],
+    episodesFailed: true,
+    onRetryEpisodes: retry,
+  );
+}
+
 /// Every season tab sits whole inside the safe area (80 px of margin, on both sides).
 void _expectFocusedTabInSafeArea(WidgetTester tester) {
   final focused = FocusManager.instance.primaryFocus!.context!;
@@ -537,6 +551,12 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('a failed seasons load still offers Temporadas y episodios', (tester) async {
+      await _pump(tester, _failedShow());
+      await _key(tester, LogicalKeyboardKey.arrowRight);
+      expect(_onKey('ktv-episodes-button'), isTrue);
+    });
+
     testWidgets('has the three tabs; Más info shows the synopsis, direction, cast and rating', (tester) async {
       await openInfo(tester, _movie());
       expect(find.byType(KTvInfoScreen), findsOneWidget);
@@ -782,6 +802,37 @@ void main() {
       await _key(tester, LogicalKeyboardKey.arrowRight, 3);
       expect(_focusLabel(), 'episodes[43]');
       expect(asked, 1, reason: 'now 80 episodes from the end');
+    });
+
+    testWidgets('failed seasons: the button stays, the screen says so and Reintentar retries', (tester) async {
+      var retried = 0;
+      await openEpisodes(tester, _failedShow(retry: () => retried++));
+      expect(find.byType(KTvEpisodesScreen), findsOneWidget);
+      expect(find.text(t.tvDetail.noEpisodes), findsNothing);
+      expect(find.text(t.messages.seasonsLoadFailed), findsOneWidget);
+      expect(find.text(t.common.retry), findsOneWidget);
+      expect(_focusLabel(), 'episodes-retry[0]');
+      await _key(tester, LogicalKeyboardKey.select);
+      expect(retried, 1);
+    });
+
+    testWidgets('a failed season keeps its tabs; Down reaches Reintentar and OK on the open tab retries too', (
+      tester,
+    ) async {
+      var retried = 0;
+      await openEpisodes(tester, _failedShow(seasons: 3, retry: () => retried++));
+      expect(find.text(t.messages.episodesLoadFailed), findsOneWidget);
+      expect(find.text(t.tvDetail.noEpisodes), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      expect(_focusLabel(), 'episodes-retry[0]');
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'episodes-tabs[0]');
+      await _key(tester, LogicalKeyboardKey.select);
+      expect(retried, 1, reason: 'OK on the open season whose load failed');
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      expect(_focusLabel(), 'episodes-retry[0]');
+      await _key(tester, LogicalKeyboardKey.select);
+      expect(retried, 2);
     });
 
     testWidgets('hide spoilers keeps the synopsis of an unwatched episode back', (tester) async {

@@ -79,6 +79,8 @@ class KinoraTvDetail extends StatefulWidget {
     this.episodes,
     this.directEpisodes = false,
     this.episodesLoading = false,
+    this.episodesFailed = false,
+    this.onRetryEpisodes,
     this.nextEpisodeId,
     this.onPlayEpisode,
     this.onLoadMoreEpisodes,
@@ -154,6 +156,11 @@ class KinoraTvDetail extends StatefulWidget {
   final bool directEpisodes;
   final bool episodesLoading;
 
+  /// The seasons or the selected season's episodes failed to load (not "there are none"): the episodes
+  /// button stays and the screen offers [onRetryEpisodes].
+  final bool episodesFailed;
+  final VoidCallback? onRetryEpisodes;
+
   /// The episode Play would start: the episodes screen opens on it.
   final String? nextEpisodeId;
   final void Function(MediaItem episode)? onPlayEpisode;
@@ -200,7 +207,7 @@ class KinoraTvDetail extends StatefulWidget {
   /// transition pass true (the default) and show everything at once.
   final bool revealContent;
 
-  bool get hasEpisodesScreen => seasons.isNotEmpty || directEpisodes;
+  bool get hasEpisodesScreen => seasons.isNotEmpty || directEpisodes || episodesFailed;
 
   @override
   State<KinoraTvDetail> createState() => KinoraTvDetailState();

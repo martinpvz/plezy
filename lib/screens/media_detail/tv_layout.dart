@@ -142,6 +142,13 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
     final episodesLoading = seriesWithSeasons
         ? _isLoadingSeasons || _isLoadingSeasonEpisodes
         : directEpisodes && (_isLoadingSeasons || _isLoadingEpisodes);
+    // A failed load is not "no episodes": the button stays and the screen offers a retry.
+    final seasonsFailed = seriesWithSeasons && _seasonsLoadFailed;
+    final episodesFailed =
+        seasonsFailed ||
+        (seriesWithSeasons
+            ? _seasonEpisodesFirstPageError && _episodes.isEmpty
+            : directEpisodes && _allEpisodesPageError && _episodes.isEmpty);
     final extras = widget.isOffline ? const <MediaItem>[] : (_extras ?? const <MediaItem>[]);
     final roles = metadata.roles ?? const <MediaRole>[];
 
@@ -209,6 +216,17 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
                 episodes: _isLoadingEpisodes && !seriesWithSeasons ? null : _episodes,
                 directEpisodes: directEpisodes,
                 episodesLoading: episodesLoading,
+                episodesFailed: episodesFailed,
+                onRetryEpisodes: () {
+                  if (!_canUseDetail) return;
+                  if (seasonsFailed) {
+                    unawaited(_loadSeasons());
+                  } else if (seriesWithSeasons) {
+                    unawaited(_fetchSeasonEpisodes(_selectedSeasonIndex));
+                  } else {
+                    unawaited(_fetchAllEpisodes());
+                  }
+                },
                 onLoadMoreEpisodes: () {
                   // Focus near the end of the row: one more page, as the phone does at the end of its list.
                   if (_episodeListHasMore && !_episodeListLoadingMore) unawaited(_loadMoreEpisodeList());
