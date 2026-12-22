@@ -1,3 +1,5 @@
+import '../../kinora/phone_layout.dart';
+import '../../kinora/tokens.dart';
 import 'package:flutter/material.dart';
 import '../../media/ids.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -251,7 +253,11 @@ class _SyncRuleTileState extends State<_SyncRuleTile> {
               dense: true,
               visualDensity: const VisualDensity(vertical: -3),
               shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-              leading: AppIcon(_leadingIcon(), color: rule.enabled ? Colors.teal : null, size: 20),
+              leading: AppIcon(
+                _leadingIcon(),
+                color: rule.enabled ? (kinoraPhoneLayout(context) ? KColors.text : Colors.teal) : null,
+                size: 20,
+              ),
               title: Text(title, maxLines: 1, overflow: .ellipsis),
               subtitle: Column(
                 crossAxisAlignment: .start,

@@ -4,7 +4,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../models/download_models.dart';
 import '../utils/platform_detector.dart';
 import '../widgets/app_icon.dart';
+import '../kinora/phone_layout.dart';
 import '../kinora/tokens.dart';
+import '../kinora/tv/tv_layout.dart';
 import 'loading_indicator_box.dart';
 
 /// Visual weight preset.
@@ -59,6 +61,10 @@ class DownloadStatusIcon extends StatelessWidget {
     if (PlatformDetector.isAppleTV()) return const SizedBox.shrink();
     final s = status;
     if (s == null) return const SizedBox.shrink();
+
+    // Kinora has no accent colours: the states are told apart by their
+    // shape, in white (live or done) and grey (waiting, stopped).
+    if (kinoraPhoneLayout(context) || kinoraTvLayout(context)) return _neutral(s);
 
     switch (s) {
       case DownloadStatus.queued:
@@ -117,6 +123,65 @@ class DownloadStatusIcon extends StatelessWidget {
         );
       case DownloadStatus.partial:
         return AppIcon(Symbols.downloading_rounded, fill: 1, size: size, color: _tint(Colors.orange));
+    }
+  }
+}
+
+/// Kinora's neutral look of [build]: white for what is happening or done,
+/// grey for what waits or stopped. Nothing is orange, blue, green or red.
+extension on DownloadStatusIcon {
+  Widget _neutral(DownloadStatus s) {
+    const white = KColors.text;
+    const grey = KColors.textSecondary;
+    switch (s) {
+      case DownloadStatus.queued:
+        return AppIcon(Symbols.schedule_rounded, fill: 1, size: size, color: grey);
+      case DownloadStatus.downloading:
+        if (progress == null) {
+          return AppIcon(Symbols.downloading_rounded, fill: 1, size: size, color: overrideColor ?? white);
+        }
+        final color = overrideColor ?? white;
+        return SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CircularProgressIndicator(
+                value: 1.0,
+                strokeWidth: size * 0.1,
+                valueColor: AlwaysStoppedAnimation<Color>(color.withValues(alpha: 0.3)),
+              ),
+              CircularProgressIndicator(
+                value: progress,
+                strokeWidth: size * 0.1,
+                valueColor: AlwaysStoppedAnimation<Color>(color),
+              ),
+            ],
+          ),
+        );
+      case DownloadStatus.paused:
+        return AppIcon(Symbols.pause_circle_outline_rounded, fill: 1, size: size, color: grey);
+      case DownloadStatus.failed:
+        return AppIcon(
+          variant == DownloadStatusIconVariant.muted ? Symbols.error_outline_rounded : Symbols.error_rounded,
+          fill: 1,
+          size: size,
+          color: grey,
+        );
+      case DownloadStatus.cancelled:
+        return AppIcon(Symbols.cancel_rounded, fill: 1, size: size, color: grey);
+      case DownloadStatus.completed:
+        return AppIcon(
+          variant == DownloadStatusIconVariant.muted
+              ? Symbols.file_download_done_rounded
+              : Symbols.check_circle_rounded,
+          fill: 1,
+          size: size,
+          color: white,
+        );
+      case DownloadStatus.partial:
+        return AppIcon(Symbols.downloading_rounded, fill: 1, size: size, color: grey);
     }
   }
 }
