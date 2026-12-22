@@ -1733,6 +1733,34 @@ void main() {
       expect(progressEvents.first.cacheServerId, client.profileScopeId);
     });
 
+    test('a resumed reporting session notifies its own stop', () async {
+      final client = _FakePlexClient(thresholdPercent: 90);
+      final player = _FakePlayer(position: const Duration(seconds: 30), duration: const Duration(seconds: 100));
+      final tracker = PlaybackProgressTracker(
+        client: client,
+        metadata: _meta(ratingKey: 'resumed', serverId: ServerId('srv')),
+        player: player,
+        isOffline: false,
+      );
+      addTearDown(tracker.dispose);
+
+      final events = <WatchStateEvent>[];
+      final sub = WatchStateNotifier().stream.where((e) => e.affectsItem('resumed')).listen(events.add);
+      addTearDown(sub.cancel);
+
+      await tracker.sendProgress('stopped');
+      tracker.resumeAfterStoppedReport();
+      player.position = const Duration(seconds: 40);
+      await tracker.sendProgress('stopped');
+      await Future<void>.delayed(Duration.zero);
+
+      final offsets = events
+          .where((e) => e.changeType == WatchStateChangeType.progressUpdate)
+          .map((e) => e.viewOffset)
+          .toList();
+      expect(offsets, [30000, 40000]);
+    });
+
     test('does NOT emit on "stopped" if position is 0 (no real watch)', () async {
       final client = _FakePlexClient(thresholdPercent: 90);
       final player = _FakePlayer(position: Duration.zero, duration: const Duration(seconds: 100));

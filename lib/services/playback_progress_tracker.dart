@@ -355,6 +355,8 @@ class PlaybackProgressTracker {
     _pausedSinceServerTermination = false;
     _serverTerminationStop = null;
     _resetReportSession();
+    // The resumed session ends with its own stop, so its local progress event is owed again.
+    _stopProgressNotified = false;
   }
 
   /// Let the backend reporting session open again after a stopped report.
