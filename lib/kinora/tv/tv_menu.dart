@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
+import '../../i18n/strings.g.dart';
+import '../../navigation/navigation_tabs.dart';
 import '../../widgets/app_icon.dart';
 import '../motion.dart';
 import '../tokens.dart';
@@ -15,6 +18,19 @@ class KTvMenuEntry<T> {
   final String label;
   final IconData? icon;
 }
+
+/// The lines of the avatar's menu on the Kinora TV top bar: [extraTabs] (the
+/// destinations that are not pills), the profile switch and, offline, the same
+/// "Reconectar" action the other layouts show as a pill (first, so it is under
+/// the D-pad on open). Values: the tab's name, `switchProfile`, `reconnect`.
+List<KTvMenuEntry<String>> kinoraTvAvatarMenuEntries({
+  required List<NavigationTab> extraTabs,
+  required bool isOffline,
+}) => [
+  if (isOffline) KTvMenuEntry(value: 'reconnect', label: t.common.reconnect, icon: Symbols.wifi_rounded),
+  for (final tab in extraTabs) KTvMenuEntry(value: tab.id.name, label: tab.getLabel(), icon: tab.icon),
+  KTvMenuEntry(value: 'switchProfile', label: t.profiles.sectionTitle, icon: Symbols.switch_account_rounded),
+];
 
 /// A small centred menu for the D-pad (the profile avatar's menu): a dark
 /// panel on the canvas with one [KTvFocusable] line per entry, the first

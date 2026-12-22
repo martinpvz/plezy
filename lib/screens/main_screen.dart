@@ -2558,14 +2558,15 @@ class _MainScreenState extends State<MainScreen>
     ];
     final value = await showKTvMenu<String>(
       context,
-      entries: [
-        for (final tab in extra) KTvMenuEntry(value: tab.id.name, label: tab.getLabel(), icon: tab.icon),
-        KTvMenuEntry(value: 'switchProfile', label: t.profiles.sectionTitle, icon: Symbols.switch_account_rounded),
-      ],
+      entries: kinoraTvAvatarMenuEntries(extraTabs: extra, isOffline: _isOffline),
     );
     if (!mounted || value == null) return;
     if (value == 'switchProfile') {
       unawaited(_pushProfileSelection());
+      return;
+    }
+    if (value == 'reconnect') {
+      _triggerReconnect();
       return;
     }
     final tab = NavigationTabId.values.where((tab) => tab.name == value).firstOrNull;
