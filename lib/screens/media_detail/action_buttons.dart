@@ -611,7 +611,10 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     if (!await confirmBackgroundDownloadRestrictions(context) || !mounted || !_canUseDetail) return;
 
     final client = _getMediaClientForMetadata(context);
-    if (client == null) return;
+    if (client == null) {
+      showErrorSnackBar(context, t.messages.playbackServerUnavailable);
+      return;
+    }
 
     final versionConfig = await _resolveDownloadVersion(context, metadata, client);
     if (versionConfig == null || !_canUseDetail) return;
@@ -641,7 +644,10 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
 
     if (progress?.status == DownloadStatus.paused) {
       final client = _getMediaClientForMetadata(context);
-      if (client == null) return;
+      if (client == null) {
+        showErrorSnackBar(context, t.messages.playbackServerUnavailable);
+        return;
+      }
       await downloadProvider.resumeDownload(globalKey, client);
       if (_canUseDetail && context.mounted) showAppSnackBar(context, t.downloads.downloadResumed);
       return;

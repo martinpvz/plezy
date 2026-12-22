@@ -635,6 +635,28 @@ void main() {
       p.dispose();
     });
 
+    test('a rule keeps its title after a restart: it comes back from the pinned cache', () async {
+      await db.insertSyncRule(
+        profileId: 'test-profile',
+        serverId: ServerId('srv'),
+        ratingKey: 'col-1',
+        globalKey: 'test-profile|srv:col-1',
+        targetType: 'collection',
+        episodeCount: 0,
+      );
+      await PlexApiCache.instance.put(
+        ServerId('srv'),
+        '/library/metadata/col-1',
+        _plexMetadata(id: 'col-1', title: 'Marvel', viewCount: 0, viewOffset: 0),
+      );
+
+      final p = DownloadProvider.forTesting(downloadManager: downloadManager, database: db);
+      await p.ensureInitialized();
+
+      expect(p.metadata['srv:col-1']?.title, 'Marvel');
+      p.dispose();
+    });
+
     test('updateSyncRuleCount mutates rule and notifies', () async {
       final p = DownloadProvider.forTesting(downloadManager: downloadManager, database: db);
       await p.ensureInitialized();

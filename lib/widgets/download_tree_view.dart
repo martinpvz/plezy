@@ -40,6 +40,18 @@ class DownloadTreeNode {
   int get completedChildrenCount {
     return children.where((child) => child.status == DownloadStatus.completed).length;
   }
+
+  /// The downloadable items below this node (episodes, tracks): a show counts
+  /// its episodes, not its seasons.
+  Iterable<DownloadTreeNode> get leaves sync* {
+    for (final child in children) {
+      if (child.hasChildren) {
+        yield* child.leaves;
+      } else {
+        yield child;
+      }
+    }
+  }
 }
 
 enum DownloadNodeType { show, season, episode, movie, album, track }
@@ -759,8 +771,9 @@ class _DownloadTreeItemState extends State<_DownloadTreeItem> {
   }
 
   String _getNodeSummary() {
-    final total = widget.node.children.length;
-    final completed = widget.node.completedChildrenCount;
+    final leaves = widget.node.leaves.toList(growable: false);
+    final total = leaves.length;
+    final completed = leaves.where((leaf) => leaf.status == DownloadStatus.completed).length;
     return t.downloads.completedOfTotal(completed: completed, total: total);
   }
 

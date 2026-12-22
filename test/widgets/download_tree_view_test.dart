@@ -187,6 +187,39 @@ void main() {
     });
   });
 
+  group('container summary', () {
+    testWidgets('a show counts its episodes, not its seasons', (tester) async {
+      final episodes = {
+        'srv:s1e1': _seasonEpisode(id: 's1e1', season: 1, episode: 1),
+        'srv:s1e2': _seasonEpisode(id: 's1e2', season: 1, episode: 2),
+        'srv:s2e1': _seasonEpisode(id: 's2e1', season: 2, episode: 1),
+      };
+      final downloads = {
+        'srv:s1e1': const DownloadProgress(globalKey: 'srv:s1e1', status: DownloadStatus.completed),
+        'srv:s1e2': const DownloadProgress(globalKey: 'srv:s1e2', status: DownloadStatus.completed),
+        'srv:s2e1': const DownloadProgress(globalKey: 'srv:s2e1', status: DownloadStatus.queued),
+      };
+      await tester.pumpWidget(
+        InputModeTracker(
+          child: MaterialApp(
+            home: Scaffold(
+              body: DownloadTreeView(
+                downloads: downloads,
+                metadata: episodes,
+                onPause: (_) {},
+                onRetry: (_) {},
+                onDelete: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Two of three episodes are done (one of the two seasons is complete).
+      expect(find.text('2/3 completed'), findsOneWidget);
+    });
+  });
+
   group('container Retry all', () {
     // Inserted out of order so the tree's own season/episode order shows.
     final episodes = {

@@ -2525,6 +2525,7 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     String downloadFilter = SyncRuleFilter.unwatched,
     bool includeSpecials = true,
     MediaItem? targetMetadata,
+    MediaServerClient? client,
   }) async {
     final profileId = _requireActiveProfileId();
     final publicGlobalKey = buildGlobalKey(ServerId(serverId), ratingKey);
@@ -2544,6 +2545,14 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     if (targetMetadata != null) {
       final withServer = targetMetadata.serverId != null ? targetMetadata : targetMetadata.copyWith(serverId: serverId);
       _metadata[publicGlobalKey] = withServer;
+      // Keep the title across restarts: pin it so the next launch can read it.
+      if (client != null) {
+        unawaited(
+          _downloadManager.saveMetadata(withServer, client).catchError((Object e) {
+            appLogger.w('Could not pin metadata for sync rule $scopedGlobalKey', error: e);
+          }),
+        );
+      }
     }
 
     // Reload to get the full row with id/timestamps
@@ -2874,9 +2883,31 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
       _syncRules
         ..clear()
         ..addEntries(rules.map((rule) => MapEntry(rule.globalKey, rule)));
+      await _restoreSyncRuleTitles(rules, profileId);
     } catch (e) {
       appLogger.w('Failed to load sync rules', error: e);
     }
+  }
+
+  /// A rule's name lives in [_metadata] only while the app that created it
+  /// runs (a collection or playlist has no download row to restore it from).
+  /// After a restart it comes back from the pinned cache, so the Sync Rules
+  /// screen shows the title, not the bare rating key.
+  Future<void> _restoreSyncRuleTitles(List<SyncRuleItem> rules, String profileId) async {
+    var restored = false;
+    for (final rule in rules) {
+      final publicKey = buildGlobalKey(ServerId(rule.serverId), rule.ratingKey);
+      if (_metadata.containsKey(publicKey) || _metadata.containsKey(rule.globalKey)) continue;
+      try {
+        final cached = await _downloadManager.lookupMetadata(ServerId(rule.serverId), rule.ratingKey);
+        if (cached == null || _activeProfileId != profileId) continue;
+        _metadata[publicKey] = cached.serverId != null ? cached : cached.copyWith(serverId: rule.serverId);
+        restored = true;
+      } catch (e) {
+        appLogger.d('No cached title for sync rule ${rule.globalKey}: $e');
+      }
+    }
+    if (restored) safeNotifyListeners();
   }
 
   Future<void> _loadDownloadOwners() async {

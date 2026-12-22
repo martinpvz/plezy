@@ -13,6 +13,7 @@ import '../../providers/multi_server_provider.dart';
 import '../../services/music/music_playback_service.dart';
 import '../../theme/mono_tokens.dart';
 import '../../utils/music_navigation.dart';
+import '../../utils/snackbar_helper.dart';
 import '../../models/download_models.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/background_download_warning_banner.dart';
@@ -127,7 +128,21 @@ class DownloadsScreenState extends State<DownloadsScreen>
     return context.read<MultiServerProvider>().serverManager.getClient(ServerId(serverId));
   }
 
+  /// Resume or retry through the download's server; says so when that server
+  /// is not connected instead of doing nothing.
+  void _withDownloadClient(String globalKey, void Function(MediaServerClient client) action) {
+    final client = _clientForDownload(globalKey);
+    if (client == null) {
+      showErrorSnackBar(context, t.messages.playbackServerUnavailable);
+      return;
+    }
+    action(client);
+  }
+
   void _retryDownloads(List<String> globalKeys) {
+    if (globalKeys.any((key) => _clientForDownload(key) == null)) {
+      showErrorSnackBar(context, t.messages.playbackServerUnavailable);
+    }
     unawaited(context.read<DownloadProvider>().retryDownloads(globalKeys, _clientForDownload));
   }
 
@@ -206,14 +221,14 @@ class DownloadsScreenState extends State<DownloadsScreen>
                 }
               },
               onPause: downloadProvider.pauseDownload,
-              onResume: (globalKey) {
-                final client = _clientForDownload(globalKey);
-                if (client != null) downloadProvider.resumeDownload(globalKey, client);
-              },
-              onRetry: (globalKey) {
-                final client = _clientForDownload(globalKey);
-                if (client != null) downloadProvider.retryDownload(globalKey, client);
-              },
+              onResume: (globalKey) => _withDownloadClient(
+                globalKey,
+                (client) => unawaited(downloadProvider.resumeDownload(globalKey, client)),
+              ),
+              onRetry: (globalKey) => _withDownloadClient(
+                globalKey,
+                (client) => unawaited(downloadProvider.retryDownload(globalKey, client)),
+              ),
               onCancel: downloadProvider.cancelDownload,
               onDelete: downloadProvider.deleteDownload,
               onSyncRules: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SyncRulesScreen())),
@@ -337,18 +352,14 @@ class DownloadsScreenState extends State<DownloadsScreen>
                               downloads: downloadProvider.downloads,
                               metadata: downloadProvider.metadata,
                               onPause: downloadProvider.pauseDownload,
-                              onResume: (globalKey) {
-                                final client = _clientForDownload(globalKey);
-                                if (client != null) {
-                                  downloadProvider.resumeDownload(globalKey, client);
-                                }
-                              },
-                              onRetry: (globalKey) {
-                                final client = _clientForDownload(globalKey);
-                                if (client != null) {
-                                  downloadProvider.retryDownload(globalKey, client);
-                                }
-                              },
+                              onResume: (globalKey) => _withDownloadClient(
+                                globalKey,
+                                (client) => unawaited(downloadProvider.resumeDownload(globalKey, client)),
+                              ),
+                              onRetry: (globalKey) => _withDownloadClient(
+                                globalKey,
+                                (client) => unawaited(downloadProvider.retryDownload(globalKey, client)),
+                              ),
                               onRetryAll: _retryDownloads,
                               onCancel: downloadProvider.cancelDownload,
                               onDelete: downloadProvider.deleteDownload,

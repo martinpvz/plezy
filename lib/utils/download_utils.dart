@@ -188,6 +188,7 @@ Future<DownloadResult?> showDownloadOptionsAndQueue(
       mediaIndex: versionConfig.mediaIndex,
       includeSpecials: includeSpecials,
       targetMetadata: metadata,
+      client: client,
     );
   }
 
@@ -298,6 +299,7 @@ Future<DownloadResult?> showListDownloadOptionsAndQueue(
         mediaIndex: 0,
         downloadFilter: filterString,
         targetMetadata: rootMetadata,
+        client: client,
       );
       syncRuleCreated = true;
     }

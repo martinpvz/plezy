@@ -10,6 +10,7 @@ import 'package:plezy/connection/connection.dart';
 import 'package:plezy/connection/connection_registry.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
+import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
@@ -110,6 +111,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sync rules'), findsOneWidget);
+  });
+
+  testWidgets('Retry failed says so when the download\'s server is not connected', (tester) async {
+    final movie = _downloadedMovie(0);
+    downloadProvider.debugSeedState(
+      downloads: {movie.globalKey: DownloadProgress(globalKey: movie.globalKey, status: DownloadStatus.failed)},
+      metadata: {movie.globalKey: movie},
+    );
+
+    await _pumpScreen(tester, db, downloadProvider, multiServerProvider, screenKey: GlobalKey<DownloadsScreenState>());
+    await tester.tap(find.byTooltip('Retry failed downloads'));
+    await tester.pump();
+
+    expect(find.text(t.messages.playbackServerUnavailable), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 6));
   });
 
   testWidgets('Retry failed shows only while a download failed and hands D-pad focus to Sync rules', (tester) async {
