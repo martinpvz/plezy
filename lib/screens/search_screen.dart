@@ -901,7 +901,7 @@ class _SearchScreenState extends State<SearchScreen>
               // Desktop: the fade ends above the title, which sits 28 px lower
               // than on a phone (there is no status bar), as on the other pages.
               child: ScrollEdgeFade(
-                top: desktop != null ? 28 : topInset + 56,
+                top: desktop != null ? 28 : topInset + 14,
                 bottom: desktop != null ? 0 : 150,
                 child: scroll,
               ),

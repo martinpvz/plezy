@@ -47,6 +47,26 @@ void main() {
     expect(row.top, greaterThanOrEqualTo(title.bottom));
   });
 
+  testWidgets('the soft edge under the bar is invisible at rest and full after 16 px', (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(_app());
+    double edgeAlpha() {
+      final scrim = find.byKey(kinoraSettingsTopScrimKey);
+      final gradient = (tester.widget<DecoratedBox>(scrim).decoration as BoxDecoration).gradient! as LinearGradient;
+      return gradient.colors[2].a;
+    }
+
+    // At rest the title must not start inside a fade.
+    expect(edgeAlpha(), 0);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -28));
+    await tester.pump();
+    // Part way (the drag slop eats the first pixels).
+    expect(edgeAlpha(), allOf(greaterThan(0), lessThan(1)));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(edgeAlpha(), 1);
+  });
+
   testWidgets('scrolled rows hide behind an opaque scrim under the bar and its title', (tester) async {
     _phone(tester);
     await tester.pumpWidget(_app());

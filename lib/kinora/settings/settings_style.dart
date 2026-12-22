@@ -793,6 +793,12 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
   ScrollController get _controller => widget.controller ?? (_own ??= ScrollController());
   final ValueNotifier<bool> _collapsed = ValueNotifier(false);
 
+  /// 0 at rest, 1 after [_fadeRamp] px: the soft edge under the top bar only
+  /// appears once rows start to scroll under it; at rest it would grey out the
+  /// first lines of the big title. Stops notifying once it reaches 1.
+  final ValueNotifier<double> _fade = ValueNotifier(0);
+
+  static const double _fadeRamp = 16;
   static const double _barHeight = 56;
   static const double _scrimFade = 24;
 
@@ -815,6 +821,7 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
     final c = _controller;
     if (!c.hasClients) return;
     _collapsed.value = c.offset > 44;
+    _fade.value = (c.offset / _fadeRamp).clamp(0.0, 1.0);
   }
 
   @override
@@ -822,6 +829,7 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
     _controller.removeListener(_onScroll);
     _own?.dispose();
     _collapsed.dispose();
+    _fade.dispose();
     super.dispose();
   }
 
@@ -967,16 +975,27 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
                 top: 0,
                 height: barTop + _barHeight + _scrimFade,
                 child: IgnorePointer(
-                  child: DecoratedBox(
-                    key: kinoraSettingsTopScrimKey,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: const [KColors.bg, KColors.bg, Color(0x00000000)],
-                        stops: [0, (barTop + _barHeight) / (barTop + _barHeight + _scrimFade), 1],
-                      ),
-                    ),
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _fade,
+                    builder: (context, fade, _) {
+                      final edge = (barTop + _barHeight) / (barTop + _barHeight + _scrimFade);
+                      return DecoratedBox(
+                        key: kinoraSettingsTopScrimKey,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              KColors.bg,
+                              KColors.bg,
+                              KColors.bg.withValues(alpha: fade),
+                              const Color(0x00000000),
+                            ],
+                            stops: [0, edge, edge, 1],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
