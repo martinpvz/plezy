@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
 import '../../widgets/app_icon.dart';
+import '../glass.dart';
+import '../motion.dart';
 import '../phone_layout.dart';
 import '../pressable.dart';
 import '../sheet.dart';
@@ -16,15 +20,26 @@ import '../tv/tv_list.dart';
 import '../tv/tv_layout.dart';
 import 'settings_style.dart';
 
-/// Whether settings pickers, confirmations and text inputs open as Kinora
-/// sheets instead of centred dialogs: phones (a bottom sheet) outside the
-/// keyboard / D-pad mode, and the Kinora TV always (the right side panel,
-/// see `showKTvSidePanel`). Desktop and keyboard phones keep their dialogs.
+/// Whether settings pickers, confirmations and text inputs go through the
+/// Kinora presentation instead of Plezy's Material dialogs: phones (a bottom
+/// sheet) outside the keyboard / D-pad mode, the Kinora TV always (the right
+/// side panel, see `showKTvSidePanel`) and the Kinora desktop always, mouse or
+/// keyboard (one centred glass dialog, see [showKDesktopDialog]). Keyboard
+/// phones keep their dialogs.
 bool useKinoraChoiceSheets(BuildContext context) =>
-    kinoraTvLayout(context) || (useKinoraSettings(context) && !InputModeTracker.isKeyboardMode(context, listen: false));
+    kinoraTvLayout(context) ||
+    (useKinoraSettings(context) &&
+        (kinoraDesktop(context) || !InputModeTracker.isKeyboardMode(context, listen: false)));
 
-/// Opens [builder] in a Kinora sheet capped at 90 % of the screen height.
+/// Whether the sheet bodies of this file draw their desktop-dialog layout
+/// (left-aligned title, 40 px buttons side by side at the right).
+bool _desktopDialog(BuildContext context) => kinoraDesktop(context) && !kinoraTvLayout(context);
+
+/// Opens [builder] in a Kinora sheet capped at 90 % of the screen height; on
+/// desktop in a centred glass dialog instead ([showKDesktopDialog]), so every
+/// caller that goes through the sheet functions gets the desktop presentation.
 Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) {
+  if (_desktopDialog(context)) return showKDesktopDialog<T>(context, builder: builder);
   final height = MediaQuery.sizeOf(context).height;
   return showKSheet<T>(
     context,
@@ -37,6 +52,67 @@ Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) {
     ),
     builder: builder,
   );
+}
+
+/// The Kinora desktop dialog: one centred glass panel ([width] 420, radius 22)
+/// holding [builder]'s body, over a dimmed window. Esc and a click outside
+/// dismiss it (the future completes with null); focus stays inside it and goes
+/// back to where it was when it closes. Bodies close it with
+/// `Navigator.pop`; their buttons, titles and rows draw the desktop layout
+/// themselves (see [KSheetTitle], [KSheetCapsule]).
+Future<T?> showKDesktopDialog<T>(BuildContext context, {required WidgetBuilder builder, double width = 420}) {
+  final reduced = KMotion.reduced(context);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: const Color(0x73000000),
+    transitionDuration: reduced ? Duration.zero : const Duration(milliseconds: 180),
+    pageBuilder: (dialogContext, _, _) => _KDesktopDialogFrame(width: width, child: builder(dialogContext)),
+    transitionBuilder: (context, animation, _, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeIn);
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(scale: Tween<double>(begin: 0.96, end: 1).animate(curved), child: child),
+      );
+    },
+  );
+}
+
+class _KDesktopDialogFrame extends StatelessWidget {
+  const _KDesktopDialogFrame({required this.width, required this.child});
+
+  final double width;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (ModalRoute.isCurrentOf(context) ?? false) Navigator.of(context).pop();
+        },
+      },
+      child: FocusScope(
+        autofocus: true,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: math.min(width, size.width - 48),
+              maxHeight: math.max(160, size.height * 0.9),
+            ),
+            child: GlassSurface(
+              key: const ValueKey('kdesktop-dialog'),
+              borderRadius: const BorderRadius.all(Radius.circular(22)),
+              tint: const Color(0xB328282E),
+              child: Material(type: MaterialType.transparency, child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Closes the sheet [context] belongs to with [result], only while it is the
@@ -56,7 +132,38 @@ const TextStyle _messageStyle = TextStyle(fontFamily: 'Inter', fontSize: 14, hei
 
 EdgeInsets _bodyPadding(BuildContext context) => kinoraTvLayout(context)
     ? const EdgeInsets.fromLTRB(56, 64, 56, 48)
+    : _desktopDialog(context)
+    ? const EdgeInsets.all(24)
     : EdgeInsets.fromLTRB(20, 28, 20, 24 + MediaQuery.viewInsetsOf(context).bottom);
+
+/// Padding of the choice / checklist bodies (rows run closer to the edges).
+EdgeInsets _listBodyPadding(BuildContext context) => kinoraTvLayout(context)
+    ? const EdgeInsets.fromLTRB(56, 64, 56, 48)
+    : _desktopDialog(context)
+    ? const EdgeInsets.all(24)
+    : EdgeInsets.fromLTRB(16, 28, 16, 20 + MediaQuery.viewInsetsOf(context).bottom);
+
+/// Up / down move between the rows of a desktop list dialog.
+Widget _desktopListKeys(BuildContext context, Widget child) => !_desktopDialog(context)
+    ? child
+    : Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
+          SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
+        },
+        child: child,
+      );
+
+/// The buttons of a desktop dialog: side by side at the right.
+Widget _desktopButtons(List<Widget> buttons) => Padding(
+  padding: const EdgeInsets.only(top: 22),
+  child: Row(
+    mainAxisAlignment: MainAxisAlignment.end,
+    children: [
+      for (var i = 0; i < buttons.length; i++) ...[if (i > 0) const SizedBox(width: 10), buttons[i]],
+    ],
+  ),
+);
 
 /// Centred sheet title with an optional message below.
 class KSheetTitle extends StatelessWidget {
@@ -101,6 +208,33 @@ class KSheetTitle extends StatelessWidget {
                   color: KColors.textTertiary,
                 ),
               ),
+            ),
+        ],
+      );
+    }
+    if (_desktopDialog(context)) {
+      // Desktop dialog: left aligned, 18 / 700, the message 14 under it.
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+                color: KColors.text,
+              ),
+            ),
+          ),
+          if (message != null && message!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(message!, style: _messageStyle),
             ),
         ],
       );
@@ -152,6 +286,7 @@ class KSheetCapsule extends StatefulWidget {
 
 class _KSheetCapsuleState extends State<KSheetCapsule> {
   bool _focused = false;
+  bool _hovered = false;
 
   String get label => widget.label;
   VoidCallback? get onTap => widget.onTap;
@@ -201,9 +336,72 @@ class _KSheetCapsuleState extends State<KSheetCapsule> {
     );
   }
 
+  /// Desktop dialog: a 40 px capsule that takes its label's width, focusable
+  /// (Enter / Space press it) with a white ring, lighter under the pointer.
+  Widget _buildDesktop(BuildContext context) {
+    final (fill, fg) = switch (style) {
+      KCapsuleStyle.primary => (_hovered ? const Color(0xFFE4E4E4) : const Color(0xFFFFFFFF), const Color(0xFF000000)),
+      KCapsuleStyle.destructive => (
+        _hovered ? const Color(0xFFFF6A61) : KSettings.destructive,
+        const Color(0xFFFFFFFF),
+      ),
+      KCapsuleStyle.plain => (_hovered ? const Color(0x2EFFFFFF) : const Color(0x1FFFFFFF), KColors.text),
+    };
+    return FocusableActionDetector(
+      autofocus: widget.autofocus,
+      focusNode: widget.focusNode,
+      enabled: enabled,
+      mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+      onShowHoverHighlight: (v) => setState(() => _hovered = v),
+      onShowFocusHighlight: (v) => setState(() => _focused = v),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            onTap?.call();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled ? onTap : null,
+          child: Opacity(
+            opacity: enabled ? 1 : 0.4,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.all(Radius.circular(23)),
+                border: Border.all(color: _focused ? const Color(0xE6FFFFFF) : const Color(0x00FFFFFF), width: 1.5),
+              ),
+              child: Container(
+                height: 40,
+                constraints: const BoxConstraints(minWidth: 88),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: fill, borderRadius: const BorderRadius.all(Radius.circular(20))),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600, color: fg),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (kinoraTvLayout(context)) return _buildTv(context);
+    if (_desktopDialog(context)) return _buildDesktop(context);
     final (fill, fg) = switch (style) {
       KCapsuleStyle.primary => (const Color(0xFFFFFFFF), const Color(0xFF000000)),
       KCapsuleStyle.destructive => (KSettings.destructive, const Color(0xFFFFFFFF)),
@@ -390,19 +588,76 @@ Widget _choiceRow({
   bool enabled = true,
   bool autofocus = false,
 }) {
-  return Semantics(
-    selected: selected,
-    child: KSettingsRow(
-      key: key,
-      autofocus: autofocus,
-      icon: option.icon,
-      title: Text(option.title),
-      subtitle: option.subtitle == null ? null : Text(option.subtitle!, maxLines: 12),
-      trailing: selected ? _checkMark() : null,
-      enabled: enabled,
-      onTap: onTap,
-    ),
+  return Builder(
+    builder: (context) {
+      final desktop = _desktopDialog(context);
+      final row = KSettingsRow(
+        key: key,
+        autofocus: autofocus && !desktop,
+        icon: option.icon,
+        title: Text(option.title),
+        subtitle: option.subtitle == null ? null : Text(option.subtitle!, maxLines: 12),
+        trailing: selected ? _checkMark() : null,
+        enabled: enabled,
+        // The desktop wrapper takes the press, so a click is not counted twice.
+        onTap: desktop ? null : onTap,
+      );
+      return Semantics(
+        selected: selected,
+        child: desktop ? _DesktopRowFocus(autofocus: autofocus, enabled: enabled, onTap: onTap, child: row) : row,
+      );
+    },
   );
+}
+
+/// A row of a desktop dialog list: focusable (Enter / Space pick it), a quiet
+/// fill under the pointer and a white ring while it has the keyboard focus.
+class _DesktopRowFocus extends StatefulWidget {
+  const _DesktopRowFocus({required this.child, required this.onTap, this.autofocus = false, this.enabled = true});
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final bool autofocus;
+  final bool enabled;
+
+  @override
+  State<_DesktopRowFocus> createState() => _DesktopRowFocusState();
+}
+
+class _DesktopRowFocusState extends State<_DesktopRowFocus> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusableActionDetector(
+      autofocus: widget.autofocus,
+      enabled: widget.enabled,
+      mouseCursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
+      onShowHoverHighlight: (v) => setState(() => _hovered = v),
+      onShowFocusHighlight: (v) => setState(() => _focused = v),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap?.call();
+            return null;
+          },
+        ),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.enabled ? widget.onTap : null,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            color: _hovered || _focused ? const Color(0x14FFFFFF) : null,
+            border: _focused ? Border.all(color: const Color(0xE6FFFFFF), width: 1.5) : null,
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
 }
 
 /// Content of [showKChoiceSheet].
@@ -432,44 +687,55 @@ class _KChoiceSheetBodyState extends State<KChoiceSheetBody> {
   @override
   Widget build(BuildContext context) {
     final toggle = widget.toggle;
-    return Padding(
-      padding: kinoraTvLayout(context)
-          ? const EdgeInsets.fromLTRB(56, 64, 56, 48)
-          : EdgeInsets.fromLTRB(16, 28, 16, 20 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          KSheetTitle(widget.title),
-          const SizedBox(height: 18),
-          if (toggle != null) ...[
-            KSheetGroup(
-              children: [
-                KSettingsRow(
-                  key: const ValueKey('kchoice-toggle'),
-                  icon: toggle.icon,
-                  title: Text(toggle.label),
-                  trailing: KSettingsSwitch(value: _toggle, onChanged: _setToggle),
-                  onTap: () => _setToggle(!_toggle),
+    return _desktopListKeys(
+      context,
+      Padding(
+        padding: _listBodyPadding(context),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            KSheetTitle(widget.title),
+            const SizedBox(height: 18),
+            if (toggle != null) ...[
+              KSheetGroup(
+                children: [
+                  _desktopDialog(context)
+                      ? _DesktopRowFocus(
+                          onTap: () => _setToggle(!_toggle),
+                          child: KSettingsRow(
+                            key: const ValueKey('kchoice-toggle'),
+                            icon: toggle.icon,
+                            title: Text(toggle.label),
+                            trailing: KSettingsSwitch(value: _toggle, onChanged: _setToggle),
+                          ),
+                        )
+                      : KSettingsRow(
+                          key: const ValueKey('kchoice-toggle'),
+                          icon: toggle.icon,
+                          title: Text(toggle.label),
+                          trailing: KSettingsSwitch(value: _toggle, onChanged: _setToggle),
+                          onTap: () => _setToggle(!_toggle),
+                        ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+            Flexible(
+              child: _RowsGroup(
+                count: widget.options.length,
+                focusIndex: widget.selectedIndex,
+                rowBuilder: (i) => _choiceRow(
+                  key: ValueKey('kchoice-$i'),
+                  option: widget.options[i],
+                  selected: i == widget.selectedIndex,
+                  autofocus: i == (widget.selectedIndex < 0 ? 0 : widget.selectedIndex),
+                  onTap: () => widget.onPick(i),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          Flexible(
-            child: _RowsGroup(
-              count: widget.options.length,
-              focusIndex: widget.selectedIndex,
-              rowBuilder: (i) => _choiceRow(
-                key: ValueKey('kchoice-$i'),
-                option: widget.options[i],
-                selected: i == widget.selectedIndex,
-                autofocus: i == (widget.selectedIndex < 0 ? 0 : widget.selectedIndex),
-                onTap: () => widget.onPick(i),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -506,41 +772,43 @@ class _KChecklistSheetBodyState extends State<KChecklistSheetBody> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: kinoraTvLayout(context)
-          ? const EdgeInsets.fromLTRB(56, 64, 56, 48)
-          : EdgeInsets.fromLTRB(16, 28, 16, 20 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          KSheetTitle(widget.title),
-          const SizedBox(height: 18),
-          Flexible(
-            child: _RowsGroup(
-              count: widget.options.length,
-              rowBuilder: (i) => _choiceRow(
-                key: ValueKey('kchoice-$i'),
-                option: widget.options[i],
-                selected: _current.contains(i),
-                autofocus: i == 0,
-                enabled: !widget.locked.contains(i),
-                onTap: () => setState(() {
-                  if (!_current.remove(i)) _current.add(i);
-                }),
+    final desktop = _desktopDialog(context);
+    final save = KSheetCapsule(
+      key: const ValueKey('kchoice-save'),
+      label: t.common.save,
+      onTap: () => widget.onSave([
+        for (var i = 0; i < widget.options.length; i++)
+          if (_current.contains(i)) i,
+      ]),
+    );
+    return _desktopListKeys(
+      context,
+      Padding(
+        padding: _listBodyPadding(context),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            KSheetTitle(widget.title),
+            const SizedBox(height: 18),
+            Flexible(
+              child: _RowsGroup(
+                count: widget.options.length,
+                rowBuilder: (i) => _choiceRow(
+                  key: ValueKey('kchoice-$i'),
+                  option: widget.options[i],
+                  selected: _current.contains(i),
+                  autofocus: i == 0,
+                  enabled: !widget.locked.contains(i),
+                  onTap: () => setState(() {
+                    if (!_current.remove(i)) _current.add(i);
+                  }),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          KSheetCapsule(
-            key: const ValueKey('kchoice-save'),
-            label: t.common.save,
-            onTap: () => widget.onSave([
-              for (var i = 0; i < widget.options.length; i++)
-                if (_current.contains(i)) i,
-            ]),
-          ),
-        ],
+            if (desktop) _desktopButtons([save]) else ...[const SizedBox(height: 16), save],
+          ],
+        ),
       ),
     );
   }
@@ -672,31 +940,64 @@ class _KConfirmSheetBodyState extends State<KConfirmSheetBody> {
             const SizedBox(height: 18),
             KSheetGroup(
               children: [
-                KSettingsRow(
-                  key: widget.switchKey,
-                  title: Text(widget.switchTitle!),
-                  subtitle: widget.switchSubtitle == null ? null : Text(widget.switchSubtitle!, maxLines: 6),
-                  trailing: KSettingsSwitch(value: _switch, onChanged: (v) => setState(() => _switch = v)),
-                  onTap: () => setState(() => _switch = !_switch),
-                ),
+                if (_desktopDialog(context))
+                  _DesktopRowFocus(
+                    onTap: () => setState(() => _switch = !_switch),
+                    child: KSettingsRow(
+                      key: widget.switchKey,
+                      title: Text(widget.switchTitle!),
+                      subtitle: widget.switchSubtitle == null ? null : Text(widget.switchSubtitle!, maxLines: 6),
+                      trailing: KSettingsSwitch(value: _switch, onChanged: (v) => setState(() => _switch = v)),
+                    ),
+                  )
+                else
+                  KSettingsRow(
+                    key: widget.switchKey,
+                    title: Text(widget.switchTitle!),
+                    subtitle: widget.switchSubtitle == null ? null : Text(widget.switchSubtitle!, maxLines: 6),
+                    trailing: KSettingsSwitch(value: _switch, onChanged: (v) => setState(() => _switch = v)),
+                    onTap: () => setState(() => _switch = !_switch),
+                  ),
               ],
             ),
           ],
-          const SizedBox(height: 22),
-          KSheetCapsule(
-            key: const ValueKey('kconfirm-confirm'),
-            autofocus: true,
-            label: widget.confirmText,
-            style: red ? KCapsuleStyle.destructive : KCapsuleStyle.primary,
-            onTap: () => widget.onConfirm(_switch),
-          ),
-          const SizedBox(height: 10),
-          KSheetCapsule(
-            key: const ValueKey('kconfirm-cancel'),
-            label: widget.cancelText ?? t.common.cancel,
-            style: KCapsuleStyle.plain,
-            onTap: widget.onCancel,
-          ),
+          if (_desktopDialog(context))
+            // Cancel, then the main button at the far right. A destructive
+            // action is red and never the one Enter presses: Cancel has the
+            // focus then.
+            _desktopButtons([
+              KSheetCapsule(
+                key: const ValueKey('kconfirm-cancel'),
+                autofocus: widget.destructive,
+                label: widget.cancelText ?? t.common.cancel,
+                style: KCapsuleStyle.plain,
+                onTap: widget.onCancel,
+              ),
+              KSheetCapsule(
+                key: const ValueKey('kconfirm-confirm'),
+                autofocus: !widget.destructive,
+                label: widget.confirmText,
+                style: red ? KCapsuleStyle.destructive : KCapsuleStyle.primary,
+                onTap: () => widget.onConfirm(_switch),
+              ),
+            ])
+          else ...[
+            const SizedBox(height: 22),
+            KSheetCapsule(
+              key: const ValueKey('kconfirm-confirm'),
+              autofocus: true,
+              label: widget.confirmText,
+              style: red ? KCapsuleStyle.destructive : KCapsuleStyle.primary,
+              onTap: () => widget.onConfirm(_switch),
+            ),
+            const SizedBox(height: 10),
+            KSheetCapsule(
+              key: const ValueKey('kconfirm-cancel'),
+              label: widget.cancelText ?? t.common.cancel,
+              style: KCapsuleStyle.plain,
+              onTap: widget.onCancel,
+            ),
+          ],
         ],
       ),
     );
@@ -814,7 +1115,14 @@ class _KFormSheetBodyState extends State<KFormSheetBody> {
   @override
   Widget build(BuildContext context) {
     final actions = widget.actionsBuilder?.call(context, setState) ?? const <Widget>[];
-    return Theme(
+    final desktop = _desktopDialog(context);
+    final save = KSheetCapsule(
+      key: const ValueKey('kform-save'),
+      label: widget.saveLabel ?? t.common.save,
+      onTap: _save,
+      focusNode: _saveFocus,
+    );
+    final Widget body = Theme(
       data: _formTheme(Theme.of(context)),
       child: SingleChildScrollView(
         physics: const ClampingScrollPhysics(),
@@ -826,17 +1134,32 @@ class _KFormSheetBodyState extends State<KFormSheetBody> {
             KSheetTitle(widget.title),
             const SizedBox(height: 18),
             widget.contentBuilder(context, setState, _saveFocus),
-            const SizedBox(height: 20),
-            KSheetCapsule(
-              key: const ValueKey('kform-save'),
-              label: widget.saveLabel ?? t.common.save,
-              onTap: _save,
-              focusNode: _saveFocus,
-            ),
-            for (final a in actions) ...[const SizedBox(height: 10), a],
+            if (desktop)
+              _desktopButtons([...actions, save])
+            else ...[
+              const SizedBox(height: 20),
+              save,
+              for (final a in actions) ...[const SizedBox(height: 10), a],
+            ],
           ],
         ),
       ),
+    );
+    if (!desktop) return body;
+    // Enter in a one-line field saves, as in a desktop dialog (a multiline
+    // field keeps Enter for the new line).
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.enter) return KeyEventResult.ignored;
+        final focus = FocusManager.instance.primaryFocus?.context;
+        final field = focus?.findAncestorStateOfType<EditableTextState>();
+        if (field == null || field.widget.maxLines != 1) return KeyEventResult.ignored;
+        unawaited(_save());
+        return KeyEventResult.handled;
+      },
+      child: body,
     );
   }
 }
