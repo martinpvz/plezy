@@ -300,9 +300,9 @@ void main() {
       await expectLater(source.loadCollections(0, 20), throwsStateError);
     });
 
-    test('with no client the hubs are simply empty, as on the phone', () async {
+    test('with no client the hubs fail too, so an empty answer is not kept as good', () async {
       final source = KLibrarySource.forLibrary(library: lib('1', MediaKind.movie), clientOf: (_) => null);
-      expect(await source.loadHubs(), isEmpty);
+      await expectLater(source.loadHubs(), throwsStateError);
     });
 
     test('the client is looked up at each request: a server that connects later is reached', () async {

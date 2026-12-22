@@ -18,20 +18,16 @@ enum KLibrarySort { added, title }
 /// The requests a library page makes, the same for the phone and the TV view.
 /// A page request ([browsePage], [collectionsPage]) with no [client] (the
 /// server is offline or not yet bound) fails, it does not answer an empty
-/// library, so the view offers Retry. The hubs, a nicety above the grids, are
-/// simply empty without a server.
+/// library, so the view offers Retry. The hubs fail the same way.
 abstract final class KLibraryRequests {
   static MediaServerClient _need(MediaServerClient? client) => client ?? (throw StateError('No client available'));
 
-  /// The raw Recomendado hubs of [library]; none without a server.
-  static Future<List<MediaHub>> hubs(MediaServerClient? client, MediaLibrary library) async => client == null
-      ? const []
-      : client.fetchLibraryHubs(
-          library.id,
-          libraryName: library.title,
-          limit: defaultHubPreviewLimit,
-          libraryKind: library.kind,
-        );
+  /// The raw Recomendado hubs of [library]. Without a server this fails, like
+  /// the grids: an "empty" answer would be kept as good and a server that
+  /// connects a moment later would never be asked.
+  static Future<List<MediaHub>> hubs(MediaServerClient? client, MediaLibrary library) async => _need(
+    client,
+  ).fetchLibraryHubs(library.id, libraryName: library.title, limit: defaultHubPreviewLimit, libraryKind: library.kind);
 
   /// What a Recomendado page shows of [hubs]: the ones with items, Continue
   /// Watching first.

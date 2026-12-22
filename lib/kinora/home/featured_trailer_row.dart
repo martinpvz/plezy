@@ -448,7 +448,9 @@ class _KFeaturedTrailerRowState extends State<KFeaturedTrailerRow>
 
   Future<List<MediaItem>> _loadFromServer(FeaturedCollectionChoice choice) async {
     final client = context.tryGetMediaClientForServer(ServerId(choice.serverId));
-    if (client == null) return const [];
+    // Its server may connect a moment later: fail, so nothing is cached as
+    // "empty" and the next Home refresh asks again.
+    if (client == null) throw StateError('No client for the featured collection');
     final page = await client.fetchCollectionPage(
       choice.collectionId,
       start: 0,
