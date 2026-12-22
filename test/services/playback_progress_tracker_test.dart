@@ -1676,6 +1676,39 @@ void main() {
       expect(await svc.getPendingSyncCount(), 0);
     });
 
+    Future<void> stopAfterFailure({required bool Function()? when, required bool expectQueued}) async {
+      final (svc: svc, db: db, mgr: mgr) = await makeOfflineService();
+      addTearDown(() async {
+        svc.dispose();
+        mgr.dispose();
+        await db.close();
+      });
+
+      final client = _FakePlexClient()..throwOnNextCall = StateError('offline');
+      final player = _FakePlayer(position: const Duration(seconds: 10), duration: const Duration(seconds: 100));
+      final tracker = PlaybackProgressTracker(
+        client: client,
+        metadata: _meta(ratingKey: '42', serverId: ServerId('srv')),
+        player: player,
+        isOffline: false,
+        offlineWatchService: svc,
+        queueOnOnlineFailureWhen: when,
+      );
+      addTearDown(tracker.dispose);
+
+      await tracker.sendProgress('stopped');
+
+      expect(await db.getLatestWatchAction('srv:42'), expectQueued ? isNotNull : isNull);
+    }
+
+    test('a source that did not ask to queue at open still queues when the server is gone at exit', () {
+      return stopAfterFailure(when: () => true, expectQueued: true);
+    });
+
+    test('the decision is made when the report fails: a server still online queues nothing', () {
+      return stopAfterFailure(when: () => false, expectQueued: false);
+    });
+
     test('online local playback queues fallback progress when reporting fails', () async {
       final (svc: svc, db: db, mgr: mgr) = await makeOfflineService();
       addTearDown(() async {

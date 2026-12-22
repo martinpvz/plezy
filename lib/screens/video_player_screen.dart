@@ -108,6 +108,7 @@ import 'video_player/companion_remote_binding.dart';
 import 'video_player/media_controls_screen_controller.dart';
 import 'video_player/media_reload_outcome.dart';
 import 'video_player/spurious_eof_recovery.dart';
+import 'video_player/stall_recovery_monitor.dart';
 import 'video_player/live_stream_retry.dart';
 import 'video_player/live_timeline_report.dart';
 import 'video_player/wakelock_controller.dart';
@@ -841,6 +842,8 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// kill the sleep-timer prompt and the Apple TV remote for the rest of the
   /// screen's life.
   List<Future<void>> _cancelPlayerStreamSubscriptions({required bool includeMediaControls}) {
+    _stallMonitor?.dispose();
+    _stallMonitor = null;
     final subscriptions = List<StreamSubscription<dynamic>>.of(_playerStreamSubscriptions);
     _playerStreamSubscriptions.clear();
     if (includeMediaControls) {
@@ -1283,6 +1286,11 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   }
 
   final ValueNotifier<bool> _isBuffering = ValueNotifier<bool>(false);
+
+  /// Probes a stalled stream's server and reloads the stream once it answers
+  /// again ([StallRecoveryMonitor]); bound per player wiring.
+  StallRecoveryMonitor? _stallMonitor;
+  bool _stallRecovering = false;
   final FirstFrameGate _firstFrame = FirstFrameGate();
   bool _hasFatalPlaybackError = false;
 

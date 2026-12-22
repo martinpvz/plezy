@@ -209,15 +209,25 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
     _playerStreamSubscriptions.add(
       currentPlayer.streams.buffering.listen((isBuffering) {
         _isBuffering.value = isBuffering;
+        _stallMonitor?.onBuffering(isBuffering);
       }),
     );
 
-    // When server comes back online while buffering, force mpv to reconnect
-    // immediately instead of waiting for ffmpeg's exponential backoff.
+    // A stream that waits for data after its server went away sits on ffmpeg's
+    // reconnect waits (minutes), and playback never marks the server offline.
+    // Once the server answers again, reload at the position instead of waiting
+    // them out or seeking behind them.
     if (!_isOfflinePlayback && !widget.isLive) {
       final serverId = _currentMetadata.serverId;
       if (serverId != null) {
         final serverManager = context.read<MultiServerProvider>().serverManager;
+        _stallMonitor = StallRecoveryMonitor(
+          checkHealth: () async {
+            if (!mounted) return HealthStatus.online;
+            return await serverManager.getClient(ServerId(serverId))?.checkHealth() ?? HealthStatus.online;
+          },
+          onServerBack: () => _recoverStalledStream('server answers again'),
+        );
         bool wasOffline = false;
         _playerStreamSubscriptions.add(
           serverManager.statusStream.listen((statusMap) {
@@ -226,13 +236,7 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
               wasOffline = true;
             } else if (wasOffline && (_isBuffering.value || _eofRecovery.parked)) {
               wasOffline = false;
-              if (_eofRecovery.parked) {
-                // A parked stream is dead server-side; a seek-in-place would
-                // land in the drained cache — only a fresh resolve replaces it.
-                unawaited(_eofRecovery.retry(reason: 'server back online'));
-              } else {
-                _forceStreamReconnect();
-              }
+              unawaited(_recoverStalledStream('server back online'));
             }
           }),
         );
@@ -498,6 +502,7 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
       // play queue holding the siblings is created fire-and-forget and may
       // not exist yet when the tracker is wired.
       final playbackState = context.read<PlaybackStateProvider>();
+      final serverManager = context.read<MultiServerProvider>().serverManager;
       final effectivePlayMethod = playMethod ?? (_isTranscoding ? 'Transcode' : 'DirectPlay');
       _progressTracker = PlaybackProgressTracker(
         client: mediaClient,
@@ -505,6 +510,14 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
         player: currentPlayer,
         offlineWatchService: offlineWatchService,
         queueOnOnlineFailure: _playbackContext?.shouldQueueOnReportFailure ?? _usesLocalPlaybackSource,
+        // Decided when a report fails (the exit's stop included), not when the
+        // video opened: a server that went away during playback is offline by
+        // then, and the last position is queued instead of lost.
+        queueOnOnlineFailureWhen: () {
+          if (_stallMonitor?.serverUnreachable ?? false) return true;
+          final serverId = metadata.serverId;
+          return serverId != null && !serverManager.isServerOnline(ServerId(serverId));
+        },
         playMethod: effectivePlayMethod,
         playSessionId: playSessionId,
         mediaInfo: mediaInfo,
@@ -920,6 +933,25 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
       appLogger.w('Failed to resume after Apple audio session $reason', error: e);
     } finally {
       _mediaControls.pushPlaybackState();
+    }
+  }
+
+  /// A server whose stream stalled answers again (the stall probe, or the app's
+  /// servers seeing it come back online). A parked stream rebuilds; a waiting
+  /// one reloads at its position through the spurious-EOF recovery budget, and
+  /// only once that is spent is nudged with a seek as before.
+  Future<void> _recoverStalledStream(String reason) async {
+    if (_stallRecovering || !mounted || _shuttingDown || !_isPlayerInitialized || player == null) return;
+    if (!_firstFrame.rendered) return;
+    _stallRecovering = true;
+    try {
+      if (_eofRecovery.parked) {
+        await _eofRecovery.retry(reason: reason);
+      } else if (!await _eofRecovery.recoverStalled(reason: reason)) {
+        _forceStreamReconnect();
+      }
+    } finally {
+      _stallRecovering = false;
     }
   }
 

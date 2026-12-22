@@ -235,6 +235,29 @@ class SpuriousEofRecovery {
     // resets via 30s of progress or an item change.
   }
 
+  /// A stalled stream's server answers again after being unreachable: reload
+  /// in place at the current position through the same path and budget as a
+  /// spurious EOF ([maxAttempts], refilled by [onPositionAdvanced]). A seek
+  /// would wait behind ffmpeg's reconnect sleep, which grows to minutes.
+  ///
+  /// Returns false only when the budget is spent, so the caller may fall back
+  /// to nudging the stream; true when a reload ran or none is wanted (another
+  /// flow owns the player, the server ended the session, live or offline).
+  Future<bool> recoverStalled({required String reason}) async {
+    final currentPlayer = _player();
+    if (currentPlayer == null || isLive || _isOffline()) return true;
+    if (_transitionGate.transition != PlaybackTransition.idle || _parked) return true;
+    // Rebuilding would open a new session behind an admin's stop.
+    if (_serverStoppedSession()) return true;
+    if (_attempts >= maxAttempts) return false;
+    _attempts++;
+    final position = currentPlayer.state.position;
+    _baselineMs = position.inMilliseconds;
+    appLogger.i('Reloading a stalled stream at ${position.inSeconds}s ($reason), attempt $_attempts/$maxAttempts');
+    await _reload(resumePosition: position, reason: 'stalled stream ($reason)');
+    return true;
+  }
+
   /// Rebuild the dead stream after playback parked on a spurious EOF.
   /// User actions and the server-online monitor land here; these retries are
   /// always allowed and never consume the automatic budget.

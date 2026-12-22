@@ -51,6 +51,12 @@ class PlaybackProgressTracker {
   /// downloaded/local playback where playback can continue without a server.
   final bool queueOnOnlineFailure;
 
+  /// Asked when an online report fails, for a source that did not ask to queue
+  /// at open ([queueOnOnlineFailure]): true while the server is known to be
+  /// gone, so the last position is queued instead of lost when the player
+  /// exits (the stop report is the one that fails).
+  final bool Function()? queueOnOnlineFailureWhen;
+
   final String? playMethod;
 
   /// Backend session ID to echo in progress reports. Jellyfin uses this to
@@ -219,6 +225,7 @@ class PlaybackProgressTracker {
     this.isOffline = false,
     this.offlineWatchService,
     this.queueOnOnlineFailure = false,
+    this.queueOnOnlineFailureWhen,
     this.playMethod,
     this.playSessionId,
     this.mediaInfo,
@@ -510,7 +517,8 @@ class PlaybackProgressTracker {
   }
 
   Future<void> _queueOnlineFailureProgress(Duration position, Duration duration) async {
-    if (!queueOnOnlineFailure || offlineWatchService == null) return;
+    if (offlineWatchService == null) return;
+    if (!queueOnOnlineFailure && !(queueOnOnlineFailureWhen?.call() ?? false)) return;
     if (duration.inMilliseconds == 0) return;
     try {
       await _sendOfflineProgress(_clampPosition(position, duration), duration);

@@ -117,6 +117,32 @@ void main() {
     expect(reloads, [const Duration(milliseconds: positionMs)]);
   });
 
+  group('recoverStalled', () {
+    test('reloads in place at the position, and shares the spurious-EOF budget', () async {
+      final player = shortEofPlayer();
+      addTearDown(player.dispose);
+      final (:recovery, :reloads, setFault: _) = build(player);
+
+      for (var attempt = 0; attempt < SpuriousEofRecovery.maxAttempts; attempt++) {
+        expect(await recovery.recoverStalled(reason: 'test'), isTrue);
+        expect(reloads, hasLength(attempt + 1));
+      }
+      expect(reloads.first, const Duration(milliseconds: positionMs));
+      // Spent: the caller falls back to nudging the stream, no loop.
+      expect(await recovery.recoverStalled(reason: 'test'), isFalse);
+      expect(reloads, hasLength(SpuriousEofRecovery.maxAttempts));
+    });
+
+    test('leaves a session the server ended alone', () async {
+      final player = shortEofPlayer();
+      addTearDown(player.dispose);
+      final (:recovery, :reloads, setFault: _) = build(player, serverStopped: true);
+
+      expect(await recovery.recoverStalled(reason: 'test'), isTrue);
+      expect(reloads, isEmpty);
+    });
+  });
+
   test('a fault delivered while the source is being read still explains the EOF', () async {
     // mpv hands property changes to the client ahead of queued log lines, so
     // the "Stream ends prematurely" behind an EOF can land after it.
