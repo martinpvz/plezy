@@ -15,6 +15,7 @@ import '../../mixins/tab_visibility_aware.dart';
 import '../../media/ids.dart';
 import '../../media/library_genre.dart';
 import '../../media/media_kind.dart';
+import '../../media/media_item.dart';
 import '../../media/media_library.dart';
 import '../../providers/hidden_libraries_provider.dart';
 import '../../providers/libraries_provider.dart';
@@ -636,6 +637,8 @@ class _LibrariesScreenState extends State<LibrariesScreen>
   /// was empty at startup) it re-runs initialization instead.
   @override
   void refresh() {
+    // Kinora TV: the page refetches what it shows in place.
+    _tvPageKey.currentState?.refresh();
     if (_selectedLibraryGlobalKey == null) {
       _initializeWithLibraries();
       return;
@@ -648,6 +651,8 @@ class _LibrariesScreenState extends State<LibrariesScreen>
   /// activation, and a library switch reloads unconditionally anyway.
   @override
   void onTabShown() {
+    // Kinora TV: refetch in place when a push or a watch state made it stale.
+    _tvPageKey.currentState?.refreshIfStale();
     if (_selectedLibraryGlobalKey == null) return;
     final Object? tabState = _getTabState(tabController.index);
     if (tabState is BaseLibraryTabState) tabState.refreshIfLibraryContentStale();
@@ -662,6 +667,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
   /// the library list itself (the build selects one once they arrive).
   @override
   void manualRefresh() {
+    _tvPageKey.currentState?.refresh();
     if (_selectedLibraryGlobalKey == null) {
       unawaited(context.read<LibrariesProvider>().refresh());
       return;
@@ -841,13 +847,20 @@ class _LibrariesScreenState extends State<LibrariesScreen>
             errorMessage: errorMessage,
             onRetry: () => unawaited(context.read<LibrariesProvider>().refresh()),
             sourceFor: sourceFor,
-            onOpen: (item) => unawaited(navigateToMediaItem(context, item)),
+            onOpen: (item) => unawaited(_openOnTv(item)),
             onFocusTopBar: () => MainScreenFocusScope.focusSidebarOf(context),
             onLibraryChanged: widget.onLibrarySelected,
           ),
         ),
       ),
     );
+  }
+
+  /// Opens a title; back from it, the page refetches when its watch state
+  /// changed meanwhile.
+  Future<void> _openOnTv(MediaItem item) async {
+    await navigateToMediaItem(context, item);
+    if (mounted) _tvPageKey.currentState?.refreshIfStale();
   }
 
   Widget _buildAppBarTitle(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
@@ -7,7 +9,10 @@ import 'package:provider/provider.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_item.dart';
 import '../../../media/media_server_client.dart';
+import '../../../mixins/watch_state_aware.dart';
+import '../../../utils/watch_state_notifier.dart';
 import '../../../profiles/active_profile_provider.dart';
+import '../../../providers/libraries_provider.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/placeholder_container.dart';
 import '../../data/k_library_browse_controller.dart';
@@ -92,7 +97,7 @@ class KTvLibraryPage extends StatefulWidget {
   State<KTvLibraryPage> createState() => KTvLibraryPageState();
 }
 
-class KTvLibraryPageState extends State<KTvLibraryPage> {
+class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTvLibraryPage> {
   static const int _pageSize = 60;
 
   final List<FocusNode> _chipNodes = [];
@@ -108,6 +113,18 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
   bool _profileSeen = false;
   String? _profileId;
 
+  /// A watched mark or progress changed since the page loaded (a title was
+  /// played or marked): its rows are older than the server's.
+  bool _dirty = false;
+
+  /// The library content epoch the open library loaded under; a server push
+  /// that moved it on made the content stale.
+  int _loadedEpoch = 0;
+
+  /// Views that did not refresh with the open one: they refresh in place when
+  /// opened, so a hidden view never shows old rows for long.
+  final Set<KTvLibraryView> _staleViews = {};
+
   /// Everything the page shows is loaded, paged and retried by this.
   late final KLibraryBrowseController _controller = KLibraryBrowseController(
     source: KLibrarySource.unbound,
@@ -120,6 +137,14 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     if (libraries.isEmpty) return null;
     return libraries.where((library) => library.key == key).firstOrNull ?? libraries.first;
   }
+
+  // Every watch event counts: the page asks the server again only when it is
+  // next shown ([refreshIfStale]), never while the user is on it.
+  @override
+  Set<String>? get watchedIds => null;
+
+  @override
+  void onWatchStateChanged(WatchStateEvent event) => _dirty = true;
 
   KTvRowFocus _rowFocus(String id) => _rows.putIfAbsent(id, () => KTvRowFocus(debugLabel: 'lib-$id'));
 
@@ -198,6 +223,8 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     _libraryKey = library.key;
     _controller.rebind(widget.sourceFor(library.key), notify: false);
     _disposeRows();
+    _markFresh();
+    _staleViews.clear();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadView();
     });
@@ -208,6 +235,53 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
       row.dispose();
     }
     _rows.clear();
+  }
+
+  LibrariesProvider? _librariesOrNull() {
+    try {
+      return context.read<LibrariesProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  int get _epoch => _sourceKey == null ? 0 : (_librariesOrNull()?.libraryContentEpoch(_sourceKey!) ?? 0);
+
+  void _markFresh() {
+    _dirty = false;
+    _loadedEpoch = _epoch;
+  }
+
+  /// Whether what the page loaded is older than the server: a watch state
+  /// changed, or a push marked the library.
+  bool get isStale => _dirty || _epoch != _loadedEpoch;
+
+  /// Refetches what is on screen in place: rows and grids keep their items,
+  /// focus and scroll until the new ones land, nothing flashes a loader, and
+  /// a failed refresh keeps them. The views not open refresh when opened.
+  void refresh() {
+    if (_sourceKey == null) return;
+    _markFresh();
+    _staleViews
+      ..addAll(KTvLibraryView.values)
+      ..remove(_view);
+    _refreshView(_view);
+  }
+
+  /// [refresh], only when [isStale]: coming back to the tab or from a title.
+  void refreshIfStale() {
+    if (isStale) refresh();
+  }
+
+  void _refreshView(KTvLibraryView view) {
+    switch (view) {
+      case KTvLibraryView.recommended:
+        unawaited(_controller.refreshHubs());
+      case KTvLibraryView.explore:
+        unawaited(_controller.refreshList(_controller.explore));
+      case KTvLibraryView.collections:
+        unawaited(_controller.refreshList(_controller.collections));
+    }
   }
 
   void _loadView() {
@@ -228,6 +302,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> {
     if (view == _view) return;
     setState(() => _view = view);
     _loadView();
+    if (_staleViews.remove(view)) _refreshView(view);
   }
 
   void _toggleSort() {

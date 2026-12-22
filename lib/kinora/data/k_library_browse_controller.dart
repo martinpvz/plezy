@@ -197,13 +197,55 @@ class KLibraryBrowseController extends ChangeNotifier {
 
   /// The grid scrolled near its end: asks for the next page (no-op while a
   /// request is in flight, after a failure, or when everything is loaded).
-  void loadMore(KPagedItems<MediaItem> list) => unawaited(list.loadNext(pageSize));
+  void loadMore(KPagedItems<MediaItem> list) {
+    if (!_refreshing.contains(list)) unawaited(list.loadNext(pageSize));
+  }
 
   /// Asks again for what failed in [list]: exactly one request.
   void retry(KPagedItems<MediaItem> list) => unawaited(list.retry(pageSize));
 
   /// Asks again for the hubs.
   void retryHubs() => unawaited(_loadHubs());
+
+  // -------------------------------------------------------------- refresh ---
+
+  /// Reloads the hubs in place: what is on screen stays until the new hubs
+  /// land (no loading state, nothing shown empty) and a failed refresh keeps
+  /// it. Hubs that never loaded just load.
+  Future<void> refreshHubs() async {
+    if (_hubsLoading) return;
+    if (_hubs == null) return _loadHubs();
+    final generation = _hubsGeneration;
+    _hubsLoading = true;
+    try {
+      final hubs = await source.loadHubs();
+      if (_disposed || generation != _hubsGeneration) return;
+      _hubs = KLibraryRequests.presentHubs(hubs);
+      notifyListeners();
+    } catch (e) {
+      appLogger.w('Library hubs refresh failed', error: e);
+    } finally {
+      if (generation == _hubsGeneration) _hubsLoading = false;
+    }
+  }
+
+  final Set<KPagedItems<MediaItem>> _refreshing = {};
+
+  /// Reloads what [list] has loaded, in place: the items stay until the new
+  /// ones are in, a failure keeps them, and the list never shows a loader.
+  /// Nothing loaded yet: nothing to refresh. A list that failed is asked
+  /// again instead.
+  Future<void> refreshList(KPagedItems<MediaItem> list) async {
+    if (list.isLoading || _refreshing.contains(list)) return;
+    if (list.failed) return list.retry(pageSize);
+    if (!list.hasLoaded) return;
+    _refreshing.add(list);
+    try {
+      await list.repopulateLoadedRange(idOf: (item) => item.globalKey);
+    } finally {
+      _refreshing.remove(list);
+    }
+  }
 
   Future<void> _loadHubs() async {
     if (_hubsLoading) return;
@@ -253,6 +295,7 @@ class KLibraryBrowseController extends ChangeNotifier {
     _hubsLoading = false;
     _hubsFailed = false;
     _hubsGeneration++;
+    _refreshing.clear();
     explore.reset();
     collections.reset();
     if (notify) notifyListeners();
