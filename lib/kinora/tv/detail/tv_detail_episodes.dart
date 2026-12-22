@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../i18n/strings.g.dart';
@@ -15,6 +16,7 @@ import '../../../utils/formatters.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/placeholder_container.dart';
+import '../../motion.dart';
 import '../../resume_progress.dart';
 import '../home/tv_rows.dart' show KTvCardRow;
 import '../tv_focus.dart';
@@ -54,7 +56,11 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
   final KTvRowFocus _tabsRow = KTvRowFocus(debugLabel: 'episodes-tabs');
   final KTvRowFocus _epsRow = KTvRowFocus(debugLabel: 'episodes');
   final KTvNav _nav = KTvNav();
+  final ScrollController _tabsScroll = ScrollController();
   late final ValueNotifier<int> _focusedEp;
+
+  /// How many season tabs the tab row was last brought into view for: the tabs may arrive after the page opens.
+  int _tabsRevealedFor = 0;
 
   /// The tab focus last rested on, while the detail has not caught up with it.
   int? _shownSeason;
@@ -77,6 +83,8 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
     _focusedEp = ValueNotifier(_onDeckIndex(d));
     _epsRow.last = _focusedEp.value;
     _lastSeason = d.selectedSeason;
+    // Up from the episodes lands on the season that is open, not on the first tab.
+    _tabsRow.last = d.selectedSeason;
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusInitial());
   }
 
@@ -85,6 +93,7 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
     _seasonTimer?.cancel();
     _tabsRow.dispose();
     _epsRow.dispose();
+    _tabsScroll.dispose();
     _focusedEp.dispose();
     super.dispose();
   }
@@ -136,7 +145,33 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
     if (index != d.selectedSeason) d.onSelectSeason?.call(index);
   }
 
+  /// Scrolls the tab row so tab [index] sits whole inside the TV safe area: not past the page margin on the right
+  /// (the row itself starts at the margin on the left).
+  void _revealTab(int index, {bool animate = true}) {
+    if (!mounted || !_tabsScroll.hasClients) return;
+    final box = _tabsRow.nodeAt(index).context?.findRenderObject();
+    if (box is! RenderBox || !box.attached) return;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return;
+    final position = _tabsScroll.position;
+    final atStart = viewport.getOffsetToReveal(box, 0).offset;
+    final atEnd = viewport.getOffsetToReveal(box, 1).offset;
+    final min = atEnd + KTv.padH;
+    final target = (position.pixels < min ? min : (position.pixels > atStart ? atStart : position.pixels)).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if ((target - position.pixels).abs() < 0.5) return;
+    final duration = animate ? KMotion.d(context, const Duration(milliseconds: 200)) : Duration.zero;
+    if (duration <= Duration.zero) {
+      position.jumpTo(target);
+    } else {
+      KMotion.scrollTo(_tabsScroll, target, duration: duration, curve: Curves.easeOutCubic);
+    }
+  }
+
   void _onTabFocus(int index) {
+    _revealTab(index);
     setState(() => _shownSeason = index);
     _seasonTimer?.cancel();
     _seasonTimer = Timer(_seasonPause, () => _selectSeason(index));
@@ -184,6 +219,7 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
           // A new season is a new list: it starts at its first episode.
           _lastSeason = season;
           _epsRow.last = 0;
+          if (!_tabsRow.hasFocus) _tabsRow.last = season;
           if (_shownSeason == season) _shownSeason = null;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _focusedEp.value = 0;
@@ -194,6 +230,12 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
         final shown = _shownSeason ?? season;
         final ready = !d.episodesLoading && episodes != null && episodes.isNotEmpty;
         _tabsRow.count = d.seasons.length;
+        if (d.seasons.isNotEmpty && _tabsRevealedFor != d.seasons.length) {
+          // The page opens with the open season's tab in view, however far along the row it is.
+          _tabsRevealedFor = d.seasons.length;
+          final open = season;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _revealTab(open, animate: false));
+        }
         if (!ready) _epsRow.count = 0;
         if (ready && !_wasReady) WidgetsBinding.instance.addPostFrameCallback((_) => _onEpisodesReady());
         _wasReady = ready;
@@ -231,6 +273,9 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
                           focus: _tabsRow,
                           nav: _nav,
                           child: SingleChildScrollView(
+                            controller: _tabsScroll,
+                            // The last tab can scroll in as far as the margin, like the rest.
+                            padding: const EdgeInsets.only(right: KTv.padH),
                             scrollDirection: Axis.horizontal,
                             clipBehavior: Clip.none,
                             child: Row(

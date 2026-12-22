@@ -157,6 +157,32 @@ Widget _show({
   );
 }
 
+/// A show with [seasons] seasons, season [selected] open (its episodes loaded).
+Widget _manySeasons({int seasons = 14, int selected = 11, ValueChanged<int>? onSelectSeason}) {
+  return KinoraTvDetail(
+    item: testMediaItem(id: 'show', kind: MediaKind.show, title: 'Marea Alta', serverId: 's1'),
+    client: null,
+    playLabel: 'Continuar',
+    onPlay: () {},
+    seasons: [for (var i = 0; i < seasons; i++) KTvSeasonOption(label: 'Temporada ${i + 1}', episodes: 6)],
+    selectedSeason: selected,
+    onSelectSeason: onSelectSeason,
+    episodes: _episodes(),
+    nextEpisodeId: 'e2',
+    onPlayEpisode: (_) {},
+  );
+}
+
+/// Every season tab sits whole inside the safe area (80 px of margin, on both sides).
+void _expectFocusedTabInSafeArea(WidgetTester tester) {
+  final focused = FocusManager.instance.primaryFocus!.context!;
+  final rect = tester.getRect(
+    find.descendant(of: find.byWidget(focused.widget), matching: find.byType(Container)).first,
+  );
+  expect(rect.left, greaterThanOrEqualTo(80 - 0.5), reason: 'tab ${_focusLabel()} left');
+  expect(rect.right, lessThanOrEqualTo(1920 - 80 + 0.5), reason: 'tab ${_focusLabel()} right');
+}
+
 String? _focusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
 
 bool _onKey(String key) {
@@ -679,6 +705,37 @@ void main() {
       expect(picked, isEmpty, reason: 'a pass over the tab loads nothing');
       await tester.pump(const Duration(milliseconds: 400));
       expect(picked, [1]);
+    });
+
+    testWidgets('Up from the episodes lands on the open season, not the first, and loads nothing', (tester) async {
+      final picked = <int>[];
+      await openEpisodes(tester, _manySeasons(selected: 2, onSelectSeason: picked.add));
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'episodes-tabs[2]');
+      await tester.pump(const Duration(seconds: 1));
+      expect(picked, isEmpty, reason: 'the season on screen stays');
+    });
+
+    testWidgets('with many seasons the open tab is in view on arrival and the focused tab stays inside the safe area', (
+      tester,
+    ) async {
+      await openEpisodes(tester, _manySeasons());
+      await tester.pumpAndSettle();
+      final open = tester.getRect(find.byKey(const ValueKey('ktv-season-tab-11')));
+      expect(open.right, lessThanOrEqualTo(1920 - 80 + 0.5), reason: 'the open season is not off screen');
+      expect(open.left, greaterThanOrEqualTo(0));
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'episodes-tabs[11]');
+      await tester.pumpAndSettle();
+      _expectFocusedTabInSafeArea(tester);
+      await _key(tester, LogicalKeyboardKey.arrowRight, 2);
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), 'episodes-tabs[13]');
+      _expectFocusedTabInSafeArea(tester);
+      await _key(tester, LogicalKeyboardKey.arrowLeft, 13);
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), 'episodes-tabs[0]');
+      _expectFocusedTabInSafeArea(tester);
     });
 
     testWidgets('hide spoilers keeps the synopsis of an unwatched episode back', (tester) async {
