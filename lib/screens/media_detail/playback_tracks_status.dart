@@ -39,7 +39,10 @@ extension _MediaDetailPlaybackTracksStatus on _MediaDetailScreenState {
     _playbackProbeTimer?.cancel();
     _playbackProbeRequests.clear();
     _playbackSources.clear();
-    if (refreshItems) _probedPlaybackItems.clear();
+    if (refreshItems) {
+      _probedPlaybackItems.clear();
+      _loadedItemReusable = false;
+    }
     _playbackStatusRevision.value++;
   }
 
@@ -68,6 +71,10 @@ extension _MediaDetailPlaybackTracksStatus on _MediaDetailScreenState {
     int generation,
   ) async {
     final key = target.globalKey;
+    // The page is still reading this very item: its answer is this probe's
+    // (see [_loadedItemFor]), and asking again is a second read of the same
+    // item. The page rebuilds when it lands and schedules the probe again.
+    if (client != null && _itemReadInFlight && key == _metadata.globalKey) return;
     final request = Object();
     _playbackProbeRequests[key] = request;
     bool current() => _canUseDetail && generation == _playbackProbeGeneration && _playbackProbeRequests[key] == request;
@@ -88,7 +95,7 @@ extension _MediaDetailPlaybackTracksStatus on _MediaDetailScreenState {
           if (versions == null || mediaIndex < 0 || mediaIndex >= versions.length) mediaIndex = null;
         }
       } else {
-        final fetched = _probedPlaybackItems[key] ?? await client!.fetchItem(target.id);
+        final fetched = _probedPlaybackItems[key] ?? _loadedItemFor(key) ?? await client!.fetchItem(target.id);
         if (!current() || fetched == null) return;
         item = fetched.copyWith(
           serverId: target.serverId ?? fetched.serverId,
@@ -117,6 +124,23 @@ extension _MediaDetailPlaybackTracksStatus on _MediaDetailScreenState {
     } finally {
       if (_playbackProbeRequests[key] == request) _playbackProbeRequests.remove(key);
     }
+  }
+
+  bool get _itemReadInFlight => _isLoadingMetadata || _refreshingItem;
+
+  /// The item the page already read from the server, when it is [key] and
+  /// came with its media and streams: the probe needs nothing more than that,
+  /// and a second read would also make the server check every file again.
+  MediaItem? _loadedItemFor(String key) {
+    final loaded = _fullMetadata;
+    if (!_loadedItemReusable ||
+        _itemReadInFlight ||
+        loaded == null ||
+        loaded.globalKey != key ||
+        !(loaded.mediaVersions?.isNotEmpty ?? false)) {
+      return null;
+    }
+    return loaded;
   }
 
   /// Repaints the TV hero only when the scores are new for the episode it

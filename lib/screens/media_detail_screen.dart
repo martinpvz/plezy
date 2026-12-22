@@ -404,6 +404,15 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   MediaItem? _fullMetadata;
   MediaItem? _onDeckEpisode;
   bool _isLoadingMetadata = true;
+
+  /// A watch-state refresh is re-reading the item: [_fullMetadata] is the
+  /// previous read until it lands, so the playback probe must not take it.
+  bool _refreshingItem = false;
+
+  /// [_fullMetadata] is a server read made since the playback probes were last
+  /// invalidated, so the probe may use it instead of reading the item again.
+  /// Returning to the page invalidates without reading: a probe then reads.
+  bool _loadedItemReusable = false;
   bool _isDeleted = false;
   StreamSubscription<LibraryChangeEvent>? _libraryContentSubscription;
 
@@ -966,6 +975,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     if (serverId == null) return;
     final serverName = _metadata.serverName;
 
+    _refreshingItem = true;
     try {
       final result = await mediaClient.fetchItemWithOnDeck(_metadata.id);
       if (!_canUseDetail) return;
@@ -985,6 +995,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         setStateIfMounted(() {
           _invalidatePlaybackProbes(refreshItems: true);
           _fullMetadata = refreshedMetadata;
+          _loadedItemReusable = true;
           _onDeckEpisode = refreshedOnDeck;
         });
       }
@@ -995,6 +1006,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       // churn on TV/detail layouts.
     } catch (e) {
       appLogger.d('Watch-state refresh failed', error: e);
+    } finally {
+      _refreshingItem = false;
+      // A probe that waited for this read asks again, whatever it answered.
+      if (_canUseDetail) _playbackStatusRevision.value++;
     }
   }
 
@@ -1969,6 +1984,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
         _applyStateOrDeferInFlight(() {
           _fullMetadata = base;
+          _loadedItemReusable = true;
           if (onDeckSettled) _onDeckEpisode = onDeckWithServerId;
           _isLoadingMetadata = false;
         });

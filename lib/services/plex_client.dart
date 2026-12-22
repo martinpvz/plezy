@@ -1428,6 +1428,9 @@ class PlexClient
               if (includeOnDeck) 'includeOnDeck': 1,
               'checkFiles': 1,
               'includeStreams': 1,
+              // The title page's watchlist button wants the ids of this very item:
+              // the row cached below carries them ([fetchExternalIds]).
+              'includeGuids': 1,
             },
           ),
           parseCache: (cachedData) =>
@@ -5174,6 +5177,17 @@ class PlexClient
   /// outage from an unmatched item.
   @override
   Future<ExternalIds> fetchExternalIds(String itemId) async {
+    // The title page's own read of the item (includeGuids) cached its ids a
+    // moment ago: a fresh row that carries the Guid array answers without a
+    // second read of the same item. Any other row (a lighter writer's, an
+    // older one, a legacy agent's scalar guid only) asks the server.
+    final cached = await cache.getIfFresh(
+      ServerId(cacheServerId),
+      '/library/metadata/$itemId',
+      maxAge: playbackMetadataCacheFreshness,
+    );
+    final cachedFirst = _getFirstMetadataJsonFromData(cached);
+    if (cachedFirst != null && cachedFirst['Guid'] is List) return _externalIdsFromMetadata(cachedFirst);
     final MediaServerResponse response;
     try {
       response = await _getWithFailover('/library/metadata/$itemId', queryParameters: {'includeGuids': 1});
@@ -5187,6 +5201,10 @@ class PlexClient
     if (metadata is! List || metadata.isEmpty) return const ExternalIds();
     final first = metadata.first;
     if (first is! Map) return const ExternalIds();
+    return _externalIdsFromMetadata(first);
+  }
+
+  static ExternalIds _externalIdsFromMetadata(Map<dynamic, dynamic> first) {
     final guids = first['Guid'];
     final modern = guids is List ? ExternalIds.fromGuids(guids) : const ExternalIds();
     return modern.fillFrom(ExternalIds.fromLegacyPlexGuid(first['guid']));

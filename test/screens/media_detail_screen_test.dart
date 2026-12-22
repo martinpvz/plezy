@@ -1664,6 +1664,18 @@ void main() {
       expect(status(tester), isNot(contains('Japanese')));
     });
 
+    testWidgets('the track probe uses the item the page already read instead of reading it again', (tester) async {
+      final raw = _previewItem('movie');
+      final movie = PlexMappers.mediaItemFromCacheJson(raw, serverId: ServerId('server_1'));
+      final client = _FakeMediaServerClient(show: movie, childrenByParent: {}, rawItems: {'movie': raw});
+      await pumpDetail(tester, client);
+
+      expect(status(tester), contains('English'), reason: 'the probe ran and painted its tracks');
+      expect(client.onDeckReads, 1, reason: 'the page read the item once');
+      expect(client.itemReads, 0, reason: 'the probe took that read instead of asking for the item again');
+      expect(client.sourceReads, 1);
+    });
+
     testWidgets('unavailable saved source falls back to the same playable version and part as Play', (tester) async {
       final raw = _previewItem('movie', alternateAccessible: false, firstPartAccessible: false);
       final movie = PlexMappers.mediaItemFromCacheJson(raw, serverId: ServerId('server_1'));
@@ -4648,7 +4660,12 @@ class _FakeMediaServerClient implements MediaServerClient {
     if (error != null) throw error;
     final pendingMetadata = metadataGate;
     if (pendingMetadata != null) await pendingMetadata.future;
-    final item = id == show.id
+    // The same answer a plain read gives: a server's item read is one source
+    // of truth, so a changed raw row shows in both.
+    final raw = rawItems[id];
+    final item = raw != null
+        ? PlexMappers.mediaItemFromCacheJson(raw, serverId: serverId)
+        : id == show.id
         ? show
         : childrenByParent.values.expand((items) => items).where((item) => item.id == id).firstOrNull ?? show;
     // Mirrors the Jellyfin shape: the item is known first, on-deck needs a

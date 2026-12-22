@@ -126,4 +126,54 @@ void main() {
       throwsA(isA<MediaServerHttpException>().having((e) => e.statusCode, 'statusCode', 500)),
     );
   });
+
+  // The title page reads the item once with includeGuids; the watchlist button
+  // asking for the same item's ids a moment later is the same read twice.
+  test('the title page\'s own read answers the ids without a second read', () async {
+    final requests = <Uri>[];
+    final client = testPlexClient(
+      handler: (request) async {
+        requests.add(request.url);
+        return _metadata(
+          guidArray: [
+            {'id': 'imdb://tt12345'},
+            {'id': 'tmdb://456'},
+          ],
+        );
+      },
+    );
+    addTearDown(client.close);
+
+    final page = await client.fetchItem('show-1');
+    final ids = await client.fetchExternalIds('show-1');
+
+    expect(page, isNotNull);
+    expect(requests, hasLength(1), reason: 'one read of the item, not one per consumer');
+    expect(requests.single.queryParameters['includeGuids'], '1');
+    expect((ids.imdb, ids.tmdb), ('tt12345', 456));
+  });
+
+  test('a cached row without the Guid array still asks the server', () async {
+    final requests = <Uri>[];
+    final client = testPlexClient(
+      handler: (request) async {
+        requests.add(request.url);
+        // A lighter writer's row: no Guid array in it.
+        return request.url.queryParameters.containsKey('includeGuids')
+            ? _metadata(
+                guidArray: [
+                  {'id': 'tvdb://789'},
+                ],
+              )
+            : _metadata();
+      },
+    );
+    addTearDown(client.close);
+
+    await client.getPlaybackExtras('show-1');
+    final ids = await client.fetchExternalIds('show-1');
+
+    expect(ids.tvdb, 789);
+    expect(requests.last.queryParameters['includeGuids'], '1');
+  });
 }
