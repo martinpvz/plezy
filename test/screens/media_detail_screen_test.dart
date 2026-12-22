@@ -245,7 +245,7 @@ void main() {
     expect(find.descendant(of: sheet, matching: find.text('80%')), findsOneWidget);
     expect(find.descendant(of: sheet, matching: find.text('69%')), findsOneWidget);
     expect(find.descendant(of: sheet, matching: find.text('7.4')), findsOneWidget);
-    expect(find.descendant(of: sheet, matching: find.textContaining('2026  •  PG-13  •  2h 25min')), findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.textContaining('2026  •  PG-13  •  2 h 25 min')), findsOneWidget);
     expect(find.descendant(of: sheet, matching: find.text('Science Fiction  •  Mystery  •  Action')), findsOneWidget);
 
     // D-pad back closes the sheet and restores focus to the hero block.
@@ -436,10 +436,10 @@ void main() {
 
     // Desktop chip order: year, certification, runtime.
     final fieldXs = [
-      for (final text in ['2017', 'PG-13', '1h 46min']) tester.getTopLeft(find.text(text)).dx,
+      for (final text in ['2017', 'PG-13', '1 h 46 min']) tester.getTopLeft(find.text(text)).dx,
     ];
     expect(fieldXs, orderedEquals([...fieldXs]..sort()));
-    expect(tester.getBottomRight(find.text('1h 46min')).dx, lessThanOrEqualTo(1280));
+    expect(tester.getBottomRight(find.text('1 h 46 min')).dx, lessThanOrEqualTo(1280));
 
     // The test font's 1 em/char advance roughly doubles text width, so at this
     // viewport most of the ratings slot legitimately gives way — shed as the
@@ -1293,9 +1293,9 @@ void main() {
     // and the subtitle identifies it by number and runtime — no show name.
     final cards = find.byType(MediaCard);
     expect(find.descendant(of: cards, matching: find.text('The One Where the Title Matters')), findsOneWidget);
-    expect(find.descendant(of: cards, matching: find.text('S1 E1 · 23min')), findsOneWidget);
+    expect(find.descendant(of: cards, matching: find.text('S1 E1 · 23 min')), findsOneWidget);
     expect(find.descendant(of: cards, matching: find.text('The One After')), findsOneWidget);
-    expect(find.descendant(of: cards, matching: find.text('S1 E2 · 25min')), findsOneWidget);
+    expect(find.descendant(of: cards, matching: find.text('S1 E2 · 25 min')), findsOneWidget);
     expect(find.descendant(of: cards, matching: find.text('The Show')), findsNothing);
 
     // Play agrees with the hero: the focused episode, not a stale on-deck.
@@ -2424,11 +2424,11 @@ void main() {
 
       // 1100 wide: everything fits (test font ~13px/char puts the full strip
       // near 740px against ~1068px of hero width).
-      expectChips(present: ['2017', 'PG-13', '1h 46min', '1080p', '9.2', '7.4', '6.4', rate], absent: []);
+      expectChips(present: ['2017', 'PG-13', '1 h 46 min', '1080p', '9.2', '7.4', '6.4', rate], absent: []);
 
       // The scores pill sheds badges from the end before anything else.
       await resizeTo(660);
-      expectChips(present: ['2017', 'PG-13', '1h 46min', '1080p', '9.2', rate], absent: ['7.4', '6.4']);
+      expectChips(present: ['2017', 'PG-13', '1 h 46 min', '1080p', '9.2', rate], absent: ['7.4', '6.4']);
 
       void expectScoresRow(List<String> scores) {
         final rateDy = tester.getCenter(find.text(rate)).dy;
@@ -2444,13 +2444,13 @@ void main() {
       // the quality label and the certification — never the runtime, year,
       // or Rate.
       await resizeTo(420);
-      expectChips(present: ['2017', '1h 46min', rate], absent: ['9.2', '7.4', '6.4', '1080p', 'PG-13']);
+      expectChips(present: ['2017', '1 h 46 min', rate], absent: ['9.2', '7.4', '6.4', '1080p', 'PG-13']);
       expectScoresRow(['9.2', '7.4', '6.4']);
 
       // Down to the bone: the strip keeps the year and the interactive Rate
       // chip, and the scores row still has room for all three.
       await resizeTo(320);
-      expectChips(present: ['2017', rate], absent: ['1h 46min', '1080p', 'PG-13', '9.2']);
+      expectChips(present: ['2017', rate], absent: ['1 h 46 min', '1080p', 'PG-13', '9.2']);
       expectScoresRow(['9.2', '7.4', '6.4']);
     });
 

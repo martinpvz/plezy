@@ -20,37 +20,35 @@ void main() {
     });
   });
 
-  group('ByteFormatter.formatBytes', () {
-    test('< 1 KB rendered as bytes', () {
-      expect(ByteFormatter.formatBytes(0), '0 B');
-      expect(ByteFormatter.formatBytes(1023), '1023 B');
-    });
-
-    test('1 KB boundary', () {
-      expect(ByteFormatter.formatBytes(1024), '1.0 KB');
-    });
-
-    test('< 1 MB rendered as KB', () {
-      expect(ByteFormatter.formatBytes(2048), '2.0 KB');
-      expect(ByteFormatter.formatBytes(1024 * 1024 - 1), '1024.0 KB');
-    });
-
-    test('1 MB boundary', () {
-      expect(ByteFormatter.formatBytes(1024 * 1024), '1.0 MB');
-    });
-
-    test('< 1 GB rendered as MB', () {
-      expect(ByteFormatter.formatBytes(500 * 1024 * 1024), '500.0 MB');
-    });
-
-    test('>= 1 GB rendered with 2 decimals by default', () {
+  group('formatFileSize', () {
+    test('sizes use the locale decimal mark and fewer decimals as they grow', () async {
+      await LocaleSettings.setLocale(AppLocale.es);
+      expect(formatFileSize((1.87 * 1024 * 1024 * 1024).round()), '1,87 GB');
+      expect(formatFileSize(14 * 1024 * 1024 * 1024), '14,0 GB');
+      expect(formatFileSize(81 * 1024 * 1024), '81 MB');
+      expect(formatFileSize(2048), '2 KB');
+      expect(formatFileSize(512), '512 B');
+      LocaleSettings.setLocaleSync(AppLocale.en);
+      expect(formatFileSize((3.24 * 1024 * 1024 * 1024).round()), '3.24 GB');
       expect(ByteFormatter.formatBytes(1024 * 1024 * 1024), '1.00 GB');
     });
+  });
 
-    test('decimals override applies to KB/MB/GB branches', () {
-      expect(ByteFormatter.formatBytes(1536, decimals: 2), '1.50 KB');
-      expect(ByteFormatter.formatBytes(2 * 1024 * 1024, decimals: 0), '2 MB');
-      expect(ByteFormatter.formatBytes(1024 * 1024 * 1024, decimals: 0), '1 GB');
+  group('formatRuntime / formatTimeLeft / formatDurationTextual', () {
+    test('one "2 h 6 min" form, in Spanish and English', () async {
+      for (final locale in [AppLocale.es, AppLocale.en]) {
+        await LocaleSettings.setLocale(locale);
+        expect(formatRuntime(const Duration(minutes: 111)), '1 h 51 min');
+        expect(formatRuntime(const Duration(minutes: 120)), '2 h');
+        expect(formatRuntime(const Duration(seconds: 10)), '1 min');
+        expect(formatDurationTextual(const Duration(hours: 21, minutes: 18).inMilliseconds), '21 h 18 min');
+        expect(formatDurationTextual(const Duration(minutes: 126).inMilliseconds), '2 h 6 min');
+        expect(formatDurationTextual(const Duration(minutes: 42).inMilliseconds), '42 min');
+      }
+      await LocaleSettings.setLocale(AppLocale.es);
+      expect(formatTimeLeft(const Duration(minutes: 80)), 'Quedan 1 h 20 min');
+      LocaleSettings.setLocaleSync(AppLocale.en);
+      expect(formatTimeLeft(const Duration(minutes: 80)), '1 h 20 min left');
     });
   });
 
@@ -211,16 +209,18 @@ void main() {
   });
 
   group('formatSyncOffset', () {
-    test('< 10s: milliseconds with sign', () {
-      expect(formatSyncOffset(150), '+150ms');
-      expect(formatSyncOffset(-250), '-250ms');
-      expect(formatSyncOffset(0), '+0ms');
-      expect(formatSyncOffset(9999), '+9999ms');
+    test('< 10s: milliseconds with sign and a space', () {
+      expect(formatSyncOffset(150), '+150 ms');
+      expect(formatSyncOffset(-250), '\u2212250 ms');
+      expect(formatSyncOffset(0), '0 ms');
+      expect(formatSyncOffset(9999), '+9999 ms');
     });
 
-    test('>= 10s: decimal seconds', () {
-      expect(formatSyncOffset(10000), '+10.0s');
-      expect(formatSyncOffset(-15100), '-15.1s');
+    test('>= 10s: decimal seconds with the locale mark', () async {
+      expect(formatSyncOffset(10000), '+10.0 s');
+      expect(formatSyncOffset(-15100), '\u221215.1 s');
+      await LocaleSettings.setLocale(AppLocale.es);
+      expect(formatSyncOffset(12500), '+12,5 s');
     });
   });
 

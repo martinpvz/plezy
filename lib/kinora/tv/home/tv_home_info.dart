@@ -100,12 +100,9 @@ abstract final class KTvHomeInfo {
     );
   }
 
-  /// "21 min" / "1 h 05 min".
-  static String timeLabel(int milliseconds) {
-    final minutes = (milliseconds / 60000).ceil().clamp(1, 1 << 30);
-    if (minutes < 60) return t.tvHome.minutes(minutes: '$minutes');
-    return t.tvHome.hoursMinutes(hours: '${minutes ~/ 60}', minutes: (minutes % 60).toString().padLeft(2, '0'));
-  }
+  /// "21 min" / "1 h 5 min".
+  static String timeLabel(int milliseconds) =>
+      formatRuntime(Duration(minutes: (milliseconds / 60000).ceil().clamp(1, 1 << 30)));
 
   /// The two lines under a Continue Watching card: the show (or movie) title
   /// and "T1 · E3 · Quedan 21 min" / "Quedan 48 min". The second is null when

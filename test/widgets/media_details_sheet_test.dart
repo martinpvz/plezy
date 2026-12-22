@@ -96,7 +96,7 @@ void main() {
     final metadataLine = tester.widget<Text>(find.textContaining('PG-13'));
     expect(
       metadataLine.textSpan!.toPlainText(),
-      '2026  •  PG-13  •  1h 52min  •  4K  •  DV  •  TrueHD Atmos  •  \uFFFC',
+      '2026  •  PG-13  •  1 h 52 min  •  4K  •  DV  •  TrueHD Atmos  •  \uFFFC',
     );
     expect(find.text('21%'), findsOneWidget);
     expect(find.text('87%'), findsOneWidget);

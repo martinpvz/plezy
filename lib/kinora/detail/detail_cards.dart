@@ -92,7 +92,7 @@ class _KEpisodeTileState extends State<KEpisodeTile> with ContextMenuTapMixin<KE
     if (duration == null) {
       durationText = null;
     } else if (progress != null) {
-      durationText = t.discover.minutesLeft(minutes: ((duration - offset) / 60000).ceil().toString());
+      durationText = formatTimeLeft(Duration(minutes: ((duration - offset) / 60000).ceil()));
     } else {
       durationText = formatDurationTextual(duration);
     }

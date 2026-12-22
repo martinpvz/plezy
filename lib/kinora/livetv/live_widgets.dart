@@ -605,7 +605,7 @@ class KLiveNowCard extends StatelessWidget {
                               ),
                             );
                           } else if (ends != null) {
-                            left = t.liveTv.minutesLeft(minutes: ((ends - nowEpoch) / 60).ceil().clamp(0, 9999));
+                            left = formatTimeLeft(Duration(minutes: ((ends - nowEpoch) / 60).ceil().clamp(0, 9999)));
                           } else {
                             left = '';
                           }

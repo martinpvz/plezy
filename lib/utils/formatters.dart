@@ -16,19 +16,9 @@ class ByteFormatter {
 
   static const int _kb = 1024;
   static const int _mb = _kb * 1024;
-  static const int _gb = _mb * 1024;
 
-  /// Format bytes to human-readable string (e.g., "1.5 GB", "256.3 MB")
-  static String formatBytes(int bytes, {int? decimals}) {
-    if (bytes < _kb) return '$bytes B';
-    if (bytes < _mb) {
-      return '${(bytes / _kb).toStringAsFixed(decimals ?? 1)} KB';
-    }
-    if (bytes < _gb) {
-      return '${(bytes / _mb).toStringAsFixed(decimals ?? 1)} MB';
-    }
-    return '${(bytes / _gb).toStringAsFixed(decimals ?? 2)} GB';
-  }
+  /// Format bytes to the one size format of the app, see [formatFileSize].
+  static String formatBytes(int bytes) => formatFileSize(bytes);
 
   /// Format speed in bytes per second to human-readable string
   static String formatSpeed(double bytesPerSecond) {
@@ -48,13 +38,56 @@ class ByteFormatter {
   }
 }
 
-/// Formats a duration in human-readable textual format (e.g., "1h 23m" or "1 hour 23 minutes").
-/// Uses localized unit names based on the current app locale.
-/// Shows hours and minutes only (no seconds).
+/// A size with the locale's decimal mark: "14,2 GB", "1,87 GB", "187 MB". Below 10 GB two decimals, from 10 GB
+/// one. The one size format of the app (Downloads, file info, quality labels).
+String formatFileSize(int bytes) {
+  const kb = 1024;
+  const mb = kb * 1024;
+  const gb = mb * 1024;
+  String number(double value, int decimals) {
+    try {
+      return NumberFormat.decimalPatternDigits(
+        locale: LocaleSettings.currentLocale.languageTag,
+        decimalDigits: decimals,
+      ).format(value);
+    } on ArgumentError {
+      return value.toStringAsFixed(decimals);
+    }
+  }
+
+  if (bytes >= gb) {
+    final value = bytes / gb;
+    return '${number(value, value < 10 ? 2 : 1)} GB';
+  }
+  if (bytes >= mb) return '${number(bytes / mb, 0)} MB';
+  if (bytes >= kb) return '${number(bytes / kb, 0)} KB';
+  return '$bytes B';
+}
+
+/// "1 h 51 min" / "2 h" / "42 min": a runtime in the one form the app writes it, with the strings the TV already
+/// had. Under a minute counts as 1 min.
+String formatRuntime(Duration duration) {
+  final minutes = duration.inMinutes < 1 ? 1 : duration.inMinutes;
+  if (minutes < 60) return t.tvHome.minutes(minutes: minutes);
+  final rest = minutes % 60;
+  return rest == 0 ? '${minutes ~/ 60} h' : t.tvHome.hoursMinutes(hours: minutes ~/ 60, minutes: rest);
+}
+
+/// "Quedan 1 h 20 min" / "1 h 20 min left": [timeLeft] in whole minutes.
+String formatTimeLeft(Duration timeLeft) => t.tvHome.timeLeft(time: formatRuntime(timeLeft));
+
+/// Only these locales have the `tvHome` unit strings; the others keep the duration package's units.
+bool get _hasRuntimeStrings =>
+    LocaleSettings.currentLocale == AppLocale.es || LocaleSettings.currentLocale == AppLocale.en;
+
+/// Formats a duration in human-readable textual format ("2 h 6 min", "1 h", "42 min"; "1 hour, 23 minutes" when
+/// not [abbreviated]). Spanish and English use [formatRuntime]; other locales use the duration package's units.
+/// Shows hours and minutes only (no seconds, except under a minute).
 ///
-/// Used for: media cards, media details, playlists.
+/// Used for: media cards, media details, playlists, list headers.
 String formatDurationTextual(int milliseconds, {bool abbreviated = true}) {
   final duration = Duration(milliseconds: milliseconds);
+  if (abbreviated && _hasRuntimeStrings && duration.inMinutes >= 1) return formatRuntime(duration);
 
   final durationLocale = _getDurationLocale();
   return prettyDuration(
@@ -105,34 +138,26 @@ String formatDurationTimestamp(Duration duration) {
   return isNegative ? '-$result' : result;
 }
 
-/// Formats a sync offset in milliseconds with sign indicator (e.g., "+150ms", "-15.1s").
-/// Shows milliseconds for values < 10s, decimal seconds for larger values.
+/// A sync offset as every screen shows it: "0 ms" at zero, "+50 ms", "−50 ms" (a real minus) and "+12,5 s" from
+/// 10 s on, with the locale's decimal mark.
 ///
 /// Used for: audio sync sheet, sync offset controls.
 String formatSyncOffset(double offsetMs) {
-  final sign = offsetMs >= 0 ? '+' : '-';
-  final absMs = offsetMs.abs().round();
-  final durationLocale = _getDurationLocale();
-
-  if (absMs >= 10_000) {
-    final seconds = (offsetMs.abs() / 1000).toStringAsFixed(1);
-    final unit = durationLocale.second(1, true);
-    return '$sign$seconds$unit';
-  }
-
-  final unit = durationLocale.millisecond(1, true);
-  return '$sign$absMs$unit';
-}
-
-/// [formatSyncOffset] as the phone, tablet and desktop sheets show it: a space before the unit, a plain
-/// "0 ms" at zero and a real minus ("+50 ms", "−50 ms", "+12,5 s"). The TV keeps [formatSyncOffset].
-String formatSyncOffsetSpaced(double offsetMs) {
   final absMs = offsetMs.abs().round();
   final durationLocale = _getDurationLocale();
   if (absMs == 0) return '0 ${durationLocale.millisecond(1, true)}';
   final sign = offsetMs > 0 ? '+' : '\u2212';
   if (absMs >= 10_000) {
-    return '$sign${(offsetMs.abs() / 1000).toStringAsFixed(1)} ${durationLocale.second(1, true)}';
+    String seconds;
+    try {
+      seconds = NumberFormat.decimalPatternDigits(
+        locale: LocaleSettings.currentLocale.languageTag,
+        decimalDigits: 1,
+      ).format(offsetMs.abs() / 1000);
+    } on ArgumentError {
+      seconds = (offsetMs.abs() / 1000).toStringAsFixed(1);
+    }
+    return '$sign$seconds ${durationLocale.second(1, true)}';
   }
   return '$sign$absMs ${durationLocale.millisecond(1, true)}';
 }

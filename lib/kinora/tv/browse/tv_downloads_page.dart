@@ -12,7 +12,7 @@ import '../../../models/download_models.dart';
 import '../../../models/download_summary.dart';
 import '../../../screens/downloads/downloads_page.dart' show downloadDetailLine;
 import '../../../utils/download_eta.dart';
-import '../../../utils/download_format.dart';
+import '../../../utils/formatters.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../tokens.dart';
@@ -597,9 +597,7 @@ class _TvStateCellState extends State<_TvStateCell> {
                 default:
                   final left = _stabilizer.update(s.timeLeft);
                   icon = Symbols.arrow_downward_rounded;
-                  text = left != null
-                      ? formatDownloadTimeLeft(left)
-                      : t.downloads.percent(n: (s.fraction * 100).round());
+                  text = left != null ? formatTimeLeft(left) : t.downloads.percent(n: (s.fraction * 100).round());
               }
             }
             final showBar = state != DownloadGroupState.queued && state != DownloadGroupState.failed;

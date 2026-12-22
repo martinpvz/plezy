@@ -170,7 +170,7 @@ class MediaFileVersion {
 
   String? get totalFileSizeFormatted {
     final total = totalFileSize;
-    return total == 0 ? null : ByteFormatter.formatBytes(total, decimals: 2);
+    return total == 0 ? null : ByteFormatter.formatBytes(total);
   }
 }
 
@@ -229,7 +229,7 @@ class MediaFilePart {
     this.streams = const [],
   });
 
-  String? get fileSizeFormatted => fileSize == null ? null : ByteFormatter.formatBytes(fileSize!, decimals: 2);
+  String? get fileSizeFormatted => fileSize == null ? null : ByteFormatter.formatBytes(fileSize!);
 
   String? get durationFormatted => formatMediaDuration(durationMs);
 

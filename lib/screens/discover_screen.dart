@@ -2425,7 +2425,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                       ),
                       SizedBox(width: isTv ? 12 : 8),
                       Text(
-                        t.discover.minutesLeft(minutes: minutesLeft),
+                        formatTimeLeft(Duration(minutes: minutesLeft)),
                         style: TextStyle(
                           color: foregroundColor,
                           fontSize: isTv ? 18 : 14,

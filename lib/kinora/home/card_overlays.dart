@@ -145,7 +145,7 @@ class KContinueCardOverlay extends StatelessWidget {
     final duration = item.durationMs;
     final offset = item.viewOffsetMs ?? 0;
     if (item.hasResumeProgress && duration != null) {
-      parts.add(t.discover.minutesLeft(minutes: ((duration - offset) / 60000).ceil().toString()));
+      parts.add(formatTimeLeft(Duration(minutes: ((duration - offset) / 60000).ceil())));
     }
     return parts.isEmpty ? null : parts.join(' · ');
   }

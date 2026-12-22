@@ -153,7 +153,7 @@ void main() {
     );
     expect(metadata.maxLines, 1);
     expect(metadata.overflow, TextOverflow.ellipsis);
-    expect(metadata.data, '8.6★ • 2024 • 2h 5min');
+    expect(metadata.data, '8.6★ • 2024 • 2 h 5 min');
     expect(metadata.data, isNot(contains('PG-13')), reason: 'certification is detail/search only');
     expect(metadata.data, isNot(contains('Drama')), reason: 'genres do not fit a shelf caption');
     expect(metadata.data, isNot(contains('(')), reason: 'vote counts do not fit a shelf caption');
@@ -175,7 +175,7 @@ void main() {
 
     expect(find.text('2024'), findsOneWidget);
     expect(find.textContaining('PG-13'), findsNothing);
-    expect(find.textContaining('2h 5m'), findsNothing);
+    expect(find.textContaining('2 h 5 min'), findsNothing);
     expect(find.textContaining('8.6★'), findsNothing);
     expect(find.textContaining('Drama'), findsNothing);
   });
@@ -418,7 +418,7 @@ void main() {
     final metadata = tester.widget<Text>(
       find.byWidgetPredicate((widget) => widget is Text && (widget.data?.contains('8.6★') ?? false)),
     );
-    expect(metadata.data, startsWith('PG-13 • 2024 • 2h 5m'));
+    expect(metadata.data, startsWith('PG-13 • 2024 • 2 h 5 min'));
     expect(metadata.data, contains('8.6★ (12.3K)'));
     expect(metadata.data, contains('Drama, Mystery'));
   });

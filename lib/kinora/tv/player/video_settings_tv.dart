@@ -459,11 +459,7 @@ extension _VideoSettingsTv on _VideoSettingsSheetState {
 
   /// "45 min", "1 h", "1 h 30 min": the sheet's own label has no space between
   /// the number and its unit, which reads badly at TV size.
-  String _tvMinutesLabel(int minutes) {
-    if (minutes < 60) return t.tvHome.minutes(minutes: minutes);
-    final rest = minutes % 60;
-    return rest == 0 ? '${minutes ~/ 60} h' : t.tvHome.hoursMinutes(hours: minutes ~/ 60, minutes: rest);
-  }
+  String _tvMinutesLabel(int minutes) => formatRuntime(Duration(minutes: minutes));
 
   Widget _tvAudioDevices() {
     return StreamBuilder<List<AudioDevice>>(

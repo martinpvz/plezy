@@ -185,13 +185,13 @@ extension _VideoSettingsKinora on _VideoSettingsSheetState {
       _SettingsMenuItem(
         icon: Symbols.sync_rounded,
         title: t.videoSettings.audioSync,
-        valueText: formatSyncOffsetSpaced(_audioSyncOffset.toDouble()),
+        valueText: formatSyncOffset(_audioSyncOffset.toDouble()),
         onTap: () => _openSyncBar(isSubtitle: false),
       ),
       _SettingsMenuItem(
         icon: Symbols.subtitles_rounded,
         title: t.videoSettings.subtitleSync,
-        valueText: formatSyncOffsetSpaced(_subtitleSyncOffset.toDouble()),
+        valueText: formatSyncOffset(_subtitleSyncOffset.toDouble()),
         onTap: () => _openSyncBar(isSubtitle: true),
       ),
       if (isDesktop)

@@ -111,7 +111,7 @@ void main() {
       expect(
         KTvHomeInfo.continueCaption(long).detail,
         t.tvHome.timeLeft(
-          time: t.tvHome.hoursMinutes(hours: '1', minutes: '05'),
+          time: t.tvHome.hoursMinutes(hours: '1', minutes: '5'),
         ),
       );
     });

@@ -208,7 +208,7 @@ class _ScheduleListTile extends StatelessWidget {
 
     if (program.isCurrentlyAiring && end != null) {
       final minutesLeft = end.difference(now).inMinutes;
-      return t.discover.minutesLeft(minutes: minutesLeft);
+      return formatTimeLeft(Duration(minutes: minutesLeft));
     }
 
     final minutesUntil = start.difference(now).inMinutes;

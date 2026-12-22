@@ -23,7 +23,7 @@ import '../../services/download_storage_service.dart';
 import '../../services/settings_service.dart';
 import '../../utils/dialogs.dart';
 import '../../utils/download_eta.dart';
-import '../../utils/download_format.dart';
+import '../../utils/formatters.dart';
 import '../../utils/sort_key.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_menu.dart';
@@ -596,12 +596,12 @@ class _SpaceLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final used = context.select<DownloadProvider, String>((p) => formatDownloadBytes(p.bytesOnDisk));
+    final used = context.select<DownloadProvider, String>((p) => formatFileSize(p.bytesOnDisk));
     final free = freeBytes;
     return Text(
       free == null
           ? t.downloads.spaceUsed(used: used)
-          : t.downloads.spaceUsedFree(used: used, free: formatDownloadBytes(free)),
+          : t.downloads.spaceUsedFree(used: used, free: formatFileSize(free)),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: KColors.textTertiary, height: 1.3),
@@ -694,15 +694,15 @@ String downloadDetailLine(DownloadGroup group, DownloadSummary summary) {
   switch (group.kind) {
     case DownloadGroupKind.series:
       parts.add(t.tvDetail.episodeProgress(done: summary.itemsDone, total: summary.itemsTotal));
-      if (summary.bytesOnDisk > 0) parts.add(formatDownloadBytes(summary.bytesOnDisk));
+      if (summary.bytesOnDisk > 0) parts.add(formatFileSize(summary.bytesOnDisk));
     case DownloadGroupKind.movie:
       final ms = group.item?.durationMs;
-      if (ms != null && ms > 0) parts.add(formatDownloadRuntime(Duration(milliseconds: ms)));
+      if (ms != null && ms > 0) parts.add(formatRuntime(Duration(milliseconds: ms)));
       final size = summary.bytesTotal > 0 ? summary.bytesTotal : summary.bytesOnDisk;
-      if (size > 0) parts.add(formatDownloadBytes(size));
+      if (size > 0) parts.add(formatFileSize(size));
     case DownloadGroupKind.album:
       parts.add(t.music.trackCount(n: summary.itemsTotal));
-      if (summary.bytesOnDisk > 0) parts.add(formatDownloadBytes(summary.bytesOnDisk));
+      if (summary.bytesOnDisk > 0) parts.add(formatFileSize(summary.bytesOnDisk));
   }
   return parts.where((p) => p.isNotEmpty).join(' · ');
 }
@@ -906,7 +906,7 @@ class _StateTextState extends State<_StateText> {
               final left = _stabilizer.update(s.timeLeft);
               return (
                 Symbols.arrow_downward_rounded,
-                left != null ? formatDownloadTimeLeft(left) : t.downloads.percent(n: (s.fraction * 100).round()),
+                left != null ? formatTimeLeft(left) : t.downloads.percent(n: (s.fraction * 100).round()),
               );
             }(),
           };
