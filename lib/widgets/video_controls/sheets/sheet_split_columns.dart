@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/sheet_page.dart';
+
 /// Side-by-side pair of sheet columns separated by a hairline rule.
 ///
 /// The pair is as tall as its taller column, not as tall as the sheet allows.
@@ -16,6 +19,9 @@ class SheetSplitColumns extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Kinora: no side-by-side columns (a phone is too narrow and the desktop panel is 360 px wide): the two
+    // lists are labelled groups one above the other, in the page's scroll.
+    if (kinoraPhoneLayout(context)) return KSheetStack(children: [start, end]);
     return Stack(
       children: [
         Row(

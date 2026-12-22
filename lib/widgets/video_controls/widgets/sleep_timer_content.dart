@@ -7,6 +7,9 @@ import '../../../utils/formatters.dart';
 import '../../../utils/snackbar_helper.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/focusable_list_tile.dart';
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/sheet_menu.dart';
+import '../../../kinora/sheet_page.dart';
 import '../../../widgets/overlay_sheet.dart';
 import '../sheets/sheet_column_header.dart';
 import '../sheets/sheet_split_columns.dart';
@@ -40,6 +43,18 @@ class SleepTimerContent extends StatelessWidget {
         // without (end-of-video mode). Both share the same widget.
         final showActiveStatus = sleepTimer.isActive && (remainingTime != null || sleepTimer.isEndOfVideoMode);
 
+        // Kinora: the status and the two lists as groups, one above the other (the page scrolls).
+        if (kinoraPhoneLayout(context)) {
+          return KSheetStack(
+            children: [
+              if (showActiveStatus)
+                SleepTimerActiveStatus(sleepTimer: sleepTimer, remainingTime: remainingTime, onCancel: onCancel),
+              _SleepTimerEventColumn(sleepTimer: sleepTimer),
+              _SleepTimerDurationColumn(sleepTimer: sleepTimer, defaultDuration: defaultDuration),
+            ],
+          );
+        }
+
         return Column(
           mainAxisSize: .min,
           children: [
@@ -71,6 +86,20 @@ class _SleepTimerEventColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = t.videoControls.sleepTimerEndOfVideo;
 
+    void arm() {
+      sleepTimer.armEndOfVideo();
+      OverlaySheetController.closeAdaptive(context);
+
+      showSuccessSnackBar(context, t.messages.sleepTimerSet(label: label));
+    }
+
+    if (kinoraPhoneLayout(context)) {
+      return KSheetGroup(
+        label: t.videoControls.sleepTimerStopAtHeader,
+        children: [KSheetRow(label: label, checked: sleepTimer.isEndOfVideoMode, ring: true, onTap: arm)],
+      );
+    }
+
     return Column(
       mainAxisSize: .min,
       children: [
@@ -87,12 +116,7 @@ class _SleepTimerEventColumn extends StatelessWidget {
                 ),
                 title: Text(label),
                 selected: sleepTimer.isEndOfVideoMode,
-                onTap: () {
-                  sleepTimer.armEndOfVideo();
-                  OverlaySheetController.closeAdaptive(context);
-
-                  showSuccessSnackBar(context, t.messages.sleepTimerSet(label: label));
-                },
+                onTap: arm,
               ),
             ],
           ),
@@ -123,6 +147,34 @@ class _SleepTimerDurationColumn extends StatelessWidget {
         ? sleepTimer.originalDuration?.inMinutes
         : null;
 
+    void start(int minutes, String label) {
+      sleepTimer.startTimer(Duration(minutes: minutes));
+      OverlaySheetController.closeAdaptive(context);
+
+      // Show confirmation snackbar
+      showSuccessSnackBar(context, t.messages.sleepTimerSet(label: label));
+    }
+
+    String labelOf(int minutes) => formatDurationTextual(
+      minutes * 60 * 1000, // Convert minutes to milliseconds
+      abbreviated: false, // Use full format for better readability
+    );
+
+    if (kinoraPhoneLayout(context)) {
+      return KSheetGroup(
+        label: t.videoControls.sleepTimerDurationHeader,
+        children: [
+          for (final minutes in durations)
+            KSheetRow(
+              label: labelOf(minutes),
+              checked: minutes == activeMinutes,
+              ring: true,
+              onTap: () => start(minutes, labelOf(minutes)),
+            ),
+        ],
+      );
+    }
+
     return Column(
       mainAxisSize: .min,
       children: [
@@ -133,22 +185,13 @@ class _SleepTimerDurationColumn extends StatelessWidget {
             itemCount: durations.length,
             itemBuilder: (context, index) {
               final minutes = durations[index];
-              final label = formatDurationTextual(
-                minutes * 60 * 1000, // Convert minutes to milliseconds
-                abbreviated: false, // Use full format for better readability
-              );
+              final label = labelOf(minutes);
 
               return FocusableListTile(
                 leading: AppIcon(Symbols.timer_rounded, fill: 1, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 title: Text(label),
                 selected: minutes == activeMinutes,
-                onTap: () {
-                  sleepTimer.startTimer(Duration(minutes: minutes));
-                  OverlaySheetController.closeAdaptive(context);
-
-                  // Show confirmation snackbar
-                  showSuccessSnackBar(context, t.messages.sleepTimerSet(label: label));
-                },
+                onTap: () => start(minutes, label),
               );
             },
           ),

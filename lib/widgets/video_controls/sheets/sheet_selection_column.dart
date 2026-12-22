@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/sheet_menu.dart';
 import '../../../utils/scroll_utils.dart';
 import '../../../widgets/overlay_sheet.dart';
 import 'sheet_column_header.dart';
@@ -46,7 +48,9 @@ class SheetSelectionColumn extends StatefulWidget {
 
 class _SheetSelectionColumnState extends State<SheetSelectionColumn> implements SheetSelectionColumnScope {
   final _initialScroll = InitialItemScrollController();
+  final _chosenKey = GlobalKey();
   bool _selectionPending = false;
+  bool _revealedChosen = false;
 
   @override
   void dispose() {
@@ -71,8 +75,44 @@ class _SheetSelectionColumnState extends State<SheetSelectionColumn> implements 
     }
   }
 
+  /// Kinora: the rows are a group in the page's own scroll, so the chosen one is brought into view with its
+  /// context once, after the first layout (the list controller of the Plezy path is not there).
+  void _revealChosen() {
+    final index = widget.initialIndex;
+    if (_revealedChosen || index == null || index <= 2) return;
+    _revealedChosen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _chosenKey.currentContext;
+      if (!mounted || context == null) return;
+      Scrollable.ensureVisible(context, alignment: 0.5);
+    });
+  }
+
+  Widget _buildKinora(BuildContext context) {
+    _revealChosen();
+    final chosen = widget.initialIndex;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.headerLabel != null) KSheetSectionLabel(widget.headerLabel!),
+        KSheetGroup(
+          children: [
+            for (var i = 0; i < widget.itemCount; i++)
+              KeyedSubtree(key: i == chosen ? _chosenKey : null, child: widget.itemBuilder(context, i, this)),
+          ],
+        ),
+        // A pick in flight: a thin bar under the group (the rows stay as they are).
+        if (_selectionPending)
+          const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
+        for (final footer in widget.footer) ...[const SizedBox(height: KSheetMenu.blockGap), footer],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraPhoneLayout(context)) return _buildKinora(context);
     _initialScroll.maybeScrollTo(widget.initialIndex);
 
     return Column(

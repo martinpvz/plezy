@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/kinora/settings/settings_style.dart';
+import 'package:plezy/kinora/sheet_menu.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_backend.dart';
@@ -222,16 +223,36 @@ void main() {
   group('accent colour', () {
     tearDown(() => debugKinoraPhoneLayoutOverride = null);
 
-    testWidgets('Kinora layout: the HDR row uses the white Kinora switch and a white icon, no amber', (tester) async {
+    testWidgets('Kinora layout: the HDR row uses the white Kinora switch and no leading icon, no amber', (
+      tester,
+    ) async {
       debugKinoraPhoneLayoutOverride = true;
       await _pumpSheet(tester, supportsHdrControl: true);
       await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
 
-      final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
+      final tile = find.ancestor(of: find.text('HDR'), matching: _rowType).first;
       expect(find.descendant(of: tile, matching: find.byType(KSettingsSwitch)), findsOneWidget);
       expect(find.descendant(of: tile, matching: find.byType(Switch)), findsNothing);
-      final icon = tester.widget<Icon>(find.descendant(of: tile, matching: find.byType(Icon)).first);
-      expect(icon.color, const Color(0xFFFFFFFF));
+      expect(find.descendant(of: tile, matching: find.byType(Icon)), findsNothing);
+    });
+
+    testWidgets('Kinora layout: groups in the mockup order, value at the right, "0 ms" offsets', (tester) async {
+      debugKinoraPhoneLayoutOverride = true;
+      await _pumpSheet(tester, supportsHdrControl: false);
+
+      double top(String label) => tester.getTopLeft(find.text(label)).dy;
+      expect(top(t.videoSettings.sleepTimer), lessThan(top(t.videoSettings.audioSync)));
+      expect(top(t.videoSettings.audioSync), lessThan(top(t.videoSettings.subtitleSync)));
+      expect(top(t.videoSettings.subtitleSync), lessThan(top(t.videoControls.autoPlayNext)));
+      // "0 ms", never "+0ms", once per sync row.
+      expect(find.text('0 ms'), findsNWidgets(2));
+      expect(find.text('+0ms'), findsNothing);
+      // The grouped rows have no leading icons.
+      final row = find.ancestor(of: find.text(t.videoSettings.audioSync), matching: _rowType).first;
+      expect(find.descendant(of: row, matching: find.byIcon(Symbols.sync_rounded)), findsNothing);
+      // The round close at the right of the title; nothing else in the header.
+      expect(find.byType(KSheetCloseButton), findsOneWidget);
+      expect(find.byType(Divider), findsNothing);
     });
 
     testWidgets('Plezy layout keeps the amber Material switch', (tester) async {
@@ -239,7 +260,7 @@ void main() {
       await _pumpSheet(tester, supportsHdrControl: true);
       await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
 
-      final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
+      final tile = find.ancestor(of: find.text('HDR'), matching: _rowType).first;
       final toggle = tester.widget<Switch>(find.descendant(of: tile, matching: find.byType(Switch)));
       expect(toggle.activeThumbColor, Colors.amber);
     });
@@ -257,7 +278,7 @@ void main() {
     await _pumpSheet(tester, player: player, supportsHdrControl: true);
     await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
 
-    final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
+    final tile = find.ancestor(of: find.text('HDR'), matching: _rowType).first;
     final toggle = find.descendant(of: tile, matching: find.byType(KSettingsSwitch));
     expect(tester.widget<KSettingsSwitch>(toggle).value, isTrue);
 
@@ -293,7 +314,7 @@ void main() {
     await _pumpSheet(tester, player: player, supportsHdrControl: true);
     await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
 
-    final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
+    final tile = find.ancestor(of: find.text('HDR'), matching: _rowType).first;
     final toggle = find.descendant(of: tile, matching: find.byType(KSettingsSwitch));
     await tester.tap(toggle);
     await tester.pumpAndSettle();
@@ -313,7 +334,7 @@ void main() {
     await _pumpSheet(tester, player: player, supportsHdrControl: true);
     await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
 
-    final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
+    final tile = find.ancestor(of: find.text('HDR'), matching: _rowType).first;
     final toggle = find.descendant(of: tile, matching: find.byType(KSettingsSwitch));
     await tester.tap(toggle);
     await tester.pumpAndSettle();
@@ -504,7 +525,7 @@ void main() {
       await _pumpSheet(tester, player: player, supportsHdrControl: true);
       await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
 
-      final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
+      final tile = find.ancestor(of: find.text('HDR'), matching: _rowType).first;
       final toggle = find.descendant(of: tile, matching: find.byType(KSettingsSwitch));
       expect(tester.widget<KSettingsSwitch>(toggle).value, isTrue);
 
@@ -560,7 +581,7 @@ void main() {
       expect(find.text('Inception'), findsOneWidget);
       expect(find.text('MKV'), findsWidgets);
 
-      await tester.tapAt(tester.getCenter(find.byIcon(Symbols.arrow_back_rounded)));
+      await tester.tapAt(tester.getCenter(find.byIcon(Symbols.arrow_back_ios_new_rounded)));
       await tester.pumpAndSettle();
       expect(find.text('MKV'), findsNothing);
       expect(find.text(t.videoSettings.performanceOverlay), findsOneWidget);
@@ -595,8 +616,11 @@ void main() {
 }
 
 /// The tick marking the selected option in one of the sheet's picker views.
+/// A menu row: Plezy's ListTile or the Kinora grouped row.
+final Finder _rowType = find.byWidgetPredicate((w) => w is ListTile || w is KSheetRow);
+
 Finder _tickOn(String label) => find.descendant(
-  of: find.ancestor(of: find.text(label), matching: find.byType(ListTile)).first,
+  of: find.ancestor(of: find.text(label), matching: _rowType).first,
   matching: find.byIcon(Symbols.check_rounded),
 );
 

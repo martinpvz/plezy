@@ -3,6 +3,7 @@ import '../desktop/geometry.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../focus/input_mode_tracker.dart';
 import '../../focus/key_event_utils.dart';
 import '../../utils/platform_detector.dart';
 import '../../widgets/app_icon.dart';
@@ -210,7 +211,17 @@ class KSettingsRow extends StatelessWidget {
     this.destructive = false,
     this.centered = false,
     this.tvHeight = KTvSettingsPane.rowHeight,
+    this.valueMaxWidth,
+    this.keyboardRing = false,
   });
+
+  /// Phone, tablet and desktop: the widest the [value] may get; null keeps 42 % of the settings column. Rows that
+  /// live in a narrower surface than the screen (a desktop panel) pass their own.
+  final double? valueMaxWidth;
+
+  /// Phone, tablet and desktop: a white ring around the row while it has the keyboard focus, and a stronger
+  /// hover fill. The sheets and panels of the player and the library turn it on.
+  final bool keyboardRing;
 
   /// TV: the row's minimum height (the settings' 84, in the pane and in every page and panel it opens; menus use 66).
   final double tvHeight;
@@ -345,7 +356,7 @@ class KSettingsRow extends StatelessWidget {
         if (value != null) ...[
           const SizedBox(width: 10),
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: kinoraSettingsColumnWidth(context) * 0.42),
+            constraints: BoxConstraints(maxWidth: valueMaxWidth ?? kinoraSettingsColumnWidth(context) * 0.42),
             child: DefaultTextStyle.merge(
               style: KSettings.valueText,
               maxLines: 1,
@@ -366,7 +377,7 @@ class KSettingsRow extends StatelessWidget {
       ),
     );
     if (!enabled) content = Opacity(opacity: 0.4, child: content);
-    return InkWell(
+    final row = InkWell(
       focusNode: focusNode,
       autofocus: autofocus,
       onTap: enabled ? onTap : null,
@@ -374,8 +385,53 @@ class KSettingsRow extends StatelessWidget {
       splashFactory: NoSplash.splashFactory,
       highlightColor: KSettings.pressed,
       focusColor: const Color(0x1FFFFFFF),
-      hoverColor: const Color(0x0AFFFFFF),
+      hoverColor: keyboardRing ? const Color(0x17FFFFFF) : const Color(0x0AFFFFFF),
       child: content,
+    );
+    return keyboardRing ? KFocusRing(child: row) : row;
+  }
+}
+
+/// A white ring inside its child's bounds while a descendant has the keyboard focus (never after a pointer
+/// click or a tap), for the rows of a group.
+class KFocusRing extends StatefulWidget {
+  const KFocusRing({super.key, required this.child, this.radius = 11});
+
+  final Widget child;
+  final double radius;
+
+  @override
+  State<KFocusRing> createState() => _KFocusRingState();
+}
+
+class _KFocusRingState extends State<KFocusRing> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) => setState(() => _focused = focused),
+      child: Stack(
+        children: [
+          widget.child,
+          if (_focused && InputModeTracker.currentMode == InputMode.keyboard)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(widget.radius),
+                      border: Border.all(color: const Color(0xCCFFFFFF), width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -102,6 +102,7 @@ class SleepTimerActiveStatus extends StatelessWidget {
         ],
       ),
     );
-    return kinora ? Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: status) : status;
+    // Kinora: a block of the page's stack, which already insets it.
+    return status;
   }
 }

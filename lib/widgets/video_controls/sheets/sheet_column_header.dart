@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/sheet_menu.dart';
+
 /// Left-aligned label above a sheet selection column.
 ///
 /// The [Align] has no `heightFactor`, so it only shrink-wraps while it sits on
@@ -12,6 +15,8 @@ class SheetColumnHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Kinora: the label above a group.
+    if (kinoraPhoneLayout(context)) return KSheetSectionLabel(label);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Align(

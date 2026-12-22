@@ -124,6 +124,19 @@ String formatSyncOffset(double offsetMs) {
   return '$sign$absMs$unit';
 }
 
+/// [formatSyncOffset] as the phone, tablet and desktop sheets show it: a space before the unit, a plain
+/// "0 ms" at zero and a real minus ("+50 ms", "−50 ms", "+12,5 s"). The TV keeps [formatSyncOffset].
+String formatSyncOffsetSpaced(double offsetMs) {
+  final absMs = offsetMs.abs().round();
+  final durationLocale = _getDurationLocale();
+  if (absMs == 0) return '0 ${durationLocale.millisecond(1, true)}';
+  final sign = offsetMs > 0 ? '+' : '\u2212';
+  if (absMs >= 10_000) {
+    return '$sign${(offsetMs.abs() / 1000).toStringAsFixed(1)} ${durationLocale.second(1, true)}';
+  }
+  return '$sign$absMs ${durationLocale.millisecond(1, true)}';
+}
+
 /// Gets the duration package locale based on the current app locale.
 /// Falls back to English if the locale is not supported by the duration package.
 DurationLocale _getDurationLocale() {

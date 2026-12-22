@@ -323,43 +323,96 @@ class KSheetGroup extends StatelessWidget {
 
 /// A row of a [KSheetGroup]: a [KSettingsRow] with the menu's conventions
 /// (icon badge, optional value on the right, chevron when it opens something
-/// else, red when destructive).
+/// else, red when destructive). The player and library sheets use it without an
+/// icon, with a grey [value] and a [checked] mark for the chosen option.
 class KSheetRow extends StatelessWidget {
   const KSheetRow({
     super.key,
     this.icon,
+    this.leading,
     required this.label,
+    this.subtitle,
     this.value,
     this.chevron = false,
+    this.checked = false,
+    this.trailing,
     this.destructive = false,
     this.centered = false,
+    this.enabled = true,
+    this.maxLines = 1,
     this.onTap,
+    this.onLongPress,
+    this.focusNode,
     this.autofocus = false,
+    this.ring = false,
   });
 
   final IconData? icon;
+
+  /// A picture instead of the icon badge (a chapter thumbnail).
+  final Widget? leading;
   final String label;
+
+  /// A second, grey line under the label.
+  final String? subtitle;
   final String? value;
   final bool chevron;
+
+  /// The chosen option of a list: a white check at the right.
+  final bool checked;
+
+  /// Replaces the chevron and the check (a switch).
+  final Widget? trailing;
   final bool destructive;
   final bool centered;
+  final bool enabled;
+
+  /// Lines the label may take before it is cut: 1 for a menu, 2 for a track name.
+  final int maxLines;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final FocusNode? focusNode;
 
   /// TV: take the D-pad when the panel opens.
   final bool autofocus;
 
+  /// Keyboard ring and a stronger hover (the sheets and panels of the player and the library).
+  final bool ring;
+
+  Widget _row(double? valueMaxWidth) => KSettingsRow(
+    icon: centered ? null : icon,
+    leading: leading,
+    title: Text(label, maxLines: maxLines, overflow: TextOverflow.ellipsis),
+    subtitle: subtitle != null ? Text(subtitle!) : null,
+    value: value != null ? Text(value!) : null,
+    valueMaxWidth: valueMaxWidth,
+    trailing:
+        trailing ??
+        (checked
+            ? const AppIcon(Symbols.check_rounded, size: 20, weight: 600, color: KColors.text)
+            : chevron
+            ? const SettingsChevron()
+            : null),
+    destructive: destructive,
+    centered: centered,
+    enabled: enabled,
+    focusNode: focusNode,
+    autofocus: autofocus,
+    keyboardRing: ring,
+    tvHeight: 66,
+    onTap: onTap,
+    onLongPress: onLongPress,
+  );
+
   @override
   Widget build(BuildContext context) {
-    return KSettingsRow(
-      icon: centered ? null : icon,
-      title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      value: value != null ? Text(value!) : null,
-      trailing: chevron ? const SettingsChevron() : null,
-      destructive: destructive,
-      centered: centered,
-      autofocus: autofocus,
-      tvHeight: 66,
-      onTap: onTap,
+    // TV: no layout builder, the rows keep sizing exactly as before.
+    if (!ring || kinoraTvLayout(context)) return _row(null);
+    // A choice row says whether it is the chosen one (the check is a picture, the state is for screen readers).
+    return Semantics(
+      selected: trailing == null && value == null ? checked : null,
+      container: false,
+      child: LayoutBuilder(builder: (context, box) => _row(box.maxWidth.isFinite ? box.maxWidth * 0.5 : null)),
     );
   }
 }

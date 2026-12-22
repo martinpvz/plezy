@@ -52,6 +52,8 @@ import 'version_quality_sheet.dart';
 import '../../../kinora/loader.dart';
 import '../../../kinora/phone_layout.dart';
 import '../../../kinora/settings/settings_style.dart';
+import '../../../kinora/sheet_menu.dart';
+import '../../../kinora/sheet_page.dart';
 import '../../../kinora/tokens.dart';
 import '../../../kinora/tv/player/tv_settings_panel.dart';
 import '../../../kinora/tv/tv_layout.dart';
@@ -59,6 +61,7 @@ import '../../../kinora/tv/tv_list.dart';
 import '../../../models/transcode_quality_preset.dart';
 
 part '../../../kinora/tv/player/video_settings_tv.dart';
+part '../../../kinora/player/video_settings_kinora.dart';
 
 enum _SettingsView {
   menu,
@@ -92,6 +95,17 @@ class _SettingsMenuItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Kinora phone, tablet and desktop: a row of a grouped list, no icon, the value in grey and a chevron.
+    if (kinoraPhoneLayout(context)) {
+      return KSheetRow(
+        label: title,
+        value: valueText.isEmpty ? null : valueText,
+        chevron: true,
+        ring: true,
+        maxLines: 2,
+        onTap: onTap,
+      );
+    }
     final t = tokens(context);
     final valueWidget = Text(
       valueText,
@@ -285,6 +299,15 @@ class _SettingsToggleItemState extends State<_SettingsToggleItem> {
             onSelect: isPending ? null : () => _write(!displayedValue),
           );
         }
+        if (kinoraPhoneLayout(context)) {
+          // A pending write disables the row, as before; the write itself and its ordering guard are the same.
+          return KSheetSwitchRow(
+            label: widget.title,
+            subtitle: widget.subtitle,
+            value: displayedValue,
+            onChanged: isPending ? null : _write,
+          );
+        }
         return FocusableListTile(
           leading: AppIcon(
             widget.icon,
@@ -353,6 +376,7 @@ class _AudioRenderingModeItemState extends State<_AudioRenderingModeItem> {
       _ => t.videoSettings.audioOutputStereo,
     };
     final highlighted = mode.isDolbyAtmos || mode.isDolbyAudio;
+    if (kinoraPhoneLayout(context)) return KSheetRow(label: t.videoSettings.audioOutput, value: label, ring: true);
     return FocusableListTile(
       leading: AppIcon(
         Symbols.spatial_audio_rounded,
@@ -400,6 +424,8 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
   late _SettingsView _currentView = widget.startOnSpeed ? _SettingsView.speed : _SettingsView.menu;
   // Kinora TV: the menu row to put focus back on when a sub-page goes Back.
   _SettingsView? _tvReturnTo;
+  // Kinora phone, tablet and desktop: which way the page slides (into a sub-page, or back).
+  bool _kForward = true;
   late int _audioSyncOffset;
   late int _subtitleSyncOffset;
   late double _zoomScale;
@@ -632,6 +658,7 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
 
   void _navigateTo(_SettingsView view) {
     setState(() {
+      _kForward = true;
       _currentView = view;
     });
     OverlaySheetController.maybeOf(context)?.refocus();
@@ -685,6 +712,7 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
 
   void _navigateBack() {
     setState(() {
+      _kForward = false;
       _currentView = _SettingsView.menu;
     });
     // The HDR rows live on the menu only, so this is the moment a stale answer
@@ -1570,6 +1598,7 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
   Widget build(BuildContext context) {
     // Kinora TV: the side panel of the audio / subtitles menu.
     if (kinoraTvLayout(context)) return _buildTvPanel();
+    if (kinoraPhoneLayout(context)) return _buildKinoraPage();
     final sleepTimer = SleepTimerService();
     final isShaderActive = _state.shaderService != null && _state.shaderService!.currentPreset.isEnabled;
     final isZoomActive = (_zoomScale - 1.0).abs() > 0.0001;

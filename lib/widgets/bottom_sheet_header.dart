@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/phone_layout.dart';
+import '../kinora/sheet_page.dart';
 import '../kinora/tokens.dart';
 import '../utils/platform_detector.dart';
 
@@ -67,6 +69,17 @@ class BottomSheetHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Phones and tablets: the one Kinora sheet header (title left in 18 / 700, round close right, a round back on
+    // a sub-page, no icon and no hairline), the same as the player, filter and sort sheets. A caller-supplied
+    // [leading] widget still wins.
+    if (kinoraPhoneLayout(context) && leading == null && titleStyle == null) {
+      return KSheetHeader(
+        title: title,
+        onBack: onBack,
+        onClose: onClose ?? () => OverlaySheetController.closeAdaptive(context),
+        action: action,
+      );
+    }
     final usesBackButton = leading == null && onBack != null;
 
     Widget? resolvedLeading;

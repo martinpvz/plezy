@@ -7,6 +7,9 @@ import '../../../services/playback_subtitle_resolver.dart';
 import '../../../services/track_selection_service.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../utils/track_label_builder.dart';
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/sheet_menu.dart';
+import '../../../kinora/sheet_page.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/focusable_list_tile.dart';
 import '../../../widgets/overlay_sheet.dart';
@@ -61,6 +64,8 @@ class TrackSheet extends StatelessWidget {
           icon = Symbols.subtitles_rounded;
         }
 
+        final kinora = kinoraPhoneLayout(context);
+        Widget wrap(Widget body) => kinora ? KSheetScrollBody(child: body) : body;
         return BaseVideoControlSheet(
           title: title,
           icon: icon,
@@ -114,17 +119,19 @@ class TrackSheet extends StatelessWidget {
               }
 
               if (showAudio && showSubtitles) {
-                return SheetSplitColumns(
-                  start: FocusTraversalGroup(child: audioColumnFor(selection, true)),
-                  end: FocusTraversalGroup(child: subtitleColumnFor(selection, true)),
+                return wrap(
+                  SheetSplitColumns(
+                    start: FocusTraversalGroup(child: audioColumnFor(selection, true)),
+                    end: FocusTraversalGroup(child: subtitleColumnFor(selection, true)),
+                  ),
                 );
               }
 
               if (showAudio) {
-                return audioColumnFor(selection, false);
+                return wrap(audioColumnFor(selection, false));
               }
 
-              return subtitleColumnFor(selection, false);
+              return wrap(subtitleColumnFor(selection, false));
             },
           ),
         );
@@ -493,21 +500,30 @@ class _SubtitleColumn extends StatelessWidget {
 List<Widget> _buildSubtitleSearchFooter(BuildContext context, TrackControlsState state) {
   if (!state.canSearchSubtitles) return const [];
 
+  void openSearch() => OverlaySheetController.of(context).push(
+    builder: (_) => SubtitleSearchSheet(
+      ratingKey: state.ratingKey,
+      serverId: state.serverId!,
+      mediaTitle: state.mediaTitle,
+      onSubtitleDownloaded: state.onSubtitleDownloaded,
+    ),
+  );
+
+  // Kinora: its own group under the subtitles.
+  if (kinoraPhoneLayout(context)) {
+    return [
+      KSheetGroup(
+        children: [KSheetRow(label: t.videoControls.searchSubtitles, chevron: true, ring: true, onTap: openSearch)],
+      ),
+    ];
+  }
+
   return [
     Divider(height: 1, color: Theme.of(context).dividerColor),
     FocusableListTile(
       leading: const AppIcon(Symbols.search_rounded),
       title: Text(t.videoControls.searchSubtitles),
-      onTap: () {
-        OverlaySheetController.of(context).push(
-          builder: (_) => SubtitleSearchSheet(
-            ratingKey: state.ratingKey,
-            serverId: state.serverId!,
-            mediaTitle: state.mediaTitle,
-            onSubtitleDownloaded: state.onSubtitleDownloaded,
-          ),
-        );
-      },
+      onTap: openSearch,
     ),
   ];
 }

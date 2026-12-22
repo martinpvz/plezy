@@ -62,6 +62,9 @@ class OverlaySheetController {
   /// Whether a sheet is currently showing (including while animating closed).
   bool get isOpen => _state._isOpen;
 
+  /// Whether the open sheet is the desktop's anchored panel rather than a bottom sheet.
+  bool get isAnchored => false;
+
   /// Show a sheet with [builder] content. Returns a Future that completes
   /// when the sheet is closed (with an optional result).
   ///

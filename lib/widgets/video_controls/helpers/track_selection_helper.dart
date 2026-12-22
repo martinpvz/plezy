@@ -4,6 +4,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../theme/mono_tokens.dart';
 import '../../../utils/track_label_builder.dart';
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/sheet_menu.dart';
+import '../../../kinora/tokens.dart';
 import '../../../widgets/focusable_list_tile.dart';
 
 class TrackSelectionHelper {
@@ -55,8 +58,23 @@ class TrackSelectionHelper {
     );
   }
 
+  static Widget _kinoraBadge(Widget badge) => badge;
+
   /// Build a numbered badge for primary/secondary subtitle indicators.
   static Widget buildTrackBadge(BuildContext context, int number) {
+    if (kinoraPhoneLayout(context)) {
+      // White square with a dark number: there is no accent colour.
+      return Container(
+        width: 20,
+        height: 20,
+        decoration: const BoxDecoration(color: KColors.text, borderRadius: BorderRadius.all(Radius.circular(5))),
+        alignment: .center,
+        child: Text(
+          number.toString(),
+          style: const TextStyle(fontFamily: 'Inter', color: Color(0xFF000000), fontSize: 12, fontWeight: .w700),
+        ),
+      );
+    }
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
       width: 18,
@@ -82,6 +100,23 @@ class TrackSelectionHelper {
     VoidCallback? onSecondaryTap,
     Widget? badge,
   }) {
+    // Kinora phone, tablet and desktop: a row of a group, the chosen option marked with a check.
+    if (kinoraPhoneLayout(context)) {
+      Widget row = KSheetRow(
+        key: key,
+        label: label,
+        subtitle: secondaryLabel,
+        checked: isSelected && badge == null,
+        trailing: badge != null ? _kinoraBadge(badge) : null,
+        focusNode: focusNode,
+        maxLines: 2,
+        ring: true,
+        onTap: onTap,
+        onLongPress: onLongPress,
+      );
+      if (onSecondaryTap != null) row = GestureDetector(onSecondaryTap: onSecondaryTap, child: row);
+      return row;
+    }
     final primaryColor = Theme.of(context).colorScheme.primary;
     Widget? trailing;
     if (badge != null) {

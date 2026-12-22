@@ -6,6 +6,8 @@ import '../../../i18n/strings.g.dart';
 import '../../../media/media_version.dart';
 import '../../../models/transcode_quality_preset.dart';
 import '../../../utils/quality_preset_labels.dart';
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/sheet_menu.dart';
 import '../../../widgets/focusable_list_tile.dart';
 import '../../../widgets/overlay_sheet.dart';
 import 'sheet_selection_column.dart';
@@ -211,6 +213,23 @@ class _SelectionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Kinora: a row of a group, the size estimate in grey at the right and a check on the chosen one.
+    if (kinoraPhoneLayout(context)) {
+      final hasText = trailingText != null && trailingText!.isNotEmpty;
+      return KSheetRow(
+        label: label,
+        value: hasText ? trailingText : null,
+        checked: isSelected,
+        enabled: enabled,
+        maxLines: 2,
+        ring: true,
+        // The size and the check side by side.
+        trailing: hasText && isSelected
+            ? const AppIcon(Symbols.check_rounded, size: 20, weight: 600, color: Color(0xFFFFFFFF))
+            : null,
+        onTap: onTap,
+      );
+    }
     final scheme = Theme.of(context).colorScheme;
     final primary = scheme.primary;
     final disabledColor = scheme.onSurface.withValues(alpha: 0.38);
