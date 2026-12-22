@@ -119,7 +119,7 @@ class KSearchSectionShelf extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(KSpace.screenH, 0, KSpace.screenH, 10),
+            padding: EdgeInsets.fromLTRB(KSpace.screenH, 0, KSpace.screenH, 10 - _ringRoom(context)),
             child: Text(title, style: KText.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           RepaintBoundary(
@@ -141,6 +141,10 @@ class KSearchSectionShelf extends StatelessWidget {
     );
   }
 }
+
+/// Desktop: room over the cards for the keyboard ring of the focused one, which grows past the shelf's top edge.
+/// Taken from the gap under the title, so nothing moves.
+double _ringRoom(BuildContext context) => kinoraDesktop(context) ? 6 : 0;
 
 /// One shelf of cards. A shelf lands in the frame its results do, and a
 /// phone's results are several shelves of fresh cards: built together that was
@@ -224,15 +228,16 @@ class _MediaShelfState extends State<_MediaShelf> with SkeletonUpgradeScheduler 
       onNavigateUp,
     );
 
+    final ringRoom = _ringRoom(context);
     return SizedBox(
-      height: rowHeight,
+      height: rowHeight + ringRoom,
       child: BudgetedRow(
         show: _admitted,
         generation: 0,
         onAdmitted: () => _admitted = true,
         builder: (context) => ListView.builder(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.screenH - 3),
+          padding: EdgeInsets.fromLTRB(KSpace.screenH - 3, ringRoom, KSpace.screenH - 3, 0),
           itemCount: items.length,
           addAutomaticKeepAlives: false,
           // Cards inflate as they scroll in, as in a Home row, not a few
