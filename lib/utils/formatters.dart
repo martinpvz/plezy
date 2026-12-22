@@ -78,7 +78,12 @@ String formatRuntime(Duration duration) {
 /// Only Spanish and English have the "left" pattern with a full runtime; the other locales keep their translated
 /// "N min left" with the total in minutes.
 String formatTimeLeft(Duration timeLeft) {
-  if (_hasRuntimeStrings) return t.tvHome.timeLeft(time: formatRuntime(timeLeft));
+  if (_hasRuntimeStrings) {
+    final minutes = timeLeft.inMinutes;
+    final time = formatRuntime(timeLeft);
+    // "Queda 1 min", "Queda 1 h": the Spanish verb follows the number.
+    return minutes <= 1 || minutes == 60 ? t.tvHome.timeLeftOne(time: time) : t.tvHome.timeLeft(time: time);
+  }
   return t.discover.minutesLeft(minutes: timeLeft.inMinutes < 1 ? 1 : timeLeft.inMinutes);
 }
 

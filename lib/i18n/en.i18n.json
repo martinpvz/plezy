@@ -1375,6 +1375,7 @@
     "tagRank": "No. ${rank} on your server",
     "episodeShort": "S${season} · E${episode}",
     "timeLeft": "${time} left",
+    "timeLeftOne": "${time} left",
     "minutes": "${minutes} min",
     "hoursMinutes": "${hours} h ${minutes} min"
   },
@@ -2176,8 +2177,8 @@
     "syncOffsetDescription": "Shift your video if it runs ahead of or behind the room.",
     "offsetHint": "Your copy is ${difference} than the room's video.",
     "applyDifference": "Use ${offset}",
-    "offsetMinusSecond": "-1 s",
-    "offsetMinusTenth": "-100 ms",
+    "offsetMinusSecond": "−1 s",
+    "offsetMinusTenth": "−100 ms",
     "offsetPlusTenth": "+100 ms",
     "offsetPlusSecond": "+1 s",
     "participants": "Participants",

@@ -1041,10 +1041,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
     return BottomSheetPageScaffold(
       title: t.libraries.libraryOptions,
       icon: Symbols.tune_rounded,
-      child: ListView(
-        primary: false,
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(vertical: 8),
+      child: BottomSheetList(
         children: [
           FocusableListTile(
             leading: const AppIcon(Symbols.category_rounded, fill: 1),
@@ -1114,12 +1111,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
       title: t.libraries.groupings.title,
       icon: Symbols.category_rounded,
       onBack: onBack,
-      child: ListView(
-        primary: false,
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        children: _buildGroupingTiles(onSelected),
-      ),
+      child: BottomSheetList(children: _buildGroupingTiles(onSelected)),
     );
   }
 

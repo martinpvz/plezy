@@ -1448,6 +1448,7 @@ class _Translations$tvHome$es extends Translations$tvHome$en {
 	@override String tagRank({required Object rank}) => 'N.º ${rank} en tu servidor';
 	@override String episodeShort({required Object season, required Object episode}) => 'T${season} · E${episode}';
 	@override String timeLeft({required Object time}) => 'Quedan ${time}';
+	@override String timeLeftOne({required Object time}) => 'Queda ${time}';
 	@override String minutes({required Object minutes}) => '${minutes} min';
 	@override String hoursMinutes({required Object hours, required Object minutes}) => '${hours} h ${minutes} min';
 }
@@ -2175,8 +2176,8 @@ class _Translations$watchTogether$es extends Translations$watchTogether$en {
 	@override String get syncOffsetDescription => 'Desplaza tu video si va por delante o por detrás de la sala.';
 	@override String offsetHint({required Object difference}) => 'Tu copia es ${difference} que el video de la sala.';
 	@override String applyDifference({required Object offset}) => 'Usar ${offset}';
-	@override String get offsetMinusSecond => '-1 s';
-	@override String get offsetMinusTenth => '-100 ms';
+	@override String get offsetMinusSecond => '−1 s';
+	@override String get offsetMinusTenth => '−100 ms';
 	@override String get offsetPlusTenth => '+100 ms';
 	@override String get offsetPlusSecond => '+1 s';
 	@override String get participants => 'Participantes';
@@ -5177,6 +5178,7 @@ extension on TranslationsEs {
 			'tvHome.tagRank' => ({required Object rank}) => 'N.º ${rank} en tu servidor',
 			'tvHome.episodeShort' => ({required Object season, required Object episode}) => 'T${season} · E${episode}',
 			'tvHome.timeLeft' => ({required Object time}) => 'Quedan ${time}',
+			'tvHome.timeLeftOne' => ({required Object time}) => 'Queda ${time}',
 			'tvHome.minutes' => ({required Object minutes}) => '${minutes} min',
 			'tvHome.hoursMinutes' => ({required Object hours, required Object minutes}) => '${hours} h ${minutes} min',
 			'kinoraHome.featuredCollection' => 'Colección destacada',
@@ -5449,9 +5451,9 @@ extension on TranslationsEs {
 			'startup.repairBodySignInsKept' => 'Tus servidores y perfiles deberían permanecer con la sesión iniciada.',
 			'startup.repairBodySignInsLost' => 'La clave que protege tus inicios de sesión guardados no se puede recuperar de este archivo, por lo que tendrás que iniciar sesión de nuevo en cada servidor y perfil. Nada en tu servidor de medios se ve afectado.',
 			'startup.repairBodySessionsUncertain' => 'Los rastreadores (MAL, AniList, Simkl, Trakt) y Seerr se guardan por separado y pueden sobrevivir o no. Kinora te dirá exactamente qué ha conservado.',
-			'startup.repairConfirm' => 'Reparar',
 			_ => null,
 		} ?? switch (path) {
+			'startup.repairConfirm' => 'Reparar',
 			'startup.repairSucceeded' => 'Almacenamiento reparado',
 			'startup.repairNeedsRestart' => 'Almacenamiento reparado: es necesario reiniciar',
 			'startup.restartRequiredBody' => 'Tus datos se repararon, pero Kinora debe iniciarse de nuevo antes de poder usarlos. Cierra Kinora y ábrelo otra vez.',
@@ -5863,8 +5865,8 @@ extension on TranslationsEs {
 			'watchTogether.syncOffsetDescription' => 'Desplaza tu video si va por delante o por detrás de la sala.',
 			'watchTogether.offsetHint' => ({required Object difference}) => 'Tu copia es ${difference} que el video de la sala.',
 			'watchTogether.applyDifference' => ({required Object offset}) => 'Usar ${offset}',
-			'watchTogether.offsetMinusSecond' => '-1 s',
-			'watchTogether.offsetMinusTenth' => '-100 ms',
+			'watchTogether.offsetMinusSecond' => '−1 s',
+			'watchTogether.offsetMinusTenth' => '−100 ms',
 			'watchTogether.offsetPlusTenth' => '+100 ms',
 			'watchTogether.offsetPlusSecond' => '+1 s',
 			'watchTogether.participants' => 'Participantes',
@@ -5963,9 +5965,9 @@ extension on TranslationsEs {
 			'downloads.tvShows' => 'Series de TV',
 			'downloads.movies' => 'Películas',
 			'downloads.music' => 'Música',
-			'downloads.tracksQueued' => ({required Object count}) => '${count} canciones en cola para descargar',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.tracksQueued' => ({required Object count}) => '${count} canciones en cola para descargar',
 			'downloads.noDownloads' => 'No hay descargas aún',
 			'downloads.noDownloadsDescription' => 'El contenido descargado aparecerá aquí para verlo sin conexión',
 			'downloads.downloadNow' => 'Descargar',
@@ -6477,9 +6479,9 @@ extension on TranslationsEs {
 			'addServer.signInWithPlexCardSubtitle' => 'Autoriza este dispositivo. Se agregan servidores compartidos.',
 			'addServer.signInWithPlexCardSubtitleScoped' => 'Autoriza una cuenta Plex. Los usuarios de Home se convierten en perfiles.',
 			'addServer.connectToMediaBrowserCard' => ({required Object product}) => 'Conectar a ${product}',
-			'addServer.connectToMediaBrowserCardSubtitle' => 'Introduce la URL de tu servidor, el nombre de usuario y la contraseña.',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.connectToMediaBrowserCardSubtitle' => 'Introduce la URL de tu servidor, el nombre de usuario y la contraseña.',
 			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Inicia sesión en tu servidor ${product}. Se vincula a ${name}.',
 			'addServer.borrowFromAnotherProfile' => 'Tomar prestado de otro perfil',
 			'addServer.borrowFromAnotherProfileSubtitle' => 'Reutiliza la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',

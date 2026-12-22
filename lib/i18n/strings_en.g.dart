@@ -3564,6 +3564,9 @@ class Translations$tvHome$en {
 	/// en: '${time} left'
 	String timeLeft({required Object time}) => '${time} left';
 
+	/// en: '${time} left'
+	String timeLeftOne({required Object time}) => '${time} left';
+
 	/// en: '${minutes} min'
 	String minutes({required Object minutes}) => '${minutes} min';
 
@@ -5255,11 +5258,11 @@ class Translations$watchTogether$en {
 	/// en: 'Use ${offset}'
 	String applyDifference({required Object offset}) => 'Use ${offset}';
 
-	/// en: '-1 s'
-	String get offsetMinusSecond => '-1 s';
+	/// en: '−1 s'
+	String get offsetMinusSecond => '−1 s';
 
-	/// en: '-100 ms'
-	String get offsetMinusTenth => '-100 ms';
+	/// en: '−100 ms'
+	String get offsetMinusTenth => '−100 ms';
 
 	/// en: '+100 ms'
 	String get offsetPlusTenth => '+100 ms';
@@ -10453,6 +10456,7 @@ extension on Translations {
 			'tvHome.tagRank' => ({required Object rank}) => 'No. ${rank} on your server',
 			'tvHome.episodeShort' => ({required Object season, required Object episode}) => 'S${season} · E${episode}',
 			'tvHome.timeLeft' => ({required Object time}) => '${time} left',
+			'tvHome.timeLeftOne' => ({required Object time}) => '${time} left',
 			'tvHome.minutes' => ({required Object minutes}) => '${minutes} min',
 			'tvHome.hoursMinutes' => ({required Object hours, required Object minutes}) => '${hours} h ${minutes} min',
 			'kinoraHome.featuredCollection' => 'Featured Collection',
@@ -10725,9 +10729,9 @@ extension on Translations {
 			'startup.repairBodySignInsKept' => 'Your servers and profiles should stay signed in.',
 			'startup.repairBodySignInsLost' => 'The key protecting your saved sign-ins cannot be recovered from this file, so you will have to sign in to every server and profile again. Nothing on your media server is affected.',
 			'startup.repairBodySessionsUncertain' => 'Trackers (MAL, AniList, Simkl, Trakt) and Seerr are stored separately and may or may not survive. Kinora will tell you exactly what it kept.',
-			'startup.repairConfirm' => 'Repair',
 			_ => null,
 		} ?? switch (path) {
+			'startup.repairConfirm' => 'Repair',
 			'startup.repairSucceeded' => 'Storage repaired',
 			'startup.repairNeedsRestart' => 'Storage repaired — restart required',
 			'startup.restartRequiredBody' => 'Your data was repaired, but Kinora has to start fresh before it can use it. Close Kinora and open it again.',
@@ -11139,8 +11143,8 @@ extension on Translations {
 			'watchTogether.syncOffsetDescription' => 'Shift your video if it runs ahead of or behind the room.',
 			'watchTogether.offsetHint' => ({required Object difference}) => 'Your copy is ${difference} than the room\'s video.',
 			'watchTogether.applyDifference' => ({required Object offset}) => 'Use ${offset}',
-			'watchTogether.offsetMinusSecond' => '-1 s',
-			'watchTogether.offsetMinusTenth' => '-100 ms',
+			'watchTogether.offsetMinusSecond' => '−1 s',
+			'watchTogether.offsetMinusTenth' => '−100 ms',
 			'watchTogether.offsetPlusTenth' => '+100 ms',
 			'watchTogether.offsetPlusSecond' => '+1 s',
 			'watchTogether.participants' => 'Participants',
@@ -11239,9 +11243,9 @@ extension on Translations {
 			'downloads.tvShows' => 'TV Shows',
 			'downloads.movies' => 'Movies',
 			'downloads.music' => 'Music',
-			'downloads.tracksQueued' => ({required Object count}) => '${count} tracks queued for download',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.tracksQueued' => ({required Object count}) => '${count} tracks queued for download',
 			'downloads.noDownloads' => 'No downloads yet',
 			'downloads.noDownloadsDescription' => 'Downloaded content will appear here for offline viewing',
 			'downloads.downloadNow' => 'Download',
@@ -11753,9 +11757,9 @@ extension on Translations {
 			'addServer.signInWithPlexCardSubtitle' => 'Authorize this device. Shared servers are added.',
 			'addServer.signInWithPlexCardSubtitleScoped' => 'Authorize a Plex account. Home users become profiles.',
 			'addServer.connectToMediaBrowserCard' => ({required Object product}) => 'Connect to ${product}',
-			'addServer.connectToMediaBrowserCardSubtitle' => 'Enter your server URL, username, and password.',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.connectToMediaBrowserCardSubtitle' => 'Enter your server URL, username, and password.',
 			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Sign in to your ${product} server. Binds to ${name}.',
 			'addServer.borrowFromAnotherProfile' => 'Borrow from another profile',
 			'addServer.borrowFromAnotherProfileSubtitle' => 'Reuse another profile\'s connection. PIN-protected profiles require a PIN.',

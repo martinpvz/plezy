@@ -93,3 +93,19 @@ class BottomSheetPageScaffold extends StatelessWidget {
     return content;
   }
 }
+
+/// The short list a [BottomSheetPageScaffold] shows: as tall as its rows, 8 px above and below, plus the bottom
+/// inset when the sheet lets its lists scroll under the home indicator (0 otherwise, a SafeArea already took it).
+class BottomSheetList extends StatelessWidget {
+  final List<Widget> children;
+
+  const BottomSheetList({super.key, required this.children});
+
+  static EdgeInsets paddingOf(BuildContext context) =>
+      EdgeInsets.only(top: 8, bottom: 8 + MediaQuery.paddingOf(context).bottom);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(primary: false, shrinkWrap: true, padding: paddingOf(context), children: children);
+  }
+}

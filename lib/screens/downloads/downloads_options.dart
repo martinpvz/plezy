@@ -249,10 +249,7 @@ mixin DownloadsTabOptionsMixin<T extends StatefulWidget> on State<T> implements 
     return BottomSheetPageScaffold(
       title: t.downloads.options,
       icon: Symbols.tune_rounded,
-      child: ListView(
-        primary: false,
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(vertical: 8),
+      child: BottomSheetList(
         children: [
           FocusableListTile(
             leading: const AppIcon(Symbols.category_rounded, fill: 1),
@@ -320,10 +317,7 @@ mixin DownloadsTabOptionsMixin<T extends StatefulWidget> on State<T> implements 
       title: t.libraries.groupings.title,
       icon: Symbols.category_rounded,
       onBack: onBack,
-      child: ListView(
-        primary: false,
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(vertical: 8),
+      child: BottomSheetList(
         children: [
           for (final grouping in groupingOptions)
             FocusableListTile(

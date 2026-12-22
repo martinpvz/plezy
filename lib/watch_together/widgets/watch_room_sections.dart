@@ -227,7 +227,10 @@ class WatchSheetPage extends StatelessWidget {
         title: title,
         onBack: nested ? () => OverlaySheetController.popAdaptive(context) : null,
         child: SingleChildScrollView(
-          padding: EdgeInsets.only(bottom: 16, top: watchKinora(context) ? 8 : 0),
+          padding: EdgeInsets.only(
+            bottom: 16 + MediaQuery.paddingOf(context).bottom,
+            top: watchKinora(context) ? 8 : 0,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

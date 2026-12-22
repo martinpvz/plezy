@@ -417,7 +417,7 @@ class _FiltersBottomSheetState extends State<FiltersBottomSheet> {
     return ListView.builder(
       primary: false,
       shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: BottomSheetList.paddingOf(context),
       itemCount: _sortedFilters.length,
       itemBuilder: (context, index) {
         final filter = _sortedFilters[index];

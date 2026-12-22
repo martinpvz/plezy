@@ -100,9 +100,8 @@ abstract final class KTvHomeInfo {
     );
   }
 
-  /// "21 min" / "1 h 5 min".
-  static String timeLabel(int milliseconds) =>
-      formatRuntime(Duration(minutes: (milliseconds / 60000).ceil().clamp(1, 1 << 30)));
+  /// Whole minutes, rounded up: 20 min 10 s left reads "21 min".
+  static Duration _wholeMinutes(int milliseconds) => Duration(minutes: (milliseconds / 60000).ceil().clamp(1, 1 << 30));
 
   /// The two lines under a Continue Watching card: the show (or movie) title
   /// and "T1 · E3 · Quedan 21 min" / "Quedan 48 min". The second is null when
@@ -116,11 +115,11 @@ abstract final class KTvHomeInfo {
     }
     final duration = item.durationMs;
     if (item.hasResumeProgress && duration != null) {
-      parts.add(t.tvHome.timeLeft(time: timeLabel(duration - (item.viewOffsetMs ?? 0))));
+      parts.add(formatTimeLeft(_wholeMinutes(duration - (item.viewOffsetMs ?? 0))));
     } else if (item.isEpisode) {
       parts.add(t.kinoraHome.nextEpisode);
     } else if (duration != null && duration > 0) {
-      parts.add(timeLabel(duration));
+      parts.add(formatRuntime(_wholeMinutes(duration)));
     }
     return (title: item.displayTitle, detail: parts.isEmpty ? null : parts.join(' · '));
   }
