@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
+import '../../kinora/settings/settings_style.dart' show KSettingsChoiceMark;
 import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
 import '../../providers/theme_provider.dart';
@@ -204,11 +205,7 @@ class _ThemeOptionTile extends StatelessWidget {
                 child: const AppIcon(Symbols.lock_rounded, fill: 1, size: 20),
               ),
             ),
-          AppIcon(
-            selected ? Symbols.radio_button_checked_rounded : Symbols.radio_button_unchecked_rounded,
-            fill: 1,
-            color: selected ? primary : null,
-          ),
+          KSettingsChoiceMark(selected: selected, color: primary),
         ],
       ),
       autofocus: autofocus,

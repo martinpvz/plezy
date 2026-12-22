@@ -160,6 +160,36 @@ class _ChevronPainter extends CustomPainter {
   bool shouldRepaint(_ChevronPainter oldDelegate) => false;
 }
 
+/// The "chosen" mark of a single-choice settings row. On TV it is the check the choice panels use, on the
+/// chosen option only (black on the focused white row, white otherwise), so there is one way to say "chosen";
+/// elsewhere it is the radio glyph, tinted with [color] when chosen.
+class KSettingsChoiceMark extends StatelessWidget {
+  const KSettingsChoiceMark({super.key, required this.selected, this.color});
+
+  final bool selected;
+
+  /// Radio tint when chosen (not used on TV).
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      if (!selected) return const SizedBox.shrink();
+      return AppIcon(
+        Symbols.check_rounded,
+        size: 22,
+        weight: 600,
+        color: KTvRowFocused.of(context) ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
+      );
+    }
+    return AppIcon(
+      selected ? Symbols.radio_button_checked_rounded : Symbols.radio_button_unchecked_rounded,
+      fill: 1,
+      color: selected ? color : null,
+    );
+  }
+}
+
 /// One row of an inset group (canvas `.row`): icon square, title (+ optional
 /// subtitle), right-aligned value and a trailing accessory (chevron, switch).
 /// Press highlight like iOS; keeps a [focusNode] for keyboard/remote focus.

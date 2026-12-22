@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../kinora/settings/settings_style.dart' show KSettingsChoiceMark;
 import '../../focus/dpad_navigator.dart';
 import '../../focus/focus_theme.dart';
 import '../../focus/focusable_button.dart';
@@ -571,11 +572,7 @@ class _SlotTile extends StatelessWidget {
               padding: const EdgeInsets.only(right: 8),
               child: AppIcon(Symbols.warning_rounded, fill: 1, size: 20, color: scheme.error),
             ),
-          AppIcon(
-            selected ? Symbols.radio_button_checked_rounded : Symbols.radio_button_unchecked_rounded,
-            fill: 1,
-            color: selected ? scheme.primary : null,
-          ),
+          KSettingsChoiceMark(selected: selected, color: scheme.primary),
         ],
       ),
       onTap: onTap,

@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/widgets/app_icon.dart';
 
+import '../../kinora/settings/settings_style.dart' show KSettingsChoiceMark;
 import '../../widgets/dialog_action_button.dart';
 import '../../focus/focusable_button.dart';
 import '../../focus/focusable_text_field.dart';
@@ -142,11 +143,7 @@ class _PlayerTile extends StatelessWidget {
                 onPressed: () => svc.removeCustomExternalPlayer(player.id),
               ),
             ),
-          AppIcon(
-            isSelected ? Symbols.radio_button_checked_rounded : Symbols.radio_button_unchecked_rounded,
-            fill: 1,
-            color: isSelected ? Theme.of(context).colorScheme.primary : null,
-          ),
+          KSettingsChoiceMark(selected: isSelected, color: Theme.of(context).colorScheme.primary),
         ],
       ),
       onTap: () => svc.selectExternalPlayer(player),

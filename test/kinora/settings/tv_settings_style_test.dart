@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:plezy/widgets/app_icon.dart';
 import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_list.dart';
@@ -67,5 +69,35 @@ void main() {
     expect(tester.getSize(find.ancestor(of: find.text('Uno'), matching: find.byType(Container)).first).height, 84);
     final clip = tester.widget<ClipRRect>(find.byType(ClipRRect).first);
     expect(clip.borderRadius, BorderRadius.circular(24));
+  });
+
+  group('KSettingsChoiceMark', () {
+    Future<void> pumpMark(WidgetTester tester, {required bool selected, bool rowFocused = false}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: KTvRowFocused(
+            focused: rowFocused,
+            child: KSettingsChoiceMark(selected: selected, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('TV: a check on the chosen option only, black on the focused white row', (tester) async {
+      await pumpMark(tester, selected: true, rowFocused: true);
+      expect(tester.widget<AppIcon>(find.byType(AppIcon)).color, const Color(0xFF000000));
+      expect(tester.widget<AppIcon>(find.byType(AppIcon)).icon, Symbols.check_rounded);
+      await pumpMark(tester, selected: true);
+      expect(tester.widget<AppIcon>(find.byType(AppIcon)).color, const Color(0xFFFFFFFF));
+      await pumpMark(tester, selected: false, rowFocused: true);
+      expect(find.byType(AppIcon), findsNothing);
+    });
+
+    testWidgets('outside TV it stays the radio glyph', (tester) async {
+      debugKinoraTvLookOverride = false;
+      TvDetectionService.debugReset();
+      await pumpMark(tester, selected: false);
+      expect(tester.widget<AppIcon>(find.byType(AppIcon)).icon, Symbols.radio_button_unchecked_rounded);
+    });
   });
 }
