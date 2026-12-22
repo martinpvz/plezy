@@ -504,8 +504,9 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
     } else {
       exit = _animationController.reverse();
     }
-    exit.then((_) {
-      if (!mounted) return;
+    // A stopped ticker never completes `then`; cleanup must run however the exit ends.
+    exit.whenCompleteOrCancel(() {
+      if (!mounted || !_isClosing) return;
       setState(() {
         for (final entry in _pageStack) {
           if (!entry.completer.isCompleted) {
@@ -744,6 +745,8 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
   static const _maxDismissDragFraction = 0.6;
 
   void _checkDismiss(double velocity) {
+    // The exit animation owns the sheet now; a spring-back would strand it open.
+    if (_isClosing) return;
     final sheetHeight = _getSheetHeight();
     final threshold = math.min(math.max(sheetHeight * 0.25, _minDismissDrag), sheetHeight * _maxDismissDragFraction);
     if (_dragOffset > threshold || velocity > 500) {
@@ -1078,6 +1081,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
             (instance) {
               instance
                 ..onStart = (_) {
+                  if (_isClosing) return;
                   _isDragging = true;
                   if (_kStyle) _kFoldDrag();
                   _kProgress.stop();
