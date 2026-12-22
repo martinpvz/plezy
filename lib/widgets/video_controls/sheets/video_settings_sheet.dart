@@ -50,6 +50,9 @@ import '../../../i18n/strings.g.dart';
 import 'base_video_control_sheet.dart';
 import 'version_quality_sheet.dart';
 import '../../../kinora/loader.dart';
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/settings/settings_style.dart';
+import '../../../kinora/tokens.dart';
 import '../../../kinora/tv/player/tv_settings_panel.dart';
 import '../../../kinora/tv/tv_layout.dart';
 import '../../../kinora/tv/tv_list.dart';
@@ -92,12 +95,12 @@ class _SettingsMenuItem extends StatelessWidget {
     final t = tokens(context);
     final valueWidget = Text(
       valueText,
-      style: TextStyle(color: isHighlighted ? Colors.amber : t.textMuted, fontSize: 14),
+      style: TextStyle(color: isHighlighted ? _activeColor(context) : t.textMuted, fontSize: 14),
       overflow: allowValueOverflow ? TextOverflow.ellipsis : null,
     );
 
     return FocusableListTile(
-      leading: AppIcon(icon, fill: 1, color: isHighlighted ? Colors.amber : t.textMuted),
+      leading: AppIcon(icon, fill: 1, color: isHighlighted ? _activeColor(context) : t.textMuted),
       title: Text(title),
       trailing: Row(
         mainAxisSize: .min,
@@ -111,6 +114,15 @@ class _SettingsMenuItem extends StatelessWidget {
     );
   }
 }
+
+/// Active state of a row, icon or check in the sheet: white on the Kinora look (it
+/// has no accent colour; inactive stays [MonoTokens.textMuted]), Plezy's amber elsewhere.
+Color _activeColor(BuildContext context) => kinoraPhoneLayout(context) ? KColors.text : Colors.amber;
+
+/// The sheet's on/off control: the Kinora switch, or Plezy's amber Material one.
+Widget _sheetSwitch(BuildContext context, bool value, ValueChanged<bool>? onChanged) => kinoraPhoneLayout(context)
+    ? KSettingsSwitch(value: value, onChanged: onChanged)
+    : Switch(value: value, onChanged: onChanged, activeThumbColor: Colors.amber);
 
 /// Ordering for the sheet's asynchronous pref writes, keyed on the pref key.
 ///
@@ -274,12 +286,16 @@ class _SettingsToggleItemState extends State<_SettingsToggleItem> {
           );
         }
         return FocusableListTile(
-          leading: AppIcon(widget.icon, fill: 1, color: displayedValue ? Colors.amber : tokens(context).textMuted),
+          leading: AppIcon(
+            widget.icon,
+            fill: 1,
+            color: displayedValue ? _activeColor(context) : tokens(context).textMuted,
+          ),
           title: Text(widget.title),
           subtitle: widget.subtitle == null
               ? null
               : Text(widget.subtitle!, style: TextStyle(color: tokens(context).textMuted, fontSize: 12)),
-          trailing: Switch(value: displayedValue, onChanged: isPending ? null : _write, activeThumbColor: Colors.amber),
+          trailing: _sheetSwitch(context, displayedValue, isPending ? null : _write),
           onTap: isPending ? null : () => _write(!displayedValue),
         );
       },
@@ -341,7 +357,7 @@ class _AudioRenderingModeItemState extends State<_AudioRenderingModeItem> {
       leading: AppIcon(
         Symbols.spatial_audio_rounded,
         fill: 1,
-        color: highlighted ? Colors.amber : tokens(context).textMuted,
+        color: highlighted ? _activeColor(context) : tokens(context).textMuted,
       ),
       title: Text(t.videoSettings.audioOutput),
       trailing: Text(label, style: TextStyle(color: tokens(context).textMuted)),
@@ -995,17 +1011,13 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
             leading: AppIcon(
               Symbols.blur_on_rounded,
               fill: 1,
-              color: _state.isAmbientLightingEnabled ? Colors.amber : tokens(context).textMuted,
+              color: _state.isAmbientLightingEnabled ? _activeColor(context) : tokens(context).textMuted,
             ),
             title: Text(t.videoControls.ambientLighting),
-            trailing: Switch(
-              value: _state.isAmbientLightingEnabled,
-              onChanged: (_) {
-                _state.onToggleAmbientLighting?.call();
-                OverlaySheetController.of(context).close();
-              },
-              activeThumbColor: Colors.amber,
-            ),
+            trailing: _sheetSwitch(context, _state.isAmbientLightingEnabled, (_) {
+              _state.onToggleAmbientLighting?.call();
+              OverlaySheetController.of(context).close();
+            }),
             onTap: () {
               _state.onToggleAmbientLighting?.call();
               OverlaySheetController.of(context).close();
@@ -1415,14 +1427,14 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
             final presetName = _shaderPresetTitle(preset);
 
             return FocusableListTile(
-              title: Text(presetName, style: TextStyle(color: isSelected ? Colors.amber : null)),
+              title: Text(presetName, style: TextStyle(color: isSelected ? _activeColor(context) : null)),
               subtitle: _getShaderSubtitle(preset) != null
                   ? Text(_getShaderSubtitle(preset)!, style: TextStyle(color: tokens(context).textMuted, fontSize: 12))
                   : null,
               trailing: Row(
                 mainAxisSize: .min,
                 children: [
-                  if (isSelected) const AppIcon(Symbols.check_rounded, fill: 1, color: Colors.amber),
+                  if (isSelected) AppIcon(Symbols.check_rounded, fill: 1, color: _activeColor(context)),
                   if (isCustom) ...[
                     if (isSelected) const SizedBox(width: 8),
                     GestureDetector(
@@ -1569,8 +1581,8 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
       title: _getTitle(),
       icon: _getIcon(),
       iconColor: () {
-        if (isIconActive) return Colors.amber;
-        if (_currentView == _SettingsView.shader && isShaderActive) return Colors.amber;
+        if (isIconActive) return _activeColor(context);
+        if (_currentView == _SettingsView.shader && isShaderActive) return _activeColor(context);
         return null;
       }(),
       onBack: _currentView != _SettingsView.menu ? _navigateBack : null,

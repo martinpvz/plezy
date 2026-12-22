@@ -4,6 +4,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../focus/focusable_button.dart';
 import '../../../services/sleep_timer_service.dart';
 import '../../../i18n/strings.g.dart';
+import '../../../kinora/phone_layout.dart';
+import '../../../kinora/settings/settings_style.dart';
+import '../../../kinora/tokens.dart';
 import '../../../utils/formatters.dart';
 
 /// Widget displaying active sleep timer status with extend/cancel actions.
@@ -33,15 +36,24 @@ class SleepTimerActiveStatus extends StatelessWidget {
       onCancel?.call();
     }
 
-    return Container(
+    // Kinora look: a grey group box with white text and a destructive "Cancel";
+    // Plezy's amber banner and red button elsewhere.
+    final kinora = kinoraPhoneLayout(context);
+    final status = Container(
       padding: const EdgeInsets.all(16),
-      color: Colors.amber.withValues(alpha: 0.1),
+      decoration: kinora
+          ? const BoxDecoration(
+              color: KSettings.sheetGroupFill,
+              borderRadius: BorderRadius.all(Radius.circular(KSettings.groupRadius)),
+            )
+          : null,
+      color: kinora ? null : Colors.amber.withValues(alpha: 0.1),
       child: Column(
         mainAxisSize: .min,
         children: [
           Text(
             t.videoControls.timerActive,
-            style: const TextStyle(color: Colors.amber, fontSize: 16, fontWeight: .bold),
+            style: TextStyle(color: kinora ? KColors.text : Colors.amber, fontSize: 16, fontWeight: .bold),
           ),
           const SizedBox(height: 8),
           Text(
@@ -71,17 +83,25 @@ class SleepTimerActiveStatus extends StatelessWidget {
               FocusableButton(
                 onPressed: cancel,
                 useBackgroundFocus: true,
-                child: FilledButton.icon(
-                  icon: const AppIcon(Symbols.cancel_rounded, fill: 1),
-                  label: Text(t.common.cancel),
-                  style: FilledButton.styleFrom(backgroundColor: Colors.red),
-                  onPressed: cancel,
-                ),
+                child: kinora
+                    ? TextButton.icon(
+                        icon: const AppIcon(Symbols.cancel_rounded, fill: 1),
+                        label: Text(t.common.cancel),
+                        style: TextButton.styleFrom(foregroundColor: KSettings.destructive),
+                        onPressed: cancel,
+                      )
+                    : FilledButton.icon(
+                        icon: const AppIcon(Symbols.cancel_rounded, fill: 1),
+                        label: Text(t.common.cancel),
+                        style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                        onPressed: cancel,
+                      ),
               ),
             ],
           ),
         ],
       ),
     );
+    return kinora ? Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: status) : status;
   }
 }

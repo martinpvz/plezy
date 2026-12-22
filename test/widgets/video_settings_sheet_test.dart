@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/kinora/loader.dart';
+import 'package:plezy/kinora/phone_layout.dart';
+import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_backend.dart';
@@ -216,6 +218,32 @@ void main() {
     }
   });
 
+  group('accent colour', () {
+    tearDown(() => debugKinoraPhoneLayoutOverride = null);
+
+    testWidgets('Kinora layout: the HDR row uses the white Kinora switch and a white icon, no amber', (tester) async {
+      debugKinoraPhoneLayoutOverride = true;
+      await _pumpSheet(tester, supportsHdrControl: true);
+      await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
+
+      final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
+      expect(find.descendant(of: tile, matching: find.byType(KSettingsSwitch)), findsOneWidget);
+      expect(find.descendant(of: tile, matching: find.byType(Switch)), findsNothing);
+      final icon = tester.widget<Icon>(find.descendant(of: tile, matching: find.byType(Icon)).first);
+      expect(icon.color, const Color(0xFFFFFFFF));
+    });
+
+    testWidgets('Plezy layout keeps the amber Material switch', (tester) async {
+      debugKinoraPhoneLayoutOverride = false;
+      await _pumpSheet(tester, supportsHdrControl: true);
+      await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
+
+      final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
+      final toggle = tester.widget<Switch>(find.descendant(of: tile, matching: find.byType(Switch)));
+      expect(toggle.activeThumbColor, Colors.amber);
+    });
+  });
+
   testWidgets('failed HDR write restores the toggle without persisting', (tester) async {
     final propertyWrite = Completer<void>();
     final writes = <(String, String)>[];
@@ -229,12 +257,12 @@ void main() {
     await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
 
     final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
-    final toggle = find.descendant(of: tile, matching: find.byType(Switch));
-    expect(tester.widget<Switch>(toggle).value, isTrue);
+    final toggle = find.descendant(of: tile, matching: find.byType(KSettingsSwitch));
+    expect(tester.widget<KSettingsSwitch>(toggle).value, isTrue);
 
     await tester.tap(toggle);
     await tester.pump();
-    expect(tester.widget<Switch>(toggle).value, isFalse);
+    expect(tester.widget<KSettingsSwitch>(toggle).value, isFalse);
     expect(SettingsService.instance.read(SettingsService.enableHDR), isTrue);
 
     propertyWrite.completeError(StateError('rejected'));
@@ -243,7 +271,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
 
     expect(tester.takeException(), isNull);
-    expect(tester.widget<Switch>(toggle).value, isTrue);
+    expect(tester.widget<KSettingsSwitch>(toggle).value, isTrue);
     expect(SettingsService.instance.read(SettingsService.enableHDR), isTrue);
     // The name carries as much weight as the count: the plane intercepts this
     // exact property, and any other name falls through to mpv as a real write.
@@ -265,7 +293,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
 
     final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
-    final toggle = find.descendant(of: tile, matching: find.byType(Switch));
+    final toggle = find.descendant(of: tile, matching: find.byType(KSettingsSwitch));
     await tester.tap(toggle);
     await tester.pumpAndSettle();
 
@@ -274,7 +302,7 @@ void main() {
     // Once. A refusal is not something to compensate for: nothing was recorded,
     // so there is nothing to put back and no second write to explain.
     expect(writes, [('hdr-enabled', 'no')]);
-    expect(tester.widget<Switch>(toggle).value, isTrue);
+    expect(tester.widget<KSettingsSwitch>(toggle).value, isTrue);
     expect(SettingsService.instance.read(SettingsService.enableHDR), isTrue);
   });
 
@@ -285,13 +313,13 @@ void main() {
     await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
 
     final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
-    final toggle = find.descendant(of: tile, matching: find.byType(Switch));
+    final toggle = find.descendant(of: tile, matching: find.byType(KSettingsSwitch));
     await tester.tap(toggle);
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
     expect(writes, [('hdr-enabled', 'no')]);
-    expect(tester.widget<Switch>(toggle).value, isFalse);
+    expect(tester.widget<KSettingsSwitch>(toggle).value, isFalse);
     expect(SettingsService.instance.read(SettingsService.enableHDR), isFalse);
 
     // Toggled back so the expectation cannot be met by a sheet that sends 'no'
@@ -300,7 +328,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(writes, [('hdr-enabled', 'no'), ('hdr-enabled', 'yes')]);
-    expect(tester.widget<Switch>(toggle).value, isTrue);
+    expect(tester.widget<KSettingsSwitch>(toggle).value, isTrue);
     expect(SettingsService.instance.read(SettingsService.enableHDR), isTrue);
   });
 
@@ -476,8 +504,8 @@ void main() {
       await tester.scrollUntilVisible(find.text('HDR'), 500, scrollable: find.byType(Scrollable).first);
 
       final tile = find.ancestor(of: find.text('HDR'), matching: find.byType(ListTile)).first;
-      final toggle = find.descendant(of: tile, matching: find.byType(Switch));
-      expect(tester.widget<Switch>(toggle).value, isTrue);
+      final toggle = find.descendant(of: tile, matching: find.byType(KSettingsSwitch));
+      expect(tester.widget<KSettingsSwitch>(toggle).value, isTrue);
 
       await tester.tap(toggle);
       await tester.pumpAndSettle();
@@ -486,7 +514,7 @@ void main() {
       // The plane accepted 'no' and the store then lost it, so the plane has to
       // be told 'yes' again. Leaving it at 'no' is the divergence.
       expect(writes, [('hdr-enabled', 'no'), ('hdr-enabled', 'yes')]);
-      expect(tester.widget<Switch>(toggle).value, isTrue);
+      expect(tester.widget<KSettingsSwitch>(toggle).value, isTrue);
       expect(SettingsService.instance.read(SettingsService.enableHDR), isTrue);
       expect(await store.durable(SettingsService.enableHDR.key), isTrue);
     });
