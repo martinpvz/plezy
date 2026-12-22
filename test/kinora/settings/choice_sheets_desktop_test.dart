@@ -159,6 +159,47 @@ void main() {
     expect(name, 'Mi lista');
   });
 
+  testWidgets('long button labels go on two lines instead of running out of the dialog', (tester) async {
+    await pump(tester);
+    unawaited(
+      showKConfirmSheet(
+        ctx,
+        title: 'T',
+        message: 'M',
+        confirmText: 'Eliminar también',
+        cancelText: 'Conservar archivo',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final frame = tester.getRect(dialog);
+    final confirm = tester.getRect(find.byKey(const ValueKey('kconfirm-confirm')));
+    final cancel = tester.getRect(find.byKey(const ValueKey('kconfirm-cancel')));
+    expect(frame.contains(confirm.topLeft) && frame.contains(confirm.bottomRight), isTrue);
+    expect(frame.contains(cancel.topLeft) && frame.contains(cancel.bottomRight), isTrue);
+    expect(confirm.top, greaterThan(cancel.bottom - 1));
+    expect(confirm.width, lessThan(frame.width - 48), reason: 'a capsule keeps the width of its label');
+  });
+
+  testWidgets('a rename dialog has a Cancel that closes it without saving', (tester) async {
+    await pump(tester);
+    var done = false;
+    String? result;
+    unawaited(
+      showTextInputDialog(ctx, title: 'Nombre', labelText: 'Nombre', hintText: 'Lista').then((value) {
+        result = value;
+        done = true;
+      }),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'Otra');
+    await tester.tap(find.byKey(const ValueKey('kform-cancel')));
+    await tester.pumpAndSettle();
+    expect(done, isTrue);
+    expect(result, isNull);
+    expect(dialog, findsNothing);
+  });
+
   testWidgets('phones keep the bottom sheet', (tester) async {
     debugKinoraDesktopOverride = false;
     await pump(tester);

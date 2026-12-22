@@ -508,8 +508,6 @@ class _HeroBlockFrame extends StatelessWidget {
   }
 }
 
-/// TV: the focus of the hero, on its play pill: scaled up with a white ring
-/// held off the (white) pill by a gap so it reads on it.
 /// The desktop focus ring: 1.5 px white, 4 px outside the control (like the
 /// sidebar's), no scaling.
 class _DesktopFocusRing extends StatelessWidget {
@@ -543,6 +541,8 @@ class _DesktopFocusRing extends StatelessWidget {
   }
 }
 
+/// TV: the focus of the hero, on its play pill: scaled up with a white ring
+/// held off the (white) pill by a gap so it reads on it.
 class _TvFocusFrame extends StatelessWidget {
   const _TvFocusFrame({required this.focused, required this.child});
 

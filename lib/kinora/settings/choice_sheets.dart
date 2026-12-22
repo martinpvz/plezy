@@ -154,15 +154,11 @@ Widget _desktopListKeys(BuildContext context, Widget child) => !_desktopDialog(c
         child: child,
       );
 
-/// The buttons of a desktop dialog: side by side at the right.
+/// The buttons of a desktop dialog: side by side at the right, on a second
+/// line when their labels do not fit in one.
 Widget _desktopButtons(List<Widget> buttons) => Padding(
   padding: const EdgeInsets.only(top: 22),
-  child: Row(
-    mainAxisAlignment: MainAxisAlignment.end,
-    children: [
-      for (var i = 0; i < buttons.length; i++) ...[if (i > 0) const SizedBox(width: 10), buttons[i]],
-    ],
-  ),
+  child: Wrap(alignment: WrapAlignment.end, spacing: 10, runSpacing: 6, children: buttons),
 );
 
 /// Centred sheet title with an optional message below.
@@ -382,13 +378,15 @@ class _KSheetCapsuleState extends State<KSheetCapsule> {
                 height: 40,
                 constraints: const BoxConstraints(minWidth: 88),
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                alignment: Alignment.center,
                 decoration: BoxDecoration(color: fill, borderRadius: const BorderRadius.all(Radius.circular(20))),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600, color: fg),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600, color: fg),
+                  ),
                 ),
               ),
             ),
@@ -1135,7 +1133,16 @@ class _KFormSheetBodyState extends State<KFormSheetBody> {
             const SizedBox(height: 18),
             widget.contentBuilder(context, setState, _saveFocus),
             if (desktop)
-              _desktopButtons([...actions, save])
+              _desktopButtons([
+                KSheetCapsule(
+                  key: const ValueKey('kform-cancel'),
+                  label: t.common.cancel,
+                  style: KCapsuleStyle.plain,
+                  onTap: () => _closeSheet<void>(context),
+                ),
+                ...actions,
+                save,
+              ])
             else ...[
               const SizedBox(height: 20),
               save,
