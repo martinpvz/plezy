@@ -232,10 +232,16 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
             // Phones: the fixed side inset. Tablets: the capped pair centred.
             final inset = KShellGeometry.barInset(context, constraints.maxWidth, showSearch: widget.showSearch);
             final dockInset = KShellGeometry.searchDockInset(context, constraints.maxWidth);
+            // Tablets: the collapsed circles meet in the middle (phones: = inset).
+            final collapsedInset = KShellGeometry.collapsedInset(
+              context,
+              constraints.maxWidth,
+              showSearch: widget.showSearch,
+            );
             return RepaintBoundary(
               child: AnimatedBuilder(
                 animation: _watched!,
-                builder: (context, _) => _buildBar(context, capsuleWidth.toDouble(), inset, dockInset),
+                builder: (context, _) => _buildBar(context, capsuleWidth.toDouble(), inset, collapsedInset, dockInset),
               ),
             );
           },
@@ -244,9 +250,12 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
     );
   }
 
-  Widget _buildBar(BuildContext context, double capsuleWidth, double inset, double dockInset) {
+  Widget _buildBar(BuildContext context, double capsuleWidth, double inset, double collapsedInset, double dockInset) {
     final m = _collapse.value;
     final mc = m.clamp(0.0, 1.0);
+    // Where the circles sit: the expanded bar's inset, moving to the collapsed
+    // one on the same spring as the capsule's width.
+    final barSide = lerpDouble(inset, collapsedInset, m)!;
     final s = _search.value.clamp(0.0, 1.0);
     final width = lerpDouble(capsuleWidth, KShellGeometry.circle, m)!.clamp(KShellGeometry.circle * 0.9, capsuleWidth);
     final height = lerpDouble(KShellGeometry.barHeight, KShellGeometry.circle, mc)!;
@@ -281,7 +290,7 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
           // In Search mode the Home circle sits where the Search screen's field
           // expects it: the plain side inset on phones, the centred pair on
           // tablets (see [KShellGeometry.searchDockInset]).
-          start: lerpDouble(inset, dockInset, s)!,
+          start: lerpDouble(barSide, dockInset, s)!,
           bottom: 0,
           width: width,
           height: height,
@@ -313,7 +322,7 @@ class _KinoraTabBarState extends State<KinoraTabBar> with TickerProviderStateMix
         ),
         if (searchOpacity > 0.01)
           PositionedDirectional(
-            end: inset,
+            end: barSide,
             bottom: 0,
             width: searchSize,
             height: searchSize,

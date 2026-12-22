@@ -50,6 +50,19 @@ class KShellGeometry {
     return side + (inner - pair) / 2;
   }
 
+  /// Inset from the start edge of the Home / tab circle when the bar is
+  /// collapsed (the same inset from the end edge for the Search circle).
+  /// Phones: the plain [barInset], so a collapsed bar is where it always was.
+  /// Tablets with [showSearch]: the two circles come together, [gap] apart and
+  /// centred, instead of staying a screen apart at the ends of the expanded
+  /// pair.
+  static double collapsedInset(BuildContext context, double available, {required bool showSearch}) {
+    final expanded = barInset(context, available, showSearch: showSearch);
+    if (!kinoraTablet(context) || !showSearch) return expanded;
+    final pair = circle + gap + circle;
+    return ((available - pair) / 2).clamp(expanded, double.infinity).toDouble();
+  }
+
   /// Width of the tab capsule inside an [available]-wide area.
   static double capsuleWidth(BuildContext context, double available, {required bool showSearch}) {
     final inner = (available - 2 * side).clamp(0.0, double.infinity);

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/kinora/phone_layout.dart';
+import 'package:plezy/kinora/shell/geometry.dart';
 import 'package:plezy/kinora/shell/kinora_shell.dart';
+import 'package:plezy/kinora/shell/tab_bar.dart';
 import 'package:plezy/theme/kinora_look.dart';
 import 'package:plezy/utils/platform_detector.dart';
 
@@ -191,6 +193,93 @@ void main() {
       expect(capsule.width, lessThanOrEqualTo(520));
       expect(capsule.left, greaterThanOrEqualTo(16));
       expect(_searchRect(tester).right, lessThanOrEqualTo(600 - 16 + 0.01));
+    });
+  });
+
+  group('collapsed bar (scrolled)', () {
+    Future<void> pumpBar(WidgetTester tester, Size size, {required bool collapsed}) async {
+      _size(tester, size);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: Brightness.dark),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: KinoraTabBar(items: _items, selectedIndex: 0, onSelect: (_) {}, collapsed: collapsed),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Rect home(WidgetTester t) =>
+        t.getRect(find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(PositionedDirectional)).first);
+    Rect search(WidgetTester t) =>
+        t.getRect(find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(PositionedDirectional)).last);
+
+    for (final width in const [412.0, 390.0, 360.0]) {
+      testWidgets('phone $width: the numbers are as before (circles at the side insets)', (tester) async {
+        debugKinoraPhoneLayoutOverride = true;
+        await pumpBar(tester, Size(width, 915), collapsed: true);
+        expect(home(tester).left, KShellGeometry.side);
+        expect(home(tester).width, KShellGeometry.circle);
+        expect(search(tester).right, width - KShellGeometry.side);
+        expect(search(tester).width, KShellGeometry.circle);
+      });
+    }
+
+    for (final size in const [Size(1194, 834), Size(1366, 1024), Size(834, 1194)]) {
+      testWidgets('tablet $size: circles 12 px apart, centred; expanding returns with no jump', (tester) async {
+        debugKinoraPhoneLayoutOverride = true;
+        await pumpBar(tester, size, collapsed: false);
+        final expandedHome = home(tester);
+        final expandedSearch = search(tester);
+
+        await pumpBar(tester, size, collapsed: true);
+        final h = home(tester);
+        final s = search(tester);
+        expect(s.left - h.right, KShellGeometry.gap);
+        expect(Rect.fromLTRB(h.left, h.top, s.right, h.bottom).center.dx, closeTo(size.width / 2, 0.01));
+        expect(h.width, KShellGeometry.circle);
+
+        await pumpBar(tester, size, collapsed: false);
+        expect(home(tester), expandedHome);
+        expect(search(tester), expandedSearch);
+      });
+    }
+
+    testWidgets('tablet: the circles travel on the same spring, monotonically, without leaving the bar', (
+      tester,
+    ) async {
+      debugKinoraPhoneLayoutOverride = true;
+      _size(tester, const Size(1194, 834));
+      Widget bar(bool collapsed) => MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: KinoraTabBar(items: _items, selectedIndex: 0, onSelect: (_) {}, collapsed: collapsed),
+          ),
+        ),
+      );
+      await tester.pumpWidget(bar(false));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(bar(true));
+      final lefts = <double>[];
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        lefts.add(
+          tester
+              .getRect(
+                find.descendant(of: find.byType(KinoraTabBar), matching: find.byType(PositionedDirectional)).first,
+              )
+              .left,
+        );
+      }
+      expect(lefts.last, greaterThan(lefts.first)); // moving towards the centre
+      expect(lefts.every((l) => l >= KShellGeometry.side), isTrue);
+      expect(tester.takeException(), isNull);
     });
   });
 }
