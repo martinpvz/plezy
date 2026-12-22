@@ -1,4 +1,6 @@
 import '../data/iso_639_data.dart';
+import '../i18n/strings.g.dart';
+import '../kinora/i18n/language_names_es.dart';
 
 /// Helper class for converting between ISO 639-1 (2-letter) and ISO 639-2 (3-letter) language codes
 class LanguageCodes {
@@ -43,7 +45,7 @@ class LanguageCodes {
 
     final parts = code.split('-');
     final langName = getLanguageName(parts.first) ?? parts.first;
-    final region = parts.length > 1 ? _regionNames[parts[1]] : null;
+    final region = parts.length > 1 ? (_isSpanish ? languageRegionNamesEs : _regionNames)[parts[1]] : null;
     return region != null ? '$langName ($region)' : langName;
   }
 
@@ -62,13 +64,27 @@ class LanguageCodes {
   static List<({String code, String name})> getAllLanguages() {
     final languages = <({String code, String name})>[];
     for (final entry in languageEntries.values) {
-      languages.add((code: entry.code1, name: entry.name));
+      languages.add((code: entry.code1, name: localizedName(entry.code1) ?? entry.name));
     }
-    languages.sort((a, b) => a.name.compareTo(b.name));
+    languages.sort((a, b) => _sortKey(a.name).compareTo(_sortKey(b.name)));
     return languages;
   }
 
+  /// The language's name for the app's own language when there is one, else the English name.
   static String? getLanguageName(String languageCode) {
-    return _resolve(languageCode)?.name;
+    return localizedName(languageCode) ?? _resolve(languageCode)?.name;
   }
+
+  static String? getEnglishName(String languageCode) => _resolve(languageCode)?.name;
+
+  /// The language's name in the app's own language, or null when only the English one is known.
+  static String? localizedName(String languageCode) {
+    if (!_isSpanish) return null;
+    final code = _resolve(languageCode)?.code1;
+    return code == null ? null : languageNamesEs[code];
+  }
+
+  static bool get _isSpanish => LocaleSettings.currentLocale == AppLocale.es;
+
+  static String _sortKey(String name) => name.replaceFirst('Á', 'A');
 }

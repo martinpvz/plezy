@@ -102,6 +102,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$seerr$es seerr = _Translations$seerr$es._(_root);
 	@override late final _Translations$services$es services = _Translations$services$es._(_root);
 	@override late final _Translations$addServer$es addServer = _Translations$addServer$es._(_root);
+	@override late final _Translations$deepLinks$es deepLinks = _Translations$deepLinks$es._(_root);
 	@override late final _Translations$welcome$es welcome = _Translations$welcome$es._(_root);
 }
 
@@ -184,7 +185,7 @@ class _Translations$common$es extends Translations$common$en {
 	@override String get delete => 'Eliminar';
 	@override String get edit => 'Editar';
 	@override String get shuffle => 'Reproducción aleatoria';
-	@override String get addTo => 'Añadir a...';
+	@override String get addTo => 'Agregar a...';
 	@override String get createNew => 'Crear nuevo';
 	@override String get connect => 'Conectar';
 	@override String get disconnect => 'Desconectar';
@@ -258,7 +259,7 @@ class _Translations$supporter$es extends Translations$supporter$en {
 
 	// Translations
 	@override String get title => 'Pack de temas e iconos';
-	@override String get intro => 'Una compra única y opcional que añade extras visuales:';
+	@override String get intro => 'Una compra única y opcional que agrega extras visuales:';
 	@override String get presetThemes => 'Temas predefinidos';
 	@override String get presetThemesDescription => 'Brasa, Glaciar, Bosque, Ciruela y Papel';
 	@override String get customTheme => 'Tema personalizado';
@@ -876,6 +877,7 @@ class _Translations$mediaMenu$es extends Translations$mediaMenu$en {
 	@override String get deleteScopeUnverifiedNoFileInfo => 'Tu servidor no proporcionó los detalles del archivo de este elemento, por lo que Kinora no puede comprobar qué archivos se eliminarán. Podría borrar más de lo indicado arriba.';
 	@override String get mediaDeletedSuccessfully => 'Elemento multimedia eliminado con éxito';
 	@override String get mediaFailedToDelete => 'Error al eliminar el elemento multimedia';
+	@override String get mediaDeletionDisabledOnServer => 'El servidor no permite borrar contenido. Activa "Permitir la eliminación de contenido" en los ajustes de Biblioteca del servidor.';
 	@override String get rate => 'Calificar';
 	@override String get playFromBeginning => 'Reproducir desde el inicio';
 	@override String get playVersion => 'Reproducir versión...';
@@ -1016,6 +1018,8 @@ class _Translations$videoControls$es extends Translations$videoControls$en {
 	@override String get rotationLockButton => 'Bloqueo de rotación';
 	@override String get lockScreen => 'Bloquear pantalla';
 	@override String get screenLockButton => 'Bloqueo de pantalla';
+	@override String get tapToUnlock => 'Toca para desbloquear';
+	@override String get tapAgainToUnlock => 'Toca otra vez para desbloquear';
 	@override String get timelineSlider => 'Línea de tiempo del video';
 	@override String get volumeSlider => 'Nivel de volumen';
 	@override String endsAt({required Object time}) => 'Termina a las ${time}';
@@ -1105,7 +1109,7 @@ class _Translations$messages$es extends Translations$messages$en {
 	@override String get musicNotSupported => 'La reproducción de música aún no es compatible';
 	@override String get noDescriptionAvailable => 'No hay descripción disponible';
 	@override String get noProfilesAvailable => 'No hay perfiles disponibles';
-	@override String get contactAdminForProfiles => 'Contacta a tu administrador del servidor para añadir perfiles';
+	@override String get contactAdminForProfiles => 'Contacta a tu administrador del servidor para agregar perfiles';
 	@override String get unableToDetermineLibrarySection => 'No se puede determinar la sección de biblioteca para este elemento';
 	@override String get logsCleared => 'Registros borrados';
 	@override String get logsCopied => 'Registros copiados al portapapeles';
@@ -1130,6 +1134,7 @@ class _Translations$messages$es extends Translations$messages$en {
 	@override String get switchingToCompatiblePlayer => 'Cambiando a reproductor compatible...';
 	@override String get serverLimitTitle => 'Error de reproducción';
 	@override String get serverLimitBody => 'Error del servidor (HTTP 500). Un límite de ancho de banda/transcodificación probablemente rechazó esta sesión. Pide al propietario que lo ajuste.';
+	@override String get serverLimitTranscode => 'Probar con conversión';
 	@override String get mediaUnreadableTitle => 'Archivo no disponible';
 	@override String get mediaUnreadableBody => 'El servidor encontró este elemento pero no pudo leer su archivo (HTTP 404). Es probable que el archivo se haya movido o eliminado, o que su almacenamiento esté sin conexión. Pide al propietario del servidor que revise el archivo y vuelva a escanear la biblioteca.';
 	@override String get serverBusyTitle => 'Reproducción no disponible';
@@ -1205,7 +1210,7 @@ class _Translations$mpvConfig$es extends Translations$mpvConfig$en {
 	@override String get confirmDeletePreset => '¿Estás seguro de que quieres eliminar este preajuste?';
 	@override String get configPlaceholder => 'gpu-api=vulkan\nhwdec=auto\n# comment';
 	@override String get lineHint => 'option=value';
-	@override String get addLine => 'Añadir línea';
+	@override String get addLine => 'Agregar línea';
 	@override String get removeLine => 'Eliminar línea';
 	@override String get embeddedVoHint => 'vo, gpu-context y gpu-api se ignoran en Linux: el vídeo integrado siempre se renderiza mediante vo=libmpv en el plano de vídeo, y gpu-next (que los shaders de cómputo como ArtCNN necesitan) no puede ejecutarse integrado.';
 }
@@ -1227,7 +1232,7 @@ class _Translations$profiles$es extends Translations$profiles$en {
 	final TranslationsEs _root; // ignore: unused_field
 
 	// Translations
-	@override String get addPlezyProfile => 'Añadir perfil de Kinora';
+	@override String get addPlezyProfile => 'Agregar perfil de Kinora';
 	@override String get switchingProfile => 'Cambiando de perfil…';
 	@override String get deleteThisProfileTitle => '¿Eliminar este perfil?';
 	@override String deleteThisProfileMessage({required Object displayName}) => 'Eliminar ${displayName}. Las conexiones no se verán afectadas.';
@@ -1242,7 +1247,7 @@ class _Translations$profiles$es extends Translations$profiles$en {
 	@override String get signedOutPlex => 'Sesión de Plex cerrada.';
 	@override String get signOutFailed => 'Error al cerrar sesión.';
 	@override String get sectionTitle => 'Perfiles';
-	@override String get summarySingle => 'Añade perfiles para mezclar usuarios gestionados e identidades locales';
+	@override String get summarySingle => 'Agrega perfiles para mezclar usuarios gestionados e identidades locales';
 	@override String summaryMultipleWithActive({required Object count, required Object activeName}) => '${count} perfiles · activo: ${activeName}';
 	@override String summaryMultiple({required Object count}) => '${count} perfiles';
 	@override String get removeConnectionTitle => '¿Eliminar conexión?';
@@ -1260,9 +1265,9 @@ class _Translations$profiles$es extends Translations$profiles$en {
 	@override String get changePin => 'Cambiar';
 	@override String get removePin => 'Eliminar';
 	@override String get connectionsLabel => 'Conexiones';
-	@override String get add => 'Añadir';
+	@override String get add => 'Agregar';
 	@override String get deleteProfileButton => 'Eliminar perfil';
-	@override String get noConnectionsHint => 'Sin conexiones — añade una para usar este perfil.';
+	@override String get noConnectionsHint => 'Sin conexiones — agrega una para usar este perfil.';
 	@override String get noConnections => 'Sin conexiones';
 	@override String get plexHomeAccount => 'Cuenta Plex Home';
 	@override String plexAccountChip({required Object account}) => 'Cuenta Plex: ${account}';
@@ -1272,7 +1277,7 @@ class _Translations$profiles$es extends Translations$profiles$en {
 	@override String get makeDefault => 'Establecer como predeterminada';
 	@override String get removeConnection => 'Eliminar';
 	@override String get profileRenamed => 'Se cambió el nombre del perfil.';
-	@override String borrowAddTo({required Object displayName}) => 'Añadir a ${displayName}';
+	@override String borrowAddTo({required Object displayName}) => 'Agregar a ${displayName}';
 	@override String get borrowExplain => 'Toma prestada la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.';
 	@override String get borrowEmpty => 'Todavía no hay ninguna conexión que tomar prestada.';
 	@override String get borrowEmptySubtitle => 'Conecta primero Plex, Jellyfin o Emby a otro perfil.';
@@ -1312,16 +1317,16 @@ class _Translations$connections$es extends Translations$connections$en {
 
 	// Translations
 	@override String get sectionTitle => 'Conexiones';
-	@override String get addConnection => 'Añadir conexión';
+	@override String get addConnection => 'Agregar conexión';
 	@override String get addConnectionSubtitleNoProfile => 'Inicia sesión con Plex o conecta un servidor de Jellyfin o Emby';
-	@override String addConnectionSubtitleScoped({required Object displayName}) => 'Añadir a ${displayName}: Plex, Jellyfin, Emby u otra conexión de perfil';
+	@override String addConnectionSubtitleScoped({required Object displayName}) => 'Agregar a ${displayName}: Plex, Jellyfin, Emby u otra conexión de perfil';
 	@override String sessionExpiredOne({required Object name}) => 'Sesión caducada para ${name}';
 	@override String sessionExpiredMany({required Object count}) => 'Sesión caducada para ${count} servidores';
 	@override String accessDeniedOne({required Object name}) => '${name} denegó el acceso a esta cuenta';
 	@override String accessDeniedMany({required Object count}) => '${count} servidores denegaron el acceso a esta cuenta';
 	@override String get signInAgain => 'Iniciar sesión de nuevo';
 	@override String editMediaBrowserTitle({required Object product}) => 'Editar conexión de ${product}';
-	@override String editMediaBrowserIntro({required Object serverName}) => 'Añade o elimina URL para ${serverName}. Kinora usará la URL accesible con menor latencia.';
+	@override String editMediaBrowserIntro({required Object serverName}) => 'Agrega o elimina URL para ${serverName}. Kinora usará la URL accesible con menor latencia.';
 }
 
 // Path: accountPreferences
@@ -1376,13 +1381,14 @@ class _Translations$discover$es extends Translations$discover$en {
 	// Translations
 	@override String get title => 'Descubrir';
 	@override String get noContentAvailable => 'No hay contenido disponible';
-	@override String get addMediaToLibraries => 'Añade contenido a tus bibliotecas';
+	@override String get addMediaToLibraries => 'Agrega contenido a tus bibliotecas';
 	@override String get continueWatching => 'Seguir viendo';
 	@override String continueWatchingIn({required Object library}) => 'Seguir viendo en ${library}';
+	@override String get selectVersion => 'Elegir versión';
 	@override String get nextUp => 'A continuación';
 	@override String nextUpIn({required Object library}) => 'A continuación en ${library}';
-	@override String get recentlyAdded => 'Añadido recientemente';
-	@override String recentlyAddedIn({required Object library}) => 'Añadido recientemente en ${library}';
+	@override String get recentlyAdded => 'Agregado recientemente';
+	@override String recentlyAddedIn({required Object library}) => 'Agregado recientemente en ${library}';
 	@override String latestAlbumsIn({required Object library}) => 'Últimos álbumes en ${library}';
 	@override String recentlyPlayedIn({required Object library}) => 'Reproducido recientemente en ${library}';
 	@override String mostPlayedIn({required Object library}) => 'Más reproducido en ${library}';
@@ -1673,11 +1679,13 @@ class _Translations$libraries$es extends Translations$libraries$en {
 	@override String get showLibrary => 'Mostrar biblioteca';
 	@override String get hideLibrary => 'Ocultar biblioteca';
 	@override String get libraryOptions => 'Opciones de biblioteca';
+	@override String get shuffleLibrary => 'Reproducir al azar';
 	@override String get content => 'contenido de la biblioteca';
 	@override String get selectLibrary => 'Seleccionar biblioteca';
 	@override String filtersWithCount({required Object count}) => 'Filtros (${count})';
 	@override String get noRecommendations => 'No hay recomendaciones disponibles';
 	@override String get noCollections => 'No hay colecciones en esta biblioteca';
+	@override String get noGenres => 'No hay géneros en esta biblioteca';
 	@override String get noFoldersFound => 'No se encontraron carpetas';
 	@override String get folders => 'carpetas';
 	@override late final _Translations$libraries$tabs$es tabs = _Translations$libraries$tabs$es._(_root);
@@ -1724,7 +1732,7 @@ class _Translations$hubDetail$es extends Translations$hubDetail$en {
 	// Translations
 	@override String get title => 'Título';
 	@override String get releaseYear => 'Año de lanzamiento';
-	@override String get dateAdded => 'Añadido el';
+	@override String get dateAdded => 'Agregado el';
 	@override String get rating => 'Valoración';
 	@override String get noItemsFound => 'No se encontraron elementos';
 }
@@ -1828,9 +1836,9 @@ class _Translations$explore$es extends Translations$explore$en {
 	);
 	@override String get cast => 'Reparto';
 	@override String get characters => 'Personajes';
-	@override String get addToWatchlist => 'Añadir a la lista de seguimiento';
+	@override String get addToWatchlist => 'Agregar a la lista de seguimiento';
 	@override String get removeFromWatchlist => 'Quitar de la lista de seguimiento';
-	@override String get addedToWatchlist => 'Añadido a la lista de seguimiento';
+	@override String get addedToWatchlist => 'Agregado a la lista de seguimiento';
 	@override String get removedFromWatchlist => 'Eliminado de la lista de seguimiento';
 	@override String get watchlistUpdateFailed => 'No se pudo actualizar la lista de seguimiento';
 	@override String get watchlistNoMatch => 'No se pudo asociar este elemento con una lista de seguimiento';
@@ -1884,6 +1892,7 @@ class _Translations$liveTv$es extends Translations$liveTv$en {
 	@override String channelNumber({required Object number}) => 'Canal ${number}';
 	@override String get unknownChannel => 'Canal desconocido';
 	@override String get live => 'EN VIVO';
+	@override String get premiereBadge => 'NUEVO';
 	@override String get reloadGuide => 'Recargar guía';
 	@override String get searchGuide => 'Buscar en la guía';
 	@override String get searchHint => 'Buscar canales y programas';
@@ -1904,7 +1913,7 @@ class _Translations$liveTv$es extends Translations$liveTv$en {
 	@override String get favorites => 'Favoritos';
 	@override String get reorderFavorites => 'Reordenar favoritos';
 	@override String get noFavoriteChannels => 'No hay canales favoritos';
-	@override String get noFavoriteChannelsHint => 'Muestra todos los canales y mantén pulsado uno para añadirlo a tus favoritos.';
+	@override String get noFavoriteChannelsHint => 'Muestra todos los canales y mantén pulsado uno para agregarlo a tus favoritos.';
 	@override String get showAllChannels => 'Mostrar todos los canales';
 	@override String get favoritesLoadFailed => 'No se pudieron cargar los favoritos. Comprueba tu conexión e inténtalo de nuevo.';
 	@override String get favoritesUpdateFailed => 'No se pudieron actualizar los favoritos. Comprueba tu conexión e inténtalo de nuevo.';
@@ -1978,8 +1987,8 @@ class _Translations$collections$es extends Translations$collections$en {
 	@override String get selectCollection => 'Seleccionar colección';
 	@override String get collectionName => 'Nombre de la colección';
 	@override String get enterCollectionName => 'Introduce el nombre de la colección';
-	@override String get addedToCollection => 'Añadido a la colección';
-	@override String get errorAddingToCollection => 'Error al añadir a la colección';
+	@override String get addedToCollection => 'Agregado a la colección';
+	@override String get errorAddingToCollection => 'Error al agregar a la colección';
 	@override String get created => 'Colección creada';
 	@override String get removeFromCollection => 'Eliminar de la colección';
 	@override String removeFromCollectionConfirm({required Object title}) => '¿Eliminar "${title}" de esta colección?';
@@ -2012,14 +2021,14 @@ class _Translations$playlists$es extends Translations$playlists$en {
 	@override String deleteMessage({required Object name}) => '¿Estás seguro de que quieres eliminar "${name}"?';
 	@override String get created => 'Lista de reproducción creada';
 	@override String get deleted => 'Lista de reproducción eliminada';
-	@override String get itemAdded => 'Añadido a la lista de reproducción';
+	@override String get itemAdded => 'Agregado a la lista de reproducción';
 	@override String get itemRemoved => 'Eliminado de la lista de reproducción';
 	@override String get selectPlaylist => 'Seleccionar lista de reproducción';
 	@override String get searchPlaylists => 'Buscar listas de reproducción...';
 	@override String get errorCreating => 'Error al crear la lista de reproducción';
 	@override String get errorDeleting => 'Error al eliminar la lista de reproducción';
 	@override String get errorLoading => 'Error al cargar las listas de reproducción';
-	@override String get errorAdding => 'Error al añadir a la lista de reproducción';
+	@override String get errorAdding => 'Error al agregar a la lista de reproducción';
 	@override String get errorReordering => 'Error al reordenar el elemento de la lista de reproducción';
 	@override String get errorRemoving => 'Error al eliminar de la lista de reproducción';
 }
@@ -2035,7 +2044,7 @@ class _Translations$music$es extends Translations$music$en {
 	@override String get goToArtist => 'Ir al artista';
 	@override String get instantMix => 'Mezcla instantánea';
 	@override String get playNext => 'Reproducir a continuación';
-	@override String get addToQueue => 'Añadir a la cola';
+	@override String get addToQueue => 'Agregar a la cola';
 	@override String discNumber({required Object n}) => 'Disco ${n}';
 	@override String trackCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n,
 		one: '${n} canción',
@@ -2413,6 +2422,7 @@ class _Translations$performanceOverlay$es extends Translations$performanceOverla
 	@override String get cacheLimit => 'Límite de caché';
 	@override String get speed => 'Velocidad';
 	@override String get player => 'Reproductor';
+	@override String get playMethod => 'Método de reproducción';
 	@override String get memory => 'Memoria';
 	@override String get uiFps => 'FPS UI';
 	@override String get fps => 'FPS';
@@ -2440,7 +2450,7 @@ class _Translations$externalPlayer$es extends Translations$externalPlayer$en {
 	@override String get selectPlayer => 'Seleccionar reproductor';
 	@override String get customPlayers => 'Reproductores personalizados';
 	@override String get systemDefault => 'Predeterminado del sistema';
-	@override String get addCustomPlayer => 'Añadir reproductor personalizado';
+	@override String get addCustomPlayer => 'Agregar reproductor personalizado';
 	@override String get playerName => 'Nombre del reproductor';
 	@override String get playerNameHint => 'Mi reproductor';
 	@override String get playerCommand => 'Comando';
@@ -2502,7 +2512,7 @@ class _Translations$metadataEdit$es extends Translations$metadataEdit$en {
 	@override String get allEpisodes => 'Todos los episodios';
 	@override String latestEpisodes({required Object count}) => '${count} episodios más recientes';
 	@override String get latestEpisode => 'Episodio más reciente';
-	@override String episodesAddedPastDays({required Object count}) => 'Episodios añadidos en los últimos ${count} días';
+	@override String episodesAddedPastDays({required Object count}) => 'Episodios agregados en los últimos ${count} días';
 	@override String get deleteAfterPlaying => 'Eliminar episodios después de reproducir';
 	@override String get never => 'Nunca';
 	@override String get afterADay => 'Después de un día';
@@ -2525,7 +2535,7 @@ class _Translations$metadataEdit$es extends Translations$metadataEdit$en {
 	@override String get shownWithForeignAudio => 'Mostrar con audio extranjero';
 	@override String get alwaysEnabled => 'Siempre activado';
 	@override String get tags => 'Etiquetas';
-	@override String get addTag => 'Añadir etiqueta';
+	@override String get addTag => 'Agregar etiqueta';
 	@override String get genre => 'Género';
 	@override String get director => 'Director';
 	@override String get writer => 'Guionista';
@@ -2678,7 +2688,7 @@ class _Translations$addServer$es extends Translations$addServer$en {
 	final TranslationsEs _root; // ignore: unused_field
 
 	// Translations
-	@override String addMediaBrowserTitle({required Object product}) => 'Añadir servidor ${product}';
+	@override String addMediaBrowserTitle({required Object product}) => 'Agregar servidor ${product}';
 	@override String get serverUrls => 'Direcciones URL del servidor';
 	@override String get serverUrlsHelper => 'Se permiten varias URL, separadas por comas.';
 	@override String get findServer => 'Buscar servidor';
@@ -2696,10 +2706,10 @@ class _Translations$addServer$es extends Translations$addServer$en {
 	@override String get pinExpired => 'El PIN caducó antes de iniciar sesión. Inténtalo de nuevo.';
 	@override String failedToRegisterAccount({required Object error}) => 'No se pudo registrar la cuenta: ${error}';
 	@override String enterMediaBrowserUrlError({required Object product}) => 'Introduce la URL de tu servidor ${product}';
-	@override String get addConnectionTitle => 'Añadir conexión';
-	@override String addConnectionTitleScoped({required Object name}) => 'Añadir a ${name}';
+	@override String get addConnectionTitle => 'Agregar conexión';
+	@override String addConnectionTitleScoped({required Object name}) => 'Agregar a ${name}';
 	@override String get signInWithPlexCard => 'Iniciar sesión con Plex';
-	@override String get signInWithPlexCardSubtitle => 'Autoriza este dispositivo. Se añaden servidores compartidos.';
+	@override String get signInWithPlexCardSubtitle => 'Autoriza este dispositivo. Se agregan servidores compartidos.';
 	@override String get signInWithPlexCardSubtitleScoped => 'Autoriza una cuenta Plex. Los usuarios de Home se convierten en perfiles.';
 	@override String connectToMediaBrowserCard({required Object product}) => 'Conectar a ${product}';
 	@override String get connectToMediaBrowserCardSubtitle => 'Introduce la URL de tu servidor, el nombre de usuario y la contraseña.';
@@ -2725,6 +2735,32 @@ class _Translations$addServer$es extends Translations$addServer$en {
 	@override String redirectDifferentHost({required Object product}) => 'El servidor redirigió a un host diferente. Introduce directamente la URL final de ${product}.';
 	@override String get redirectInsecure => 'El servidor redirigió de HTTPS a una URL no segura';
 	@override String redirectUnsupportedEnterFinal({required Object product}) => 'El servidor redirigió a una URL no compatible. Introduce directamente la URL final de ${product}.';
+}
+
+// Path: deepLinks
+class _Translations$deepLinks$es extends Translations$deepLinks$en {
+	_Translations$deepLinks$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get invalid => 'Este enlace de Kinora no es válido.';
+	@override String profileNotFound({required Object profile}) => 'Ningún perfil coincide con "${profile}".';
+	@override String get serverUnavailable => 'No se pudo conectar con el servidor de este enlace.';
+	@override String get notFound => 'No se encontró este título en tus bibliotecas.';
+	@override String get unsupportedItem => 'Este enlace no se puede reproducir.';
+	@override String get noLiveTv => 'Ningún servidor de TV en vivo está disponible para este enlace.';
+	@override String channelNotFound({required Object channel}) => 'No se encontró el canal "${channel}".';
+	@override String get showLink => 'Ver enlace';
+	@override String get showProfileLink => 'Ver enlace del perfil';
+	@override String get dialogTitle => 'Enlace';
+	@override String get showHint => 'Al abrir este enlace se reproduce el siguiente episodio. Agrega &mode=shuffle para reproducir la serie al azar.';
+	@override String get movieHint => 'Al abrir este enlace se reproduce la película.';
+	@override String get episodeHint => 'Al abrir este enlace se reproduce este episodio.';
+	@override String get profileHint => 'Al abrir este enlace se cambia a este perfil.';
+	@override String openAsProfile({required Object name}) => 'Abrir como ${name}';
+	@override String get copy => 'Copiar';
+	@override String get copied => 'Enlace copiado';
 }
 
 // Path: welcome
@@ -3115,6 +3151,7 @@ class _Translations$libraries$tabs$es extends Translations$libraries$tabs$en {
 	@override String get recommended => 'Recomendado';
 	@override String get browse => 'Explorar';
 	@override String get collections => 'Colecciones';
+	@override String get genres => 'Géneros';
 	@override String get playlists => 'Listas de reproducción';
 }
 
@@ -3180,7 +3217,7 @@ class _Translations$libraries$sortLabels$es extends Translations$libraries$sortL
 	@override String get random => 'Aleatorio';
 	@override String get dateShared => 'Fecha en que se compartió';
 	@override String get latestEpisodeAirDate => 'Fecha de emisión del episodio más reciente';
-	@override String get lastEpisodeDateAdded => 'Fecha en que se añadió el último episodio';
+	@override String get lastEpisodeDateAdded => 'Fecha en que se agregó el último episodio';
 	@override String get dateDownloaded => 'Fecha de descarga';
 	@override String get size => 'Tamaño';
 	@override String get library => 'Biblioteca';
@@ -3411,7 +3448,7 @@ class _Translations$explore$detail$es extends Translations$explore$detail$en {
 	@override String get released => 'Estrenada';
 	@override String get physicalRelease => 'En disco';
 	@override String get ended => 'Finalizada';
-	@override String addedOn({required Object date}) => 'Añadida el ${date}';
+	@override String addedOn({required Object date}) => 'Agregada el ${date}';
 	@override String get yourRating => 'Tu valoración';
 	@override String get budget => 'Presupuesto';
 	@override String get revenue => 'Taquilla';
@@ -3894,7 +3931,7 @@ extension on TranslationsEs {
 			'common.delete' => 'Eliminar',
 			'common.edit' => 'Editar',
 			'common.shuffle' => 'Reproducción aleatoria',
-			'common.addTo' => 'Añadir a...',
+			'common.addTo' => 'Agregar a...',
 			'common.createNew' => 'Crear nuevo',
 			'common.connect' => 'Conectar',
 			'common.disconnect' => 'Desconectar',
@@ -3964,7 +4001,7 @@ extension on TranslationsEs {
 			'update.latestVersion' => 'Ya estás en la última versión',
 			'update.checkFailed' => 'Error al buscar actualizaciones',
 			'supporter.title' => 'Pack de temas e iconos',
-			'supporter.intro' => 'Una compra única y opcional que añade extras visuales:',
+			'supporter.intro' => 'Una compra única y opcional que agrega extras visuales:',
 			'supporter.presetThemes' => 'Temas predefinidos',
 			'supporter.presetThemesDescription' => 'Brasa, Glaciar, Bosque, Ciruela y Papel',
 			'supporter.customTheme' => 'Tema personalizado',
@@ -4561,6 +4598,7 @@ extension on TranslationsEs {
 			'mediaMenu.deleteScopeUnverifiedNoFileInfo' => 'Tu servidor no proporcionó los detalles del archivo de este elemento, por lo que Kinora no puede comprobar qué archivos se eliminarán. Podría borrar más de lo indicado arriba.',
 			'mediaMenu.mediaDeletedSuccessfully' => 'Elemento multimedia eliminado con éxito',
 			'mediaMenu.mediaFailedToDelete' => 'Error al eliminar el elemento multimedia',
+			'mediaMenu.mediaDeletionDisabledOnServer' => 'El servidor no permite borrar contenido. Activa "Permitir la eliminación de contenido" en los ajustes de Biblioteca del servidor.',
 			'mediaMenu.rate' => 'Calificar',
 			'mediaMenu.playFromBeginning' => 'Reproducir desde el inicio',
 			'mediaMenu.playVersion' => 'Reproducir versión...',
@@ -4656,6 +4694,8 @@ extension on TranslationsEs {
 			'videoControls.rotationLockButton' => 'Bloqueo de rotación',
 			'videoControls.lockScreen' => 'Bloquear pantalla',
 			'videoControls.screenLockButton' => 'Bloqueo de pantalla',
+			'videoControls.tapToUnlock' => 'Toca para desbloquear',
+			'videoControls.tapAgainToUnlock' => 'Toca otra vez para desbloquear',
 			'videoControls.timelineSlider' => 'Línea de tiempo del video',
 			'videoControls.volumeSlider' => 'Nivel de volumen',
 			'videoControls.endsAt' => ({required Object time}) => 'Termina a las ${time}',
@@ -4731,7 +4771,7 @@ extension on TranslationsEs {
 			'messages.musicNotSupported' => 'La reproducción de música aún no es compatible',
 			'messages.noDescriptionAvailable' => 'No hay descripción disponible',
 			'messages.noProfilesAvailable' => 'No hay perfiles disponibles',
-			'messages.contactAdminForProfiles' => 'Contacta a tu administrador del servidor para añadir perfiles',
+			'messages.contactAdminForProfiles' => 'Contacta a tu administrador del servidor para agregar perfiles',
 			'messages.unableToDetermineLibrarySection' => 'No se puede determinar la sección de biblioteca para este elemento',
 			'messages.logsCleared' => 'Registros borrados',
 			'messages.logsCopied' => 'Registros copiados al portapapeles',
@@ -4756,6 +4796,7 @@ extension on TranslationsEs {
 			'messages.switchingToCompatiblePlayer' => 'Cambiando a reproductor compatible...',
 			'messages.serverLimitTitle' => 'Error de reproducción',
 			'messages.serverLimitBody' => 'Error del servidor (HTTP 500). Un límite de ancho de banda/transcodificación probablemente rechazó esta sesión. Pide al propietario que lo ajuste.',
+			'messages.serverLimitTranscode' => 'Probar con conversión',
 			'messages.mediaUnreadableTitle' => 'Archivo no disponible',
 			'messages.mediaUnreadableBody' => 'El servidor encontró este elemento pero no pudo leer su archivo (HTTP 404). Es probable que el archivo se haya movido o eliminado, o que su almacenamiento esté sin conexión. Pide al propietario del servidor que revise el archivo y vuelva a escanear la biblioteca.',
 			'messages.serverBusyTitle' => 'Reproducción no disponible',
@@ -4813,11 +4854,11 @@ extension on TranslationsEs {
 			'mpvConfig.confirmDeletePreset' => '¿Estás seguro de que quieres eliminar este preajuste?',
 			'mpvConfig.configPlaceholder' => 'gpu-api=vulkan\nhwdec=auto\n# comment',
 			'mpvConfig.lineHint' => 'option=value',
-			'mpvConfig.addLine' => 'Añadir línea',
+			'mpvConfig.addLine' => 'Agregar línea',
 			'mpvConfig.removeLine' => 'Eliminar línea',
 			'mpvConfig.embeddedVoHint' => 'vo, gpu-context y gpu-api se ignoran en Linux: el vídeo integrado siempre se renderiza mediante vo=libmpv en el plano de vídeo, y gpu-next (que los shaders de cómputo como ArtCNN necesitan) no puede ejecutarse integrado.',
 			'dialog.confirmAction' => 'Confirmar acción',
-			'profiles.addPlezyProfile' => 'Añadir perfil de Kinora',
+			'profiles.addPlezyProfile' => 'Agregar perfil de Kinora',
 			'profiles.switchingProfile' => 'Cambiando de perfil…',
 			'profiles.deleteThisProfileTitle' => '¿Eliminar este perfil?',
 			'profiles.deleteThisProfileMessage' => ({required Object displayName}) => 'Eliminar ${displayName}. Las conexiones no se verán afectadas.',
@@ -4832,7 +4873,7 @@ extension on TranslationsEs {
 			'profiles.signedOutPlex' => 'Sesión de Plex cerrada.',
 			'profiles.signOutFailed' => 'Error al cerrar sesión.',
 			'profiles.sectionTitle' => 'Perfiles',
-			'profiles.summarySingle' => 'Añade perfiles para mezclar usuarios gestionados e identidades locales',
+			'profiles.summarySingle' => 'Agrega perfiles para mezclar usuarios gestionados e identidades locales',
 			'profiles.summaryMultipleWithActive' => ({required Object count, required Object activeName}) => '${count} perfiles · activo: ${activeName}',
 			'profiles.summaryMultiple' => ({required Object count}) => '${count} perfiles',
 			'profiles.removeConnectionTitle' => '¿Eliminar conexión?',
@@ -4849,12 +4890,12 @@ extension on TranslationsEs {
 			'profiles.pinSet' => 'PIN establecido',
 			'profiles.changePin' => 'Cambiar',
 			'profiles.removePin' => 'Eliminar',
-			'profiles.connectionsLabel' => 'Conexiones',
-			'profiles.add' => 'Añadir',
-			'profiles.deleteProfileButton' => 'Eliminar perfil',
-			'profiles.noConnectionsHint' => 'Sin conexiones — añade una para usar este perfil.',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.connectionsLabel' => 'Conexiones',
+			'profiles.add' => 'Agregar',
+			'profiles.deleteProfileButton' => 'Eliminar perfil',
+			'profiles.noConnectionsHint' => 'Sin conexiones — agrega una para usar este perfil.',
 			'profiles.noConnections' => 'Sin conexiones',
 			'profiles.plexHomeAccount' => 'Cuenta Plex Home',
 			'profiles.plexAccountChip' => ({required Object account}) => 'Cuenta Plex: ${account}',
@@ -4864,7 +4905,7 @@ extension on TranslationsEs {
 			'profiles.makeDefault' => 'Establecer como predeterminada',
 			'profiles.removeConnection' => 'Eliminar',
 			'profiles.profileRenamed' => 'Se cambió el nombre del perfil.',
-			'profiles.borrowAddTo' => ({required Object displayName}) => 'Añadir a ${displayName}',
+			'profiles.borrowAddTo' => ({required Object displayName}) => 'Agregar a ${displayName}',
 			'profiles.borrowExplain' => 'Toma prestada la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
 			'profiles.borrowEmpty' => 'Todavía no hay ninguna conexión que tomar prestada.',
 			'profiles.borrowEmptySubtitle' => 'Conecta primero Plex, Jellyfin o Emby a otro perfil.',
@@ -4972,16 +5013,16 @@ extension on TranslationsEs {
 			'profiles.avatarPicker.cropHint' => 'Mueve y acerca para encuadrar',
 			'profiles.avatarPicker.cropUse' => 'Usar',
 			'connections.sectionTitle' => 'Conexiones',
-			'connections.addConnection' => 'Añadir conexión',
+			'connections.addConnection' => 'Agregar conexión',
 			'connections.addConnectionSubtitleNoProfile' => 'Inicia sesión con Plex o conecta un servidor de Jellyfin o Emby',
-			'connections.addConnectionSubtitleScoped' => ({required Object displayName}) => 'Añadir a ${displayName}: Plex, Jellyfin, Emby u otra conexión de perfil',
+			'connections.addConnectionSubtitleScoped' => ({required Object displayName}) => 'Agregar a ${displayName}: Plex, Jellyfin, Emby u otra conexión de perfil',
 			'connections.sessionExpiredOne' => ({required Object name}) => 'Sesión caducada para ${name}',
 			'connections.sessionExpiredMany' => ({required Object count}) => 'Sesión caducada para ${count} servidores',
 			'connections.accessDeniedOne' => ({required Object name}) => '${name} denegó el acceso a esta cuenta',
 			'connections.accessDeniedMany' => ({required Object count}) => '${count} servidores denegaron el acceso a esta cuenta',
 			'connections.signInAgain' => 'Iniciar sesión de nuevo',
 			'connections.editMediaBrowserTitle' => ({required Object product}) => 'Editar conexión de ${product}',
-			'connections.editMediaBrowserIntro' => ({required Object serverName}) => 'Añade o elimina URL para ${serverName}. Kinora usará la URL accesible con menor latencia.',
+			'connections.editMediaBrowserIntro' => ({required Object serverName}) => 'Agrega o elimina URL para ${serverName}. Kinora usará la URL accesible con menor latencia.',
 			'accountPreferences.sectionTitle' => 'Preferencias de cuenta',
 			'accountPreferences.hubSubtitleSingle' => ({required Object account}) => 'Opciones de audio, subtítulos y biblioteca guardadas en ${account}',
 			'accountPreferences.hubSubtitleMultiple' => ({required Object count}) => 'Opciones de audio, subtítulos y biblioteca guardadas en ${count} cuentas',
@@ -5041,13 +5082,14 @@ extension on TranslationsEs {
 			'accountPreferences.mediaReviewsOptions.nobody' => 'Ocultos',
 			'discover.title' => 'Descubrir',
 			'discover.noContentAvailable' => 'No hay contenido disponible',
-			'discover.addMediaToLibraries' => 'Añade contenido a tus bibliotecas',
+			'discover.addMediaToLibraries' => 'Agrega contenido a tus bibliotecas',
 			'discover.continueWatching' => 'Seguir viendo',
 			'discover.continueWatchingIn' => ({required Object library}) => 'Seguir viendo en ${library}',
+			'discover.selectVersion' => 'Elegir versión',
 			'discover.nextUp' => 'A continuación',
 			'discover.nextUpIn' => ({required Object library}) => 'A continuación en ${library}',
-			'discover.recentlyAdded' => 'Añadido recientemente',
-			'discover.recentlyAddedIn' => ({required Object library}) => 'Añadido recientemente en ${library}',
+			'discover.recentlyAdded' => 'Agregado recientemente',
+			'discover.recentlyAddedIn' => ({required Object library}) => 'Agregado recientemente en ${library}',
 			'discover.latestAlbumsIn' => ({required Object library}) => 'Últimos álbumes en ${library}',
 			'discover.recentlyPlayedIn' => ({required Object library}) => 'Reproducido recientemente en ${library}',
 			'discover.mostPlayedIn' => ({required Object library}) => 'Más reproducido en ${library}',
@@ -5231,16 +5273,19 @@ extension on TranslationsEs {
 			'libraries.showLibrary' => 'Mostrar biblioteca',
 			'libraries.hideLibrary' => 'Ocultar biblioteca',
 			'libraries.libraryOptions' => 'Opciones de biblioteca',
+			'libraries.shuffleLibrary' => 'Reproducir al azar',
 			'libraries.content' => 'contenido de la biblioteca',
 			'libraries.selectLibrary' => 'Seleccionar biblioteca',
 			'libraries.filtersWithCount' => ({required Object count}) => 'Filtros (${count})',
 			'libraries.noRecommendations' => 'No hay recomendaciones disponibles',
 			'libraries.noCollections' => 'No hay colecciones en esta biblioteca',
+			'libraries.noGenres' => 'No hay géneros en esta biblioteca',
 			'libraries.noFoldersFound' => 'No se encontraron carpetas',
 			'libraries.folders' => 'carpetas',
 			'libraries.tabs.recommended' => 'Recomendado',
 			'libraries.tabs.browse' => 'Explorar',
 			'libraries.tabs.collections' => 'Colecciones',
+			'libraries.tabs.genres' => 'Géneros',
 			'libraries.tabs.playlists' => 'Listas de reproducción',
 			'libraries.groupings.title' => 'Agrupación',
 			'libraries.groupings.all' => 'Todo',
@@ -5279,7 +5324,7 @@ extension on TranslationsEs {
 			'libraries.sortLabels.random' => 'Aleatorio',
 			'libraries.sortLabels.dateShared' => 'Fecha en que se compartió',
 			'libraries.sortLabels.latestEpisodeAirDate' => 'Fecha de emisión del episodio más reciente',
-			'libraries.sortLabels.lastEpisodeDateAdded' => 'Fecha en que se añadió el último episodio',
+			'libraries.sortLabels.lastEpisodeDateAdded' => 'Fecha en que se agregó el último episodio',
 			'libraries.sortLabels.dateDownloaded' => 'Fecha de descarga',
 			'libraries.sortLabels.size' => 'Tamaño',
 			'libraries.sortLabels.library' => 'Biblioteca',
@@ -5321,7 +5366,7 @@ extension on TranslationsEs {
 			'serverSelection.noValidServers' => 'No se encontraron servidores utilizables en esta cuenta',
 			'hubDetail.title' => 'Título',
 			'hubDetail.releaseYear' => 'Año de lanzamiento',
-			'hubDetail.dateAdded' => 'Añadido el',
+			'hubDetail.dateAdded' => 'Agregado el',
 			'hubDetail.rating' => 'Valoración',
 			'hubDetail.noItemsFound' => 'No se encontraron elementos',
 			'logs.clearLogs' => 'Borrar registros',
@@ -5359,6 +5404,8 @@ extension on TranslationsEs {
 			'startup.previousFailureTitle' => 'Kinora no se inició la última vez',
 			'licenses.relatedPackages' => 'Paquetes relacionados',
 			'licenses.license' => 'Licencia',
+			_ => null,
+		} ?? switch (path) {
 			'licenses.licenseNumber' => ({required Object number}) => 'Licencia ${number}',
 			'licenses.licensesCount' => ({required Object count}) => '${count} licencias',
 			'navigation.libraries' => 'Bibliotecas',
@@ -5367,8 +5414,6 @@ extension on TranslationsEs {
 			'navigation.explore' => 'Explorar',
 			'navigation.movies' => 'Películas',
 			'navigation.shows' => 'Series',
-			_ => null,
-		} ?? switch (path) {
 			'navigation.tv' => 'TV',
 			'navigation.hideSidebar' => 'Ocultar barra lateral',
 			'navigation.showSidebar' => 'Mostrar barra lateral',
@@ -5395,9 +5440,9 @@ extension on TranslationsEs {
 			'explore.episodeCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} episodio', other: '${n} episodios', ), 
 			'explore.cast' => 'Reparto',
 			'explore.characters' => 'Personajes',
-			'explore.addToWatchlist' => 'Añadir a la lista de seguimiento',
+			'explore.addToWatchlist' => 'Agregar a la lista de seguimiento',
 			'explore.removeFromWatchlist' => 'Quitar de la lista de seguimiento',
-			'explore.addedToWatchlist' => 'Añadido a la lista de seguimiento',
+			'explore.addedToWatchlist' => 'Agregado a la lista de seguimiento',
 			'explore.removedFromWatchlist' => 'Eliminado de la lista de seguimiento',
 			'explore.watchlistUpdateFailed' => 'No se pudo actualizar la lista de seguimiento',
 			'explore.watchlistNoMatch' => 'No se pudo asociar este elemento con una lista de seguimiento',
@@ -5494,7 +5539,7 @@ extension on TranslationsEs {
 			'explore.detail.released' => 'Estrenada',
 			'explore.detail.physicalRelease' => 'En disco',
 			'explore.detail.ended' => 'Finalizada',
-			'explore.detail.addedOn' => ({required Object date}) => 'Añadida el ${date}',
+			'explore.detail.addedOn' => ({required Object date}) => 'Agregada el ${date}',
 			'explore.detail.yourRating' => 'Tu valoración',
 			'explore.detail.budget' => 'Presupuesto',
 			'explore.detail.revenue' => 'Taquilla',
@@ -5532,6 +5577,7 @@ extension on TranslationsEs {
 			'liveTv.channelNumber' => ({required Object number}) => 'Canal ${number}',
 			'liveTv.unknownChannel' => 'Canal desconocido',
 			'liveTv.live' => 'EN VIVO',
+			'liveTv.premiereBadge' => 'NUEVO',
 			'liveTv.reloadGuide' => 'Recargar guía',
 			'liveTv.searchGuide' => 'Buscar en la guía',
 			'liveTv.searchHint' => 'Buscar canales y programas',
@@ -5552,7 +5598,7 @@ extension on TranslationsEs {
 			'liveTv.favorites' => 'Favoritos',
 			'liveTv.reorderFavorites' => 'Reordenar favoritos',
 			'liveTv.noFavoriteChannels' => 'No hay canales favoritos',
-			'liveTv.noFavoriteChannelsHint' => 'Muestra todos los canales y mantén pulsado uno para añadirlo a tus favoritos.',
+			'liveTv.noFavoriteChannelsHint' => 'Muestra todos los canales y mantén pulsado uno para agregarlo a tus favoritos.',
 			'liveTv.showAllChannels' => 'Mostrar todos los canales',
 			'liveTv.favoritesLoadFailed' => 'No se pudieron cargar los favoritos. Comprueba tu conexión e inténtalo de nuevo.',
 			'liveTv.favoritesUpdateFailed' => 'No se pudieron actualizar los favoritos. Comprueba tu conexión e inténtalo de nuevo.',
@@ -5624,8 +5670,8 @@ extension on TranslationsEs {
 			'collections.selectCollection' => 'Seleccionar colección',
 			'collections.collectionName' => 'Nombre de la colección',
 			'collections.enterCollectionName' => 'Introduce el nombre de la colección',
-			'collections.addedToCollection' => 'Añadido a la colección',
-			'collections.errorAddingToCollection' => 'Error al añadir a la colección',
+			'collections.addedToCollection' => 'Agregado a la colección',
+			'collections.errorAddingToCollection' => 'Error al agregar a la colección',
 			'collections.created' => 'Colección creada',
 			'collections.removeFromCollection' => 'Eliminar de la colección',
 			'collections.removeFromCollectionConfirm' => ({required Object title}) => '¿Eliminar "${title}" de esta colección?',
@@ -5649,21 +5695,21 @@ extension on TranslationsEs {
 			'playlists.deleteMessage' => ({required Object name}) => '¿Estás seguro de que quieres eliminar "${name}"?',
 			'playlists.created' => 'Lista de reproducción creada',
 			'playlists.deleted' => 'Lista de reproducción eliminada',
-			'playlists.itemAdded' => 'Añadido a la lista de reproducción',
+			'playlists.itemAdded' => 'Agregado a la lista de reproducción',
 			'playlists.itemRemoved' => 'Eliminado de la lista de reproducción',
 			'playlists.selectPlaylist' => 'Seleccionar lista de reproducción',
 			'playlists.searchPlaylists' => 'Buscar listas de reproducción...',
 			'playlists.errorCreating' => 'Error al crear la lista de reproducción',
 			'playlists.errorDeleting' => 'Error al eliminar la lista de reproducción',
 			'playlists.errorLoading' => 'Error al cargar las listas de reproducción',
-			'playlists.errorAdding' => 'Error al añadir a la lista de reproducción',
+			'playlists.errorAdding' => 'Error al agregar a la lista de reproducción',
 			'playlists.errorReordering' => 'Error al reordenar el elemento de la lista de reproducción',
 			'playlists.errorRemoving' => 'Error al eliminar de la lista de reproducción',
 			'music.goToAlbum' => 'Ir al álbum',
 			'music.goToArtist' => 'Ir al artista',
 			'music.instantMix' => 'Mezcla instantánea',
 			'music.playNext' => 'Reproducir a continuación',
-			'music.addToQueue' => 'Añadir a la cola',
+			'music.addToQueue' => 'Agregar a la cola',
 			'music.discNumber' => ({required Object n}) => 'Disco ${n}',
 			'music.trackCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} canción', other: '${n} canciones', ), 
 			'music.nowPlaying' => 'Reproduciendo ahora',
@@ -5872,6 +5918,8 @@ extension on TranslationsEs {
 			'downloads.downloadingTooltip' => 'Descargando...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Descargando ${files}',
 			'downloads.noDownloadsTree' => 'Sin descargas',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.pauseAll' => 'Pausar todo',
 			'downloads.resumeAll' => 'Reanudar todo',
 			'downloads.retryAll' => 'Reintentar todo',
@@ -5881,8 +5929,6 @@ extension on TranslationsEs {
 			'downloads.allEpisodes' => 'Todos los episodios',
 			'downloads.unwatchedOnly' => 'Solo no vistos',
 			'downloads.nextNUnwatched' => ({required Object count}) => 'Próximos ${count} no vistos',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.customAmount' => 'Cantidad personalizada...',
 			'downloads.includeSpecials' => 'Incluir especiales',
 			'downloads.howManyEpisodes' => '¿Cuántos episodios?',
@@ -6110,6 +6156,7 @@ extension on TranslationsEs {
 			'performanceOverlay.cacheLimit' => 'Límite de caché',
 			'performanceOverlay.speed' => 'Velocidad',
 			'performanceOverlay.player' => 'Reproductor',
+			'performanceOverlay.playMethod' => 'Método de reproducción',
 			'performanceOverlay.memory' => 'Memoria',
 			'performanceOverlay.uiFps' => 'FPS UI',
 			'performanceOverlay.fps' => 'FPS',
@@ -6128,7 +6175,7 @@ extension on TranslationsEs {
 			'externalPlayer.selectPlayer' => 'Seleccionar reproductor',
 			'externalPlayer.customPlayers' => 'Reproductores personalizados',
 			'externalPlayer.systemDefault' => 'Predeterminado del sistema',
-			'externalPlayer.addCustomPlayer' => 'Añadir reproductor personalizado',
+			'externalPlayer.addCustomPlayer' => 'Agregar reproductor personalizado',
 			'externalPlayer.playerName' => 'Nombre del reproductor',
 			'externalPlayer.playerNameHint' => 'Mi reproductor',
 			'externalPlayer.playerCommand' => 'Comando',
@@ -6181,7 +6228,7 @@ extension on TranslationsEs {
 			'metadataEdit.allEpisodes' => 'Todos los episodios',
 			'metadataEdit.latestEpisodes' => ({required Object count}) => '${count} episodios más recientes',
 			'metadataEdit.latestEpisode' => 'Episodio más reciente',
-			'metadataEdit.episodesAddedPastDays' => ({required Object count}) => 'Episodios añadidos en los últimos ${count} días',
+			'metadataEdit.episodesAddedPastDays' => ({required Object count}) => 'Episodios agregados en los últimos ${count} días',
 			'metadataEdit.deleteAfterPlaying' => 'Eliminar episodios después de reproducir',
 			'metadataEdit.never' => 'Nunca',
 			'metadataEdit.afterADay' => 'Después de un día',
@@ -6204,7 +6251,7 @@ extension on TranslationsEs {
 			'metadataEdit.shownWithForeignAudio' => 'Mostrar con audio extranjero',
 			'metadataEdit.alwaysEnabled' => 'Siempre activado',
 			'metadataEdit.tags' => 'Etiquetas',
-			'metadataEdit.addTag' => 'Añadir etiqueta',
+			'metadataEdit.addTag' => 'Agregar etiqueta',
 			'metadataEdit.genre' => 'Género',
 			'metadataEdit.director' => 'Director',
 			'metadataEdit.writer' => 'Guionista',
@@ -6327,7 +6374,7 @@ extension on TranslationsEs {
 			'services.libraryFilter.modeHintWhitelist' => 'Sincronizar solo las bibliotecas seleccionadas abajo.',
 			'services.libraryFilter.libraries' => 'Bibliotecas',
 			'services.libraryFilter.noLibraries' => 'No hay bibliotecas disponibles',
-			'addServer.addMediaBrowserTitle' => ({required Object product}) => 'Añadir servidor ${product}',
+			'addServer.addMediaBrowserTitle' => ({required Object product}) => 'Agregar servidor ${product}',
 			'addServer.serverUrls' => 'Direcciones URL del servidor',
 			'addServer.serverUrlsHelper' => 'Se permiten varias URL, separadas por comas.',
 			'addServer.findServer' => 'Buscar servidor',
@@ -6345,10 +6392,10 @@ extension on TranslationsEs {
 			'addServer.pinExpired' => 'El PIN caducó antes de iniciar sesión. Inténtalo de nuevo.',
 			'addServer.failedToRegisterAccount' => ({required Object error}) => 'No se pudo registrar la cuenta: ${error}',
 			'addServer.enterMediaBrowserUrlError' => ({required Object product}) => 'Introduce la URL de tu servidor ${product}',
-			'addServer.addConnectionTitle' => 'Añadir conexión',
-			'addServer.addConnectionTitleScoped' => ({required Object name}) => 'Añadir a ${name}',
+			'addServer.addConnectionTitle' => 'Agregar conexión',
+			'addServer.addConnectionTitleScoped' => ({required Object name}) => 'Agregar a ${name}',
 			'addServer.signInWithPlexCard' => 'Iniciar sesión con Plex',
-			'addServer.signInWithPlexCardSubtitle' => 'Autoriza este dispositivo. Se añaden servidores compartidos.',
+			'addServer.signInWithPlexCardSubtitle' => 'Autoriza este dispositivo. Se agregan servidores compartidos.',
 			'addServer.signInWithPlexCardSubtitleScoped' => 'Autoriza una cuenta Plex. Los usuarios de Home se convierten en perfiles.',
 			'addServer.connectToMediaBrowserCard' => ({required Object product}) => 'Conectar a ${product}',
 			'addServer.connectToMediaBrowserCardSubtitle' => 'Introduce la URL de tu servidor, el nombre de usuario y la contraseña.',
@@ -6374,6 +6421,25 @@ extension on TranslationsEs {
 			'addServer.redirectDifferentHost' => ({required Object product}) => 'El servidor redirigió a un host diferente. Introduce directamente la URL final de ${product}.',
 			'addServer.redirectInsecure' => 'El servidor redirigió de HTTPS a una URL no segura',
 			'addServer.redirectUnsupportedEnterFinal' => ({required Object product}) => 'El servidor redirigió a una URL no compatible. Introduce directamente la URL final de ${product}.',
+			'deepLinks.invalid' => 'Este enlace de Kinora no es válido.',
+			'deepLinks.profileNotFound' => ({required Object profile}) => 'Ningún perfil coincide con "${profile}".',
+			'deepLinks.serverUnavailable' => 'No se pudo conectar con el servidor de este enlace.',
+			'deepLinks.notFound' => 'No se encontró este título en tus bibliotecas.',
+			'deepLinks.unsupportedItem' => 'Este enlace no se puede reproducir.',
+			'deepLinks.noLiveTv' => 'Ningún servidor de TV en vivo está disponible para este enlace.',
+			'deepLinks.channelNotFound' => ({required Object channel}) => 'No se encontró el canal "${channel}".',
+			'deepLinks.showLink' => 'Ver enlace',
+			'deepLinks.showProfileLink' => 'Ver enlace del perfil',
+			'deepLinks.dialogTitle' => 'Enlace',
+			'deepLinks.showHint' => 'Al abrir este enlace se reproduce el siguiente episodio. Agrega &mode=shuffle para reproducir la serie al azar.',
+			_ => null,
+		} ?? switch (path) {
+			'deepLinks.movieHint' => 'Al abrir este enlace se reproduce la película.',
+			'deepLinks.episodeHint' => 'Al abrir este enlace se reproduce este episodio.',
+			'deepLinks.profileHint' => 'Al abrir este enlace se cambia a este perfil.',
+			'deepLinks.openAsProfile' => ({required Object name}) => 'Abrir como ${name}',
+			'deepLinks.copy' => 'Copiar',
+			'deepLinks.copied' => 'Enlace copiado',
 			'welcome.tagline' => 'Tus películas y series,\ncomo en el cine.',
 			'welcome.subtitle' => 'Conecta tu servidor y disfruta tu biblioteca en cualquier lugar.',
 			'welcome.getStarted' => 'Comenzar',
@@ -6395,8 +6461,6 @@ extension on TranslationsEs {
 			'welcome.owned' => 'Propio',
 			'welcome.shared' => 'Compartido',
 			'welcome.privacyNote' => 'Kinora se conecta directo a tu servidor. Tus datos no pasan por nosotros.',
-			_ => null,
-		} ?? switch (path) {
 			'welcome.jellyfinCardTitle' => 'Jellyfin o Emby',
 			'welcome.jellyfinInstructions' => 'Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect.',
 			'welcome.serverAddress' => 'Dirección del servidor',

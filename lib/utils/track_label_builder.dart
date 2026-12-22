@@ -218,7 +218,10 @@ class TrackLabelBuilder {
     if (normalized == languageDisplay.trim().toLowerCase()) return true;
     for (final raw in rawLanguageValues) {
       final cleaned = cleanTrackMetadataValue(raw);
-      if (cleaned != null && normalized == cleaned.toLowerCase()) return true;
+      if (cleaned == null) continue;
+      if (normalized == cleaned.toLowerCase()) return true;
+      // Files name their tracks in English whatever language the app shows.
+      if (normalized == LanguageCodes.getEnglishName(cleaned)?.toLowerCase()) return true;
     }
     return false;
   }

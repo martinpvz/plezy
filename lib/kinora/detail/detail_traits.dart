@@ -131,9 +131,12 @@ class KMediaTraits {
   }
 
   static String _language(MediaStream s) {
+    final code = s.languageCode?.trim();
+    // Servers name the language in English or in itself; the app's own language wins when it has the name.
+    final localized = code == null || code.isEmpty ? null : LanguageCodes.localizedName(code);
+    if (localized != null) return localized;
     final lang = s.language?.trim();
     if (lang != null && lang.isNotEmpty) return lang;
-    final code = s.languageCode?.trim();
     if (code != null && code.isNotEmpty) return LanguageCodes.getLanguageName(code) ?? code;
     final title = s.displayTitle?.trim();
     if (title != null && title.isNotEmpty) return title;
