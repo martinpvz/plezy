@@ -849,6 +849,24 @@ void main() {
       });
     }
 
+    test('a passive rebind of the same PIN profile keeps its online Plex servers visible', () async {
+      final prepared = await preparePlexHomeBind(
+        protected: true,
+        httpClient: MockClient((request) async {
+          return http.Response(jsonEncode([_serverJson()]), 200, headers: {'content-type': 'application/json'});
+        }),
+      );
+
+      await binder.rebindActive();
+      expect(manager.visibleServerIds, {'srv-1'});
+      prepared.manager.onlineIds = {'srv-1'};
+
+      // Adding a Jellyfin/Emby server rebinds passively; a PIN profile cannot mint a token then.
+      await binder.rebindActive();
+
+      expect(manager.visibleServerIds, {'srv-1'});
+    });
+
     test('binds from cache when plex.tv rejects the token, then flags re-auth from the reconcile', () async {
       final prepared = await preparePlexHomeBind(
         protected: true,
@@ -1756,6 +1774,15 @@ class _CountingFailingJellyfinManager extends MultiServerManager {
 }
 
 class _CapturingMultiServerManager extends MultiServerManager {
+  /// Servers that report registered and online, as after a bind that connected them.
+  Set<String> onlineIds = {};
+
+  @override
+  List<String> get registeredServerIds => {...super.registeredServerIds, ...onlineIds}.toList();
+
+  @override
+  bool isServerOnline(ServerId serverId) => onlineIds.contains(serverId.value) || super.isServerOnline(serverId);
+
   int refreshCalls = 0;
   PlexAccountConnection? lastConnection;
   String? lastProfileId;

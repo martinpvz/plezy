@@ -427,6 +427,28 @@ class ActiveProfileBinder {
         for (final pc in joinRows)
           if (connectionsById[pc.connectionId] case JellyfinConnection(:final id)) id,
       };
+      // A passive rebind of the profile that is already bound (a Jellyfin/Emby server was added,
+      // a connection borrowed) can fail to mint a PIN-gated Plex Home token or reach plex.tv. That
+      // says nothing about servers this profile already shows and that are still expected, online
+      // and not refused, so they stay visible instead of vanishing until the next status event.
+      // Never across a change of profile: those servers carry another profile's access.
+      if (!userInitiated && _lastBoundProfileId == profile.id) {
+        for (final serverId in serverManager.visibleServerIds ?? const <String>{}) {
+          if (visibleServerIds.contains(serverId) ||
+              !expectedServerIds.contains(serverId) ||
+              !serverManager.registeredServerIds.contains(serverId) ||
+              !serverManager.isServerOnline(ServerId(serverId)) ||
+              refusedServerIds.contains(serverId) ||
+              serverManager.isRegisteredForOtherProfile(
+                ServerId(serverId),
+                profileId: profile.id,
+                jellyfinConnectionIds: jellyfinConnectionIds,
+              )) {
+            continue;
+          }
+          visibleServerIds.add(serverId);
+        }
+      }
       for (final serverId in serverManager.registeredServerIds) {
         final belongs = visibleServerIds.contains(serverId) || expectedServerIds.contains(serverId);
         if (belongs &&
