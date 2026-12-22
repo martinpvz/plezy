@@ -15,6 +15,7 @@ import '../../utils/media_image_helper.dart';
 import '../../utils/media_navigation_helper.dart';
 import '../../utils/provider_extensions.dart';
 import '../../widgets/card_inflation_budget.dart';
+import '../../widgets/focusable_media_card.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/media_grid_delegate.dart';
 import '../../widgets/optimized_media_image.dart';
@@ -96,6 +97,7 @@ class KSearchSectionShelf extends StatelessWidget {
     this.libraryNameFor,
     this.onRefresh,
     this.onListRefresh,
+    this.onNavigateUp,
   });
 
   final KSearchSection section;
@@ -104,6 +106,10 @@ class KSearchSectionShelf extends StatelessWidget {
   final String? Function(MediaItem item)? libraryNameFor;
   final void Function(MediaItem source)? onRefresh;
   final VoidCallback? onListRefresh;
+
+  /// Desktop: Up from a card of this shelf (the first one on the page goes
+  /// back to the sidebar's search field).
+  final VoidCallback? onNavigateUp;
 
   @override
   Widget build(BuildContext context) {
@@ -125,6 +131,7 @@ class KSearchSectionShelf extends StatelessWidget {
                 libraryNameFor: libraryNameFor,
                 onRefresh: onRefresh,
                 onListRefresh: onListRefresh,
+                onNavigateUp: onNavigateUp,
               ),
               KPeopleSection(:final people) => _PeopleShelf(people: people),
             },
@@ -150,6 +157,7 @@ class _MediaShelf extends StatefulWidget {
     required this.libraryNameFor,
     required this.onRefresh,
     required this.onListRefresh,
+    required this.onNavigateUp,
   });
 
   final MediaKind kind;
@@ -158,6 +166,7 @@ class _MediaShelf extends StatefulWidget {
   final String? Function(MediaItem item)? libraryNameFor;
   final void Function(MediaItem source)? onRefresh;
   final VoidCallback? onListRefresh;
+  final VoidCallback? onNavigateUp;
 
   @override
   State<_MediaShelf> createState() => _MediaShelfState();
@@ -181,6 +190,8 @@ class _MediaShelfState extends State<_MediaShelf> with SkeletonUpgradeScheduler 
     final libraryNameFor = widget.libraryNameFor;
     final onRefresh = widget.onRefresh;
     final onListRefresh = widget.onListRefresh;
+    final onNavigateUp = widget.onNavigateUp;
+    final desktop = kinoraDesktop(context);
     final shape = _shape;
     // Tablets: the phone card scaled by cardScale (exactly 1.0 on phones).
     final k = kinoraTablet(context) ? KTablet.cardScale : 1.0;
@@ -200,7 +211,18 @@ class _MediaShelfState extends State<_MediaShelf> with SkeletonUpgradeScheduler 
     final rowHeight = MediaGridDelegate.cellHeightFor(context: context, itemWidth: cardWidth, shape: shape);
     final keyboardMode = InputModeTracker.isKeyboardMode(context);
     // Everything the card closures capture: a change flushes the memo.
-    final epoch = (shape, cardWidth, artHeight, showServerName, libraryNameFor, onRefresh, onListRefresh, keyboardMode);
+    final epoch = (
+      shape,
+      cardWidth,
+      artHeight,
+      showServerName,
+      libraryNameFor,
+      onRefresh,
+      onListRefresh,
+      keyboardMode,
+      desktop,
+      onNavigateUp,
+    );
 
     return SizedBox(
       height: rowHeight,
@@ -233,18 +255,34 @@ class _MediaShelfState extends State<_MediaShelf> with SkeletonUpgradeScheduler 
               ),
               build: () => Align(
                 alignment: Alignment.topLeft,
-                child: MediaCard(
-                  key: ValueKey(item.globalKey),
-                  item: item,
-                  width: cardWidth,
-                  height: artHeight,
-                  viewModeOverride: ViewMode.grid,
-                  cardShapeOverride: shape,
-                  showServerName: showServerName,
-                  libraryName: libraryNameFor?.call(item),
-                  onRefresh: onRefresh,
-                  onListRefresh: onListRefresh,
-                ),
+                // Desktop: the cards take the keyboard (Down from the sidebar's
+                // search field, arrows along the shelf, Enter opens).
+                child: desktop
+                    ? FocusableMediaCard(
+                        key: ValueKey(item.globalKey),
+                        item: item,
+                        width: cardWidth,
+                        height: artHeight,
+                        viewModeOverride: ViewMode.grid,
+                        cardShapeOverride: shape,
+                        showServerName: showServerName,
+                        libraryName: libraryNameFor?.call(item),
+                        onRefresh: onRefresh,
+                        onListRefresh: onListRefresh,
+                        onNavigateUp: onNavigateUp,
+                      )
+                    : MediaCard(
+                        key: ValueKey(item.globalKey),
+                        item: item,
+                        width: cardWidth,
+                        height: artHeight,
+                        viewModeOverride: ViewMode.grid,
+                        cardShapeOverride: shape,
+                        showServerName: showServerName,
+                        libraryName: libraryNameFor?.call(item),
+                        onRefresh: onRefresh,
+                        onListRefresh: onListRefresh,
+                      ),
               ),
             );
           },

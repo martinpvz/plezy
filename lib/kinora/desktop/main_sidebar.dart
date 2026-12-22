@@ -13,6 +13,7 @@ import '../../providers/hidden_libraries_provider.dart';
 import '../../providers/libraries_provider.dart';
 import '../tokens.dart';
 import 'content_navigator.dart';
+import 'desktop_search.dart';
 import 'desktop_shell.dart';
 import 'geometry.dart';
 import 'sidebar.dart';
@@ -59,6 +60,7 @@ class KinoraDesktopMainShell extends StatelessWidget {
     required this.onSelectTab,
     required this.onSelectLibrary,
     this.onProfile,
+    this.search,
     this.accessory,
     this.onContentCovered,
     this.onContentUncovered,
@@ -73,6 +75,9 @@ class KinoraDesktopMainShell extends StatelessWidget {
 
   /// The profile block at the bottom of the sidebar (switch profile).
   final VoidCallback? onProfile;
+
+  /// Makes the sidebar's search a text field (see [KinoraSidebar.search]).
+  final KinoraDesktopSearch? search;
 
   /// Pill floating at the bottom centre of the content (offline reconnect).
   final Widget? accessory;
@@ -102,7 +107,7 @@ class KinoraDesktopMainShell extends StatelessWidget {
     final inLibraries = currentTab == NavigationTabId.libraries;
 
     final content = KinoraContentNavigator(home: body, onCovered: onContentCovered, onUncovered: onContentUncovered);
-    return KinoraDesktopShell(
+    final shell = KinoraDesktopShell(
       body: accessory == null
           ? content
           : Stack(
@@ -148,6 +153,8 @@ class KinoraDesktopMainShell extends StatelessWidget {
               }
             : null,
         searchSelected: currentTab == NavigationTabId.search,
+        search: hasSearch ? search : null,
+        clearLabel: t.common.clear,
         searchHint: searchHint,
         onSettings: hasSettings
             ? () {
@@ -177,5 +184,8 @@ class KinoraDesktopMainShell extends StatelessWidget {
         expandLabel: t.navigation.showSidebar,
       ),
     );
+    // The Search page, inside the shell's body, reads the field's controller.
+    final fieldSearch = search;
+    return fieldSearch == null ? shell : KinoraDesktopSearchScope(search: fieldSearch, child: shell);
   }
 }

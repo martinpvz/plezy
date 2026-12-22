@@ -585,6 +585,7 @@
     "people": "People",
     "exploreServer": "Explore your server",
     "recentSearches": "Recent searches",
+    "resultsFor": "Results for “${query}”",
     "kindYear": "${kind} · ${year}"
   },
   "hotkeys": {

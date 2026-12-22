@@ -494,6 +494,16 @@ class _MainScreenState extends State<MainScreen>
   final FocusScopeNode _sidebarFocusScope = FocusScopeNode(debugLabel: 'Sidebar');
   final FocusScopeNode _contentFocusScope = FocusScopeNode(debugLabel: 'Content');
   bool _isSidebarFocused = false;
+
+  /// Kinora desktop: the sidebar's search field and the page to return to when
+  /// it is emptied again.
+  final KinoraDesktopSearch _desktopSearch = KinoraDesktopSearch();
+  late final KinoraSearchReturn<NavigationTabId> _searchReturn = KinoraSearchReturn<NavigationTabId>(
+    search: _desktopSearch,
+    searchTab: NavigationTabId.search,
+    current: () => _currentTab,
+    select: (tab, {bool keepFocus = false}) => _selectTab(tab, keepFieldFocus: keepFocus),
+  );
   // Hover/touch rail expansion is an M3E modal overlay: the rail draws over
   // the content, so this only drives the scrim behind it — never the
   // content offset. Docked expansion (always-open, D-pad focus) displaces
@@ -561,6 +571,11 @@ class _MainScreenState extends State<MainScreen>
 
     WidgetsBinding.instance.addObserver(this);
     _contentFocusScope.addListener(_syncSidebarFocusWithContent);
+    _desktopSearch
+      ..onEngage = _searchReturn.engage
+      ..onDisengage = _searchReturn.disengage
+      // Esc on the empty field: the keyboard goes back to the page.
+      ..onLeave = _contentFocusScope.requestFocus;
 
     if (PlatformDetector.isDesktopOS()) {
       windowManager.addListener(this);
@@ -1157,6 +1172,7 @@ class _MainScreenState extends State<MainScreen>
     _sidebarFocusScope.dispose();
     _contentFocusScope.removeListener(_syncSidebarFocusWithContent);
     _contentFocusScope.dispose();
+    _desktopSearch.dispose();
     _setTvosMenuPassthrough(false);
 
     // Clean up only callbacks still owned by this screen. A replacement
@@ -1781,6 +1797,13 @@ class _MainScreenState extends State<MainScreen>
   /// Handle Cmd+F (macOS) / Ctrl+F (Windows/Linux) to navigate to search.
   KeyEventResult _handleSearchShortcut(KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    // Kinora desktop: the sidebar's field takes the focus (its text selected);
+    // the page changes with the first character, not with the shortcut. Only
+    // while this route is the one on show (no player, no pushed page, no sheet).
+    if (kinoraDesktop(context) && !_isOffline) {
+      final result = _desktopSearch.handleShortcut(event, enabled: _route?.isCurrent == true && !_isOverlaySheetOpen);
+      if (result == KeyEventResult.handled) return result;
+    }
     // Kinora desktop: Cmd/Ctrl+K as well, the shortcut its sidebar's search
     // field shows.
     final searchKey =
@@ -1906,9 +1929,13 @@ class _MainScreenState extends State<MainScreen>
     _fullRefreshContentTabs();
   }
 
-  void _selectTab(NavigationTabId tab, {bool focusSearchInput = true}) {
+  void _selectTab(NavigationTabId tab, {bool focusSearchInput = true, bool keepFieldFocus = false}) {
     // Guard: ignore if tab isn't available in current mode
     if (!_getVisibleTabs(_isOffline).any((t) => t.id == tab)) return;
+
+    // Kinora desktop: choosing another destination ends the search (the
+    // sidebar's field is emptied); the search page itself stays mounted.
+    _searchReturn.leftFor(tab);
 
     // Kinora desktop: a page open beside the sidebar closes when a tab is chosen.
     KinoraContentNavigator.popToRoot();
@@ -1952,7 +1979,7 @@ class _MainScreenState extends State<MainScreen>
         // A companion-remote search (focusSearchInput: false) must NOT focus the
         // search input, since focusing it auto-opens the on-screen keyboard; the
         // query submit focuses results instead.
-        if (!_isSidebarFocused && tab != NavigationTabId.search) {
+        if (!_isSidebarFocused && tab != NavigationTabId.search && !keepFieldFocus) {
           _onScreen<FocusableTab>(tab, (screen) => screen.focusActiveTabIfReady());
         }
       }
@@ -2419,6 +2446,7 @@ class _MainScreenState extends State<MainScreen>
                 selectedLibraryKey: _selectedLibraryGlobalKey,
                 onSelectTab: _selectTab,
                 onSelectLibrary: _selectLibrary,
+                search: _desktopSearch,
                 onProfile: () => Navigator.of(
                   context,
                   rootNavigator: true,

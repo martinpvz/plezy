@@ -6,6 +6,7 @@ import '../glass.dart';
 import '../motion.dart';
 import '../splash/kinora_logo.dart';
 import '../tokens.dart';
+import 'desktop_search.dart';
 import 'geometry.dart';
 import 'hover.dart';
 
@@ -70,6 +71,9 @@ class KinoraSidebar extends StatelessWidget {
     this.selectedLibraryId,
     this.onSelectLibrary,
     this.searchSelected = false,
+    this.search,
+    this.onExpandForSearch,
+    this.clearLabel = '',
     this.settingsSelected = false,
     this.profileSubtitle,
     this.onProfile,
@@ -89,6 +93,14 @@ class KinoraSidebar extends StatelessWidget {
   /// Null hides the search field (offline: there is no Search).
   final VoidCallback? onSearch;
   final bool searchSelected;
+
+  /// A real text field in place of the search button: typed here, shown on the
+  /// Search page. When set, [onSearch] is what the rail's icon does when the
+  /// sidebar cannot unfold (a narrow window); otherwise the rail's icon calls
+  /// [onExpandForSearch] and the field takes the focus once it is there.
+  final KinoraDesktopSearch? search;
+  final VoidCallback? onExpandForSearch;
+  final String clearLabel;
 
   /// Null hides the settings buttons.
   final VoidCallback? onSettings;
@@ -194,7 +206,26 @@ class KinoraSidebar extends StatelessWidget {
               ),
             ),
           _brand(context, t, labelOpacity),
-          if (onSearch != null)
+          if (search != null)
+            _SearchInput(
+              t: t,
+              labelOpacity: labelOpacity,
+              search: search!,
+              label: searchLabel,
+              hint: searchHint,
+              clearLabel: clearLabel,
+              onRailTap: () {
+                // A window under the auto-fold width cannot unfold the rail:
+                // Search opens as a page with its own field then.
+                if (MediaQuery.sizeOf(context).width < KDesktop.autoCollapseWidth) {
+                  onSearch?.call();
+                } else {
+                  search!.focusWhenMounted();
+                  (onExpandForSearch ?? onToggleCollapsed).call();
+                }
+              },
+            )
+          else if (onSearch != null)
             _SearchField(
               t: t,
               labelOpacity: labelOpacity,
@@ -703,6 +734,192 @@ class _SearchField extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The search field: the same 38 px capsule, a real text field. Focused it is
+/// lighter with a white ring; with text it shows a clear button. On the rail it
+/// is the search glyph alone (a button: the field needs the width).
+class _SearchInput extends StatefulWidget {
+  const _SearchInput({
+    required this.t,
+    required this.labelOpacity,
+    required this.search,
+    required this.label,
+    required this.hint,
+    required this.clearLabel,
+    required this.onRailTap,
+  });
+
+  final double t;
+  final double labelOpacity;
+  final KinoraDesktopSearch search;
+  final String label;
+  final String hint;
+  final String clearLabel;
+  final VoidCallback onRailTap;
+
+  @override
+  State<_SearchInput> createState() => _SearchInputState();
+}
+
+class _SearchInputState extends State<_SearchInput> {
+  bool _hovered = false;
+
+  late final KinoraDesktopSearch _search = widget.search;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.search.consumePendingFocus()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.search.focusField();
+      });
+    }
+  }
+
+  bool _registered = false;
+
+  void _register(bool shown) {
+    if (shown == _registered) return;
+    _registered = shown;
+    _search.sidebarFieldMounted(shown);
+  }
+
+  @override
+  void dispose() {
+    _register(false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    _register(t <= 0.5);
+    if (t > 0.5) {
+      // The rail: only the glyph, as a button.
+      return _SearchField(
+        t: t,
+        labelOpacity: widget.labelOpacity,
+        label: widget.label,
+        hint: '',
+        selected: false,
+        onTap: widget.onRailTap,
+      );
+    }
+    final search = widget.search;
+    return Opacity(
+      opacity: widget.labelOpacity.clamp(0.0, 1.0),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.text,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: ListenableBuilder(
+          listenable: Listenable.merge([search.focus, search.text]),
+          builder: (context, _) {
+            final focused = search.focus.hasFocus;
+            final hasText = search.text.text.isNotEmpty;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => search.focusField(),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                height: 38,
+                decoration: ShapeDecoration(
+                  color: focused
+                      ? const Color(0x29FFFFFF)
+                      : _hovered
+                      ? const Color(0x1AFFFFFF)
+                      : const Color(0x17FFFFFF),
+                  shape: StadiumBorder(
+                    side: focused
+                        ? const BorderSide(color: Color(0xE6FFFFFF), width: 1.5)
+                        : const BorderSide(color: Color(0x14FFFFFF)),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 12),
+                    const AppIcon(Symbols.search_rounded, size: 17, fill: 0, weight: 600, color: KinoraSidebar._muted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Semantics(
+                        textField: true,
+                        label: widget.label,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextField(
+                            controller: search.text,
+                            focusNode: search.focus,
+                            textInputAction: TextInputAction.search,
+                            // Keep the focus on Enter: the field is where the next query goes.
+                            onEditingComplete: () {},
+                            onSubmitted: (_) => search.onSubmit?.call(),
+                            cursorColor: KColors.text,
+                            cursorHeight: 16,
+                            maxLines: 1,
+                            textAlignVertical: TextAlignVertical.center,
+                            style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: KColors.text),
+                            decoration: InputDecoration(
+                              isCollapsed: true,
+                              contentPadding: EdgeInsets.zero,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              filled: false,
+                              hintText: widget.label,
+                              hintStyle: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 14,
+                                color: KinoraSidebar._muted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (hasText)
+                      Semantics(
+                        button: true,
+                        label: widget.clearLabel,
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: search.clear,
+                          child: const SizedBox(
+                            width: 32,
+                            height: 38,
+                            child: Center(
+                              child: Icon(Symbols.cancel_rounded, size: 17, fill: 1, color: KinoraSidebar._muted),
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (widget.hint.isNotEmpty && !focused)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Text(
+                          widget.hint,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: KinoraSidebar._muted,
+                          ),
+                        ),
+                      )
+                    else
+                      const SizedBox(width: 12),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

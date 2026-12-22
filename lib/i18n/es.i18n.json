@@ -585,6 +585,7 @@
     "people": "Personas",
     "exploreServer": "Explorar tu servidor",
     "recentSearches": "Búsquedas recientes",
+    "resultsFor": "Resultados para «${query}»",
     "kindYear": "${kind} · ${year}"
   },
   "hotkeys": {

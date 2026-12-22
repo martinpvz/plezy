@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../kinora/desktop/desktop_search.dart';
 import '../kinora/desktop/geometry.dart';
 import 'dart:math' as math;
 
@@ -99,14 +100,103 @@ class _SearchScreenState extends State<SearchScreen>
   // leak across profiles; a profile switch clears them.
   final _explore = KSearchExploreController();
 
+  /// Desktop: the sidebar's field, whose text this page shows the results of.
+  /// Null outside the desktop shell (phone, tablet, TV: the page's own field).
+  KinoraDesktopSearch? _desktop;
+  final FocusScopeNode _resultsScope = FocusScopeNode(debugLabel: 'SearchResults');
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !kinoraTvLayout(context) && !searchFocusNode.hasFocus) searchFocusNode.requestFocus();
+      if (!mounted || kinoraTvLayout(context) || _desktop != null) return;
+      if (!searchFocusNode.hasFocus) searchFocusNode.requestFocus();
     });
     _explore.addListener(_onExploreChanged);
     unawaited(_bindHiddenLibraries());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final desktop = kinoraDesktop(context) ? KinoraDesktopSearchScope.maybeOf(context) : null;
+    if (identical(desktop, _desktop)) return;
+    _unbindDesktop();
+    _desktop = desktop;
+    if (desktop == null) return;
+    desktop.text.addListener(_mirrorDesktopText);
+    desktop.onSubmit = _desktopSubmit;
+    desktop.onFocusResults = _focusFirstDesktopResult;
+    // What was typed before this page existed (its first character mounts it).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _mirrorDesktopText();
+    });
+  }
+
+  void _unbindDesktop() {
+    final desktop = _desktop;
+    if (desktop == null) return;
+    desktop.text.removeListener(_mirrorDesktopText);
+    desktop.onSubmit = null;
+    desktop.onFocusResults = null;
+    _desktop = null;
+  }
+
+  /// The sidebar field's text drives this page's own controller, so the
+  /// debounce, the generation guard and the states are the ones every layout
+  /// uses.
+  void _mirrorDesktopText() {
+    final text = _desktop?.text.text;
+    if (text != null && text != searchController.text) searchController.text = text;
+  }
+
+  /// Enter in the sidebar field: run now what is typed (the search is saved in
+  /// the recents when it lands, as ever).
+  void _desktopSubmit() {
+    final query = searchController.text.trim();
+    if (query.isEmpty) return;
+    if (hasSearched && !isSearching && query == lastSearchedQuery) {
+      _focusFirstDesktopResult();
+      return;
+    }
+    handleSearchSubmit();
+  }
+
+  /// Arrow Down from the field: the first result card.
+  bool _focusFirstDesktopResult() {
+    if (searchResults.isEmpty || isSearching) return false;
+    if (!_requestFirstDesktopResult()) return false;
+    // The key itself can flip the input mode (pointer to keyboard), which
+    // rebuilds the cards over the next frames and drops the focus onto the
+    // scope: take it again.
+    _retakeResultFocus(6);
+    return true;
+  }
+
+  void _retakeResultFocus(int frames) {
+    if (frames <= 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _desktop?.focus.hasFocus == true) return;
+      final primary = FocusManager.instance.primaryFocus;
+      if (primary == null || primary == _resultsScope) {
+        _requestFirstDesktopResult();
+        _retakeResultFocus(frames - 1);
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  bool _requestFirstDesktopResult() {
+    final policy = FocusTraversalGroup.maybeOf(context) ?? ReadingOrderTraversalPolicy();
+    final first = policy.findFirstFocus(_resultsScope);
+    if (first == null || first == _resultsScope) return false;
+    first.requestFocus();
+    return true;
+  }
+
+  /// Arrow Up from the first row goes back to the field.
+  void _focusDesktopField() {
+    _desktop?.focusField();
   }
 
   void _onExploreChanged() {
@@ -115,6 +205,8 @@ class _SearchScreenState extends State<SearchScreen>
 
   @override
   void dispose() {
+    _unbindDesktop();
+    _resultsScope.dispose();
     _explore.dispose();
     _hiddenLibraries?.removeListener(_onHiddenLibrariesChanged);
     _allChipFocusNode.dispose();
@@ -262,7 +354,8 @@ class _SearchScreenState extends State<SearchScreen>
   void handleSearchSubmit() {
     final query = searchController.text.trim();
     if (query.isEmpty) return;
-    if (searchResults.isEmpty || isSearching || query != lastSearchedQuery) {
+    // Desktop: the focus stays in the sidebar field.
+    if (_desktop == null && (searchResults.isEmpty || isSearching || query != lastSearchedQuery)) {
       _focusResultsForQuery = query;
     }
     super.handleSearchSubmit();
@@ -283,6 +376,10 @@ class _SearchScreenState extends State<SearchScreen>
   @override
   void focusSearchInput() {
     if (!mounted) return;
+    if (_desktop case final desktop?) {
+      desktop.focusField();
+      return;
+    }
     if (_tvSearchKey.currentState != null) {
       _tvSearchKey.currentState!.focusInitial();
       return;
@@ -329,6 +426,7 @@ class _SearchScreenState extends State<SearchScreen>
     // Clearing the field resets the search state through the text listener.
     _focusResultsForQuery = null;
     _explore.reset();
+    _desktop?.clearSilently();
     searchController.clear();
   }
 
@@ -711,6 +809,11 @@ class _SearchScreenState extends State<SearchScreen>
   }
 
   void _runRecentSearch(String query) {
+    // Desktop: into the sidebar field, which this page mirrors.
+    _desktop?.text.value = TextEditingValue(
+      text: query,
+      selection: TextSelection.collapsed(offset: query.length),
+    );
     searchController.text = query;
     searchController.selection = TextSelection.collapsed(offset: query.length);
     handleSearchSubmit();
@@ -742,6 +845,45 @@ class _SearchScreenState extends State<SearchScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _ensureExploreGenres(libraries, hidden);
     });
+    final desktop = _desktop;
+
+    Widget scroll = CustomScrollView(
+      primary: false,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        SliverToBoxAdapter(
+          child: desktop != null
+              ? _buildDesktopTitle(context, desktop)
+              : Padding(
+                  // Title baseline ≈ the canvas' 108px content top.
+                  padding: EdgeInsets.fromLTRB(KSpace.screenH, topInset + 14, KSpace.screenH, 14),
+                  child: Semantics(header: true, child: Text(t.common.search, style: KText.largeTitle)),
+                ),
+        ),
+        // The sidebar is a rail (no room for its field): the page has its own.
+        if (desktop != null)
+          SliverToBoxAdapter(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: desktop.sidebarFieldShown,
+              builder: (context, shown, _) => shown
+                  ? const SizedBox.shrink()
+                  : KinoraDesktopInlineSearchField(search: desktop, hint: t.search.hint),
+            ),
+          ),
+        ..._buildPhoneContent(context, libraries),
+        SliverToBoxAdapter(
+          child: SizedBox(
+            // Clears the bar, or the field riding the keyboard; the desktop has neither.
+            height: desktop != null
+                ? 32
+                : math.max(kinoraTabBarClearance(context), KSearchDockMetrics.height + KSearchDockMetrics.bottom + 16),
+          ),
+        ),
+      ],
+    );
+    if (desktop != null) {
+      scroll = FocusScope(node: _resultsScope, child: scroll);
+    }
 
     return Scaffold(
       backgroundColor: KColors.bg,
@@ -754,42 +896,54 @@ class _SearchScreenState extends State<SearchScreen>
             // Desktop: the page starts after the glass sidebar.
             child: Padding(
               padding: EdgeInsetsDirectional.only(start: kinoraSidebarInset(context)),
+              // Desktop: the fade ends above the title, which sits 28 px lower
+              // than on a phone (there is no status bar), as on the other pages.
               child: ScrollEdgeFade(
-                top: topInset + 56,
-                bottom: 150,
-                child: CustomScrollView(
-                  primary: false,
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        // Title baseline ≈ the canvas' 108px content top.
-                        padding: EdgeInsets.fromLTRB(KSpace.screenH, topInset + 14, KSpace.screenH, 14),
-                        child: Semantics(header: true, child: Text(t.common.search, style: KText.largeTitle)),
-                      ),
-                    ),
-                    ..._buildPhoneContent(context, libraries),
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        // Clears the bar, or the field riding the keyboard.
-                        height: math.max(
-                          kinoraTabBarClearance(context),
-                          KSearchDockMetrics.height + KSearchDockMetrics.bottom + 16,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                top: desktop != null ? 28 : topInset + 56,
+                bottom: desktop != null ? 0 : 150,
+                child: scroll,
               ),
             ),
           ),
-          KSearchDockField(
-            controller: searchController,
-            focusNode: searchFocusNode,
-            hintText: t.search.hint,
-            onSubmitted: (_) => handleSearchSubmit(),
-          ),
+          if (desktop == null)
+            KSearchDockField(
+              controller: searchController,
+              focusNode: searchFocusNode,
+              hintText: t.search.hint,
+              onSubmitted: (_) => handleSearchSubmit(),
+            ),
         ],
+      ),
+    );
+  }
+
+  /// "Resultados para «al»" while there is a query, "Buscar" when there is
+  /// none. Listens to the field itself: a key press repaints this line only.
+  Widget _buildDesktopTitle(BuildContext context, KinoraDesktopSearch desktop) {
+    return Padding(
+      // The same 28 px the other desktop pages give their large title.
+      padding: EdgeInsets.fromLTRB(KSpace.screenH, MediaQuery.paddingOf(context).top + 28 + 4, KSpace.screenH, 10),
+      child: SizedBox(
+        height: 52,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: desktop.text,
+            builder: (context, value, _) {
+              final query = value.text.trim();
+              return Semantics(
+                header: true,
+                child: Text(
+                  query.isEmpty ? t.common.search : t.search.resultsFor(query: query),
+                  style: KText.largeTitle,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -829,6 +983,8 @@ class _SearchScreenState extends State<SearchScreen>
             libraryNameFor: libraries.libraryLabelFor,
             onRefresh: updateItem,
             onListRefresh: refresh,
+            // Desktop: Up from the first row goes back to the sidebar's field.
+            onNavigateUp: _desktop != null && index == 0 ? _focusDesktopField : null,
           );
         },
       ),

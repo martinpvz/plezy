@@ -2,6 +2,7 @@
 library;
 
 export 'content_navigator.dart';
+export 'desktop_search.dart';
 export 'desktop_shell.dart';
 export 'geometry.dart';
 export 'sidebar.dart';

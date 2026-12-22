@@ -688,6 +688,7 @@ class _Translations$search$es extends Translations$search$en {
 	@override String get people => 'Personas';
 	@override String get exploreServer => 'Explorar tu servidor';
 	@override String get recentSearches => 'Búsquedas recientes';
+	@override String resultsFor({required Object query}) => 'Resultados para «${query}»';
 	@override String kindYear({required Object kind, required Object year}) => '${kind} · ${year}';
 }
 
@@ -4432,6 +4433,7 @@ extension on TranslationsEs {
 			'search.people' => 'Personas',
 			'search.exploreServer' => 'Explorar tu servidor',
 			'search.recentSearches' => 'Búsquedas recientes',
+			'search.resultsFor' => ({required Object query}) => 'Resultados para «${query}»',
 			'search.kindYear' => ({required Object kind, required Object year}) => '${kind} · ${year}',
 			'hotkeys.setShortcutFor' => ({required Object actionName}) => 'Establecer atajo para ${actionName}',
 			'hotkeys.clearShortcut' => 'Borrar atajo',
@@ -4900,9 +4902,9 @@ extension on TranslationsEs {
 			'profiles.setPin' => 'Establecer PIN',
 			'profiles.setPinTitle' => 'Establecer PIN',
 			'profiles.confirmPinTitle' => 'Confirmar PIN',
-			'profiles.pinSet' => 'PIN establecido',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.pinSet' => 'PIN establecido',
 			'profiles.changePin' => 'Cambiar',
 			'profiles.removePin' => 'Eliminar',
 			'profiles.connectionsLabel' => 'Conexiones',
@@ -5414,9 +5416,9 @@ extension on TranslationsEs {
 			'startup.repairFailed' => 'Error en la reparación',
 			'startup.repairKeptSignIns' => 'Tus servidores y perfiles siguen con la sesión iniciada.',
 			'startup.repairLostSignIns' => 'La clave que protege tus inicios de sesión guardados no se pudo recuperar. Tendrás que iniciar sesión de nuevo en cada servidor y perfil.',
-			'startup.repairLostSessions' => 'Se perdió al menos una conexión de rastreador o de Seerr y hay que volver a conectarla.',
 			_ => null,
 		} ?? switch (path) {
+			'startup.repairLostSessions' => 'Se perdió al menos una conexión de rastreador o de Seerr y hay que volver a conectarla.',
 			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
 			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
 			'startup.deleteBackup' => 'Eliminar copia',
@@ -5928,9 +5930,9 @@ extension on TranslationsEs {
 			'downloads.allEpisodesAlreadyDownloaded' => 'Todos los episodios ya están descargados',
 			'downloads.resumeDownload' => 'Reanudar descarga',
 			'downloads.cancelledDownload' => 'Descarga cancelada',
-			'downloads.syncingFile' => ({required Object file, required Object status}) => '${file} (sincronizando ${status})',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.syncingFile' => ({required Object file, required Object status}) => '${file} (sincronizando ${status})',
 			'downloads.downloadedFileClickToComplete' => ({required Object file}) => '${file} descargado — haz clic para completar',
 			'downloads.partialDownloadClickToComplete' => 'Descarga parcial — haz clic para completar',
 			'downloads.deleting' => 'Eliminando...',
@@ -6442,9 +6444,9 @@ extension on TranslationsEs {
 			'addServer.redirectUnsupported' => 'El servidor redirigió a una URL no compatible',
 			'addServer.redirectDifferentHost' => ({required Object product}) => 'El servidor redirigió a un host diferente. Introduce directamente la URL final de ${product}.',
 			'addServer.redirectInsecure' => 'El servidor redirigió de HTTPS a una URL no segura',
-			'addServer.redirectUnsupportedEnterFinal' => ({required Object product}) => 'El servidor redirigió a una URL no compatible. Introduce directamente la URL final de ${product}.',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.redirectUnsupportedEnterFinal' => ({required Object product}) => 'El servidor redirigió a una URL no compatible. Introduce directamente la URL final de ${product}.',
 			'deepLinks.invalid' => 'Este enlace de Kinora no es válido.',
 			'deepLinks.profileNotFound' => ({required Object profile}) => 'Ningún perfil coincide con "${profile}".',
 			'deepLinks.serverUnavailable' => 'No se pudo conectar con el servidor de este enlace.',
