@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../i18n/strings.g.dart';
 import '../home/tv_rows.dart' show KTvCardRow;
 import '../tv_focus.dart';
+import '../tv_side_panel.dart';
 import '../../tokens.dart';
 import 'tv_detail.dart';
 import 'tv_detail_parts.dart';
@@ -31,6 +32,9 @@ class KTvInfoScreen extends StatefulWidget {
 class _KTvInfoScreenState extends State<KTvInfoScreen> {
   final KTvRowFocus _tabsRow = KTvRowFocus(debugLabel: 'info-tabs');
   final KTvRowFocus _castRow = KTvRowFocus(debugLabel: 'info-cast');
+
+  /// The synopsis, when it is cut: a row of one that opens the whole text.
+  final KTvRowFocus _synopsisRow = KTvRowFocus(debugLabel: 'info-synopsis');
   final KTvNav _nav = KTvNav();
   final ValueNotifier<_InfoTab> _tab = ValueNotifier(_InfoTab.info);
 
@@ -38,6 +42,7 @@ class _KTvInfoScreenState extends State<KTvInfoScreen> {
   void dispose() {
     _tabsRow.dispose();
     _castRow.dispose();
+    _synopsisRow.dispose();
     _tab.dispose();
     super.dispose();
   }
@@ -69,7 +74,6 @@ class _KTvInfoScreenState extends State<KTvInfoScreen> {
       builder: (context, d, _) {
         final tabs = [_InfoTab.info, if (d.cast.isNotEmpty) _InfoTab.cast, if (_hasFile(d)) _InfoTab.file];
         _tabsRow.count = tabs.length;
-        _nav.targets = [_tabsRow, _castRow];
         return ColoredBox(
           color: KColors.bg,
           child: Stack(
@@ -134,8 +138,12 @@ class _KTvInfoScreenState extends State<KTvInfoScreen> {
                   builder: (context, tab, _) {
                     final shown = tabs.contains(tab) ? tab : _InfoTab.info;
                     _castRow.count = shown == _InfoTab.cast ? d.cast.length : 0;
+                    final cut = shown == _InfoTab.info && _synopsisIsCut(context, d.synopsis);
+                    _synopsisRow.count = cut ? 1 : 0;
+                    // Only what is on this tab can be reached (a row that is not built would stop the D-pad).
+                    _nav.targets = [_tabsRow, if (shown == _InfoTab.cast) _castRow else if (cut) _synopsisRow];
                     return switch (shown) {
-                      _InfoTab.info => _InfoPage(d: d),
+                      _InfoTab.info => _InfoPage(d: d, cut: cut, row: _synopsisRow, nav: _nav),
                       _InfoTab.cast => _CastPage(d: d, row: _castRow, nav: _nav),
                       _InfoTab.file => _FilePage(d: d),
                     };
@@ -248,10 +256,57 @@ Widget _field(String label, Widget value, {double? width}) {
   return width == null ? column : SizedBox(width: width, child: column);
 }
 
+const int _synopsisLines = 7;
+const double _synopsisWidth = 900;
+final TextStyle _synopsisStyle = _inter.copyWith(
+  fontSize: 26,
+  height: 1.5,
+  fontWeight: FontWeight.w500,
+  color: const Color(0xEBFFFFFF),
+);
+
+/// Whether the synopsis does not fit in the lines Más info gives it (so the rest is behind OK).
+bool _synopsisIsCut(BuildContext context, String? synopsis) {
+  if (synopsis == null || synopsis.isEmpty) return false;
+  final painter = TextPainter(
+    text: TextSpan(text: synopsis, style: _synopsisStyle),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: _synopsisLines,
+  )..layout(maxWidth: _synopsisWidth);
+  final cut = painter.didExceedMaxLines;
+  painter.dispose();
+  return cut;
+}
+
+/// The whole synopsis in the side panel; Up / Down on its button scroll the text.
+void _openSynopsis(BuildContext context, KinoraTvDetail d) {
+  final synopsis = d.synopsis;
+  if (synopsis == null || synopsis.isEmpty) return;
+  showKTvSidePanel<void>(
+    context,
+    builder: (panelContext) => KTvPanelScaffold(
+      title: d.item.displayTitle,
+      body: Text(synopsis, style: _synopsisStyle),
+      footer: KTvPanelButton(
+        label: t.common.close,
+        primary: false,
+        autofocus: true,
+        onSelect: () => Navigator.of(panelContext).maybePop(),
+      ),
+    ),
+  );
+}
+
 class _InfoPage extends StatelessWidget {
-  const _InfoPage({required this.d});
+  const _InfoPage({required this.d, required this.cut, required this.row, required this.nav});
 
   final KinoraTvDetail d;
+
+  /// The synopsis is cut: it takes the D-pad and OK opens the whole text.
+  final bool cut;
+  final KTvRowFocus row;
+  final KTvNav nav;
 
   @override
   Widget build(BuildContext context) {
@@ -274,20 +329,21 @@ class _InfoPage extends StatelessWidget {
               ),
             if (synopsis != null && synopsis.isNotEmpty) ...[
               const SizedBox(height: 22),
-              SizedBox(
-                width: 900,
-                child: Text(
-                  synopsis,
-                  maxLines: 7,
-                  overflow: TextOverflow.ellipsis,
-                  style: _inter.copyWith(
-                    fontSize: 26,
-                    height: 1.5,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xEBFFFFFF),
-                  ),
-                ),
-              ),
+              cut
+                  ? KTvRowHost(
+                      focus: row,
+                      nav: nav,
+                      child: KTvFocusable(
+                        index: 0,
+                        scale: 1,
+                        scrollIntoView: false,
+                        borderRadius: const BorderRadius.all(Radius.circular(12)),
+                        semanticLabel: synopsis,
+                        onSelect: () => _openSynopsis(context, d),
+                        child: _synopsisText(synopsis),
+                      ),
+                    )
+                  : _synopsisText(synopsis),
             ],
             if (d.directors.isNotEmpty || castNames.isNotEmpty) ...[
               const SizedBox(height: 30),
@@ -310,6 +366,11 @@ class _InfoPage extends StatelessWidget {
     );
   }
 }
+
+Widget _synopsisText(String synopsis) => SizedBox(
+  width: _synopsisWidth,
+  child: Text(synopsis, maxLines: _synopsisLines, overflow: TextOverflow.ellipsis, style: _synopsisStyle),
+);
 
 class _CastPage extends StatelessWidget {
   const _CastPage({required this.d, required this.row, required this.nav});

@@ -104,6 +104,7 @@ Widget _movie({
   List<MediaItem> extras = const [],
   double? progress,
   String title = 'Fjord',
+  String synopsis = _long,
 }) {
   return KinoraTvDetail(
     item: testMediaItem(id: 'm', title: title, serverId: 's1'),
@@ -115,7 +116,7 @@ Widget _movie({
     badges: kTvQualityBadges(traits: traits),
     traits: traits,
     progress: progress,
-    synopsis: _long,
+    synopsis: synopsis,
     directors: const ['Inés Calderón'],
     actions: [KTvDetailAction(icon: Icons.check, label: 'Visto', onSelect: () => opened?.add('visto'))],
     extras: extras,
@@ -571,6 +572,36 @@ void main() {
       expect(find.byType(BackdropFilter), findsNothing);
       // Focus rests on the first tab.
       expect(_focusLabel(), 'info-tabs[0]');
+    });
+
+    testWidgets('a cut synopsis is read in full from OK; Up / Down scroll it and Back returns', (tester) async {
+      await openInfo(tester, _movie());
+      expect(tester.widget<Text>(find.text(_long)).maxLines, 7);
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      expect(_focusLabel(), 'info-synopsis[0]');
+      await _key(tester, LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTvPanelScaffold), findsOneWidget);
+      final full = find.descendant(of: find.byType(KTvPanelScaffold), matching: find.text(_long));
+      expect(tester.widget<Text>(full).maxLines, isNull, reason: 'the whole text, no clamp');
+      final scroll = find.descendant(of: find.byType(KTvPanelScaffold), matching: find.byType(Scrollable));
+      expect(tester.state<ScrollableState>(scroll).position.pixels, 0);
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(tester.state<ScrollableState>(scroll).position.pixels, greaterThan(0), reason: 'D-pad scrolls the text');
+      await _key(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTvPanelScaffold), findsNothing);
+      expect(_focusLabel(), 'info-synopsis[0]');
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'info-tabs[0]');
+    });
+
+    testWidgets('a synopsis that fits is not a stop for the D-pad', (tester) async {
+      await openInfo(tester, _movie(synopsis: 'Corta.'));
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      expect(_focusLabel(), 'info-tabs[0]');
+      expect(find.text('Corta.'), findsOneWidget);
     });
 
     testWidgets('Left / Right switch the tab: cast photos, then file and tracks', (tester) async {
