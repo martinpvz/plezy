@@ -119,8 +119,13 @@ void main() {
     await _pumpDialog(tester, initialTags: [for (var i = 0; i < 12; i++) 'tag$i']);
 
     final listRect = tester.getRect(find.byType(ListView));
-    final tileRect = tester.getRect(find.byType(FocusableListTile).last);
-    expect(tileRect.bottom, greaterThan(listRect.bottom), reason: 'precondition: the last built tile is cut off');
+    // Half a row up, so a tile crosses the list's bottom edge whatever the row height is.
+    tester.state<ScrollableState>(find.byType(Scrollable).last).position.jumpTo(24);
+    await tester.pump();
+    final tileRect = tester
+        .widgetList(find.byType(FocusableListTile))
+        .map((tile) => tester.getRect(find.byWidget(tile)))
+        .firstWhere((rect) => rect.top + 12 < listRect.bottom && rect.bottom - 12 > listRect.bottom);
 
     final insideTile = Offset(tileRect.center.dx, tileRect.top + 2);
     final pastListEdge = Offset(tileRect.center.dx, (listRect.bottom + tileRect.bottom) / 2);
