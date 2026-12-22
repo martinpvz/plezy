@@ -1135,6 +1135,7 @@ class _Translations$messages$es extends Translations$messages$en {
 	@override String get serverLimitTitle => 'Error de reproducción';
 	@override String get serverLimitBody => 'Error del servidor (HTTP 500). Un límite de ancho de banda/transcodificación probablemente rechazó esta sesión. Pide al propietario que lo ajuste.';
 	@override String get serverLimitTranscode => 'Probar con conversión';
+	@override String get playbackFailedTranscode => 'Reproducir convertido';
 	@override String get mediaUnreadableTitle => 'Archivo no disponible';
 	@override String get mediaUnreadableBody => 'El servidor encontró este elemento pero no pudo leer su archivo (HTTP 404). Es probable que el archivo se haya movido o eliminado, o que su almacenamiento esté sin conexión. Pide al propietario del servidor que revise el archivo y vuelva a escanear la biblioteca.';
 	@override String get serverBusyTitle => 'Reproducción no disponible';
@@ -4802,6 +4803,7 @@ extension on TranslationsEs {
 			'messages.serverLimitTitle' => 'Error de reproducción',
 			'messages.serverLimitBody' => 'Error del servidor (HTTP 500). Un límite de ancho de banda/transcodificación probablemente rechazó esta sesión. Pide al propietario que lo ajuste.',
 			'messages.serverLimitTranscode' => 'Probar con conversión',
+			'messages.playbackFailedTranscode' => 'Reproducir convertido',
 			'messages.mediaUnreadableTitle' => 'Archivo no disponible',
 			'messages.mediaUnreadableBody' => 'El servidor encontró este elemento pero no pudo leer su archivo (HTTP 404). Es probable que el archivo se haya movido o eliminado, o que su almacenamiento esté sin conexión. Pide al propietario del servidor que revise el archivo y vuelva a escanear la biblioteca.',
 			'messages.serverBusyTitle' => 'Reproducción no disponible',
@@ -4894,9 +4896,9 @@ extension on TranslationsEs {
 			'profiles.confirmPinTitle' => 'Confirmar PIN',
 			'profiles.pinSet' => 'PIN establecido',
 			'profiles.changePin' => 'Cambiar',
-			'profiles.removePin' => 'Eliminar',
 			_ => null,
 		} ?? switch (path) {
+			'profiles.removePin' => 'Eliminar',
 			'profiles.connectionsLabel' => 'Conexiones',
 			'profiles.add' => 'Agregar',
 			'profiles.deleteProfileButton' => 'Eliminar perfil',
@@ -5408,9 +5410,9 @@ extension on TranslationsEs {
 			'startup.repairLostSignIns' => 'La clave que protege tus inicios de sesión guardados no se pudo recuperar. Tendrás que iniciar sesión de nuevo en cada servidor y perfil.',
 			'startup.repairLostSessions' => 'Se perdió al menos una conexión de rastreador o de Seerr y hay que volver a conectarla.',
 			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
-			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
 			_ => null,
 		} ?? switch (path) {
+			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
 			'startup.deleteBackup' => 'Eliminar copia',
 			'startup.backupDeleted' => 'Copia eliminada.',
 			'startup.previousFailureTitle' => 'Kinora no se inició la última vez',
@@ -5922,9 +5924,9 @@ extension on TranslationsEs {
 			'downloads.downloadedFileClickToComplete' => ({required Object file}) => '${file} descargado — haz clic para completar',
 			'downloads.partialDownloadClickToComplete' => 'Descarga parcial — haz clic para completar',
 			'downloads.deleting' => 'Eliminando...',
-			'downloads.deletingWithProgress' => ({required Object title, required Object current, required Object total}) => 'Eliminando ${title}... (${current} de ${total})',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.deletingWithProgress' => ({required Object title, required Object current, required Object total}) => 'Eliminando ${title}... (${current} de ${total})',
 			'downloads.queuedTooltip' => 'En cola',
 			'downloads.queuedFilesTooltip' => ({required Object files}) => 'En cola: ${files}',
 			'downloads.downloadingTooltip' => 'Descargando...',
@@ -6436,9 +6438,9 @@ extension on TranslationsEs {
 			'deepLinks.serverUnavailable' => 'No se pudo conectar con el servidor de este enlace.',
 			'deepLinks.notFound' => 'No se encontró este título en tus bibliotecas.',
 			'deepLinks.unsupportedItem' => 'Este enlace no se puede reproducir.',
-			'deepLinks.noLiveTv' => 'Ningún servidor de TV en vivo está disponible para este enlace.',
 			_ => null,
 		} ?? switch (path) {
+			'deepLinks.noLiveTv' => 'Ningún servidor de TV en vivo está disponible para este enlace.',
 			'deepLinks.channelNotFound' => ({required Object channel}) => 'No se encontró el canal "${channel}".',
 			'deepLinks.showLink' => 'Ver enlace',
 			'deepLinks.showProfileLink' => 'Ver enlace del perfil',

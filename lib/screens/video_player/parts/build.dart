@@ -102,7 +102,11 @@ extension _VideoPlayerBuildMethods on VideoPlayerScreenState {
   /// the screen-level [Focus] claims the scope while the loading spinner is
   /// up and Flutter drops a later autofocus request once the scope already
   /// has a focused child. See [VideoPlayerScreenState._initializationErrorFocusNode].
-  Widget _buildPlaybackFailure(String message, {required VoidCallback onRetry}) {
+  Widget _buildPlaybackFailure(String message, {required VoidCallback onRetry, VoidCallback? onTranscode}) {
+    // A remote has nothing but focus to say what is pressed: with the offer
+    // on screen on TV it starts there, because Retry already failed the same
+    // way. Elsewhere Retry stays the first stop.
+    final focusOffer = onTranscode != null && PlatformDetector.isTV();
     return Scaffold(
       backgroundColor: Colors.black,
       body: Center(
@@ -121,15 +125,27 @@ extension _VideoPlayerBuildMethods on VideoPlayerScreenState {
                   style: const TextStyle(color: Colors.white, fontSize: 16),
                 ),
                 const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: .center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 12,
+                  runSpacing: 12,
                   children: [
+                    if (onTranscode != null)
+                      FocusableButton(
+                        key: const ValueKey('playbackFailureTranscode'),
+                        focusNode: focusOffer ? _initializationErrorFocusNode : null,
+                        onPressed: onTranscode,
+                        child: focusOffer
+                            ? FilledButton(onPressed: onTranscode, child: Text(t.messages.playbackFailedTranscode))
+                            : OutlinedButton(onPressed: onTranscode, child: Text(t.messages.playbackFailedTranscode)),
+                      ),
                     FocusableButton(
-                      focusNode: _initializationErrorFocusNode,
+                      focusNode: focusOffer ? null : _initializationErrorFocusNode,
                       onPressed: onRetry,
-                      child: FilledButton(onPressed: onRetry, child: Text(t.common.retry)),
+                      child: onTranscode == null || !focusOffer
+                          ? FilledButton(onPressed: onRetry, child: Text(t.common.retry))
+                          : OutlinedButton(onPressed: onRetry, child: Text(t.common.retry)),
                     ),
-                    const SizedBox(width: 12),
                     FocusableButton(
                       onPressed: () => unawaited(_handleBackButton()),
                       child: OutlinedButton(

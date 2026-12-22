@@ -433,6 +433,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
       final previousHasFatalPlaybackError = _hasFatalPlaybackError;
       final previousOpenRequest = _currentOpenRequest;
       final previousPlaybackFailureMessage = _playbackFailureMessage;
+      final previousPlaybackFailureOffersTranscode = _playbackFailureOffersTranscode;
       _hasFatalPlaybackError = false;
       _dismissPlaybackFailure();
       final isItemChange = previousMetadata.globalKey != metadata.globalKey;
@@ -847,6 +848,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
           if (restoresPlaybackFailure) {
             _playbackFailureMessage = previousPlaybackFailureMessage;
             _playbackFailureRetry = _retryFailedPlayback;
+            _playbackFailureOffersTranscode = previousPlaybackFailureOffersTranscode;
           }
         });
         if (restoresPlaybackFailure) _focusFailureActionAfterBuild();

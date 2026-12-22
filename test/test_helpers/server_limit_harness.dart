@@ -104,6 +104,10 @@ Future<void> runServerLimitPlayer(
   required TranscodeQualityPreset preset,
   required bool Function(int openNumber, String url) refuses,
   required Future<void> Function(ServerLimitRun run) body,
+
+  /// What mpv logs before the failed load; null is a plain failure with no
+  /// HTTP status (a file the device cannot open).
+  String? refusalLog = 'https: HTTP error 500 Internal Server Error',
 }) async {
   final client = ServerLimitPlexClient();
   final multi = testMultiServer(clients: [client]);
@@ -156,11 +160,9 @@ Future<void> runServerLimitPlayer(
       if (refuses(sourceId, url)) {
         // What mpv reports when PMS refuses the request: ffmpeg's warning
         // carrying the status, then the failed load.
-        player.handlePlayerEvent('log-message', {
-          'prefix': 'ffmpeg',
-          'level': 'warn',
-          'text': 'https: HTTP error 500 Internal Server Error',
-        });
+        if (refusalLog != null) {
+          player.handlePlayerEvent('log-message', {'prefix': 'ffmpeg', 'level': 'warn', 'text': refusalLog});
+        }
         player.handlePlayerEvent('end-file', {'sourceId': sourceId, 'reason': 4, 'message': 'Failed to open $url'});
       } else {
         player.handlePlayerEvent('file-loaded', {'sourceId': sourceId});

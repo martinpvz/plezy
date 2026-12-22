@@ -594,6 +594,9 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   String? _playbackFailureMessage;
   VoidCallback? _playbackFailureRetry;
 
+  /// The failure view also offers the server transcode ([offersFailureTranscode]).
+  bool _playbackFailureOffersTranscode = false;
+
   /// The open the screen last dispatched (initial start or in-place reload)
   /// and the last one that reached a first frame. Retry re-runs the former;
   /// a failed in-place source switch restores the latter.
@@ -3247,7 +3250,13 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
             builder: (sheetContext) {
               final playbackFailure = _playbackFailureMessage;
               if (playbackFailure != null) {
-                return _buildPlaybackFailure(playbackFailure, onRetry: _playbackFailureRetry!);
+                return _buildPlaybackFailure(
+                  playbackFailure,
+                  onRetry: _playbackFailureRetry!,
+                  onTranscode: _playbackFailureOffersTranscode && !_serverLimitFallbackUsed
+                      ? _offerFailureTranscode
+                      : null,
+                );
               }
               if (_isPlayerInitialized && player != null) return _buildVideoPlayer(sheetContext);
               final initializationError = _playerInitializationError;

@@ -82,7 +82,7 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
           unawaited(_handleBackButton());
           return;
         }
-        _presentPlaybackFailure(message);
+        _presentPlaybackFailure(message, cause: err.cause);
     }
   }
 
@@ -134,7 +134,7 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
   /// the view has built (see [_initializationErrorFocusNode]). The backend's
   /// end-file verdict always lands; a thrown open only fills an empty view,
   /// since the verdict that preceded it is the more specific of the two.
-  void _presentPlaybackFailure(String message) {
+  void _presentPlaybackFailure(String message, {String? cause}) {
     if (!mounted || _shuttingDown) return;
     _firstFrame.forceUiReadyOnFailure();
     // Nothing plays behind the view, so it must not hold the screen awake
@@ -144,6 +144,7 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
     _setPlayerState(() {
       _playbackFailureMessage = message;
       _playbackFailureRetry = _retryFailedPlayback;
+      _playbackFailureOffersTranscode = _failureOffersTranscode(cause);
     });
     _focusFailureActionAfterBuild();
   }
@@ -153,7 +154,25 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
     _setPlayerState(() {
       _playbackFailureMessage = null;
       _playbackFailureRetry = null;
+      _playbackFailureOffersTranscode = false;
     });
+  }
+
+  /// Whether the failure on screen may offer the server transcode; see
+  /// [offersFailureTranscode]. Judged when the failure is raised, while the
+  /// failed open is still the current one.
+  bool _failureOffersTranscode(String? cause) {
+    final request = _currentOpenRequest;
+    return offersFailureTranscode(
+      isLive: widget.isLive,
+      isOffline: _isOfflinePlayback,
+      hasOpenRequest: request != null,
+      serverSupportsTranscoding: _serverSupportsTranscoding,
+      wasTranscoding: _isTranscoding || (request?.forceTranscode ?? false),
+      firstFrameRendered: _firstFrame.rendered,
+      fallbackAlreadyUsed: _serverLimitFallbackUsed,
+      cause: cause,
+    );
   }
 
   /// The button only exists after the next frame builds, so the request waits
@@ -308,7 +327,7 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
   /// fails instead of falling back to the file. A refused transcode, before
   /// or after its open, brings the dialog back without the offer, because
   /// [_serverLimitFallbackUsed] is set.
-  Future<void> _reopenAsServerLimitTranscode() async {
+  Future<void> _reopenAsServerLimitTranscode({bool fromFailureView = false}) async {
     final request = _retryRequestForFailure();
     if (request == null || player == null) {
       unawaited(_handleBackButton());
@@ -345,9 +364,19 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
         return;
       // The server would not start the transcode: its final answer.
       case MediaReloadOutcome.failed:
+        // The failure view the offer came from is already back (the reload
+        // rolled it back), now without the offer.
+        if (fromFailureView) return;
         _latchFatalPlaybackError(PlaybackFailureAction.serverLimitDialog);
         unawaited(_showServerLimitDialog());
     }
+  }
+
+  /// The failure view's "Play converted": the same forced-transcode reload as
+  /// the HTTP 500 dialog's, once per item.
+  void _offerFailureTranscode() {
+    if (!_playbackFailureOffersTranscode || _serverLimitFallbackUsed) return;
+    unawaited(_reopenAsServerLimitTranscode(fromFailureView: true));
   }
 
   Future<void> _showMediaUnreadableDialog() async {

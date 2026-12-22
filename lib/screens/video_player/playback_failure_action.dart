@@ -113,3 +113,29 @@ bool offersServerLimitTranscode({
   if (isLive || !isPlexBacked || !serverSupportsTranscoding) return false;
   return requestedPreset.isOriginal && !fallbackAlreadyUsed;
 }
+
+/// Whether the "Playback failed" view may offer to have the server transcode
+/// the item, once.
+///
+/// For a direct play that never drew a frame: a file this device cannot open
+/// or decode (an odd codec, profile or container) fails the same way on every
+/// Retry, and a server that can transcode can serve it in a shape it does
+/// handle. Plex, Jellyfin and Emby alike; the reload withholds direct play and
+/// never falls back to the file. Not for live TV (its ladder owns recovery),
+/// downloaded files, an open that already was a transcode, a failure that is
+/// the audio output's or the core's own, or an item whose transcode was
+/// already tried ([fallbackAlreadyUsed]).
+bool offersFailureTranscode({
+  required bool isLive,
+  required bool isOffline,
+  required bool hasOpenRequest,
+  required bool serverSupportsTranscoding,
+  required bool wasTranscoding,
+  required bool firstFrameRendered,
+  required bool fallbackAlreadyUsed,
+  String? cause,
+}) {
+  if (isLive || isOffline || !hasOpenRequest || !serverSupportsTranscoding) return false;
+  if (wasTranscoding || firstFrameRendered || fallbackAlreadyUsed) return false;
+  return cause != PlayerError.audioOutputFailed && cause != PlayerError.playerInitFailed;
+}

@@ -359,6 +359,11 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
     final int? transcodeStartTimeTicks = !wantsOriginal && resumeOffsetMs != null && resumeOffsetMs > 0
         ? msToJellyfinTicks(resumeOffsetMs)
         : null;
+    // A forced transcode ([PlaybackInitializationOptions.forceTranscode]) is the viewer's answer to
+    // a direct play this device could not open: the server is told neither direct play nor a direct
+    // stream is acceptable, so the answer is an HLS transcode or nothing - the static file is never
+    // handed back. Tracks never ask for it.
+    final forceTranscode = options.forceTranscode && !isTrack;
     Map<String, dynamic>? negotiation;
     Map<String, dynamic>? chosenSource;
     try {
@@ -371,6 +376,8 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
         audioStreamIndex: requestedAudioStreamId,
         subtitleStreamIndex: requestedSubtitleStreamId,
         audioProfile: isTrack,
+        enableDirectPlay: forceTranscode ? false : null,
+        enableDirectStream: forceTranscode ? false : null,
         // A capped preset is the only way a transcode is asked for, and on one the server
         // burns the selected embedded stream in rather than serving it as a file the client
         // would fetch as well. A selected external *file* keeps `External`, so it is still
@@ -390,6 +397,7 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
     }
 
     if (chosenSource == null) {
+      if (forceTranscode) throw _forcedTranscodeUnavailable();
       fallbackReason = TranscodeFallbackReason.decisionFailed;
       appLogger.w('Jellyfin playback negotiation returned no usable source; using the static stream');
     } else {
@@ -418,7 +426,9 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
           (Uri.tryParse(transcodingUrl)?.queryParameters['TranscodeReasons'] ?? '')
               .split(',')
               .contains('ContainerBitrateExceedsLimit');
-      if ((!wantsOriginal || serverLimited) && transcodingUrl is String && transcodingUrl.isNotEmpty) {
+      if ((!wantsOriginal || serverLimited || forceTranscode) &&
+          transcodingUrl is String &&
+          transcodingUrl.isNotEmpty) {
         // TranscodingUrl is server-relative and already encodes container,
         // codecs, MediaSourceId, and PlaySessionId; we just append the
         // dialect's token query parameter for auth.
@@ -433,6 +443,7 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
         // `TranscodingUrl`, which is the capped request succeeding.
         fallbackReason = TranscodeFallbackReason.directPlayOnly;
       }
+      if (forceTranscode && !isTranscoding) throw _forcedTranscodeUnavailable();
     }
 
     final effectiveAudioStreamId = _resolveJellyfinAudioStreamId(requestedAudioStreamId, mediaInfo);
@@ -487,6 +498,13 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
       playMethod: playMethod,
       selectedMediaIndex: bundle.selectedSourceIndex,
     );
+  }
+
+  /// A forced transcode the server would not start. The static stream is not an answer: the
+  /// viewer already saw this device fail to open it.
+  PlaybackException _forcedTranscodeUnavailable() {
+    appLogger.w('Forced transcode unavailable; not falling back to the static stream');
+    return PlaybackException(t.messages.playbackFailed, reason: PlaybackFailureReason.noPlayableSource);
   }
 
   /// [position] is ignored: a MediaBrowser item is never stacked across
