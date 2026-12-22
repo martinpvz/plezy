@@ -91,6 +91,9 @@ class ServerLimitRun {
   /// Every URL handed to mpv's `loadfile`, in order.
   final List<String> loadfileUrls = [];
 
+  /// Every `setProperty` the player sent, in order, as `(name, value)`.
+  final List<(String, String)> propertyWrites = [];
+
   Finder get dialogTitle => find.text(t.messages.serverLimitTitle);
   Finder get playButton => find.text(serverLimitPlayLabel);
 }
@@ -149,6 +152,11 @@ Future<void> runServerLimitPlayer(
     eventChannelName: 'com.plezy/mpv_player/events',
     methodHandler: (call) async {
       if (call.method == 'initialize') return true;
+      if (call.method == 'setProperty') {
+        final args = call.arguments as Map?;
+        run.propertyWrites.add((args?['name'] as String, args?['value'] as String));
+        return null;
+      }
       if (call.method != 'command') return null;
       final args = (call.arguments as Map?)?['args'];
       if (args is! List || args.isEmpty || args.first != 'loadfile') return null;

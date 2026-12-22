@@ -81,6 +81,7 @@ import '../services/ambient_lighting_service.dart';
 import '../services/video_filter_manager.dart';
 import '../services/video_volume_controller.dart';
 import '../services/pip_service.dart';
+import 'video_player/subtitle_lift.dart';
 import '../services/shader_service.dart';
 import '../providers/shader_provider.dart';
 import '../providers/account_preferences_controller.dart';
@@ -132,6 +133,7 @@ import '../focus/dpad_navigator.dart';
 import '../focus/focus_navigation_intent.dart';
 import '../focus/key_event_utils.dart';
 import '../focus/transport_keys.dart';
+import '../kinora/phone_layout.dart';
 import '../kinora/resume_progress.dart';
 import '../kinora/tv/tv_player_release.dart';
 import '../i18n/strings.g.dart';
@@ -154,6 +156,7 @@ part 'video_player/parts/playback_reload.dart';
 part 'video_player/parts/playback_services.dart';
 part 'video_player/parts/playback_start.dart';
 part 'video_player/parts/seeking.dart';
+part 'video_player/parts/subtitle_lift.dart';
 part 'video_player/parts/build.dart';
 part 'video_player/parts/watch_together.dart';
 
@@ -1054,6 +1057,9 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// feature (see [_attachPipStateListener]).
   VoidCallback? _releasePipStateListener;
   Size? _lastVideoLayoutSize;
+
+  /// Raises the subtitles over the controls while they are up; see [_syncSubtitleLift].
+  late final SubtitleLift _subtitleLift = SubtitleLift(apply: _writeSubtitleLiftPosition);
   Size? _pendingVideoLayoutSize;
   Player? _lastVideoLayoutPlayer;
   bool _videoLayoutUpdateScheduled = false;
@@ -1515,6 +1521,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
       _registerWithWatchTogether();
     }
     unawaited(AndroidExitDiagnostics.markUiState(AndroidUiState.player));
+    _chromeController.addListener(_syncSubtitleLift);
 
     // Fullscreen entered from here on is the player's to drop; whatever was
     // already fullscreen belongs to the app window (#1624).
@@ -2099,7 +2106,18 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
       // initialization whose Retry failed the same way. Each write is
       // contained on its own so one refusal does not skip the others.
       for (final (name, value) in [
-        ('sub-ass-override', settingsService.read(SettingsService.subAssOverride).name),
+        // mpv ignores `sub-pos` for styled and image subtitles under `no`, so
+        // the controls' lift (see [_syncSubtitleLift]) would leave them under
+        // the controls. `yes` applies only the `sub-ass-*` overrides, which the
+        // app leaves at mpv's defaults: the file is drawn as under `no`, and
+        // libass moves only its bottom lines that carry no position of their own.
+        (
+          'sub-ass-override',
+          switch (settingsService.read(SettingsService.subAssOverride)) {
+            SubAssOverride.no => SubAssOverride.yes.name,
+            final other => other.name,
+          },
+        ),
         ('sub-ass-video-aspect-override', '1'),
         ('sub-pos', settingsService.read(SettingsService.subtitlePosition).toString()),
       ]) {
@@ -2596,6 +2614,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     _firstFrame.dispose();
     KTvPlayerRelease.exit();
     _isExiting.dispose();
+    _chromeController.removeListener(_syncSubtitleLift);
     _chromeController.dispose();
     _toastController.dispose();
 

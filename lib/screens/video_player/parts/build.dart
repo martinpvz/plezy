@@ -43,6 +43,7 @@ extension _VideoPlayerBuildMethods on VideoPlayerScreenState {
       _lastVideoLayoutPlayer = currentPlayer;
       _videoFilterManager?.updatePlayerSize(pendingSize);
       unawaited(currentPlayer.updateFrame());
+      _syncSubtitleLift();
     });
   }
 

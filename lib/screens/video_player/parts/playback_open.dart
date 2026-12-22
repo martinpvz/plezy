@@ -697,7 +697,11 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
   /// configured-backend signal as track_controls/video_settings_sheet; the
   /// Android mpv fallback keeps playerType 'exoplayer' and still receives the
   /// call, exactly as before.
-  Future<void> _applyNativeSubtitleStyle(Player player, SettingsService settingsService) async {
+  Future<void> _applyNativeSubtitleStyle(
+    Player player,
+    SettingsService settingsService, {
+    int? positionOverride,
+  }) async {
     if (player.playerType != 'exoplayer') return;
     await player.setSubtitleStyle(
       fontSize: settingsService.read(SettingsService.subtitleFontSize).toDouble(),
@@ -706,7 +710,7 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
       borderColor: settingsService.read(SettingsService.subtitleBorderColor),
       bgColor: settingsService.read(SettingsService.subtitleBackgroundColor),
       bgOpacity: settingsService.read(SettingsService.subtitleBackgroundOpacity),
-      subtitlePosition: settingsService.read(SettingsService.subtitlePosition),
+      subtitlePosition: positionOverride ?? settingsService.read(SettingsService.subtitlePosition),
       bold: settingsService.read(SettingsService.subtitleBold),
       italic: settingsService.read(SettingsService.subtitleItalic),
       anchorToScreen: settingsService.read(SettingsService.subtitleAnchorToScreen),
@@ -958,6 +962,10 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
       return _MediaOpenResult(didOpen: true, sidecarFallbackUsed: sidecarFallbackUsed);
     }
     await _applyNativeSubtitleStyle(player, settingsService);
+    // The style just written is the viewer's own place; lift again if the
+    // controls are up.
+    _subtitleLift.reset();
+    _syncSubtitleLift();
     return _MediaOpenResult(didOpen: true, sidecarFallbackUsed: sidecarFallbackUsed);
   }
 
