@@ -5,6 +5,11 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../focus/focusable_action_bar.dart';
+import '../../kinora/glass.dart' show FlatGlassScope;
+import '../../kinora/tokens.dart' show KColors;
+import '../../kinora/tv/music/tv_artist_page.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_tokens.dart' show KTvCanvas;
 import '../../media/artist_discography.dart';
 import '../../i18n/strings.g.dart';
 import '../../media/ids.dart';
@@ -25,6 +30,7 @@ import '../../widgets/music/mini_player.dart';
 import '../../widgets/music/music_detail_header.dart';
 import '../../widgets/music/music_actions.dart';
 import '../../widgets/optimized_media_image.dart';
+import '../../widgets/overlay_sheet.dart';
 import '../base_media_list_detail_screen.dart';
 import '../focusable_detail_screen_mixin.dart';
 
@@ -77,7 +83,8 @@ class _ArtistDetailScreenState extends BaseMediaListDetailScreen<ArtistDetailScr
   @override
   Future<void> loadItems() async {
     await super.loadItems();
-    autoFocusFirstItemAfterLoad();
+    // The TV page owns its focus (Reproducir first).
+    if (mounted && !kinoraTvLayout(context)) autoFocusFirstItemAfterLoad();
   }
 
   @override
@@ -228,8 +235,40 @@ class _ArtistDetailScreenState extends BaseMediaListDetailScreen<ArtistDetailScr
     DiscographyGroupKind.compilations => t.music.discography.compilations,
   };
 
+  /// The Kinora TV page ([KTvArtistPage]): same data and actions, drawn on the TV canvas.
+  Widget _buildKinoraTv() {
+    final client = context.tryGetMediaClientWithFallback(serverIdOrNull(widget.artist.serverId));
+    return OverlaySheetHost(
+      canPop: true,
+      child: Scaffold(
+        backgroundColor: KColors.bg,
+        body: FlatGlassScope(
+          child: KTvCanvas(
+            child: KTvArtistPage(
+              artist: widget.artist,
+              client: client,
+              groups: _discographyGroups,
+              loading: isLoading,
+              error: errorMessage,
+              onRetry: loadItems,
+              onPlay: () => unawaited(_playAll()),
+              onShuffle: () => unawaited(_playAll(shuffle: true)),
+              onInstantMix: (client?.capabilities.instantMix ?? false)
+                  ? () => unawaited(playInstantMix(context, widget.artist))
+                  : null,
+              onOpenAlbum: (album) => unawaited(navigateToAlbum(context, album)),
+              onRefresh: updateItem,
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildKinoraTv();
     return buildDetailScaffold(
       slivers: [
         CustomAppBar(title: Text(widget.artist.displayTitle), onBackPressed: popFromAppBar),

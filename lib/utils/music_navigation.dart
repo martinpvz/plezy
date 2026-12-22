@@ -1,3 +1,4 @@
+import '../kinora/tv/tv_page_route.dart' show kinoraTvAwareRoute;
 import '../kinora/detail_page_route.dart';
 import '../kinora/page_transitions.dart';
 import 'package:flutter/material.dart';
@@ -63,7 +64,7 @@ Future<void> openArtistById(BuildContext context, MediaServerClient client, Stri
 /// [isOffline] makes the screen read its track list from downloads.
 Future<void> navigateToAlbum(BuildContext context, MediaItem album, {bool isOffline = false}) async {
   await _contentNavigatorOf(context).push(
-    MaterialPageRoute(
+    kinoraTvAwareRoute<void>(
       builder: (context) => AlbumDetailScreen(album: album, isOffline: isOffline),
     ),
   );
