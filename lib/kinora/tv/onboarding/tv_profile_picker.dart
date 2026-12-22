@@ -254,7 +254,13 @@ class _KTvProfilePickerState extends State<KTvProfilePicker> {
                             if (!event.isActionable) return KeyEventResult.ignored;
                             final key = event.logicalKey;
                             if (key == LogicalKeyboardKey.arrowUp) {
-                              (_lastTile ?? (order.isEmpty ? null : order.first))?.requestFocus();
+                              // The tile focus came from may have left the tree (the add tile while
+                              // editing, a deleted profile): then the first one.
+                              final last = _lastTile;
+                              final target = last != null && (last.context?.mounted ?? false)
+                                  ? last
+                                  : (order.isEmpty ? null : order.first);
+                              target?.requestFocus();
                               return KeyEventResult.handled;
                             }
                             if (key.isDpadDirection) return KeyEventResult.handled;
