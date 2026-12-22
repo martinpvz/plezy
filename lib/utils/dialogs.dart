@@ -227,6 +227,16 @@ class ScopedLoadingDialogController {
 /// connection. Never relay the refusal's response body: Plex's names a paid
 /// plan, which the app must not advertise (#2510).
 Future<void> showPlaybackNotAllowedDialog(BuildContext context) async {
+  if (useKinoraChoiceSheets(context)) {
+    await showKConfirmSheet(
+      context,
+      title: t.messages.playbackNotAllowedTitle,
+      message: t.messages.playbackNotAllowedBody,
+      confirmText: t.common.close,
+      showCancel: false,
+    );
+    return;
+  }
   await showScopedDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -252,6 +262,17 @@ Future<void> showPlaybackNotAllowedDialog(BuildContext context) async {
 /// instead; returns true only when the viewer picks that. Close keeps the
 /// focus, so nothing changes unless the viewer chooses.
 Future<bool> showServerLimitDialog(BuildContext context, {bool offerTranscode = false}) async {
+  if (useKinoraChoiceSheets(context)) {
+    // Close is the quiet capsule (and the dismissal); the transcode offer is the main one.
+    return showKConfirmSheet(
+      context,
+      title: t.messages.serverLimitTitle,
+      message: t.messages.serverLimitBody,
+      confirmText: offerTranscode ? t.messages.serverLimitTranscode : t.common.close,
+      cancelText: t.common.close,
+      showCancel: offerTranscode,
+    ).then((confirmed) => offerTranscode && confirmed);
+  }
   final transcode = await showScopedDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -284,6 +305,16 @@ Future<bool> showServerLimitDialog(BuildContext context, {bool offerTranscode = 
 /// Shows the server-side 404 modal: the item exists but the server cannot read
 /// the file behind it, so nothing client-side can recover the playback.
 Future<void> showMediaUnreadableDialog(BuildContext context) async {
+  if (useKinoraChoiceSheets(context)) {
+    await showKConfirmSheet(
+      context,
+      title: t.messages.mediaUnreadableTitle,
+      message: t.messages.mediaUnreadableBody,
+      confirmText: t.common.close,
+      showCancel: false,
+    );
+    return;
+  }
   await showScopedDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -307,6 +338,16 @@ Future<void> showMediaUnreadableDialog(BuildContext context) async {
 /// stream for the whole open-phase watchdog window, so the reconnect loop is
 /// not going to start this playback (#1830).
 Future<void> showServerBusyDialog(BuildContext context) async {
+  if (useKinoraChoiceSheets(context)) {
+    await showKConfirmSheet(
+      context,
+      title: t.messages.serverBusyTitle,
+      message: t.messages.serverBusyBody,
+      confirmText: t.common.close,
+      showCancel: false,
+    );
+    return;
+  }
   await showScopedDialog<void>(
     context: context,
     barrierDismissible: false,

@@ -863,6 +863,7 @@ Future<bool> showKConfirmSheet(
   String? cancelText,
   bool destructive = false,
   String? warning,
+  bool showCancel = true,
 }) async {
   final result = await _showSheet<bool>(
     context,
@@ -871,6 +872,7 @@ Future<bool> showKConfirmSheet(
       message: message,
       confirmText: confirmText,
       cancelText: cancelText,
+      showCancel: showCancel,
       destructive: destructive,
       warning: warning,
       onConfirm: (_) => _closeSheet<bool>(sheetContext, true),
@@ -918,6 +920,7 @@ class KConfirmSheetBody extends StatefulWidget {
     required this.message,
     required this.confirmText,
     this.cancelText,
+    this.showCancel = true,
     this.destructive = false,
     this.warning,
     this.switchTitle,
@@ -931,6 +934,9 @@ class KConfirmSheetBody extends StatefulWidget {
   final String message;
   final String confirmText;
   final String? cancelText;
+
+  /// False for a notice with one button (the confirm one): no "Cancelar".
+  final bool showCancel;
   final bool destructive;
   final String? warning;
   final String? switchTitle;
@@ -1002,16 +1008,17 @@ class _KConfirmSheetBodyState extends State<KConfirmSheetBody> {
             // action is red and never the one Enter presses: Cancel has the
             // focus then.
             _desktopButtons([
-              KSheetCapsule(
-                key: const ValueKey('kconfirm-cancel'),
-                autofocus: widget.destructive,
-                label: widget.cancelText ?? t.common.cancel,
-                style: KCapsuleStyle.plain,
-                onTap: widget.onCancel,
-              ),
+              if (widget.showCancel)
+                KSheetCapsule(
+                  key: const ValueKey('kconfirm-cancel'),
+                  autofocus: widget.destructive,
+                  label: widget.cancelText ?? t.common.cancel,
+                  style: KCapsuleStyle.plain,
+                  onTap: widget.onCancel,
+                ),
               KSheetCapsule(
                 key: const ValueKey('kconfirm-confirm'),
-                autofocus: !widget.destructive,
+                autofocus: !widget.destructive || !widget.showCancel,
                 label: widget.confirmText,
                 style: red ? KCapsuleStyle.destructive : KCapsuleStyle.primary,
                 onTap: () => widget.onConfirm(_switch),
@@ -1026,13 +1033,15 @@ class _KConfirmSheetBodyState extends State<KConfirmSheetBody> {
               style: red ? KCapsuleStyle.destructive : KCapsuleStyle.primary,
               onTap: () => widget.onConfirm(_switch),
             ),
-            const SizedBox(height: 10),
-            KSheetCapsule(
-              key: const ValueKey('kconfirm-cancel'),
-              label: widget.cancelText ?? t.common.cancel,
-              style: KCapsuleStyle.plain,
-              onTap: widget.onCancel,
-            ),
+            if (widget.showCancel) ...[
+              const SizedBox(height: 10),
+              KSheetCapsule(
+                key: const ValueKey('kconfirm-cancel'),
+                label: widget.cancelText ?? t.common.cancel,
+                style: KCapsuleStyle.plain,
+                onTap: widget.onCancel,
+              ),
+            ],
           ],
         ],
       ),
