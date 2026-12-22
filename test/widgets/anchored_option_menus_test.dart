@@ -1,3 +1,4 @@
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,10 @@ import 'package:plezy/widgets/overlay_sheet.dart';
 import '../test_helpers/theme.dart';
 
 void main() {
+  // These pin the Plezy sheets' structure; the Kinora sheets have their own tests (kinora_sheets_test.dart).
+  setUp(() => debugKinoraPhoneLayoutOverride = false);
+  tearDown(() => debugKinoraPhoneLayoutOverride = null);
+
   testWidgets('useAnchoredChipMenus splits mobile from desktop platforms', (tester) async {
     late bool result;
     Widget probe() => MaterialApp(

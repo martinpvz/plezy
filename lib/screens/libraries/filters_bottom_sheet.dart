@@ -21,6 +21,9 @@ import 'filters/filter_text_page.dart';
 import 'filters/filter_value_page.dart';
 import 'state_messages.dart';
 import '../../kinora/loader.dart';
+import '../../kinora/phone_layout.dart';
+import '../../kinora/sheet_menu.dart';
+import '../../kinora/sheet_page.dart';
 
 typedef FilterValuesLoader = Future<List<MediaFilterValue>> Function(MediaFilter filter);
 
@@ -246,6 +249,21 @@ class _FiltersBottomSheetState extends State<FiltersBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final currentFilter = _currentFilter;
+    if (kinoraPhoneLayout(context)) {
+      // Kinora: the same header as every sheet ("Restablecer" in it while something is set), the categories as
+      // grouped rows with the current value at the right.
+      return KSheetPage(
+        title: currentFilter?.title ?? t.libraries.filters,
+        onBack: currentFilter != null ? _goBack : widget.onBack,
+        action: currentFilter == null && _selection.isNotEmpty ? kSheetResetAction(_clearFilters) : null,
+        scrollable: currentFilter == null,
+        padding: currentFilter == null ? KSheetPage.bodyPadding : EdgeInsets.zero,
+        child: KeyedSubtree(
+          key: _contentKey,
+          child: currentFilter != null ? _buildFilterPage(currentFilter) : _buildKinoraFilters(),
+        ),
+      );
+    }
     return BottomSheetPageScaffold(
       title: currentFilter?.title ?? t.libraries.filters,
       icon: Symbols.filter_alt_rounded,
@@ -335,6 +353,63 @@ class _FiltersBottomSheetState extends State<FiltersBottomSheet> {
       // Booleans are edited in place on the category list.
       FilterEditorKind.toggle => const SizedBox.shrink(),
     };
+  }
+
+  Widget _buildKinoraFilters() {
+    final autofocusFirst = InputModeTracker.isKeyboardMode(context);
+    Widget boolRow(int index, MediaFilter filter) {
+      final clause = _selection.clauseFor(filter.filter);
+      return FilterBooleanRow(
+        filter: filter,
+        value: clause == null ? null : !clause.op.isNegated,
+        focusNode: index == 0 ? _initialFocusNode : null,
+        autofocus: index == 0 && autofocusFirst,
+        onChanged: (value) => _setField(
+          filter.filter,
+          value == null
+              ? const []
+              : [
+                  LibraryFilter(
+                    field: filter.filter,
+                    op: value ? LibraryFilterOperator.is_ : LibraryFilterOperator.isNot,
+                    values: const ['1'],
+                  ),
+                ],
+        ),
+      );
+    }
+
+    final booleans = <Widget>[];
+    final regular = <Widget>[];
+    for (var i = 0; i < _sortedFilters.length; i++) {
+      final filter = _sortedFilters[i];
+      if (filter.isBoolean) {
+        booleans.add(boolRow(i, filter));
+        continue;
+      }
+      final summary = filterFieldSummary(
+        filter: filter,
+        clauses: _selection,
+        serverId: widget.serverId,
+        libraryKey: widget.libraryKey,
+      );
+      regular.add(
+        KSheetRow(
+          label: filter.title,
+          value: summary,
+          chevron: true,
+          ring: true,
+          focusNode: i == 0 ? _initialFocusNode : null,
+          onTap: () => unawaited(_openFilter(filter)),
+        ),
+      );
+    }
+    return KSheetStack(
+      children: [
+        if (booleans.isNotEmpty) KSheetGroup(children: booleans),
+        if (regular.isNotEmpty) KSheetGroup(children: regular),
+      ],
+    );
   }
 
   Widget _buildFiltersView() {

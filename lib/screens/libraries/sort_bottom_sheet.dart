@@ -12,6 +12,9 @@ import '../../widgets/bottom_sheet_header.dart';
 import '../../widgets/focusable_list_tile.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/phone_layout.dart';
+import '../../kinora/sheet_menu.dart';
+import '../../kinora/sheet_page.dart';
 
 class SortBottomSheet extends StatefulWidget {
   final List<MediaSort> sortOptions;
@@ -99,8 +102,82 @@ class _SortBottomSheetState extends State<SortBottomSheet> {
     OverlaySheetController.of(context).close();
   }
 
+  Widget _buildKinora(BuildContext context) {
+    return KSheetPage(
+      title: t.libraries.sortBy,
+      onBack: widget.onBack,
+      action: widget.onClear != null ? kSheetResetAction(_handleClear) : null,
+      scrollable: false,
+      padding: KSheetPage.bodyPadding,
+      child: KSheetListGroup(
+        controller: _scrollController,
+        firstItemKey: _firstItemKey,
+        itemCount: widget.sortOptions.length,
+        itemBuilder: (context, index) {
+          final sort = widget.sortOptions[index];
+          final isSelected = _currentSort?.key == sort.key;
+          return Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (node, event) {
+              if (!event.isActionable || !isSelected) return KeyEventResult.ignored;
+              if (event.logicalKey.isLeftKey) {
+                _handleDirectionChange(sort, false);
+                return KeyEventResult.handled;
+              }
+              if (event.logicalKey.isRightKey) {
+                _handleDirectionChange(sort, true);
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: KSheetRow(
+              label: sort.title,
+              ring: true,
+              focusNode: (widget.selectedSort?.key == sort.key || (widget.selectedSort == null && index == 0))
+                  ? _initialFocusNode
+                  : null,
+              // The chosen sort shows its direction at the right: a 44 px arrow that flips it.
+              trailing: isSelected
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const AppIcon(Symbols.check_rounded, size: 20, weight: 600, color: Colors.white),
+                        const SizedBox(width: 4),
+                        Semantics(
+                          button: true,
+                          label: t.libraries.sortBy,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _handleDirectionChange(sort, !_currentDescending),
+                            child: SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Center(
+                                child: AppIcon(
+                                  _currentDescending ? Symbols.arrow_downward_rounded : Symbols.arrow_upward_rounded,
+                                  size: 20,
+                                  weight: 600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : null,
+              onTap: () => _handleSortSelect(sort),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kinoraPhoneLayout(context)) return _buildKinora(context);
     return Column(
       mainAxisSize: .min,
       children: [

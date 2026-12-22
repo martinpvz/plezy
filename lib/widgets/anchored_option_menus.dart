@@ -7,7 +7,10 @@ import '../media/media_filter.dart';
 import '../media/media_sort.dart';
 import '../screens/libraries/filters_bottom_sheet.dart';
 import 'app_icon.dart';
+import '../kinora/phone_layout.dart';
 import 'app_menu.dart';
+import 'overlay_sheet.dart';
+import '../screens/libraries/sort_bottom_sheet.dart';
 
 /// Whether chip menus should open as anchored popups rather than sheets.
 ///
@@ -73,6 +76,23 @@ Future<AnchoredSortResult?> showAnchoredSortMenu(
   required bool isSortDescending,
   required String clearLabel,
 }) async {
+  // Kinora desktop: the same glass panel as the player's, from the toolbar button.
+  final host = kinoraDesktop(context) ? OverlaySheetController.maybeOf(context) : null;
+  if (host != null) {
+    AnchoredSortResult? result;
+    await host.show<void>(
+      anchorRect: anchorRect,
+      anchorEnd: false,
+      builder: (_) => SortBottomSheet(
+        sortOptions: sortOptions,
+        selectedSort: selectedSort,
+        isSortDescending: isSortDescending,
+        onSortChanged: (sort, descending) => result = (sort: sort, descending: descending, cleared: false),
+        onClear: selectedSort == null ? null : () => result = (sort: null, descending: false, cleared: true),
+      ),
+    );
+    return result;
+  }
   final selectedKey = selectedSort?.key;
   final directionIcon = isSortDescending ? Symbols.arrow_downward_rounded : Symbols.arrow_upward_rounded;
   final choice = await showAppMenu<Object>(
@@ -124,6 +144,23 @@ Future<void> showAnchoredFilterPanel(
   required FilterValuesLoader loadFilterValues,
   Map<String, List<MediaFilterValue>> cachedValues = const {},
 }) {
+  // Kinora desktop: the player's glass panel, anchored to the Filters button.
+  final host = kinoraDesktop(context) ? OverlaySheetController.maybeOf(context) : null;
+  if (host != null) {
+    return host.show<void>(
+      anchorRect: anchorRect,
+      anchorEnd: false,
+      builder: (_) => FiltersBottomSheet(
+        filters: filters,
+        selectedFilters: selectedFilters,
+        onFiltersChanged: onFiltersChanged,
+        serverId: serverId,
+        libraryKey: libraryKey,
+        loadFilterValues: loadFilterValues,
+        cachedValues: cachedValues.isEmpty ? null : cachedValues,
+      ),
+    );
+  }
   return showAnchoredPanel<void>(
     context,
     anchorRect: anchorRect,

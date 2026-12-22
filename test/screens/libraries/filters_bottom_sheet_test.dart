@@ -1,3 +1,4 @@
+import 'package:plezy/kinora/phone_layout.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -40,6 +41,10 @@ final _filters = [
 MediaFilterValue _value(String key, String title) => MediaFilterValue(key: key, title: title);
 
 void main() {
+  // These pin the Plezy sheets' structure; the Kinora sheets have their own tests (kinora_sheets_test.dart).
+  setUp(() => debugKinoraPhoneLayoutOverride = false);
+  tearDown(() => debugKinoraPhoneLayoutOverride = null);
+
   testWidgets('filter switch rejects an obsolete success and its presentation effects', (tester) async {
     final requests = _FilterRequests();
     await _pumpSheet(tester, loader: requests.load);
