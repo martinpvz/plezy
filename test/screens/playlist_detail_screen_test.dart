@@ -9,6 +9,7 @@ import 'package:plezy/focus/dpad_select_long_press_controller.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/focus/key_event_utils.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/library_query.dart';
 import 'package:plezy/media/media_backend.dart';
@@ -319,6 +320,47 @@ void main() {
     expect(tester.widgetList<PlaylistItemCard>(find.byType(PlaylistItemCard)).every((card) => !card.isMoving), isTrue);
   });
 
+  group('Kinora header', () {
+    setUp(() => debugKinoraPhoneLayoutOverride = true);
+    tearDown(() => debugKinoraPhoneLayoutOverride = null);
+
+    Future<_PlaylistHarness> pump(WidgetTester tester, MediaPlaylist playlist, int items) async {
+      final harness = await _createHarness(_mediaItems(items));
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(harness.wrap(PlaylistDetailScreen(playlist: playlist)));
+      await tester.pumpAndSettle();
+      return harness;
+    }
+
+    testWidgets('delete is the last row of "…" and still asks first', (tester) async {
+      await pump(tester, _playlist, 2);
+      expect(find.byTooltip(t.playlists.delete), findsNothing);
+
+      await tester.tap(find.byTooltip(t.common.options));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.playlists.delete));
+      await tester.pumpAndSettle();
+      // Nothing is deleted until the confirmation is answered.
+      expect(find.text(t.playlists.deleteConfirm), findsOneWidget);
+      expect(find.text(t.playlists.deleteMessage(name: _playlist.title)), findsOneWidget);
+    });
+
+    testWidgets('an empty playlist offers no Play', (tester) async {
+      await pump(tester, _playlist, 0);
+      expect(find.text(t.common.play), findsNothing);
+      expect(find.byTooltip(t.common.shuffle), findsNothing);
+    });
+
+    testWidgets('a smart playlist can play but has no delete', (tester) async {
+      await pump(tester, _smartVideoPlaylist, 2);
+      expect(find.text(t.common.play), findsOneWidget);
+      expect(find.byTooltip(t.playlists.delete), findsNothing);
+      expect(find.text(t.playlists.delete), findsNothing);
+    });
+  });
+
   testWidgets('successful playlist deletion pops true from the detail route', (tester) async {
     final harness = await _createHarness(_mediaItems(1), deleteResult: true);
     bool? routeResult;
@@ -453,7 +495,7 @@ void main() {
     await tester.pumpAndSettle();
     harness.client.blockRequests = true;
 
-    await tester.tap(find.byTooltip(t.common.play).first);
+    await tester.tap(find.text(t.common.play).first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 

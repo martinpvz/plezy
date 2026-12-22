@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../focus/focusable_action_bar.dart';
+import '../../kinora/detail/list_header.dart';
 import '../../kinora/glass.dart';
+import '../../kinora/phone_layout.dart';
 import '../../kinora/tokens.dart';
 import '../../kinora/tv/browse/tv_media_grid_page.dart';
 import '../../kinora/tv/tv_layout.dart';
@@ -19,7 +21,11 @@ import '../../utils/error_message_utils.dart';
 import '../../utils/continuation_pagination_coordinator.dart';
 import '../../utils/music_navigation.dart';
 import '../../widgets/app_icon.dart';
+import '../../utils/formatters.dart';
+import '../../utils/media_image_helper.dart';
 import '../../widgets/desktop_app_bar.dart';
+import '../../widgets/optimized_media_image.dart';
+import '../../widgets/scroll_reveal_title.dart';
 import '../../focus/dpad_navigator.dart';
 import '../../focus/dpad_select_long_press_controller.dart';
 import '../../focus/input_mode_tracker.dart';
@@ -140,6 +146,9 @@ class _PlaylistDetailScreenState extends BaseMediaListDetailScreen<PlaylistDetai
         ),
     ];
   }
+
+  /// The header's title, which the top bar takes over from once it scrolls away.
+  final GlobalKey _titleKey = GlobalKey(debugLabel: 'playlist_title');
 
   // Focus management for regular (non-smart) reorderable lists
   final FocusNode _listFocusNode = FocusNode(debugLabel: 'playlist_list');
@@ -687,6 +696,118 @@ class _PlaylistDetailScreenState extends BaseMediaListDetailScreen<PlaylistDetai
     return handleBackNavigation();
   }
 
+  /// "Lista inteligente · 12 títulos · 22 h 3 min" (tracks for an audio list):
+  /// the count and the running time, from the server's totals until the list is in.
+  String _listMetaLine() {
+    final playlist = widget.playlist;
+    final count = _continuation.totalCount ?? playlist.leafCount ?? items.length;
+    var durationMs = playlist.durationMs ?? 0;
+    if (durationMs <= 0 && _isPlaylistFullyLoaded && items.isNotEmpty) {
+      final lengths = [for (final item in items) item.durationMs];
+      if (lengths.every((ms) => ms != null && ms > 0)) durationMs = lengths.fold<int>(0, (sum, ms) => sum + ms!);
+    }
+    return klistMeta([
+      if (playlist.smart) t.playlists.smartPlaylist,
+      if (count > 0) _isAudioPlaylist ? t.music.trackCount(n: count) : t.playlists.titleCount(n: count),
+      if (durationMs > 0) formatDurationTextual(durationMs),
+    ]);
+  }
+
+  /// The list's own picture (its poster, else the server's composite); without
+  /// either, the first four titles' posters as a 2 x 2 mosaic.
+  Widget _buildArtwork(double side) {
+    final path = widget.playlist.displayImagePath;
+    final radius = BorderRadius.circular(14);
+    Widget image(String? imagePath, double size) => OptimizedMediaImage(
+      client: mediaClient,
+      imagePath: imagePath,
+      imageType: _isAudioPlaylist ? ImageType.square : ImageType.poster,
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      fallbackIcon: Symbols.playlist_play_rounded,
+    );
+    if (path != null || items.length < 4) {
+      return ClipRRect(borderRadius: radius, child: image(path ?? items.firstOrNull?.thumbPath, side));
+    }
+    final half = side / 2;
+    return ClipRRect(
+      borderRadius: radius,
+      child: SizedBox.square(
+        dimension: side,
+        child: Column(
+          children: [
+            for (var row = 0; row < 2; row++)
+              Row(children: [for (var col = 0; col < 2; col++) image(items[row * 2 + col].thumbPath, half)]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Header of the Kinora phone, tablet and desktop pages ([KListHeader]).
+  Widget _buildKinoraHeader(BuildContext context) {
+    final playlist = widget.playlist;
+    final isDownloadable = playlist.playlistType == 'video' || _isAudioPlaylist;
+    final ruleKey = syncRuleKey;
+    final hasRule = isDownloadable && context.select<DownloadProvider, bool>((p) => p.hasSyncRule(ruleKey));
+    final provider = context.read<DownloadProvider>();
+    final showDownload = !PlatformDetector.isAppleTV() && isDownloadable && (items.isNotEmpty || hasRule);
+    final VoidCallback onDownload = hasRule
+        ? () => manageSyncRule(context, downloadProvider: provider, globalKey: ruleKey)
+        : _downloadPlaylist;
+    return KListHeader(
+      key: listHeaderKey,
+      title: playlist.title,
+      titleKey: _titleKey,
+      subtitle: _listMetaLine(),
+      summary: playlist.summary,
+      artworkAspect: 1,
+      artwork: (size) => _buildArtwork(size.height),
+      onPlay: items.isNotEmpty ? playItems : null,
+      onShuffle: items.isNotEmpty ? shufflePlayItems : null,
+      download: showDownload
+          ? (node, onDown) => KListDownloadButton(
+              globalKey: playlist.globalKey,
+              hasRule: hasRule,
+              onTap: onDownload,
+              focusNode: node,
+              onNavigateDown: onDown,
+            )
+          : null,
+      downloadEntry: showDownload
+          ? KListMenuEntry(
+              icon: hasRule ? Symbols.sync_rounded : Symbols.download_rounded,
+              label: hasRule ? t.downloads.manageSyncRule : t.downloads.downloadNow,
+              onTap: onDownload,
+            )
+          : null,
+      menuEntries: [
+        if (hasRule && !PlatformDetector.isAppleTV())
+          KListMenuEntry(
+            icon: Symbols.sync_disabled_rounded,
+            label: t.downloads.removeSyncRule,
+            onTap: () => removeSyncRuleAndSnack(
+              context,
+              downloadProvider: provider,
+              globalKey: ruleKey,
+              displayTitle: playlist.title,
+            ),
+          ),
+      ],
+      // Smart playlists are managed by their rules on the server: no delete.
+      deleteEntry: playlist.smart
+          ? null
+          : KListMenuEntry(
+              icon: Symbols.delete_rounded,
+              label: t.playlists.delete,
+              onTap: _deletePlaylist,
+              destructive: true,
+            ),
+      onNavigateDown: navigateToGrid,
+    );
+  }
+
   Widget _buildKinoraTv(BuildContext context) {
     final actions = [
       for (final a in getAppBarActions())
@@ -746,33 +867,53 @@ class _PlaylistDetailScreenState extends BaseMediaListDetailScreen<PlaylistDetai
     Widget scrollView = CustomScrollView(
       primary: true,
       slivers: [
-        CustomAppBar(
-          title: Column(
-            crossAxisAlignment: .start,
-            children: [
-              Text(widget.playlist.title, style: const TextStyle(fontSize: 16)),
-              if (widget.playlist.smart)
-                Row(
-                  mainAxisSize: .min,
-                  children: [
-                    AppIcon(
-                      Symbols.auto_awesome_rounded,
-                      fill: 1,
-                      size: 12,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      t.playlists.smartPlaylist,
-                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: .normal),
-                    ),
-                  ],
-                ),
-            ],
+        if (kinoraPhoneLayout(context)) ...[
+          // The header below names the list: the bar shows it once that scrolls
+          // away, centred (the actions live in the header and its "…").
+          CustomAppBar(
+            title: ScrollRevealTitle(
+              controller: scrollController,
+              anchor: _titleKey,
+              child: Text(widget.playlist.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            pinned: true,
+            // As wide as the back button, so the title sits in the middle of the screen.
+            actions: const [SizedBox(width: 56)],
+            onBackPressed: popFromAppBar,
           ),
-          actions: buildFocusableAppBarActions(),
-          onBackPressed: popFromAppBar,
-        ),
+          SliverToBoxAdapter(child: _buildKinoraHeader(context)),
+        ] else
+          CustomAppBar(
+            title: Column(
+              crossAxisAlignment: .start,
+              children: [
+                Text(widget.playlist.title, style: const TextStyle(fontSize: 16)),
+                if (widget.playlist.smart)
+                  Row(
+                    mainAxisSize: .min,
+                    children: [
+                      AppIcon(
+                        Symbols.auto_awesome_rounded,
+                        fill: 1,
+                        size: 12,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        t.playlists.smartPlaylist,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: .normal,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            actions: buildFocusableAppBarActions(),
+            onBackPressed: popFromAppBar,
+          ),
         ...buildStateSlivers(),
         if (items.isNotEmpty) ...[
           if (_isReadOnly)
@@ -786,8 +927,12 @@ class _PlaylistDetailScreenState extends BaseMediaListDetailScreen<PlaylistDetai
               shape: _isAudioPlaylist ? CardShape.square : null,
             )
           else
-            // Plex regular playlists: sliver reorderable list
-            _buildReorderableList(),
+            // Plex regular playlists: sliver reorderable list (on the Kinora
+            // look its rows sit on the 20 px page margin, like the header).
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: kinoraPhoneLayout(context) ? 12 : 0),
+              sliver: _buildReorderableList(),
+            ),
           if (_continuation.isLoading || _continuation.error != null)
             ContinuationStatusSliver(
               error: _continuation.error,
