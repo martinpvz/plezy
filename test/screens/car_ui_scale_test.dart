@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/main.dart' as app;
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/utils/platform_detector.dart';
@@ -151,7 +152,13 @@ void main() {
     expect(tester.getTopLeft(find.byType(SizedBox).last).dx, 0);
   });
 
-  testWidgets('focusable list tile variants use standard density only on automotive', (tester) async {
+  testWidgets('focusable list tile variants use standard density on automotive and in the Kinora look', (tester) async {
+    addTearDown(() => debugKinoraPhoneLayoutOverride = null);
+    debugKinoraPhoneLayoutOverride = true;
+    await _pumpListTiles(tester, automotive: false);
+    _expectListTileDensities(tester, dense: false, visualDensity: VisualDensity.standard);
+
+    debugKinoraPhoneLayoutOverride = false;
     await _pumpListTiles(tester, automotive: false);
     _expectListTileDensities(tester, dense: true, visualDensity: const VisualDensity(vertical: -3));
 
