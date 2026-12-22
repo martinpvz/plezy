@@ -174,6 +174,27 @@ void main() {
       );
     });
 
+    testWidgets('A restore the native side answers at once does not delay Back', (tester) async {
+      // Matching off (the default), or a mode that never changed: the native
+      // restore answers immediately, so the route leaves on the 1 s navigation budget as before.
+      await onAndroid(
+        tv: true,
+        body: () async {
+          final player = _DisplayRestorePlayer();
+          player.pauseGate.complete();
+          player.restoreGate.complete();
+          final screen = await _pushHeldPlayer(tester, player);
+          await tester.binding.handlePopRoute();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump();
+          expect(screen.key.currentState, isNull);
+          expect(find.text('Browse'), findsOneWidget);
+          expect(player.calls, contains('clearVideoFrameRate(awaitDisplayRestore: true)'));
+        },
+      );
+    });
+
     testWidgets('A restore that never lands still lets Back leave', (tester) async {
       await onAndroid(
         tv: true,
@@ -183,7 +204,7 @@ void main() {
           final screen = await _pushHeldPlayer(tester, player);
           await tester.binding.handlePopRoute();
           await tester.pump();
-          await tester.pump(const Duration(seconds: 3));
+          await tester.pump(const Duration(seconds: 2));
           expect(screen.key.currentState, isNotNull);
           await tester.pump(const Duration(seconds: 1));
           await tester.pump(const Duration(seconds: 1));

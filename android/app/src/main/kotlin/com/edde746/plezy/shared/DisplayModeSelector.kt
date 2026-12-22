@@ -10,6 +10,27 @@ import kotlin.math.roundToInt
  */
 object DisplayModeSelector {
   /**
+   * The display mode to remember as "before this app applied a preferred
+   * mode": the [current] baseline while one is held, else [currentModeId]
+   * when no preference ([preferredModeId] == 0) is in place yet.
+   */
+  fun baselineToRemember(current: Int?, preferredModeId: Int, currentModeId: Int): Int? = when {
+    current != null -> current
+    preferredModeId == 0 -> currentModeId
+    else -> null
+  }
+
+  /**
+   * Whether dropping the preferred mode will change the display, so that a
+   * display event follows and waiting for it is worthwhile. False when the
+   * display already is in its baseline mode (a pinned mode that matched, or a
+   * TV that ignored the request) or when either mode is unknown: nothing
+   * would ever arrive, and waiting only adds a black screen.
+   */
+  fun restoreChangesDisplay(baselineModeId: Int?, currentModeId: Int?): Boolean =
+    baselineModeId != null && currentModeId != null && baselineModeId != currentModeId
+
+  /**
    * Per-multiple refresh-rate tolerance, in Hz. The comparison happens after
    * multiplication, so the allowance scales with the multiple: an NTSC
    * fractional rate is off by 0.1% of the content rate, which reaches

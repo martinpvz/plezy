@@ -8,6 +8,25 @@ import org.junit.Test
 
 class DisplayModeSelectorTest {
 
+  @Test
+  fun `restore waits only when the display left its baseline mode`() {
+    assertEquals(true, DisplayModeSelector.restoreChangesDisplay(baselineModeId = 1, currentModeId = 3))
+    // A pinned mode that already matched, or a TV that ignored the request.
+    assertEquals(false, DisplayModeSelector.restoreChangesDisplay(baselineModeId = 1, currentModeId = 1))
+    // Unknown baseline or mode: nothing would ever signal, so do not wait.
+    assertEquals(false, DisplayModeSelector.restoreChangesDisplay(baselineModeId = null, currentModeId = 3))
+    assertEquals(false, DisplayModeSelector.restoreChangesDisplay(baselineModeId = 1, currentModeId = null))
+  }
+
+  @Test
+  fun `the baseline is the mode before the first preferred mode and survives later ones`() {
+    assertEquals(1, DisplayModeSelector.baselineToRemember(current = null, preferredModeId = 0, currentModeId = 1))
+    // The next episode starts from the mode the previous one chose.
+    assertEquals(1, DisplayModeSelector.baselineToRemember(current = 1, preferredModeId = 3, currentModeId = 3))
+    // A preference with no recorded baseline (not set by this run) stays unknown.
+    assertEquals(null, DisplayModeSelector.baselineToRemember(current = null, preferredModeId = 3, currentModeId = 3))
+  }
+
   // A typical 4K TV: panel-native modes plus lower-resolution HDMI modes.
   private val uhd60 = ModeInfo(1, 3840, 2160, 60f)
   private val uhd50 = ModeInfo(2, 3840, 2160, 50f)

@@ -33,7 +33,19 @@ class FrameRateManager(
     // longest such a wait lasts when the display never changes (a TV that
     // ignores the request, or a pinned mode that already was the default).
     private const val RESTORE_SETTLE_MS = 250L
-    private const val RESTORE_WATCHDOG_MS = 3000L
+
+    // A real renegotiation lands within about 2 s; the HDR-exit deferral
+    // ([HDR_EXIT_SETTLE_MS]) comes on top when the session output HDR.
+    private const val RESTORE_WATCHDOG_MS = 2000L
+
+    // The display mode from before this app first applied a preferred mode,
+    // window-wide: it must survive a player handoff and the next episode, so
+    // it lives here and not on the per-player manager. Null while no
+    // preference is applied. Tells a restore that will change the display
+    // from one that cannot (a pinned mode that already was the default, or a
+    // TV that ignored the request), which no display event will ever follow.
+    @Volatile
+    private var baselineModeId: Int? = null
   }
 
   private var currentVideoFps: Float = 0f
@@ -127,7 +139,14 @@ class FrameRateManager(
       onRestored?.invoke()
       return
     }
-    if (onRestored != null) awaitRestoreSettled(onRestored)
+    val willChangeDisplay = DisplayModeSelector.restoreChangesDisplay(baselineModeId, currentDisplayMode()?.modeId)
+    if (onRestored != null) {
+      if (willChangeDisplay) {
+        awaitRestoreSettled(onRestored, RESTORE_WATCHDOG_MS + if (hdrActive) HDR_EXIT_SETTLE_MS else 0L)
+      } else {
+        onRestored()
+      }
+    }
     if (hdrActive) {
       val restore = Runnable {
         pendingRestoreRunnable = null
@@ -143,11 +162,11 @@ class FrameRateManager(
     }
   }
 
-  private fun awaitRestoreSettled(onSettled: () -> Unit) = RestoreWait(onSettled).start()
+  private fun awaitRestoreSettled(onSettled: () -> Unit, watchdogMs: Long) = RestoreWait(onSettled, watchdogMs).start()
 
   // Completes once the display has left the mode it was in when the restore was
   // requested and held another for [RESTORE_SETTLE_MS], or at the watchdog.
-  private inner class RestoreWait(private val onSettled: () -> Unit) : DisplayManager.DisplayListener {
+  private inner class RestoreWait(private val onSettled: () -> Unit, private val watchdogMs: Long) : DisplayManager.DisplayListener {
     private val displayManager = getDisplayManager()
     private val startModeId = currentDisplayMode()?.modeId
     private var finished = false
@@ -156,7 +175,7 @@ class FrameRateManager(
 
     fun start() {
       displayManager.registerDisplayListener(this, restoreHandler)
-      restoreHandler.postDelayed(watchdog, RESTORE_WATCHDOG_MS)
+      restoreHandler.postDelayed(watchdog, watchdogMs)
     }
 
     private fun finish() {
@@ -182,6 +201,12 @@ class FrameRateManager(
     }
   }
 
+  // Only the first preferred mode of a run counts: later ones start from a
+  // mode this app already chose.
+  private fun rememberBaseline(preferredModeId: Int, currentModeId: Int) {
+    baselineModeId = DisplayModeSelector.baselineToRemember(baselineModeId, preferredModeId, currentModeId)
+  }
+
   private fun restorePreferredDisplayMode() {
     // preferredDisplayModeId persists on the window; restore the default.
     val window = activity.window ?: return
@@ -195,6 +220,7 @@ class FrameRateManager(
         "before currentMode=${currentModeDescription()}"
     }
     attrs.preferredDisplayModeId = 0
+    baselineModeId = null
     window.attributes = attrs
     PlayerDebugLog.d(TAG) { "restorePreferredDisplayMode: applied, after currentMode=${currentModeDescription()}" }
   }
@@ -399,6 +425,7 @@ class FrameRateManager(
       // (#2361). clearVideoFrameRate restores the default, as after a switch.
       if (window != null && window.attributes.preferredDisplayModeId != modeToUse.modeId) {
         log("current mode already matches ${fps}fps (${selection.reason}), pinning it")
+        rememberBaseline(window.attributes.preferredDisplayModeId, currentMode.modeId)
         window.attributes = window.attributes.apply { preferredDisplayModeId = modeToUse.modeId }
       } else {
         log("current mode already matches ${fps}fps (${selection.reason}), no switch needed")
@@ -413,6 +440,7 @@ class FrameRateManager(
       onComplete(false)
       return
     }
+    rememberBaseline(window.attributes.preferredDisplayModeId, currentMode.modeId)
     registerDisplayListener(fps, modeToUse.modeId, currentMode.modeId, extraDelayMs, onComplete)
     window.attributes = window.attributes.apply { preferredDisplayModeId = modeToUse.modeId }
   }
