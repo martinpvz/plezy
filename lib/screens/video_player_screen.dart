@@ -81,6 +81,7 @@ import '../services/ambient_lighting_service.dart';
 import '../services/video_filter_manager.dart';
 import '../services/video_volume_controller.dart';
 import '../services/pip_service.dart';
+import 'video_player/lost_transcode_evidence.dart';
 import 'video_player/subtitle_lift.dart';
 import '../services/shader_service.dart';
 import '../providers/shader_provider.dart';
@@ -2958,6 +2959,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// the position is under way ([_isLostTranscode404]); cleared by the next
   /// open, whose stream is a new server session.
   bool _lostTranscodeRecovering = false;
+  final _lostTranscodeEvidence = LostTranscodeEvidence();
 
   /// Statuses in [fatalPlaybackHttpStatuses] the player's own log stream
   /// reported for this open. Each latches independently: the reconnect path

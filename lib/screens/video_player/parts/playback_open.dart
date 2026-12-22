@@ -911,6 +911,7 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
       _lastLogError = null;
       _transportFaultSeen = false;
       _lostTranscodeRecovering = false;
+      _lostTranscodeEvidence.reset();
       onOpening?.call();
       return player.open(
         media,

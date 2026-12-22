@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/models/transcode_quality_preset.dart';
 import 'package:plezy/mpv/player/player_base.dart';
+import 'package:plezy/screens/video_player/lost_transcode_evidence.dart';
 import 'package:plezy/screens/video_player/media_reload_outcome.dart';
 import 'package:plezy/screens/video_player/playback_transition_gate.dart';
 import 'package:plezy/screens/video_player/spurious_eof_recovery.dart';
@@ -73,6 +74,45 @@ void main() {
   setUp(harness.setUp);
   tearDown(harness.tearDown);
 
+  group('LostTranscodeEvidence', () {
+    const plex = 'https://plex.example:32400/video/:/transcode/universal/session/abc/base/index.m3u8';
+    const jellyfin = 'https://jf.example/videos/42/master.m3u8?PlaySessionId=abc';
+
+    test('a lone 404, such as a subtitle fetch, is not a lost session', () {
+      final e = LostTranscodeEvidence();
+      expect(e.add('https: HTTP error 404 Not Found'), isFalse);
+      expect(e.add('https: HTTP error 404 Not Found'), isFalse);
+    });
+
+    test('a 404 with the hls failure, in either order and for both backends, recovers once', () {
+      for (final url in [plex, jellyfin]) {
+        final e = LostTranscodeEvidence();
+        expect(e.add('hls: Failed to open segment 7 of playlist 0'), isFalse);
+        expect(e.add('https: HTTP error 404 Not Found ($url)'), isTrue);
+        // Spent: the trailing lines of the same loss start nothing new.
+        expect(e.add('hls: Failed to open segment 8 of playlist 0'), isFalse);
+
+        expect(e.add('https: HTTP error 404 Not Found ($url)'), isTrue);
+        expect(e.add('hls: Failed to reload playlist 0'), isFalse);
+      }
+    });
+
+    test('a keepalive 404 is both halves', () {
+      final e = LostTranscodeEvidence();
+      expect(e.add("http: keepalive request failed for '$plex' with error: -875574520 (404) when opening url"), isTrue);
+    });
+
+    test('evidence expires and resets with the open', () {
+      var now = DateTime(2026);
+      final e = LostTranscodeEvidence(now: () => now);
+      e.add('hls: Failed to open segment 7 of playlist 0');
+      now = now.add(const Duration(minutes: 1));
+      expect(e.add('https: HTTP error 404 Not Found'), isFalse);
+      e.reset();
+      expect(e.add('hls: Failed to reload playlist 0'), isFalse);
+    });
+  });
+
   testWidgets('a 404 after the first frame of a transcode reopens it instead of the unreadable dialog', (tester) async {
     await runServerLimitPlayer(
       tester,
@@ -87,11 +127,18 @@ void main() {
         );
         expect(run.loadfileUrls, hasLength(1));
 
-        (run.key.currentState!.player! as PlayerBase).handlePlayerEvent('log-message', {
-          'prefix': 'ffmpeg',
-          'level': 'error',
-          'text': 'https: HTTP error 404 Not Found',
-        });
+        void log(String text, {String level = 'warn'}) => (run.key.currentState!.player! as PlayerBase)
+            .handlePlayerEvent('log-message', {'prefix': 'ffmpeg', 'level': level, 'text': text});
+
+        // A sidecar subtitle the server no longer has: not the video's business.
+        log('https: HTTP error 404 Not Found');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        expect(run.loadfileUrls, hasLength(1), reason: 'a subtitle 404 must not reload the video');
+        expect(find.text(t.messages.mediaUnreadableTitle), findsNothing);
+
+        // The stream's own failure completes the pair: one reload.
+        log('hls: Failed to open segment 7 of playlist 0');
         await pumpUntil(
           tester,
           () => run.loadfileUrls.length == 2,

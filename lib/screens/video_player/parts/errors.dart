@@ -246,7 +246,11 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
 
   void _onPlayerLog(PlayerLog log) {
     final status = PlayerError.httpStatusFromLog(log.text);
-    if (status == 404 && _isLostTranscode404()) {
+    // Only a 404 the video stream itself reports (see LostTranscodeEvidence)
+    // is a lost session; a sidecar subtitle's 404 takes the generic path.
+    final eligible = _isLostTranscode404();
+    final lostSession = eligible && _lostTranscodeEvidence.add(log.text);
+    if (lostSession) {
       // Not "file unreadable": this transcode played and its session ended.
       if (!_lostTranscodeRecovering) {
         _lostTranscodeRecovering = true;
@@ -258,7 +262,10 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
           }),
         );
       }
-    } else if (status != null && fatalPlaybackHttpStatuses.contains(status)) {
+    } else if (status != null && fatalPlaybackHttpStatuses.contains(status) && !(eligible && status == 404)) {
+      // A 404 on a transcode that already played is not "file unreadable"
+      // (the first frame proved it readable): neither a subtitle's, nor the
+      // first half of a lost-session pair waiting for its other line.
       _fatalHttpStatuses.add(status);
     }
     // An open the server answers with 503 never fails on its own: ffmpeg's
