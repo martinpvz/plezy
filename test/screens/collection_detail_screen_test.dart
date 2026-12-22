@@ -5,7 +5,6 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plezy/focus/focusable_action_bar.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
@@ -18,6 +17,7 @@ import 'package:plezy/media/media_server_client.dart';
 import 'package:plezy/media/server_capabilities.dart';
 import 'package:plezy/providers/download_provider.dart';
 import 'package:plezy/providers/multi_server_provider.dart';
+import 'package:plezy/kinora/detail/list_header.dart';
 import 'package:plezy/screens/collection_detail_screen.dart';
 import 'package:plezy/services/download_manager_service.dart';
 import 'package:plezy/services/download_storage_service.dart';
@@ -127,14 +127,14 @@ void main() {
 
     // Header title plus the pinned (initially invisible) bar title.
     expect(find.text('Sinners'), findsNWidgets(2));
-    expect(find.text('2 items  ·  2007–2013'), findsOneWidget);
+    expect(find.text('2 titles'), findsOneWidget);
     expect(find.textContaining('ten animated films'), findsOneWidget);
-    expect(find.byTooltip('Play'), findsOneWidget);
+    expect(find.text('Play'), findsOneWidget);
     expect(find.byTooltip('Shuffle'), findsOneWidget);
     expect(find.byType(FocusableMediaCard), findsNWidgets(2));
 
     // The grid sits below the header, not beside or over it.
-    final headerBottom = tester.getBottomLeft(find.byType(FocusableActionBar)).dy;
+    final headerBottom = tester.getBottomLeft(find.byType(KListHeader)).dy;
     expect(tester.getTopLeft(find.byType(FocusableMediaCard).first).dy, greaterThan(headerBottom));
   });
 
@@ -149,7 +149,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('4 items'), findsOneWidget);
+    expect(find.text('4 titles'), findsOneWidget);
     expect(find.text('Movie 1'), findsOneWidget);
     expect(find.text('Movie 3'), findsNothing);
     expect(find.textContaining('2000–2003'), findsNothing);
@@ -214,7 +214,95 @@ void main() {
     await tester.pumpAndSettle();
 
     final focused = FocusManager.instance.primaryFocus!.context!.widget;
-    expect(find.ancestor(of: find.byWidget(focused), matching: find.byType(FocusableActionBar)), findsOneWidget);
+    expect(find.ancestor(of: find.byWidget(focused), matching: find.byType(KListHeader)), findsOneWidget);
+  });
+
+  group('Kinora header', () {
+    Future<void> pump(
+      WidgetTester tester,
+      List<MediaItem> items, {
+      double width = 400,
+      double scale = 1.0,
+      MediaItem? collection,
+    }) async {
+      final harness = await _createHarness(items);
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(size: Size(width, 800), textScaler: TextScaler.linear(scale)),
+          child: harness.wrap(CollectionDetailScreen(collection: collection ?? _movieCollection)),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('delete lives in the red last row of "…" and still asks first', (tester) async {
+      await pump(tester, [_movie('movie_1', 'First movie', year: 2007)]);
+
+      await tester.tap(find.byTooltip(t.common.options));
+      await tester.pumpAndSettle();
+      expect(find.text(t.common.delete), findsOneWidget);
+
+      await tester.tap(find.text(t.common.delete));
+      await tester.pumpAndSettle();
+      expect(find.text(t.collections.deleteCollection), findsWidgets);
+      expect(find.text(t.collections.deleteConfirm(title: 'Sinners')), findsOneWidget);
+    });
+
+    testWidgets('an empty collection offers no Play or Shuffle', (tester) async {
+      await pump(tester, const []);
+
+      expect(find.text(t.common.play), findsNothing);
+      expect(find.byTooltip(t.common.shuffle), findsNothing);
+      expect(find.byTooltip(t.common.options), findsOneWidget);
+    });
+
+    testWidgets('focus walks play, shuffle, download, more, then the first item', (tester) async {
+      await pump(tester, [_movie('movie_1', 'First movie', year: 2007)], width: 1280);
+
+      final header = tester.state<KListHeaderState>(find.byType(KListHeader));
+      header.requestFocusOnFirst();
+      await tester.pump();
+      final labels = <String?>[FocusManager.instance.primaryFocus?.debugLabel];
+      for (var i = 0; i < 4; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        labels.add(FocusManager.instance.primaryFocus?.debugLabel);
+      }
+      expect(labels.take(4), ['list_header_play', 'list_header_shuffle', 'list_header_download', 'list_header_more']);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(
+        find.ancestor(
+          of: find.byWidget(FocusManager.instance.primaryFocus!.context!.widget),
+          matching: find.byType(FocusableMediaCard),
+        ),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('a long Spanish title at 1.3 text scale does not overflow', (tester) async {
+      // The Spanish bundle is a deferred library: load it outside fake async.
+      await tester.runAsync(() => LocaleSettings.setLocale(AppLocale.es));
+      addTearDown(() => LocaleSettings.setLocaleSync(AppLocale.en));
+      final long = MediaItem(
+        id: 'collection_9',
+        backend: MediaBackend.plex,
+        kind: MediaKind.collection,
+        title: 'Las aventuras extraordinarias de los grandes maestros del cine mudo europeo',
+        libraryId: 'movies',
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+      await pump(tester, [_movie('movie_1', 'First movie', year: 2007)], scale: 1.3, collection: long);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(t.common.play), findsOneWidget);
+      expect(find.text('Reproducir'), findsOneWidget);
+    });
   });
 
   group('backdrop poster stand-in blur', () {

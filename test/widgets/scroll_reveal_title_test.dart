@@ -51,4 +51,37 @@ void main() {
     expect(find.byType(Opacity), findsNothing);
     expect(find.text('Name'), findsOneWidget);
   });
+
+  testWidgets('anchor: appears once the anchored header title scrolls under the bar', (tester) async {
+    debugKinoraPhoneLayoutOverride = true;
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final anchor = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              ListView(
+                controller: controller,
+                children: [
+                  const SizedBox(height: 200),
+                  Text('Title', key: anchor),
+                  for (var i = 0; i < 40; i++) const SizedBox(height: 50),
+                ],
+              ),
+              ScrollRevealTitle(controller: controller, anchor: anchor, child: const Text('Bar')),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(opacity(tester), 0);
+
+    controller.jumpTo(400);
+    await tester.pump();
+    await tester.pump();
+    expect(opacity(tester), 1);
+  });
 }

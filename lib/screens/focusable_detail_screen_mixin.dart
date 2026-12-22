@@ -1,3 +1,4 @@
+import '../kinora/detail/list_header.dart';
 import '../kinora/phone_layout.dart';
 import 'package:flutter/material.dart';
 import '../focus/focusable_action_bar.dart';
@@ -29,6 +30,10 @@ mixin FocusableDetailScreenMixin<T extends StatefulWidget> on State<T>, GridFocu
   // The first item shares grid ownership and can move to another index.
   FocusNode get firstItemFocusNode => getGridItemFocusNode(0, debugLabel: 'detail_first_item');
 
+  // The Kinora list header (collection, playlist, album, artist pages): it
+  // holds the action row on phone, tablet and desktop, in place of the bar.
+  final GlobalKey<KListHeaderState> listHeaderKey = GlobalKey<KListHeaderState>();
+
   // App bar focus state
   bool isAppBarFocused = false;
 
@@ -51,7 +56,7 @@ mixin FocusableDetailScreenMixin<T extends StatefulWidget> on State<T>, GridFocu
     setState(() {
       isAppBarFocused = true;
     });
-    actionBarKey.currentState?.requestFocusOnFirst();
+    (listHeaderKey.currentState?.requestFocusOnFirst ?? actionBarKey.currentState?.requestFocusOnFirst)?.call();
     // Scroll to top to show the app bar
     scrollController.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
   }

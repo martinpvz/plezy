@@ -2039,6 +2039,10 @@ class _Translations$playlists$es extends Translations$playlists$en {
 	@override String get smartPlaylist => 'Lista de reproducción inteligente';
 	@override String itemCount({required Object count}) => '${count} elementos';
 	@override String get oneItem => '1 elemento';
+	@override String titleCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n,
+		one: '${n} título',
+		other: '${n} títulos',
+	);
 	@override String get emptyPlaylist => 'Esta lista de reproducción está vacía';
 	@override String get deleteConfirm => '¿Eliminar lista de reproducción?';
 	@override String deleteMessage({required Object name}) => '¿Estás seguro de que quieres eliminar "${name}"?';
@@ -5741,6 +5745,7 @@ extension on TranslationsEs {
 			'playlists.smartPlaylist' => 'Lista de reproducción inteligente',
 			'playlists.itemCount' => ({required Object count}) => '${count} elementos',
 			'playlists.oneItem' => '1 elemento',
+			'playlists.titleCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} título', other: '${n} títulos', ), 
 			'playlists.emptyPlaylist' => 'Esta lista de reproducción está vacía',
 			'playlists.deleteConfirm' => '¿Eliminar lista de reproducción?',
 			'playlists.deleteMessage' => ({required Object name}) => '¿Estás seguro de que quieres eliminar "${name}"?',
@@ -5955,9 +5960,9 @@ extension on TranslationsEs {
 			'downloads.noDownloadsDescription' => 'El contenido descargado aparecerá aquí para verlo sin conexión',
 			'downloads.downloadNow' => 'Descargar',
 			'downloads.deleteDownload' => 'Eliminar descarga',
-			'downloads.retryDownload' => 'Reintentar descarga',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.retryDownload' => 'Reintentar descarga',
 			'downloads.downloadQueued' => 'Descarga en cola',
 			'downloads.downloadResumed' => 'Descarga reanudada',
 			'downloads.serverErrorBitrate' => 'Error del servidor: el archivo puede superar el límite remoto de tasa de bits',
@@ -6469,9 +6474,9 @@ extension on TranslationsEs {
 			'addServer.borrowFromAnotherProfile' => 'Tomar prestado de otro perfil',
 			'addServer.borrowFromAnotherProfileSubtitle' => 'Reutiliza la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
 			'addServer.invalidCredentials' => 'Usuario o contraseña no válidos',
-			'addServer.authResponseNotJson' => 'La respuesta de autenticación no era un JSON válido',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.authResponseNotJson' => 'La respuesta de autenticación no era un JSON válido',
 			'addServer.authResponseIncomplete' => 'La respuesta de inicio de sesión del servidor estaba incompleta',
 			'addServer.quickConnectRejected' => 'Quick Connect fue rechazado por el servidor',
 			'addServer.quickConnectNotJson' => 'La respuesta de Quick Connect no era un JSON válido',

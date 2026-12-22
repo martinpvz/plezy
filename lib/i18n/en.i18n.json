@@ -2050,6 +2050,10 @@
     "smartPlaylist": "Smart Playlist",
     "itemCount": "${count} items",
     "oneItem": "1 item",
+    "titleCount": {
+      "one": "${n} title",
+      "other": "${n} titles"
+    },
     "emptyPlaylist": "This playlist is empty",
     "deleteConfirm": "Delete Playlist?",
     "deleteMessage": "Are you sure you want to delete \"${name}\"?",

@@ -6,6 +6,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
+import '../kinora/detail/list_header.dart';
 import '../kinora/glass.dart';
 import '../kinora/tokens.dart';
 import '../kinora/tv/browse/tv_media_grid_page.dart';
@@ -40,6 +41,8 @@ import '../widgets/collapsible_text.dart';
 import '../widgets/cycling_media_backdrop.dart';
 import '../widgets/optimized_media_image.dart';
 import '../widgets/rasterized_gradient.dart';
+import '../widgets/scroll_reveal_title.dart';
+import '../utils/formatters.dart';
 import '../i18n/strings.g.dart';
 import 'base_media_list_detail_screen.dart';
 import 'focusable_detail_screen_mixin.dart';
@@ -82,6 +85,9 @@ class _CollectionDetailScreenState extends BaseMediaListDetailScreen<CollectionD
   static const double _titleFadeDistance = 80;
 
   final FocusNode _summaryFocusNode = FocusNode(debugLabel: 'collection_summary');
+
+  /// The header's title, which the top bar takes over from once it scrolls away.
+  final GlobalKey _titleKey = GlobalKey(debugLabel: 'collection_title');
 
   @override
   MediaItem get mediaItem => widget.collection;
@@ -340,7 +346,104 @@ class _CollectionDetailScreenState extends BaseMediaListDetailScreen<CollectionD
     );
   }
 
+  /// "12 títulos · 22 h 3 min": the count and, once every title is loaded and
+  /// has a length, the running time of the whole collection.
+  String _listMetaLine() {
+    final count = totalSize > 0 ? totalSize : (widget.collection.childCount ?? 0);
+    final parts = <String>[
+      _isMusic
+          ? (count == 1 ? t.playlists.oneItem : t.playlists.itemCount(count: count))
+          : t.playlists.titleCount(n: count),
+    ];
+    if (totalSize > 0 && loadedItems.length == totalSize) {
+      final lengths = [for (final item in loadedItems.values) item.durationMs];
+      if (lengths.every((ms) => ms != null && ms > 0)) {
+        parts.add(formatDurationTextual(lengths.fold<int>(0, (sum, ms) => sum + ms!)));
+      }
+    }
+    return klistMeta(parts);
+  }
+
+  /// Header of the Kinora phone, tablet and desktop pages: artwork, title, one
+  /// grey line and the Play capsule with its glass circles ([KListHeader]).
+  Widget _buildKinoraHeader(BuildContext context) {
+    final collection = widget.collection;
+    final offline = widget.isOffline;
+    final ruleKey = syncRuleKey;
+    final hasRule = !offline && context.select<DownloadProvider, bool>((p) => p.hasSyncRule(ruleKey));
+    final provider = context.read<DownloadProvider>();
+    final allWatched = offline
+        ? context.select<DownloadProvider, bool>(
+            (p) => p.downloadedCollectionItems(collection.globalKey).every((item) => item.isWatched),
+          )
+        : false;
+
+    final VoidCallback onDownload = hasRule
+        ? () => manageSyncRule(context, downloadProvider: provider, globalKey: ruleKey)
+        : _downloadCollection;
+    return Padding(
+      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + kToolbarHeight),
+      child: KListHeader(
+        key: listHeaderKey,
+        title: collection.displayTitle,
+        titleKey: _titleKey,
+        subtitle: _listMetaLine(),
+        summary: collection.summary,
+        summaryFocusNode: _summaryFocusNode,
+        artworkAspect: _isMusic ? 1 : 2 / 3,
+        artwork: (size) => _buildArtwork(size.height),
+        onPlay: hasItems && !offline ? playItems : null,
+        onShuffle: hasItems && !offline ? shufflePlayItems : null,
+        // The queue is built inside [_downloadCollection], so an empty
+        // collection keeps the circle and answers with its message.
+        download: offline
+            ? null
+            : (node, onDown) => KListDownloadButton(
+                globalKey: collection.globalKey,
+                hasRule: hasRule,
+                onTap: onDownload,
+                focusNode: node,
+                onNavigateDown: onDown,
+              ),
+        downloadEntry: offline
+            ? null
+            : KListMenuEntry(
+                icon: hasRule ? Symbols.sync_rounded : Symbols.download_rounded,
+                label: hasRule ? t.downloads.manageSyncRule : t.downloads.downloadNow,
+                onTap: onDownload,
+              ),
+        menuEntries: [
+          if (offline && hasItems)
+            KListMenuEntry(
+              icon: allWatched ? Symbols.remove_circle_outline_rounded : Symbols.check_circle_outline_rounded,
+              label: allWatched ? t.mediaMenu.markAsUnwatched : t.mediaMenu.markAsWatched,
+              onTap: () => setDownloadsFolderWatched(context, collection, watched: !allWatched),
+            ),
+          if (hasRule)
+            KListMenuEntry(
+              icon: Symbols.sync_disabled_rounded,
+              label: t.downloads.removeSyncRule,
+              onTap: () => removeSyncRuleAndSnack(
+                context,
+                downloadProvider: provider,
+                globalKey: ruleKey,
+                displayTitle: collection.displayTitle,
+              ),
+            ),
+        ],
+        deleteEntry: KListMenuEntry(
+          icon: Symbols.delete_rounded,
+          label: offline ? t.downloads.deleteCollectionDownloads : t.common.delete,
+          onTap: offline ? _deleteDownloads : _deleteCollection,
+          destructive: true,
+        ),
+        onNavigateDown: navigateToGrid,
+      ),
+    );
+  }
+
   Widget _buildHeader(BuildContext context, {required bool compact, required bool isTv, required double inset}) {
+    if (kinoraPhoneLayout(context)) return _buildKinoraHeader(context);
     final topInset = MediaQuery.paddingOf(context).top + kToolbarHeight;
     final actionBar = FocusableActionBar(
       key: actionBarKey,
@@ -473,37 +576,47 @@ class _CollectionDetailScreenState extends BaseMediaListDetailScreen<CollectionD
   List<Widget> _buildChrome(BuildContext context) {
     final theme = Theme.of(context);
     final statusBar = MediaQuery.paddingOf(context).top;
+    final titleBar = Padding(
+      // Clear of the back button, with as much on the other side.
+      padding: EdgeInsets.only(top: statusBar, left: 64, right: 64),
+      child: Center(
+        child: Text(
+          widget.collection.displayTitle,
+          style: (kinoraPhoneLayout(context) ? theme.appBarTheme.titleTextStyle : null) ?? theme.textTheme.titleLarge,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+    Widget bar(double progress, Widget? child) => IgnorePointer(
+      ignoring: progress < 0.5,
+      child: ColoredBox(
+        color: theme.scaffoldBackgroundColor.withValues(alpha: progress),
+        child: Opacity(opacity: progress, child: child),
+      ),
+    );
     return [
       Positioned(
         top: 0,
         left: 0,
         right: 0,
         height: statusBar + kToolbarHeight,
-        child: AnimatedBuilder(
-          animation: scrollController,
-          builder: (context, child) {
-            final offset = scrollController.hasClients ? scrollController.offset : 0.0;
-            final progress = ((offset - _titleFadeStart) / _titleFadeDistance).clamp(0.0, 1.0);
-            return IgnorePointer(
-              ignoring: progress < 0.5,
-              child: ColoredBox(
-                color: theme.scaffoldBackgroundColor.withValues(alpha: progress),
-                child: Opacity(opacity: progress, child: child),
+        child: kinoraPhoneLayout(context)
+            // Kinora: the title appears as the header's own slides under the bar.
+            ? ScrollRevealBuilder(
+                controller: scrollController,
+                anchor: _titleKey,
+                builder: (context, progress, child) => bar(progress, child),
+                child: titleBar,
+              )
+            : AnimatedBuilder(
+                animation: scrollController,
+                builder: (context, child) {
+                  final offset = scrollController.hasClients ? scrollController.offset : 0.0;
+                  return bar(((offset - _titleFadeStart) / _titleFadeDistance).clamp(0.0, 1.0), child);
+                },
+                child: titleBar,
               ),
-            );
-          },
-          child: Padding(
-            padding: EdgeInsets.only(top: statusBar),
-            child: Center(
-              child: Text(
-                widget.collection.displayTitle,
-                style: theme.textTheme.titleLarge,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-        ),
       ),
       Positioned(
         top: 0,

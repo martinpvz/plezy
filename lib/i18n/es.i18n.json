@@ -2050,6 +2050,10 @@
     "smartPlaylist": "Lista de reproducción inteligente",
     "itemCount": "${count} elementos",
     "oneItem": "1 elemento",
+    "titleCount": {
+      "one": "${n} título",
+      "other": "${n} títulos"
+    },
     "emptyPlaylist": "Esta lista de reproducción está vacía",
     "deleteConfirm": "¿Eliminar lista de reproducción?",
     "deleteMessage": "¿Estás seguro de que quieres eliminar \"${name}\"?",
