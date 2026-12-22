@@ -3243,6 +3243,15 @@ class MpvPlayerCore private constructor(
     frameRateManager?.clearVideoFrameRate(hdrActive = hdrDisplayActive)
   }
 
+  override fun clearVideoFrameRateAwaiting(onRestored: () -> Unit) {
+    val manager = frameRateManager
+    if (manager == null) {
+      onRestored()
+      return
+    }
+    manager.clearVideoFrameRate(hdrActive = hdrDisplayActive, onRestored = onRestored)
+  }
+
   /**
    * Holds the next opened file's video decoder at `on_preloaded` until Dart
    * calls [releaseVideoDecoderHold] with [token], so the display can be

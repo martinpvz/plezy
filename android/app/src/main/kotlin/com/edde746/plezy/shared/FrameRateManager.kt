@@ -27,6 +27,13 @@ class FrameRateManager(
     // player's surface teardown commits the HDR exit within ~50 ms of
     // dispose, so 400 ms covers it with margin even on a busy main thread.
     private const val HDR_EXIT_SETTLE_MS = 400L
+
+    // After the display has left the content mode, how long it must hold its
+    // new mode before a restore the caller waits for counts as landed, and the
+    // longest such a wait lasts when the display never changes (a TV that
+    // ignores the request, or a pinned mode that already was the default).
+    private const val RESTORE_SETTLE_MS = 250L
+    private const val RESTORE_WATCHDOG_MS = 3000L
   }
 
   private var currentVideoFps: Float = 0f
@@ -99,16 +106,28 @@ class FrameRateManager(
   // [hdrActive]: the session was outputting HDR. The restore is then deferred
   // by [HDR_EXIT_SETTLE_MS] so the caller's surface teardown can commit the
   // HDR exit first — see [HDR_EXIT_SETTLE_MS] for why stacking them is slow.
-  fun clearVideoFrameRate(hdrActive: Boolean = false) {
+  //
+  // [onRestored], when given, runs once on the main thread after the restore
+  // landed: at once when no preferred mode was applied, else once the display
+  // left the mode it was in and held a new one for [RESTORE_SETTLE_MS] (another
+  // change restarts that wait), else after [RESTORE_WATCHDOG_MS].
+  fun clearVideoFrameRate(hdrActive: Boolean = false, onRestored: (() -> Unit)? = null) {
     PlayerDebugLog.d(TAG) { "clearVideoFrameRate(hdrActive=$hdrActive)" }
     currentVideoFps = 0f
     // Resolve any pending setVideoFrameRate future as "not switched" so
     // the Dart caller's await doesn't hang on player dispose.
     firePendingCompletion("clear", switched = false)
     cancelPendingRestore()
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+      onRestored?.invoke()
+      return
+    }
     // Nothing to restore when no preferred mode was ever applied.
-    if ((activity.window?.attributes?.preferredDisplayModeId ?: 0) == 0) return
+    if ((activity.window?.attributes?.preferredDisplayModeId ?: 0) == 0) {
+      onRestored?.invoke()
+      return
+    }
+    if (onRestored != null) awaitRestoreSettled(onRestored)
     if (hdrActive) {
       val restore = Runnable {
         pendingRestoreRunnable = null
@@ -121,6 +140,45 @@ class FrameRateManager(
       restoreHandler.postDelayed(restore, HDR_EXIT_SETTLE_MS)
     } else {
       restorePreferredDisplayMode()
+    }
+  }
+
+  private fun awaitRestoreSettled(onSettled: () -> Unit) = RestoreWait(onSettled).start()
+
+  // Completes once the display has left the mode it was in when the restore was
+  // requested and held another for [RESTORE_SETTLE_MS], or at the watchdog.
+  private inner class RestoreWait(private val onSettled: () -> Unit) : DisplayManager.DisplayListener {
+    private val displayManager = getDisplayManager()
+    private val startModeId = currentDisplayMode()?.modeId
+    private var finished = false
+    private val settle = Runnable { finish() }
+    private val watchdog = Runnable { finish() }
+
+    fun start() {
+      displayManager.registerDisplayListener(this, restoreHandler)
+      restoreHandler.postDelayed(watchdog, RESTORE_WATCHDOG_MS)
+    }
+
+    private fun finish() {
+      if (finished) return
+      finished = true
+      displayManager.unregisterDisplayListener(this)
+      restoreHandler.removeCallbacks(settle)
+      restoreHandler.removeCallbacks(watchdog)
+      onSettled()
+    }
+
+    override fun onDisplayAdded(displayId: Int) = Unit
+
+    override fun onDisplayRemoved(displayId: Int) = Unit
+
+    override fun onDisplayChanged(displayId: Int) {
+      if (displayId != (currentDisplay()?.displayId ?: Display.DEFAULT_DISPLAY)) return
+      // Still in the content mode (an HDR infoframe change, a state change):
+      // nothing has been restored yet.
+      if (currentDisplayMode()?.modeId == startModeId) return
+      restoreHandler.removeCallbacks(settle)
+      restoreHandler.postDelayed(settle, RESTORE_SETTLE_MS)
     }
   }
 

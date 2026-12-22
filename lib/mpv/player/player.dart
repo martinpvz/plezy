@@ -318,8 +318,11 @@ abstract class Player {
   /// Clear the video frame rate hint and restore default display mode.
   ///
   /// Call this when playback ends to restore the normal display refresh rate.
+  /// With [awaitDisplayRestore] (Android mpv), the future completes only once
+  /// the display has left the content mode and settled, bounded natively by a
+  /// watchdog; without it, as soon as the restore is requested.
   /// On other platforms, this is a no-op.
-  Future<void> clearVideoFrameRate();
+  Future<void> clearVideoFrameRate({bool awaitDisplayRestore = false});
 
   /// Apply subtitle styling to the native rendering layer.
   ///

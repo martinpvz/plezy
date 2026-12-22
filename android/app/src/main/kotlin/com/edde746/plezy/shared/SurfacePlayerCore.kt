@@ -16,6 +16,12 @@ interface SurfacePlayerCore {
   fun requestAudioFocus(): Boolean
   fun abandonAudioFocus()
   fun clearVideoFrameRate()
+
+  /** [clearVideoFrameRate], then [onRestored] once the display has settled on its restored mode. */
+  fun clearVideoFrameRateAwaiting(onRestored: () -> Unit) {
+    clearVideoFrameRate()
+    onRestored()
+  }
   fun setVideoFrameRate(
     fps: Float,
     videoDurationMs: Long,

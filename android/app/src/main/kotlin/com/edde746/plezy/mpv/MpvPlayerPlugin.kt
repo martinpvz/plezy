@@ -236,7 +236,7 @@ open class MpvPlayerPlugin(
       "setVisible" -> handleSetVisible(call, result)
       "updateFrame" -> handleUpdateFrame(result)
       "setVideoFrameRate" -> handleSetVideoFrameRate(call, result)
-      "clearVideoFrameRate" -> handleClearVideoFrameRate(result)
+      "clearVideoFrameRate" -> handleClearVideoFrameRate(call, result)
       "holdVideoDecoder" -> handleHoldVideoDecoder(call, result)
       "releaseVideoDecoderHold" -> handleReleaseVideoDecoderHold(call, result)
       "requestAudioFocus" -> handleRequestAudioFocus(result)
@@ -640,9 +640,17 @@ open class MpvPlayerPlugin(
     }
   }
 
-  private fun handleClearVideoFrameRate(result: MethodChannel.Result) {
+  private fun handleClearVideoFrameRate(call: MethodCall, result: MethodChannel.Result) {
     PlayerDebugLog.d(tag) { "clearVideoFrameRate" }
-    playerCore?.clearVideoFrameRate()
+    val core = playerCore
+    if (core != null && call.argument<Boolean>("awaitDisplayRestore") == true) {
+      // Answered once the display has settled on its restored mode (bounded
+      // natively); the route exit waits for it so the page never shows while
+      // the link renegotiates.
+      core.clearVideoFrameRateAwaiting { result.success(null) }
+      return
+    }
+    core?.clearVideoFrameRate()
     result.success(null)
   }
 
