@@ -2866,8 +2866,9 @@ class DownloadManagerService {
             description.contains('Connection refused'));
     final isServerError = httpStatus == 500 && (description?.contains('500 Internal Server Error') ?? false);
     // Other transport failures (reset, abort, timeout) go through the app
-    // retries first; once those are spent they are held like the network
-    // errors above rather than failed. TLS problems and HTTP errors still fail.
+    // retries first; once those are spent, or when the server is gone and
+    // nothing could retry, they are held like the network errors above rather
+    // than failed. TLS problems and HTTP errors still fail.
     final isTransientTransport = httpStatus == null && exception != null && _isTransientTransportFailure(exception);
 
     final client = await _getClientForDownloadKey(globalKey);
@@ -2882,7 +2883,7 @@ class DownloadManagerService {
       // App-level auto-retry: schedule a fresh download after a delay.
       // Each new task gets 5 native retries with Range-based resume.
       await _scheduleDownloadRetry(globalKey, client, retryCount, errorMessage, processQueueAfterProgress: hadProgress);
-    } else if (isTransientTransport && retryCount >= _maxAppRetries) {
+    } else if (isTransientTransport) {
       await _requeueAfterNetworkLoss(globalKey, existing);
     } else {
       final userMessage = isServerError ? t.downloads.serverErrorBitrate : errorMessage;
@@ -3022,7 +3023,8 @@ class DownloadManagerService {
   /// mark the download done.
   Future<void> _onDownloadComplete(String globalKey, Task task) async {
     _consecutiveQueueFailures = 0;
-    _resetNetworkRedrive();
+    // Another server's downloads may still be held: their timer keeps running.
+    if (_heldAfterNetworkLoss.isEmpty) _resetNetworkRedrive();
     // Prevent duplicate concurrent completions (e.g. trackTasks replaying events)
     if (_completingKeys.contains(globalKey)) {
       appLogger.d('Already processing completion for $globalKey, skipping');

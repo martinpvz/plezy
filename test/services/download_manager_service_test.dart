@@ -2650,6 +2650,40 @@ void main() {
         });
       });
 
+      test('a download finishing on another server keeps the held one\'s turn', () {
+        fakeAsync((async) {
+          late ({AppDatabase db, DownloadManagerService manager, List<MediaServerClient> drains, List<Task> resumed}) f;
+          setUpLoss(client: client).then((value) => f = value);
+          async.flushMicrotasks();
+          f.manager.resumeQueuedDownloads(client);
+          f.db.insertDownload(
+            serverId: ServerId('other'),
+            ratingKey: 'item-2',
+            globalKey: 'other:item-2',
+            type: 'movie',
+            status: DownloadStatus.downloading.index,
+          );
+          async.flushMicrotasks();
+          f.db.updateBgTaskId('other:item-2', 'other-task');
+          async.flushMicrotasks();
+
+          f.manager.debugHandleTaskStatus(
+            TaskStatusUpdate(_downloadTask('current-task', 'srv:item-1'), TaskStatus.failed, lost),
+          );
+          async.flushMicrotasks();
+          async.elapse(const Duration(seconds: 30));
+          f.manager.debugHandleTaskStatus(
+            TaskStatusUpdate(_downloadTask('other-task', 'other:item-2'), TaskStatus.complete),
+          );
+          async.flushMicrotasks();
+          final before = f.drains.length;
+
+          async.elapse(const Duration(seconds: 31));
+          expect(f.drains.length, before + 1, reason: 'the re-drive, a minute after the loss');
+          f.manager.dispose();
+        });
+      });
+
       test('nothing is left running after dispose', () {
         fakeAsync((async) {
           late ({AppDatabase db, DownloadManagerService manager, List<MediaServerClient> drains, List<Task> resumed}) f;
@@ -2689,6 +2723,18 @@ void main() {
         expect((await f.db.getDownloadedMedia('srv:item-1'))?.status, DownloadStatus.queued.index);
       });
     }
+
+    test('a transfer cut because its server is gone waits in the queue, not failed', () async {
+      final f = await setUpLoss();
+      await f.manager.debugHandleTaskStatus(
+        TaskStatusUpdate(
+          _downloadTask('current-task', 'srv:item-1'),
+          TaskStatus.failed,
+          TaskException('java.net.SocketException: Connection reset'),
+        ),
+      );
+      expect((await f.db.getDownloadedMedia('srv:item-1'))?.status, DownloadStatus.queued.index);
+    });
 
     test('a TLS failure with no retries left still fails', () async {
       final f = await setUpLoss(
@@ -2804,7 +2850,9 @@ void main() {
         final manager = DownloadManagerService(
           database: db,
           storageService: DownloadStorageService.instance,
-          clientResolver: (serverId, {clientScopeId}) => null,
+          // With its server there, a failure shows its reason until the retry.
+          clientResolver: (serverId, {clientScopeId}) =>
+              _ArtworkRepairClient(serverId: ServerId('srv'), items: const {}),
           downloadsSupportedOverride: false,
         );
         addTearDown(manager.dispose);
