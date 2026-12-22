@@ -57,6 +57,8 @@ void main() {
     channelIdentifier: channelKey,
   );
 
+  final watched = <String>[];
+
   Future<void> pumpLive(WidgetTester tester, List<LiveTvChannel> channels) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
@@ -73,7 +75,7 @@ void main() {
               categories: [KTvLiveCategory(label: 'Todos', selected: true, onSelect: () {})],
               clientFor: (_) => null,
               isRecording: (_) => false,
-              onWatch: (_) {},
+              onWatch: (c) => watched.add(c.key),
               onProgram: (_, _) {},
               onRecord: (_, _) {},
               onFocusTopBar: () {},
@@ -148,7 +150,49 @@ void main() {
       expect(_focusLabel(), startsWith('ktv-live-chip'));
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
+      expect(_focusLabel(), 'ktv-live-cell-0-0', reason: 'a channel without data is a cell too');
+    });
+  });
+
+  group('channels without guide data', () {
+    testWidgets('every channel can be reached and tuned with the D-pad', (tester) async {
+      watched.clear();
+      await pumpLive(tester, [channel('c1'), channel('c2'), channel('c3')]);
+      expect(find.text(t.liveTv.noPrograms), findsNWidgets(3));
+      tester.state<KinoraTvLiveState>(find.byType(KinoraTvLive)).focusInitial();
+      await tester.pump();
+      for (var i = 0; i < 2; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // Ver en vivo, chips, guide
+        await tester.pumpAndSettle();
+      }
+      expect(_focusLabel(), 'ktv-live-cell-0-0');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
       expect(_focusLabel(), 'ktv-live-cell-1-0');
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(watched, ['c2']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), 'ktv-live-cell-0-0');
+    });
+
+    testWidgets('a row with data between two without is walked through both ways', (tester) async {
+      schedule.data = {
+        'c2': [program('c2', 'Only here', 0, 120)],
+      };
+      await pumpLive(tester, [channel('c1'), channel('c2'), channel('c3')]);
+      tester.state<KinoraTvLiveState>(find.byType(KinoraTvLive)).jumpTo(channel('c2'));
+      await tester.pumpAndSettle();
+      for (final (key, expected) in [
+        (LogicalKeyboardKey.arrowDown, 'ktv-live-cell-2-0'),
+        (LogicalKeyboardKey.arrowUp, 'ktv-live-cell-1-0'),
+        (LogicalKeyboardKey.arrowUp, 'ktv-live-cell-0-0'),
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(_focusLabel(), expected);
+      }
     });
   });
 

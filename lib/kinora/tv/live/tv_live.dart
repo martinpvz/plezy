@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -190,7 +192,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
   void _pruneCells() {
     final gone = [
       for (final e in _cells.entries)
-        if (e.key.$1 >= widget.channels.length || e.key.$2 >= _programsOf(e.key.$1).length)
+        if (e.key.$1 >= widget.channels.length || e.key.$2 >= _cellCount(e.key.$1))
           if (e.value.parent == null) e.key,
     ];
     for (final key in gone) {
@@ -289,17 +291,14 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
   void _focusGuide() {
     final count = widget.channels.length;
     if (count == 0) return;
-    // The remembered row, else the nearest row that has programs: a channel
-    // without any must not trap the D-pad above the guide.
-    final from = _lastCell.$1.clamp(0, count - 1);
-    for (var distance = 0; distance < count; distance++) {
-      for (final row in distance == 0 ? [from] : [from + distance, from - distance]) {
-        if (row < 0 || row >= count || _programsOf(row).isEmpty) continue;
-        _focusCell(row, row == _lastCell.$1 ? _lastCell.$2 : _colAt(row, widget.now.value));
-        return;
-      }
-    }
+    // The remembered row (every channel has a cell, even without programs).
+    final row = _lastCell.$1.clamp(0, count - 1);
+    _focusCell(row, row == _lastCell.$1 ? _lastCell.$2 : _colAt(row, widget.now.value));
   }
+
+  /// The cells of a row: its programs, or the one "no programs" cell that
+  /// still tunes the channel.
+  int _cellCount(int row) => math.max(1, _programsOf(row).length);
 
   /// Programs of a row, those that overlap the window.
   List<LiveTvProgram> _programsOf(int row) {
@@ -314,9 +313,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
 
   void _focusCell(int row, int col, {int tries = 0}) {
     if (row < 0 || row >= widget.channels.length) return;
-    final cells = _programsOf(row);
-    if (cells.isEmpty) return;
-    final c = col.clamp(0, cells.length - 1);
+    final c = col.clamp(0, _cellCount(row) - 1);
     final node = _cellNode(row, c);
     if (node.context != null && node.canRequestFocus) {
       node.requestFocus();
@@ -356,27 +353,19 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     final program = col < cells.length ? cells[col] : null;
     if (!event.isActionable) return KeyEventResult.ignored;
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.arrowLeft) {
-      if (col > 0) _focusCell(row, col - 1);
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.arrowRight) {
-      if (col < cells.length - 1) _focusCell(row, col + 1);
+    if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) {
+      final next = key == LogicalKeyboardKey.arrowLeft ? col - 1 : col + 1;
+      if (next >= 0 && next < cells.length) _focusCell(row, next);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
       final dir = key == LogicalKeyboardKey.arrowUp ? -1 : 1;
-      final center = program == null
-          ? widget.now.value
-          : (program.beginsAt!.clamp(widget.schedule.startEpoch, widget.schedule.endEpoch) +
-                    program.endsAt!.clamp(widget.schedule.startEpoch, widget.schedule.endEpoch)) ~/
-                2;
-      for (var r = row + dir; r >= 0 && r < widget.channels.length; r += dir) {
-        if (_programsOf(r).isEmpty) continue;
-        _focusCell(r, _colAt(r, center));
-        return KeyEventResult.handled;
+      final r = row + dir;
+      if (r >= 0 && r < widget.channels.length) {
+        _focusCell(r, _colAt(r, program == null ? widget.now.value : _centerOf(program)));
+      } else if (dir < 0) {
+        _focusChips();
       }
-      if (dir < 0) _focusChips();
       return KeyEventResult.handled;
     }
     if (key.isContextMenuKey && program != null) {
@@ -386,20 +375,30 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     return KeyEventResult.ignored;
   }
 
+  /// The middle of [program] inside the guide window.
+  int _centerOf(LiveTvProgram program) =>
+      (program.beginsAt!.clamp(widget.schedule.startEpoch, widget.schedule.endEpoch) +
+          program.endsAt!.clamp(widget.schedule.startEpoch, widget.schedule.endEpoch)) ~/
+      2;
+
   void _selectCell(int row, int col) {
     final cells = _programsOf(row);
-    if (row >= widget.channels.length || col >= cells.length) return;
+    if (row >= widget.channels.length || col >= _cellCount(row)) return;
     _lastCell = (row, col);
     _focusDriven = true;
-    final next = _Selection(widget.channels[row], cells[col]);
+    final next = _Selection(widget.channels[row], col < cells.length ? cells[col] : null);
     final current = _selection.value;
     if (current?.program != next.program || current?.channel.key != next.channel.key) _selection.value = next;
   }
 
   void _activateCell(int row, int col) {
     final cells = _programsOf(row);
-    if (col >= cells.length) return;
     final channel = widget.channels[row];
+    if (col >= cells.length) {
+      // No guide data for the channel: Select still tunes it.
+      if (cells.isEmpty) widget.onWatch(channel);
+      return;
+    }
     final program = cells[col];
     final now = widget.now.value;
     final live = program.beginsAt! <= now && now < program.endsAt!;
@@ -755,6 +754,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
+                    if (programs.isEmpty) _emptyCell(row, channel),
                     for (var col = 0; col < programs.length; col++)
                       if (col != top) _cell(context, row, col, programs[col], now, channel),
                     if (top >= 0) _cell(context, row, top, programs[top], now, channel),
@@ -764,6 +764,49 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// A channel with no guide data: one cell across the row, so the D-pad
+  /// reaches it and Select tunes it.
+  Widget _emptyCell(int row, LiveTvChannel channel) {
+    return Positioned(
+      key: const ValueKey(0),
+      left: KTvGuideMetrics.channelColumn + 2,
+      top: 6,
+      width: KTvGuideMetrics.timelineWidth - 6,
+      height: 68,
+      child: KTvFocusable(
+        focusNode: _cellNode(row, 0),
+        scrollIntoView: false,
+        scale: 1.01,
+        shadow: false,
+        borderRadius: BorderRadius.circular(12),
+        semanticLabel: channel.displayName,
+        onSelect: () => _activateCell(row, 0),
+        onFocusChange: (focused) {
+          if (focused) {
+            _focusedCell.value = (row, 0);
+            _selectCell(row, 0);
+          }
+        },
+        onKeyEvent: (_, event) => _onCellKey(row, 0, event),
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: const Color(0x0DFFFFFF), borderRadius: BorderRadius.circular(12)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                t.liveTv.noPrograms,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: KText.callout.copyWith(fontSize: 18, color: KColors.textSecondary),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
