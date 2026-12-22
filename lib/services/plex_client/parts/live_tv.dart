@@ -218,7 +218,11 @@ mixin _PlexLiveTvClientMethods on _PlexClientInternals implements LiveTvSupport,
     }
 
     final allChannels = <LiveTvChannel>[];
-    for (final provider in _epgProvidersForLineup(lineup)) {
+    var answered = 0;
+    Object? firstError;
+    StackTrace? firstStack;
+    final providers = _epgProvidersForLineup(lineup);
+    for (final provider in providers) {
       final isCloudGuide = provider.identifier.startsWith('tv.plex.providers.epg');
       final legacyEndpoint = '/${provider.identifier}/lineups/dvr/channels';
 
@@ -228,6 +232,7 @@ mixin _PlexLiveTvClientMethods on _PlexClientInternals implements LiveTvSupport,
           final parsed = parseChannels(response);
           if (parsed.isNotEmpty) {
             allChannels.addAll(parsed);
+            answered++;
             continue;
           }
         } catch (e) {
@@ -241,9 +246,19 @@ mixin _PlexLiveTvClientMethods on _PlexClientInternals implements LiveTvSupport,
       try {
         final response = await _getWithFailover(legacyEndpoint);
         allChannels.addAll(parseChannels(response));
-      } catch (e) {
+        answered++;
+      } catch (e, st) {
         appLogger.e('Failed to get EPG channels from ${provider.identifier} via $legacyEndpoint', error: e);
+        firstError ??= e;
+        firstStack ??= st;
       }
+    }
+    // Every provider failed: an error, not an empty lineup ("no channels"), so
+    // callers can show it and offer Retry. One that answered, even with
+    // nothing, keeps the others' failures quiet.
+    final error = firstError;
+    if (providers.isNotEmpty && answered == 0 && error != null) {
+      Error.throwWithStackTrace(error, firstStack ?? StackTrace.current);
     }
     return allChannels;
   }
@@ -307,6 +322,9 @@ mixin _PlexLiveTvClientMethods on _PlexClientInternals implements LiveTvSupport,
     if (endsAt != null) queryParams['beginsAt<'] = endsAt;
 
     final allPrograms = <LiveTvProgram>[];
+    var answered = 0;
+    Object? firstError;
+    StackTrace? firstStack;
 
     for (final provider in providers) {
       try {
@@ -317,11 +335,18 @@ mixin _PlexLiveTvClientMethods on _PlexClientInternals implements LiveTvSupport,
         );
         appLogger.d('EPG grid from ${provider.identifier}: ${programs.length} programs');
         allPrograms.addAll(programs);
-      } catch (e) {
+        answered++;
+      } catch (e, st) {
         appLogger.e('Failed to get EPG grid from provider ${provider.identifier}', error: e);
+        firstError ??= e;
+        firstStack ??= st;
       }
     }
 
+    // Every provider failed: an error, not "no programmes" (a refresh then
+    // keeps the guide it has, and the page can offer Retry).
+    final error = firstError;
+    if (answered == 0 && error != null) Error.throwWithStackTrace(error, firstStack ?? StackTrace.current);
     return allPrograms;
   }
 

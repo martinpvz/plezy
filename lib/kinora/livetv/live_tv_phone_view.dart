@@ -190,6 +190,13 @@ class KLiveTvPhoneViewState extends State<KLiveTvPhoneView>
         onAction: widget.onRetry,
         icon: Symbols.error_rounded,
       );
+    } else if (guide.guideFailed) {
+      body = _message(
+        t.errors.unableToLoad(context: t.liveTv.title),
+        actionLabel: t.common.retry,
+        onAction: () => unawaited(guide.retry()),
+        icon: Symbols.error_rounded,
+      );
     } else {
       body = ScrollEdgeFade(
         top: media.padding.top + 30,

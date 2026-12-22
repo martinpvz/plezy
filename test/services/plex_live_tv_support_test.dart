@@ -553,4 +553,50 @@ void main() {
     expect(programs[1].subscriptionId, isNull);
     expect(programs[1].recordingRuleKey, isNull);
   });
+
+  group('EPG failures are errors, not empty guides', () {
+    test('a grid that fails on every provider throws; one that answers empty does not', () async {
+      final failing = makeClient((_) async => http.Response('down', 503));
+      addTearDown(failing.close);
+      await expectLater(failing.liveTv.fetchSchedule(), throwsA(isA<MediaServerHttpException>()));
+
+      final empty = makeClient((_) async => jsonResponse({'MediaContainer': <String, dynamic>{}}));
+      addTearDown(empty.close);
+      expect(await empty.liveTv.fetchSchedule(), isEmpty);
+    });
+
+    test('a grid keeps what the working provider returned when another one fails', () async {
+      final client = makeClient(
+        (request) async {
+          if (request.url.path == '/provider-b/grid') return http.Response('down', 503);
+          return jsonResponse({
+            'MediaContainer': {
+              'Metadata': [
+                {
+                  'ratingKey': 'x',
+                  'type': 'movie',
+                  'title': 'Kept',
+                  'Media': [
+                    {'beginsAt': '1466060400', 'endsAt': '1466062200', 'channelIdentifier': '004'},
+                  ],
+                },
+              ],
+            },
+          });
+        },
+        epgProviders: const [
+          (identifier: 'provider-a', gridEndpoint: '/provider-a/grid', id: '2'),
+          (identifier: 'provider-b', gridEndpoint: '/provider-b/grid', id: '3'),
+        ],
+      );
+      addTearDown(client.close);
+      expect((await client.liveTv.fetchSchedule()).map((p) => p.title), ['Kept']);
+    });
+
+    test('channels that fail on every provider throw instead of listing none', () async {
+      final client = makeClient((_) async => http.Response('down', 503));
+      addTearDown(client.close);
+      await expectLater(client.liveTv.fetchChannels(), throwsA(isA<MediaServerHttpException>()));
+    });
+  });
 }

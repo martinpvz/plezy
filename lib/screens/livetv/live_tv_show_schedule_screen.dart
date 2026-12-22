@@ -12,6 +12,7 @@ import '../../mixins/mounted_set_state_mixin.dart';
 import '../../models/livetv_program.dart';
 import '../../providers/multi_server_provider.dart';
 import '../../theme/mono_tokens.dart';
+import '../../utils/app_logger.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/focused_scroll_scaffold.dart';
@@ -68,7 +69,15 @@ class _LiveTvShowScheduleScreenState extends State<LiveTvShowScheduleScreen>
 
     final fromDt = DateTime.fromMillisecondsSinceEpoch(beginsAt * 1000, isUtc: true);
     final toDt = DateTime.fromMillisecondsSinceEpoch(endsAt * 1000, isUtc: true);
-    final programs = await genericClient.liveTv.fetchSchedule(from: fromDt, to: toDt);
+    final List<LiveTvProgram> programs;
+    try {
+      programs = await genericClient.liveTv.fetchSchedule(from: fromDt, to: toDt);
+    } catch (e, st) {
+      // The server failed (Plex now reports it): leave the loader, not a spinner forever.
+      appLogger.e('Show schedule failed', error: e, stackTrace: st);
+      setStateIfMounted(() => _isLoading = false);
+      return;
+    }
 
     final filtered = programs.where((p) {
       if (p.grandparentTitle == widget.showTitle) return true;

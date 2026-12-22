@@ -86,7 +86,12 @@ class KinoraTvLive extends StatefulWidget {
     this.errorMessage,
     this.onRetry,
     this.emptyMessage,
+    this.guideFailed = false,
   });
+
+  /// The guide failed to load and nothing is loaded: [errorMessage] and Retry
+  /// are shown even though the channels are known.
+  final bool guideFailed;
 
   final KLiveSchedule schedule;
   final List<LiveTvChannel> channels;
@@ -458,7 +463,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
   @override
   Widget build(BuildContext context) {
     final Widget body;
-    if (widget.errorMessage != null && widget.channels.isEmpty) {
+    if (widget.errorMessage != null && (widget.channels.isEmpty || widget.guideFailed)) {
       body = _centered(widget.errorMessage!, retry: true);
     } else if (widget.loading && widget.channels.isEmpty) {
       body = const Center(child: KLoader(size: 40));

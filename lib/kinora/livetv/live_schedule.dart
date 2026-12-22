@@ -80,6 +80,9 @@ class KLiveSchedule extends ChangeNotifier {
   /// The last load found every server down: the programmes shown are the ones
   /// of the load before (none, if it was the first).
   bool get failed => _failed;
+
+  /// Some programme is loaded (a failed refresh keeps the last ones).
+  bool get hasPrograms => _programs.isNotEmpty;
   List<KScheduledGrab> get grabs => _grabs;
   int get startEpoch => start.millisecondsSinceEpoch ~/ 1000;
   int get endEpoch => end.millisecondsSinceEpoch ~/ 1000;

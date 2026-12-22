@@ -219,6 +219,11 @@ class KLiveGuideController extends ChangeNotifier {
   /// Whether the last load found every server down.
   bool get failed => schedule.failed;
 
+  /// The load failed and there is no guide to fall back on: the page shows
+  /// the error with Retry ([retry]) instead of channels with no programmes. A
+  /// failed refresh of a loaded guide keeps showing it.
+  bool get guideFailed => schedule.failed && !schedule.hasPrograms;
+
   /// Asks again, once: the one explicit ask after a failure (and the page's
   /// pull to refresh). However often it is called while a load runs, one load
   /// runs. The window moves to now.

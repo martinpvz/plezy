@@ -201,6 +201,36 @@ void main() {
     });
   });
 
+  group('a failed guide', () {
+    testWidgets('says it could not load, with Retry, instead of channels with no programmes', (tester) async {
+      final seen = await both(tester, (view) async {
+        final server = _server()..failSchedule = true;
+        final run = await LiveTvRun.start(tester, server, view);
+        final error = find.text(t.errors.unableToLoad(context: t.liveTv.title)).evaluate().length;
+        final retry = find.text(t.common.retry).evaluate().length;
+        final calls = server.windows.length;
+        server.failSchedule = false;
+        await tester.tap(find.text(t.common.retry));
+        await run.settle();
+        return (error, retry, calls, server.windows.length, find.text(t.common.retry).evaluate().length, featured(run));
+      });
+      agree(seen, (1, 1, 1, 2, 0, 'c1 P2'));
+    });
+
+    testWidgets('a failed refresh keeps the guide that is on screen', (tester) async {
+      final seen = await both(tester, (view) async {
+        final server = _server();
+        final run = await LiveTvRun.start(tester, server, view);
+        final before = featured(run);
+        server.failSchedule = true;
+        await run.guide.retry();
+        await run.settle();
+        return (before, featured(run), find.text(t.common.retry).evaluate().length);
+      });
+      agree(seen, ('c1 P2', 'c1 P2', 0));
+    });
+  });
+
   group('profile switch', () {
     testWidgets('never shows the previous profile\'s channels or programmes', (tester) async {
       final seen = await both(tester, (view) async {
