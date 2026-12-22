@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
+import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/widgets/focusable_list_tile.dart';
 
 void main() {
@@ -336,6 +337,45 @@ void main() {
       await tester.pump();
 
       expect(events, ['long2']);
+    });
+  });
+
+  group('Kinora layout row metrics', () {
+    tearDown(() => debugKinoraPhoneLayoutOverride = null);
+
+    Future<void> pump(WidgetTester tester) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              FocusableListTile(title: const Text('Title'), subtitle: const Text('Sub'), onTap: () {}),
+              FocusableSwitchListTile(title: const Text('Switch'), value: false, onChanged: (_) {}),
+              FocusableCheckboxListTile(title: const Text('Check'), value: false, onChanged: (_) {}),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('16 px titles, 13 px subtitles and 46 px rows, like KSettingsRow', (tester) async {
+      debugKinoraPhoneLayoutOverride = true;
+      await pump(tester);
+      expect(tester.widget<Text>(find.text('Title')).style, isNull); // styled by ListTileTheme
+      final title = DefaultTextStyle.of(tester.element(find.text('Title'))).style;
+      expect(title.fontSize, 16);
+      expect(DefaultTextStyle.of(tester.element(find.text('Sub'))).style.fontSize, 13);
+      for (final label in ['Title', 'Switch', 'Check']) {
+        final tile = find.ancestor(of: find.text(label), matching: find.byType(ListTile)).first;
+        expect(tester.getSize(tile).height, greaterThanOrEqualTo(46));
+        expect(tester.widget<ListTile>(tile).dense, isFalse);
+      }
+    });
+
+    testWidgets('Plezy layout keeps the dense 13 px rows', (tester) async {
+      debugKinoraPhoneLayoutOverride = false;
+      await pump(tester);
+      final tile = find.ancestor(of: find.text('Title'), matching: find.byType(ListTile)).first;
+      expect(tester.widget<ListTile>(tile).dense, isTrue);
     });
   });
 }

@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../focus/dpad_navigator.dart';
 import '../../../i18n/strings.g.dart';
+import '../../../kinora/phone_layout.dart';
 import '../../../media/library_query.dart';
 import '../../../media/media_filter.dart';
 import '../../../widgets/app_icon.dart';
@@ -181,6 +182,17 @@ class FilterBooleanRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final phone = kinoraPhoneLayout(context);
+    final segmented = ExcludeFocus(
+      child: SegmentedButton<bool?>(
+        style: _segmentStyle(context),
+        showSelectedIcon: false,
+        expandedInsets: phone ? EdgeInsets.zero : null,
+        segments: [for (final state in _available) ButtonSegment<bool?>(value: state, label: Text(_label(state)))],
+        selected: {value},
+        onSelectionChanged: (selection) => onChanged(selection.first),
+      ),
+    );
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -200,15 +212,10 @@ class FilterBooleanRow extends StatelessWidget {
         focusNode: focusNode,
         autofocus: autofocus,
         title: Text(filter.title),
-        trailing: ExcludeFocus(
-          child: SegmentedButton<bool?>(
-            style: _segmentStyle(context),
-            showSelectedIcon: false,
-            segments: [for (final state in _available) ButtonSegment<bool?>(value: state, label: Text(_label(state)))],
-            selected: {value},
-            onSelectionChanged: (selection) => onChanged(selection.first),
-          ),
-        ),
+        // Kinora look: three segments next to a 16 px label leave it no room (it broke
+        // mid-word), so the control goes under the label at full width.
+        subtitle: phone ? Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: segmented) : null,
+        trailing: phone ? null : segmented,
         onTap: () => _step(1),
       ),
     );

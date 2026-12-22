@@ -84,28 +84,34 @@ class StateMessageWidget extends StatelessWidget {
             ],
             if (onAction != null && actionLabel != null) ...[
               const SizedBox(height: 20),
-              FocusableButton(
-                focusNode: actionFocusNode,
-                onNavigateUp: onActionNavigateUp,
-                onNavigateLeft: onActionNavigateLeft,
-                onBack: onActionBack,
-                onPressed: onAction,
-                autofocus: actionAutofocus,
-                useBackgroundFocus: actionUseBackgroundFocus,
-                child: Pressable(
-                  onTap: onAction,
-                  child: Container(
-                    key: const ValueKey('state-message-action'),
-                    constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
-                    decoration: const BoxDecoration(
-                      color: KColors.text,
-                      borderRadius: BorderRadius.all(Radius.circular(KRadii.capsule)),
+              // A row keeps the capsule at its own width inside a stretching column (sheets).
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FocusableButton(
+                    focusNode: actionFocusNode,
+                    onNavigateUp: onActionNavigateUp,
+                    onNavigateLeft: onActionNavigateLeft,
+                    onBack: onActionBack,
+                    onPressed: onAction,
+                    autofocus: actionAutofocus,
+                    useBackgroundFocus: actionUseBackgroundFocus,
+                    child: Pressable(
+                      onTap: onAction,
+                      child: Container(
+                        key: const ValueKey('state-message-action'),
+                        constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 22),
+                        decoration: const BoxDecoration(
+                          color: KColors.text,
+                          borderRadius: BorderRadius.all(Radius.circular(KRadii.capsule)),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(actionLabel!, style: KText.button.copyWith(color: KColors.bg, fontSize: 15)),
+                      ),
                     ),
-                    alignment: Alignment.center,
-                    child: Text(actionLabel!, style: KText.button.copyWith(color: KColors.bg, fontSize: 15)),
                   ),
-                ),
+                ],
               ),
             ],
           ],

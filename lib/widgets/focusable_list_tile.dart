@@ -3,10 +3,35 @@ import 'package:flutter/services.dart';
 import '../focus/dpad_navigator.dart';
 import '../focus/dpad_select_long_press_controller.dart';
 import '../focus/focusable_tile_mixin.dart';
+import '../kinora/phone_layout.dart';
 import '../kinora/settings/settings_style.dart';
 import '../kinora/tv/tv_layout.dart';
 import '../utils/platform_detector.dart';
 import 'clickable_cursor.dart';
+
+/// Whether a tile uses standard Material metrics instead of the dense ones its
+/// caller asked for: car head units and the Kinora phone, tablet and desktop look.
+bool _plainMetrics(BuildContext context, bool automotive) => automotive || kinoraPhoneLayout(context);
+
+/// Kinora phone / tablet / desktop: gives every tile that is still a Material
+/// [ListTile] the metrics of [KSettingsRow] (16 px title, 13 px subtitle, 46 px
+/// high, 16 px inset), as TV already does by swapping to the row. Callers that
+/// pass an explicit padding or text style keep it.
+Widget _kinoraTile(BuildContext context, Widget tile) {
+  if (!kinoraPhoneLayout(context)) return tile;
+  return ListTileTheme.merge(
+    titleTextStyle: KSettings.title,
+    subtitleTextStyle: KSettings.subtitle,
+    leadingAndTrailingTextStyle: KSettings.valueText,
+    iconColor: const Color(0xCCFFFFFF),
+    minTileHeight: KSettings.rowMinHeight,
+    contentPadding: const EdgeInsets.symmetric(horizontal: KSettings.rowPaddingH, vertical: 2),
+    child: IconTheme.merge(
+      data: const IconThemeData(size: KSettings.iconBox),
+      child: tile,
+    ),
+  );
+}
 
 /// A ListTile that accepts a FocusNode for keyboard/controller navigation.
 ///
@@ -154,22 +179,25 @@ class _FocusableListTileState extends State<FocusableListTile> with FocusableTil
       cursor: widget.enabled && (widget.onTap != null || widget.onLongPress != null)
           ? SystemMouseCursors.click
           : MouseCursor.defer,
-      child: ListTile(
-        title: widget.title,
-        subtitle: widget.subtitle,
-        leading: widget.leading,
-        trailing: widget.trailing,
-        onTap: widget.onTap,
-        onLongPress: widget.onLongPress,
-        dense: automotive ? false : widget.dense,
-        enabled: widget.enabled,
-        selected: widget.selected,
-        contentPadding: widget.contentPadding,
-        visualDensity: automotive ? VisualDensity.standard : widget.visualDensity,
-        focusNode: effectiveFocusNode,
-        autofocus: widget.autofocus,
-        horizontalTitleGap: widget.horizontalTitleGap,
-        minLeadingWidth: widget.minLeadingWidth,
+      child: _kinoraTile(
+        context,
+        ListTile(
+          title: widget.title,
+          subtitle: widget.subtitle,
+          leading: widget.leading,
+          trailing: widget.trailing,
+          onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
+          dense: _plainMetrics(context, automotive) ? false : widget.dense,
+          enabled: widget.enabled,
+          selected: widget.selected,
+          contentPadding: widget.contentPadding,
+          visualDensity: _plainMetrics(context, automotive) ? VisualDensity.standard : widget.visualDensity,
+          focusNode: effectiveFocusNode,
+          autofocus: widget.autofocus,
+          horizontalTitleGap: widget.horizontalTitleGap,
+          minLeadingWidth: widget.minLeadingWidth,
+        ),
       ),
     );
   }
@@ -246,19 +274,22 @@ class _FocusableSwitchListTileState extends State<FocusableSwitchListTile>
     final automotive = PlatformDetector.isAutomotive();
     return ClickableCursor(
       enabled: widget.onChanged != null,
-      child: SwitchListTile(
-        title: widget.title,
-        subtitle: widget.subtitle,
-        secondary: widget.secondary,
-        value: widget.value,
-        onChanged: widget.onChanged,
-        dense: automotive ? false : widget.dense,
-        visualDensity: automotive ? VisualDensity.standard : widget.visualDensity,
-        contentPadding: widget.contentPadding,
-        focusNode: effectiveFocusNode,
-        autofocus: widget.autofocus,
-        horizontalTitleGap: widget.horizontalTitleGap,
-        minLeadingWidth: widget.minLeadingWidth,
+      child: _kinoraTile(
+        context,
+        SwitchListTile(
+          title: widget.title,
+          subtitle: widget.subtitle,
+          secondary: widget.secondary,
+          value: widget.value,
+          onChanged: widget.onChanged,
+          dense: _plainMetrics(context, automotive) ? false : widget.dense,
+          visualDensity: _plainMetrics(context, automotive) ? VisualDensity.standard : widget.visualDensity,
+          contentPadding: widget.contentPadding,
+          focusNode: effectiveFocusNode,
+          autofocus: widget.autofocus,
+          horizontalTitleGap: widget.horizontalTitleGap,
+          minLeadingWidth: widget.minLeadingWidth,
+        ),
       ),
     );
   }
@@ -311,19 +342,22 @@ class _FocusableCheckboxListTileState extends State<FocusableCheckboxListTile>
     final automotive = PlatformDetector.isAutomotive();
     return ClickableCursor(
       enabled: widget.onChanged != null,
-      child: CheckboxListTile(
-        title: widget.title,
-        subtitle: widget.subtitle,
-        secondary: widget.secondary,
-        value: widget.value,
-        onChanged: widget.onChanged,
-        tristate: widget.tristate,
-        dense: automotive ? false : widget.dense,
-        visualDensity: automotive ? VisualDensity.standard : widget.visualDensity,
-        contentPadding: widget.contentPadding,
-        focusNode: effectiveFocusNode,
-        autofocus: widget.autofocus,
-        controlAffinity: widget.controlAffinity,
+      child: _kinoraTile(
+        context,
+        CheckboxListTile(
+          title: widget.title,
+          subtitle: widget.subtitle,
+          secondary: widget.secondary,
+          value: widget.value,
+          onChanged: widget.onChanged,
+          tristate: widget.tristate,
+          dense: _plainMetrics(context, automotive) ? false : widget.dense,
+          visualDensity: _plainMetrics(context, automotive) ? VisualDensity.standard : widget.visualDensity,
+          contentPadding: widget.contentPadding,
+          focusNode: effectiveFocusNode,
+          autofocus: widget.autofocus,
+          controlAffinity: widget.controlAffinity,
+        ),
       ),
     );
   }

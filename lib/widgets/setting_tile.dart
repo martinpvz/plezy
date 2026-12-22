@@ -147,11 +147,15 @@ class SettingNavigationTile extends StatelessWidget {
   final FocusNode? focusNode;
   final IconData trailingIcon;
 
+  /// The current value, drawn right-aligned before the chevron on the Kinora look.
+  final String? value;
+
   const SettingNavigationTile({
     super.key,
     required this.icon,
     required this.title,
     this.subtitle,
+    this.value,
     this.destinationBuilder,
     this.onTap,
     this.focusNode,
@@ -165,6 +169,7 @@ class SettingNavigationTile extends StatelessWidget {
       icon: icon,
       title: title,
       subtitle: subtitle != null ? Text(subtitle!) : null,
+      value: value,
       trailingIcon: trailingIcon,
       onTap: onTap ?? () => Navigator.push(context, MaterialPageRoute(builder: destinationBuilder!)),
     );
