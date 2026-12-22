@@ -175,12 +175,14 @@ void main() {
     });
 
     test('backfills missing clearLogoPath on top items via fetchItemsByIds', () async {
-      final client = _FakeClient({
-        'movies': [_item('m1', 8), _item('m2', 5)],
-      })..byId = {
-          'm1': _item('m1', 8).copyWith(clearLogoPath: '/logos/m1'),
-          'm2': _item('m2', 5).copyWith(clearLogoPath: '/logos/m2'),
-        };
+      final client =
+          _FakeClient({
+              'movies': [_item('m1', 8), _item('m2', 5)],
+            })
+            ..byId = {
+              'm1': _item('m1', 8).copyWith(clearLogoPath: '/logos/m1'),
+              'm2': _item('m2', 5).copyWith(clearLogoPath: '/logos/m2'),
+            };
 
       final top = await KTop10.fetchAllTime(
         libraries: [_library('movies', MediaKind.movie)],

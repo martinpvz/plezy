@@ -433,6 +433,15 @@ class _HubDetailScreenState extends State<HubDetailScreen>
     }
   }
 
+  /// Asks again for the page that failed (the TV grid's Reintentar).
+  void _retryHubPage() {
+    if (_usesPaginatedLoader) {
+      ensureIndexLoaded(loadedItems.length, pageSize: _pageSize);
+    } else {
+      unawaited(_continuation.retry());
+    }
+  }
+
   void _requestNextHubPage() {
     if (!_canRequestNextHubPage) return;
     ensureIndexLoaded(loadedItems.length, pageSize: _pageSize);
@@ -567,6 +576,8 @@ class _HubDetailScreenState extends State<HubDetailScreen>
             emptyMessage: t.hubDetail.noItemsFound,
             onRetry: _loadMoreItems,
             onNearEnd: _canRequestNextHubPage ? _requestNextHubPage : null,
+            loadMoreFailed: _pageLoadError != null && _filteredItems.isNotEmpty,
+            onRetryMore: _retryHubPage,
             onOpenIndex: (_, item) => unawaited(navigateToMediaItem(context, item, onRefresh: _handleItemRefresh)),
             onBack: () => Navigator.of(context).maybePop(),
           ),

@@ -70,6 +70,8 @@ class KTvMediaGridPage extends StatefulWidget {
     this.onRetry,
     this.onItemVisible,
     this.onNearEnd,
+    this.loadMoreFailed = false,
+    this.onRetryMore,
   });
 
   final String title;
@@ -104,6 +106,11 @@ class KTvMediaGridPage extends StatefulWidget {
   final void Function(int index)? onItemVisible;
   final VoidCallback? onNearEnd;
 
+  /// A later page failed: the grid stops there, so under it the message and a
+  /// focusable Reintentar ([onRetryMore]) say so.
+  final bool loadMoreFailed;
+  final VoidCallback? onRetryMore;
+
   @override
   State<KTvMediaGridPage> createState() => KTvMediaGridPageState();
 }
@@ -113,6 +120,7 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
   final FocusNode _backNode = FocusNode(debugLabel: 'ktv-gridpage-back');
   final FocusNode _moreNode = FocusNode(debugLabel: 'ktv-gridpage-more');
   final FocusNode _retryNode = FocusNode(debugLabel: 'ktv-gridpage-retry');
+  final FocusNode _footerRetryNode = FocusNode(debugLabel: 'ktv-gridpage-footer-retry');
   final List<FocusNode> _chipNodes = [];
   bool _initialFocused = false;
 
@@ -150,6 +158,7 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
     _backNode.dispose();
     _moreNode.dispose();
     _retryNode.dispose();
+    _footerRetryNode.dispose();
     for (final node in _chipNodes) {
       node.dispose();
     }
@@ -539,7 +548,15 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
       mainSpacing: 36,
       onTopBoundary: _focusHeaderBottom,
       onNearEnd: widget.onNearEnd,
-      footer: widget.loadingMore
+      footerNode: _footerRetryNode,
+      footer: widget.loadMoreFailed && widget.onRetryMore != null
+          ? KTvRetryFooter(
+              node: _footerRetryNode,
+              message: t.errors.unableToLoad(context: widget.title),
+              onRetry: widget.onRetryMore!,
+              onUp: () => _gridKey.currentState?.focusInitial(),
+            )
+          : widget.loadingMore
           ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
               child: Center(child: KLoader(size: 32)),

@@ -6,6 +6,7 @@ import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/data/k_genre_browse_controller.dart';
 import 'package:plezy/kinora/tv/browse/tv_genre_browse.dart';
 import 'package:plezy/kinora/tv/browse/tv_library_page.dart';
+import 'package:plezy/kinora/tv/browse/tv_media_grid_page.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/media/library_query.dart';
@@ -176,6 +177,47 @@ void main() {
     fail = false;
     await key(tester, LogicalKeyboardKey.select);
     expect(starts.where((s) => s == 24), hasLength(2));
+    expect(find.text(t.common.retry), findsNothing);
+    expect(_focus(), startsWith('ktv-grid'));
+  });
+
+  testWidgets('media grid page (hub, playlist): a failed later page shows Reintentar under the grid', (tester) async {
+    tv(tester);
+    var failed = true;
+    var retries = 0;
+    final items = [for (var i = 0; i < 30; i++) testMediaItem(id: 'h$i', title: 'H$i', serverId: 's1')];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) => Scaffold(
+            body: KTvCanvas(
+              child: KTvMediaGridPage(
+                title: 'Hub',
+                itemCount: items.length,
+                itemAt: (i) => items[i],
+                clientFor: (_) => null,
+                onOpenIndex: (_, _) {},
+                onBack: () {},
+                loadMoreFailed: failed,
+                onRetryMore: () => setState(() {
+                  retries++;
+                  failed = false;
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Down through the grid to the footer.
+    for (var i = 0; i < 20 && _focus() != 'ktv-gridpage-footer-retry'; i++) {
+      await key(tester, LogicalKeyboardKey.arrowDown);
+    }
+    expect(_focus(), 'ktv-gridpage-footer-retry');
+    expect(find.text(t.errors.unableToLoad(context: 'Hub')), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.select);
+    expect(retries, 1);
     expect(find.text(t.common.retry), findsNothing);
     expect(_focus(), startsWith('ktv-grid'));
   });

@@ -722,6 +722,8 @@ class _PlaylistDetailScreenState extends BaseMediaListDetailScreen<PlaylistDetai
             errorMessage: errorMessage,
             emptyMessage: emptyMessage,
             onRetry: loadItems,
+            loadMoreFailed: _continuation.error != null && items.isNotEmpty,
+            onRetryMore: _retryPlaylistContinuation,
             onOpenIndex: (index, _) => unawaited(_playFromItem(index)),
             onBack: () => Navigator.of(context).maybePop(),
           ),

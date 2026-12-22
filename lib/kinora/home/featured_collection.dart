@@ -606,7 +606,10 @@ void paintSeasonSky(Canvas canvas, Size size, KSeasonTheme theme, {required Colo
   if (fade > 0) {
     final transparent = fadeColor.withValues(alpha: 0);
     final top = Rect.fromLTWH(0, 0, size.width, fade);
-    canvas.drawRect(top, Paint()..shader = ui.Gradient.linear(top.topCenter, top.bottomCenter, [fadeColor, transparent]));
+    canvas.drawRect(
+      top,
+      Paint()..shader = ui.Gradient.linear(top.topCenter, top.bottomCenter, [fadeColor, transparent]),
+    );
     final bottom = Rect.fromLTWH(0, size.height - fade, size.width, fade);
     canvas.drawRect(
       bottom,

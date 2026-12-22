@@ -119,11 +119,7 @@ class KTvFeaturedCollection extends StatelessWidget {
                                 const SizedBox(width: 12),
                                 Text(
                                   t.kinoraHome.seasonalCount(n: count),
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 17,
-                                    color: Color(0xB3FFFFFF),
-                                  ),
+                                  style: const TextStyle(fontFamily: 'Inter', fontSize: 17, color: Color(0xB3FFFFFF)),
                                 ),
                               ],
                             ),
@@ -156,12 +152,7 @@ class KTvFeaturedCollection extends StatelessWidget {
                           addAutomaticKeepAlives: false,
                           addSemanticIndexes: false,
                           itemExtent: KTv.rowPosterW + KTv.cardGap,
-                          padding: const EdgeInsets.fromLTRB(
-                            _innerPadH,
-                            KTv.focusBleed,
-                            0,
-                            KTv.focusBleed,
-                          ),
+                          padding: const EdgeInsets.fromLTRB(_innerPadH, KTv.focusBleed, 0, KTv.focusBleed),
                           itemCount: itemCount,
                           itemBuilder: (context, index) {
                             if (hasExplore && index == items.length) {
