@@ -3749,6 +3749,9 @@ class Translations$tvDetail$en {
 		other: '${n} episodes',
 	);
 
+	/// en: '${done} of ${total} episodes'
+	String episodeProgress({required Object done, required Object total}) => '${done} of ${total} episodes';
+
 	/// en: '${duration} (avg. runtime)'
 	String averageDuration({required Object duration}) => '${duration} (avg. runtime)';
 
@@ -3799,6 +3802,12 @@ class Translations$kinoraDetail$en {
 
 	/// en: 'Mute trailer'
 	String get muteTrailer => 'Mute trailer';
+
+	/// en: 'Season watched'
+	String get seasonWatched => 'Season watched';
+
+	/// en: '${viewed} of ${total} episodes watched'
+	String seasonProgress({required Object viewed, required Object total}) => '${viewed} of ${total} episodes watched';
 
 	/// en: 'MORE'
 	String get more => 'MORE';
@@ -10384,6 +10393,7 @@ extension on Translations {
 			'tvDetail.castEmpty' => 'No cast information.',
 			'tvDetail.seasonCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} season', other: '${n} seasons', ), 
 			'tvDetail.episodeCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} episode', other: '${n} episodes', ), 
+			'tvDetail.episodeProgress' => ({required Object done, required Object total}) => '${done} of ${total} episodes',
 			'tvDetail.averageDuration' => ({required Object duration}) => '${duration} (avg. runtime)',
 			'tvDetail.duration' => 'Duration',
 			'tvDetail.remaining' => 'Time left',
@@ -10398,6 +10408,8 @@ extension on Translations {
 			'kinoraDetail.qualitySection' => 'QUALITY',
 			'kinoraDetail.unmuteTrailer' => 'Unmute trailer',
 			'kinoraDetail.muteTrailer' => 'Mute trailer',
+			'kinoraDetail.seasonWatched' => 'Season watched',
+			'kinoraDetail.seasonProgress' => ({required Object viewed, required Object total}) => '${viewed} of ${total} episodes watched',
 			'kinoraDetail.more' => 'MORE',
 			'kinoraDetail.newBadge' => 'New',
 			'kinoraDetail.information' => 'Information',
@@ -10611,11 +10623,11 @@ extension on Translations {
 			'startup.backupWarning' => 'It contains your sign-in credentials. Do not upload or share it.',
 			'startup.deleteBackup' => 'Delete copy',
 			'startup.backupDeleted' => 'Copy deleted.',
+			_ => null,
+		} ?? switch (path) {
 			'startup.previousFailureTitle' => 'Kinora failed to start last time',
 			'licenses.relatedPackages' => 'Related Packages',
 			'licenses.license' => 'License',
-			_ => null,
-		} ?? switch (path) {
 			'licenses.licenseNumber' => ({required Object number}) => 'License ${number}',
 			'licenses.licensesCount' => ({required Object count}) => '${count} licenses',
 			'navigation.libraries' => 'Libraries',
@@ -11125,11 +11137,11 @@ extension on Translations {
 			'downloads.deletingWithProgress' => ({required Object title, required Object current, required Object total}) => 'Deleting ${title}... (${current} of ${total})',
 			'downloads.queuedTooltip' => 'Queued',
 			'downloads.queuedFilesTooltip' => ({required Object files}) => 'Queued ${files}',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.downloadingTooltip' => 'Downloading...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Downloading ${files}',
 			'downloads.noDownloadsTree' => 'No downloads',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.pauseAll' => 'Pause all',
 			'downloads.resumeAll' => 'Resume all',
 			'downloads.retryAll' => 'Retry all',
@@ -11639,11 +11651,11 @@ extension on Translations {
 			'deepLinks.noLiveTv' => 'No Live TV server is available for this link.',
 			'deepLinks.channelNotFound' => ({required Object channel}) => 'Couldn\'t find channel "${channel}".',
 			'deepLinks.showLink' => 'Show link',
+			_ => null,
+		} ?? switch (path) {
 			'deepLinks.showProfileLink' => 'Show profile link',
 			'deepLinks.dialogTitle' => 'Link',
 			'deepLinks.showHint' => 'Opening this link plays the next episode. Add &mode=shuffle to play the show on shuffle.',
-			_ => null,
-		} ?? switch (path) {
 			'deepLinks.movieHint' => 'Opening this link plays the movie.',
 			'deepLinks.episodeHint' => 'Opening this link plays this episode.',
 			'deepLinks.profileHint' => 'Opening this link switches to this profile.',

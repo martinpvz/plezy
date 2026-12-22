@@ -1440,6 +1440,7 @@
       "one": "${n} episodio",
       "other": "${n} episodios"
     },
+    "episodeProgress": "${done} de ${total} episodios",
     "averageDuration": "${duration} (duración prom.)",
     "duration": "Duración",
     "remaining": "Te quedan",
@@ -1456,6 +1457,8 @@
     "qualitySection": "CALIDAD",
     "unmuteTrailer": "Activar sonido del tráiler",
     "muteTrailer": "Silenciar tráiler",
+    "seasonWatched": "Temporada vista",
+    "seasonProgress": "${viewed} de ${total} episodios vistos",
     "more": "MÁS",
     "newBadge": "Nuevo",
     "information": "Información",

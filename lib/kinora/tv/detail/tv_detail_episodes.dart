@@ -16,6 +16,7 @@ import '../../../utils/formatters.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/placeholder_container.dart';
+import '../../detail/season_progress.dart';
 import '../../motion.dart';
 import '../../resume_progress.dart';
 import '../home/tv_rows.dart' show KTvCardRow;
@@ -328,6 +329,7 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
                                     index: i,
                                     label: s.label,
                                     count: i == shown ? s.count : null,
+                                    progress: s.progress,
                                     selected: i == shown,
                                     onFocus: () => _onTabFocus(i),
                                     onSelect: () => _onTabSelect(i),
@@ -453,11 +455,15 @@ class _SeasonTab extends StatefulWidget {
     required this.onFocus,
     required this.onSelect,
     this.count,
+    this.progress,
   });
 
   final int index;
   final String label;
   final String? count;
+
+  /// How much of the season is watched: the mark at the tab's end.
+  final KSeasonProgress? progress;
   final bool selected;
   final VoidCallback onFocus;
   final VoidCallback onSelect;
@@ -472,6 +478,7 @@ class _SeasonTabState extends State<_SeasonTab> {
   @override
   Widget build(BuildContext context) {
     final onLight = _focused;
+    final progress = widget.progress;
     return KTvFocusable(
       index: widget.index,
       ring: false,
@@ -479,7 +486,7 @@ class _SeasonTabState extends State<_SeasonTab> {
       scale: 1,
       scrollIntoView: false,
       borderRadius: const BorderRadius.all(Radius.circular(14)),
-      semanticLabel: widget.label,
+      semanticLabel: progress == null ? widget.label : '${widget.label}, ${progress.semanticLabel}',
       onSelect: widget.onSelect,
       onFocusChange: (focused) {
         setState(() => _focused = focused);
@@ -491,29 +498,38 @@ class _SeasonTabState extends State<_SeasonTab> {
           color: _focused ? const Color(0xFFFFFFFF) : (widget.selected ? const Color(0x33FFFFFF) : null),
           borderRadius: const BorderRadius.all(Radius.circular(14)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              widget.label,
-              maxLines: 1,
-              style: _inter.copyWith(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: onLight ? const Color(0xFF000000) : const Color(0xD9FFFFFF),
-              ),
-            ),
-            if (widget.count != null)
-              Text(
-                widget.count!,
-                maxLines: 1,
-                style: _inter.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w500,
-                  color: onLight ? const Color(0xB3000000) : const Color(0xBFFFFFFF),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.label,
+                  maxLines: 1,
+                  style: _inter.copyWith(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: onLight ? const Color(0xFF000000) : const Color(0xD9FFFFFF),
+                  ),
                 ),
-              ),
+                if (widget.count != null)
+                  Text(
+                    widget.count!,
+                    maxLines: 1,
+                    style: _inter.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w500,
+                      color: onLight ? const Color(0xB3000000) : const Color(0xBFFFFFFF),
+                    ),
+                  ),
+              ],
+            ),
+            if (progress != null) ...[
+              const SizedBox(width: 14),
+              KSeasonProgressMark(progress: progress, size: 28, onLight: onLight),
+            ],
           ],
         ),
       ),

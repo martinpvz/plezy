@@ -12,6 +12,7 @@ import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/placeholder_container.dart';
 import '../../tokens.dart';
 import '../../detail/detail_traits.dart';
+import '../../detail/season_progress.dart';
 import '../tv_focus.dart';
 
 /// The pieces of the TV detail page (Pelicula.dc.html / Detalle.dc.html):
@@ -49,15 +50,22 @@ class KTvCastEntry {
 
 /// A season of the picker.
 class KTvSeasonOption {
-  const KTvSeasonOption({required this.label, this.count, this.episodes});
+  const KTvSeasonOption({required this.label, this.count, this.episodes, this.viewed});
 
   final String label;
 
   /// How many episodes it has (for the show's totals); null when unknown.
   final int? episodes;
 
-  /// "8 episodios".
+  /// "8 episodios" ("3 de 8 episodios" while it is partly watched).
   final String? count;
+
+  /// How many of its [episodes] are watched; null when unknown.
+  final int? viewed;
+
+  /// What the tab marks: a check when all are watched, a ring while some are,
+  /// nothing otherwise.
+  KSeasonProgress? get progress => KSeasonProgress.from(total: episodes, viewed: viewed);
 }
 
 // ---------------------------------------------------------------- badges ---

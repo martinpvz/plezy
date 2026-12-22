@@ -11,6 +11,7 @@ import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/settings/choice_sheets.dart';
 import 'package:plezy/kinora/detail/detail_traits.dart';
+import 'package:plezy/kinora/detail/season_progress.dart';
 import 'package:plezy/kinora/detail/playback_choice.dart';
 import 'package:plezy/kinora/home/image_slot.dart';
 import 'package:plezy/media/media_version.dart';
@@ -135,6 +136,7 @@ Widget _show({
   String? nextEpisodeId = 'e2',
   bool loading = false,
   int selectedSeason = 0,
+  List<KTvSeasonOption>? seasons,
 }) {
   return KinoraTvDetail(
     item: testMediaItem(id: 'show', kind: MediaKind.show, title: 'Marea Alta', serverId: 's1', durationMs: 45 * 60000),
@@ -144,10 +146,12 @@ Widget _show({
     metaParts: const ['Serie', '2025', '2 temporadas'],
     synopsis: _long,
     progress: 0.5,
-    seasons: const [
-      KTvSeasonOption(label: 'Temporada 1', count: '6 episodios', episodes: 6),
-      KTvSeasonOption(label: 'Temporada 2', count: '10 episodios', episodes: 10),
-    ],
+    seasons:
+        seasons ??
+        const [
+          KTvSeasonOption(label: 'Temporada 1', count: '6 episodios', episodes: 6),
+          KTvSeasonOption(label: 'Temporada 2', count: '10 episodios', episodes: 10),
+        ],
     selectedSeason: selectedSeason,
     onSelectSeason: onSelectSeason,
     episodes: loading ? null : (episodes ?? _episodes()),
@@ -782,6 +786,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(KTvEpisodesScreen), findsNothing);
       expect(_onKey('ktv-episodes-button'), isTrue);
+    });
+
+    testWidgets('season tabs mark what is watched: a check when done, a ring while partial, nothing otherwise', (
+      tester,
+    ) async {
+      await openEpisodes(
+        tester,
+        _show(
+          selectedSeason: 1,
+          seasons: const [
+            KTvSeasonOption(label: 'Temporada 1', count: '6 episodios', episodes: 6, viewed: 6),
+            KTvSeasonOption(label: 'Temporada 2', count: '3 de 8 episodios', episodes: 8, viewed: 3),
+            KTvSeasonOption(label: 'Temporada 3', count: '4 episodios', episodes: 4),
+            KTvSeasonOption(label: 'Temporada 4', episodes: null, viewed: 2),
+          ],
+        ),
+      );
+      Finder mark(int tab) =>
+          find.descendant(of: find.byKey(ValueKey('ktv-season-tab-$tab')), matching: find.byType(KSeasonProgressMark));
+      expect(mark(0), findsOneWidget);
+      expect(tester.widget<KSeasonProgressMark>(mark(0)).progress.isDone, isTrue);
+      expect(tester.widget<KSeasonProgressMark>(mark(1)).progress.fraction, 3 / 8);
+      expect(mark(2), findsNothing, reason: 'not started');
+      expect(mark(3), findsNothing, reason: 'no total: nothing');
+      expect(find.text('3 de 8 episodios'), findsOneWidget, reason: 'the open tab says how far');
+      // Focus on a tab turns it white: the mark turns dark with it.
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(_focusLabel(), 'episodes-tabs[1]');
+      expect(tester.widget<KSeasonProgressMark>(mark(1)).onLight, isTrue);
+      expect(tester.widget<KSeasonProgressMark>(mark(0)).onLight, isFalse);
     });
 
     testWidgets('a season tab picks its season once the focus rests on it', (tester) async {

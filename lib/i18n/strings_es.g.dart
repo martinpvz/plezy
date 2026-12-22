@@ -1547,6 +1547,7 @@ class _Translations$tvDetail$es extends Translations$tvDetail$en {
 		one: '${n} episodio',
 		other: '${n} episodios',
 	);
+	@override String episodeProgress({required Object done, required Object total}) => '${done} de ${total} episodios';
 	@override String averageDuration({required Object duration}) => '${duration} (duración prom.)';
 	@override String get duration => 'Duración';
 	@override String get remaining => 'Te quedan';
@@ -1570,6 +1571,8 @@ class _Translations$kinoraDetail$es extends Translations$kinoraDetail$en {
 	@override String get qualitySection => 'CALIDAD';
 	@override String get unmuteTrailer => 'Activar sonido del tráiler';
 	@override String get muteTrailer => 'Silenciar tráiler';
+	@override String get seasonWatched => 'Temporada vista';
+	@override String seasonProgress({required Object viewed, required Object total}) => '${viewed} de ${total} episodios vistos';
 	@override String get more => 'MÁS';
 	@override String get newBadge => 'Nuevo';
 	@override String get information => 'Información';
@@ -5174,6 +5177,7 @@ extension on TranslationsEs {
 			'tvDetail.castEmpty' => 'No hay información del reparto.',
 			'tvDetail.seasonCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} temporada', other: '${n} temporadas', ), 
 			'tvDetail.episodeCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('es'))(n, one: '${n} episodio', other: '${n} episodios', ), 
+			'tvDetail.episodeProgress' => ({required Object done, required Object total}) => '${done} de ${total} episodios',
 			'tvDetail.averageDuration' => ({required Object duration}) => '${duration} (duración prom.)',
 			'tvDetail.duration' => 'Duración',
 			'tvDetail.remaining' => 'Te quedan',
@@ -5188,6 +5192,8 @@ extension on TranslationsEs {
 			'kinoraDetail.qualitySection' => 'CALIDAD',
 			'kinoraDetail.unmuteTrailer' => 'Activar sonido del tráiler',
 			'kinoraDetail.muteTrailer' => 'Silenciar tráiler',
+			'kinoraDetail.seasonWatched' => 'Temporada vista',
+			'kinoraDetail.seasonProgress' => ({required Object viewed, required Object total}) => '${viewed} de ${total} episodios vistos',
 			'kinoraDetail.more' => 'MÁS',
 			'kinoraDetail.newBadge' => 'Nuevo',
 			'kinoraDetail.information' => 'Información',
@@ -5401,11 +5407,11 @@ extension on TranslationsEs {
 			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
 			'startup.deleteBackup' => 'Eliminar copia',
 			'startup.backupDeleted' => 'Copia eliminada.',
+			_ => null,
+		} ?? switch (path) {
 			'startup.previousFailureTitle' => 'Kinora no se inició la última vez',
 			'licenses.relatedPackages' => 'Paquetes relacionados',
 			'licenses.license' => 'Licencia',
-			_ => null,
-		} ?? switch (path) {
 			'licenses.licenseNumber' => ({required Object number}) => 'Licencia ${number}',
 			'licenses.licensesCount' => ({required Object count}) => '${count} licencias',
 			'navigation.libraries' => 'Bibliotecas',
@@ -5915,11 +5921,11 @@ extension on TranslationsEs {
 			'downloads.deletingWithProgress' => ({required Object title, required Object current, required Object total}) => 'Eliminando ${title}... (${current} de ${total})',
 			'downloads.queuedTooltip' => 'En cola',
 			'downloads.queuedFilesTooltip' => ({required Object files}) => 'En cola: ${files}',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.downloadingTooltip' => 'Descargando...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Descargando ${files}',
 			'downloads.noDownloadsTree' => 'Sin descargas',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.pauseAll' => 'Pausar todo',
 			'downloads.resumeAll' => 'Reanudar todo',
 			'downloads.retryAll' => 'Reintentar todo',
@@ -6429,11 +6435,11 @@ extension on TranslationsEs {
 			'deepLinks.noLiveTv' => 'Ningún servidor de TV en vivo está disponible para este enlace.',
 			'deepLinks.channelNotFound' => ({required Object channel}) => 'No se encontró el canal "${channel}".',
 			'deepLinks.showLink' => 'Ver enlace',
+			_ => null,
+		} ?? switch (path) {
 			'deepLinks.showProfileLink' => 'Ver enlace del perfil',
 			'deepLinks.dialogTitle' => 'Enlace',
 			'deepLinks.showHint' => 'Al abrir este enlace se reproduce el siguiente episodio. Agrega &mode=shuffle para reproducir la serie al azar.',
-			_ => null,
-		} ?? switch (path) {
 			'deepLinks.movieHint' => 'Al abrir este enlace se reproduce la película.',
 			'deepLinks.episodeHint' => 'Al abrir este enlace se reproduce este episodio.',
 			'deepLinks.profileHint' => 'Al abrir este enlace se cambia a este perfil.',

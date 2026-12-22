@@ -134,6 +134,7 @@ part 'media_detail/action_buttons.dart';
 part 'media_detail/phone_layout.dart';
 part 'media_detail/playback_choice.dart';
 part 'media_detail/playback_tracks_status.dart';
+part 'media_detail/season_progress.dart';
 part 'media_detail/tv_layout.dart';
 
 /// Ceiling for the detail hero's backdrop box, as a fraction of the window
@@ -715,6 +716,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     if (widget.isOffline) {
       if (_metadata.isShow) {
         unawaited(_loadOfflineOnDeckEpisode());
+        unawaited(_refreshSeasonProgress());
       }
       return;
     }
@@ -986,6 +988,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
           _onDeckEpisode = refreshedOnDeck;
         });
       }
+      unawaited(_refreshSeasonProgress());
 
       // Do not refresh seasons/episodes here. The watch event has already
       // patched loaded rows, and rebuilding those lists causes visible rail

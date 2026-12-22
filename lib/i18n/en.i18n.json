@@ -1440,6 +1440,7 @@
       "one": "${n} episode",
       "other": "${n} episodes"
     },
+    "episodeProgress": "${done} of ${total} episodes",
     "averageDuration": "${duration} (avg. runtime)",
     "duration": "Duration",
     "remaining": "Time left",
@@ -1456,6 +1457,8 @@
     "qualitySection": "QUALITY",
     "unmuteTrailer": "Unmute trailer",
     "muteTrailer": "Mute trailer",
+    "seasonWatched": "Season watched",
+    "seasonProgress": "${viewed} of ${total} episodes watched",
     "more": "MORE",
     "newBadge": "New",
     "information": "Information",

@@ -840,6 +840,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
         builder: (headerContext) => KSeasonHeader(
           label: label,
           count: count == null ? null : t.kinoraDetail.episodeCount(n: count),
+          progress: KSeasonProgress.of(_fresh(season)),
           focusNode: _seasonTabFocusNodes.length > index ? _seasonTabFocusNodes[index] : null,
           onLongPress: () => _showSeasonTabContextMenu(index),
           onTap: _seasons.length < 2
@@ -855,6 +856,7 @@ extension _MediaDetailPhoneLayout on _MediaDetailScreenState {
                         s.title ?? t.common.seasonNumber(number: (s.index ?? i + 1).toString()),
                     ],
                     selected: index,
+                    progress: [for (final s in _seasons) KSeasonProgress.of(_fresh(s))],
                   );
                   if (picked != null && picked != _selectedSeasonIndex && _canUseDetail) _selectSeason(picked);
                 },

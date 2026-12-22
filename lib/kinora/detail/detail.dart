@@ -8,6 +8,7 @@ export 'detail_hero.dart';
 export 'detail_hero_image.dart';
 export 'detail_info.dart';
 export 'detail_season_menu.dart';
+export 'season_progress.dart';
 export 'detail_staging.dart';
 export 'detail_trailer.dart';
 export 'detail_trailer_player.dart';

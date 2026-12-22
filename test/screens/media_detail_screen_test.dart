@@ -3643,6 +3643,46 @@ void main() {
       expect(episodeRowWatched(tester, '2. Episode S1E2'), isTrue);
     });
 
+    testWidgets('the season selector follows watched marks without reopening the page', (tester) async {
+      final show = buildShow();
+      final season1 = buildSeason(show, 1);
+      final season2 = buildSeason(show, 2);
+      final episode1 = buildEpisode(show, season1, 1);
+      final client = _FakeMediaServerClient(
+        show: show,
+        childrenByParent: {
+          show.id: [season1, season2],
+          season1.id: [episode1, buildEpisode(show, season1, 2)],
+          season2.id: [buildEpisode(show, season2, 1)],
+        },
+      );
+
+      await pumpPhoneDetail(tester, client, show);
+      await toPhone(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      KSeasonProgress? progress() => tester.widget<KSeasonHeader>(find.byType(KSeasonHeader)).progress;
+      expect(progress(), isNull, reason: 'not started: nothing');
+
+      // One episode marked: the server's season row now counts it.
+      client.childrenByParent[show.id] = [season1.copyWith(viewedLeafCount: 1), season2];
+      await emit(tester, () => WatchStateNotifier().notifyWatched(item: episode1, isNowWatched: true));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(progress()!.isPartial, isTrue);
+      expect(progress()!.fraction, 0.5);
+
+      // The whole season marked: a check at once.
+      client.childrenByParent[show.id] = [season1.copyWith(viewedLeafCount: 2), season2];
+      await emit(tester, () => WatchStateNotifier().notifyWatched(item: season1, isNowWatched: true));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(progress()!.isDone, isTrue);
+
+      // Marked unwatched again: nothing.
+      client.childrenByParent[show.id] = [season1.copyWith(viewedLeafCount: 0), season2];
+      await emit(tester, () => WatchStateNotifier().notifyWatched(item: season1, isNowWatched: false));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(progress(), isNull);
+    });
+
     testWidgets('container mark clears progress, including after a season tab round-trip', (tester) async {
       final show = buildShow();
       final season1 = buildSeason(show, 1);

@@ -4,6 +4,24 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
   /// The Kinora TV page (Pelicula.dc.html / Detalle.dc.html): the screen
   /// supplies the data, the playback and the navigation, [KinoraTvDetail]
   /// draws and focuses it. See `lib/kinora/tv/detail/tv_detail.dart`.
+  /// One season of the TV tabs, with its watched progress (a check, or a ring
+  /// and "3 de 8 episodios" while it is partly watched).
+  KTvSeasonOption _tvSeasonOption(int i, MediaItem season) {
+    final s = _fresh(season);
+    final progress = KSeasonProgress.of(s);
+    final total = s.leafCount;
+    return KTvSeasonOption(
+      label: s.title ?? t.common.seasonNumber(number: (s.index ?? i + 1).toString()),
+      count: total == null
+          ? null
+          : progress != null && progress.isPartial
+          ? t.tvDetail.episodeProgress(done: progress.viewed.toString(), total: progress.total.toString())
+          : t.tvDetail.episodeCount(n: total),
+      episodes: total,
+      viewed: s.viewedLeafCount,
+    );
+  }
+
   Widget _buildKinoraTvDetail(BuildContext context, MediaItem metadata) {
     final blockSystemBack = InputModeTracker.shouldBlockSystemBack(context);
     return OverlaySheetHost(
@@ -129,14 +147,7 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
     // Seasons and the selected season's episodes.
     final seriesWithSeasons = metadata.isShow && !_showEpisodesDirectly;
     final seasons = seriesWithSeasons && !_isLoadingSeasons
-        ? [
-            for (final (i, s) in _seasons.indexed)
-              KTvSeasonOption(
-                label: s.title ?? t.common.seasonNumber(number: (s.index ?? i + 1).toString()),
-                count: s.leafCount == null ? null : t.tvDetail.episodeCount(n: s.leafCount!),
-                episodes: s.leafCount,
-              ),
-          ]
+        ? [for (final (i, season) in _seasons.indexed) _tvSeasonOption(i, season)]
         : const <KTvSeasonOption>[];
     final directEpisodes = (metadata.isShow && _showEpisodesDirectly) || metadata.isSeason;
     final episodesLoading = seriesWithSeasons

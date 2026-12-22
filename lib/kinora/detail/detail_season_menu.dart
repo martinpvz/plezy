@@ -7,14 +7,26 @@ import '../motion.dart';
 import '../motion/bitmap_scale.dart';
 import '../pressable.dart';
 import '../tokens.dart';
+import 'season_progress.dart';
 
 /// Season header ("Temporada 1 ▾  8 episodios"). Tapping opens the glass
 /// season menu; long press is forwarded (season context menu).
 class KSeasonHeader extends StatelessWidget {
-  const KSeasonHeader({super.key, required this.label, this.count, this.onTap, this.onLongPress, this.focusNode});
+  const KSeasonHeader({
+    super.key,
+    required this.label,
+    this.count,
+    this.progress,
+    this.onTap,
+    this.onLongPress,
+    this.focusNode,
+  });
 
   final String label;
   final String? count;
+
+  /// How much of the season is watched; null shows nothing.
+  final KSeasonProgress? progress;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final FocusNode? focusNode;
@@ -47,6 +59,7 @@ class KSeasonHeader extends StatelessWidget {
                   style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0x80FFFFFF)),
                 ),
               ],
+              if (progress != null) ...[const SizedBox(width: 8), KSeasonProgressMark(progress: progress!, size: 16)],
             ],
           ),
         ),
@@ -62,12 +75,14 @@ Future<int?> showKSeasonMenu(
   required Rect anchor,
   required List<String> labels,
   required int selected,
+  List<KSeasonProgress?>? progress,
 }) {
   return Navigator.of(context).push<int>(
     _SeasonMenuRoute(
       anchor: anchor,
       labels: labels,
       selected: selected,
+      progress: progress,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     ),
   );
@@ -78,11 +93,20 @@ Future<int?> showKSeasonMenu(
 const double _kItemExtent = 42;
 
 class _SeasonMenuRoute extends PopupRoute<int> {
-  _SeasonMenuRoute({required this.anchor, required this.labels, required this.selected, required this.barrierLabel});
+  _SeasonMenuRoute({
+    required this.anchor,
+    required this.labels,
+    required this.selected,
+    required this.barrierLabel,
+    this.progress,
+  });
 
   final Rect anchor;
   final List<String> labels;
   final int selected;
+
+  /// Per label: how much of that season is watched (null: nothing to mark).
+  final List<KSeasonProgress?>? progress;
 
   @override
   final String barrierLabel;
@@ -149,6 +173,7 @@ class _SeasonMenuRoute extends PopupRoute<int> {
                             _SeasonMenuItem(
                               label: label,
                               selected: i == selected,
+                              progress: progress != null && i < progress!.length ? progress![i] : null,
                               autofocus: i == selected,
                               onTap: () => Navigator.of(context).pop(i),
                             ),
@@ -167,8 +192,15 @@ class _SeasonMenuRoute extends PopupRoute<int> {
 }
 
 class _SeasonMenuItem extends StatelessWidget {
-  const _SeasonMenuItem({required this.label, required this.selected, required this.onTap, this.autofocus = false});
+  const _SeasonMenuItem({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.progress,
+    this.autofocus = false,
+  });
   final String label;
+  final KSeasonProgress? progress;
   final bool selected;
   final bool autofocus;
   final VoidCallback onTap;
@@ -212,6 +244,10 @@ class _SeasonMenuItem extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (progress != null) ...[
+                  const SizedBox(width: 10),
+                  KSeasonProgressMark(progress: progress!, size: 18),
+                ],
               ],
             ),
           ),
