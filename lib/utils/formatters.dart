@@ -74,7 +74,13 @@ String formatRuntime(Duration duration) {
 }
 
 /// "Quedan 1 h 20 min" / "1 h 20 min left": [timeLeft] in whole minutes.
-String formatTimeLeft(Duration timeLeft) => t.tvHome.timeLeft(time: formatRuntime(timeLeft));
+///
+/// Only Spanish and English have the "left" pattern with a full runtime; the other locales keep their translated
+/// "N min left" with the total in minutes.
+String formatTimeLeft(Duration timeLeft) {
+  if (_hasRuntimeStrings) return t.tvHome.timeLeft(time: formatRuntime(timeLeft));
+  return t.discover.minutesLeft(minutes: timeLeft.inMinutes < 1 ? 1 : timeLeft.inMinutes);
+}
 
 /// Only these locales have the `tvHome` unit strings; the others keep the duration package's units.
 bool get _hasRuntimeStrings =>

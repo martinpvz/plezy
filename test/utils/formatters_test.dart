@@ -49,6 +49,10 @@ void main() {
       expect(formatTimeLeft(const Duration(minutes: 80)), 'Quedan 1 h 20 min');
       LocaleSettings.setLocaleSync(AppLocale.en);
       expect(formatTimeLeft(const Duration(minutes: 80)), '1 h 20 min left');
+      await LocaleSettings.setLocale(AppLocale.de);
+      expect(formatTimeLeft(const Duration(minutes: 80)), 'Noch 80 Min.');
+      await LocaleSettings.setLocale(AppLocale.fr);
+      expect(formatTimeLeft(const Duration(seconds: 5)), '1 min restantes');
     });
   });
 
