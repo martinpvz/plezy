@@ -51,7 +51,7 @@ void main() {
 
     expect(find.text(t.kinoraHome.nextEpisode), findsNothing);
     expect(find.byType(KProgressBar), findsOneWidget);
-    expect(find.text('S1E3 · 21 min left'), findsOneWidget);
+    expect(find.text('S1 E3 · 21 min left'), findsOneWidget);
   });
 
   testWidgets('a movie is unchanged', (tester) async {

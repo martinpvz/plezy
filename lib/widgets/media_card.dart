@@ -163,7 +163,9 @@ String mediaCardSemanticLabel(Object item) {
   String baseLabel;
   switch (item.kind) {
     case MediaKind.episode:
-      final episodeInfo = item.parentIndex != null && item.index != null ? 'S${item.parentIndex} E${item.index}' : '';
+      final episodeInfo = item.parentIndex != null && item.index != null
+          ? seasonEpisodeCode(item.parentIndex!, item.index!)
+          : '';
       baseLabel = t.accessibility.mediaCardEpisode(title: item.displayTitle, episodeInfo: episodeInfo);
     case MediaKind.season:
       final seasonInfo = item.title?.isNotEmpty == true
@@ -943,7 +945,7 @@ class _MediaCardList extends StatelessWidget {
       if (mi.kind == MediaKind.track) return mi.trackArtistTitle;
 
       if (mi.parentIndex != null && mi.index != null) {
-        return 'S${mi.parentIndex}${_episodeNumberSuffix(mi)}';
+        return _episodeCode(mi);
       }
 
       if (mi.displaySubtitle != null) {
@@ -1454,7 +1456,7 @@ class _MediaCardHelpers {
     }
 
     if (mi.isEpisode && mi.parentIndex != null) {
-      final number = 'S${mi.parentIndex}${_episodeNumberSuffix(mi)}';
+      final number = _episodeCode(mi);
       if (showTitleImplied) {
         // The headline already names the episode; identify it by number and
         // runtime instead of repeating the title.
@@ -1681,7 +1683,7 @@ Widget _buildEpisodeSubtitleRow(
   required bool enableDetailLinks,
   required bool isOffline,
 }) {
-  final seasonLabel = 'S${mi.parentIndex}';
+  final (seasonLabel, episodeRest) = _episodeCodeParts(mi);
   return Row(
     children: [
       if (enableDetailLinks)
@@ -1692,7 +1694,7 @@ Widget _buildEpisodeSubtitleRow(
         )
       else
         ExcludeSemantics(child: Text(seasonLabel, style: style)),
-      ExcludeSemantics(child: Text('${_episodeNumberSuffix(mi)} · ', style: style)),
+      ExcludeSemantics(child: Text('$episodeRest · ', style: style)),
       Expanded(
         child: ExcludeSemantics(
           child: Text(mi.displaySubtitle ?? mi.displayTitle, maxLines: 1, overflow: .ellipsis, style: style),
@@ -1702,10 +1704,29 @@ Widget _buildEpisodeSubtitleRow(
   );
 }
 
-/// Empty unless [SettingsService.showEpisodeNumberOnCards] is on.
-String _episodeNumberSuffix(MediaItem mi) {
+/// The episode's season and episode code ("S1 E2", "T1 E2" in Spanish). With
+/// [SettingsService.showEpisodeNumberOnCards] off, or no episode number, only
+/// the season ("S1").
+String _episodeCode(MediaItem mi) {
+  final (season, rest) = _episodeCodeParts(mi);
+  return '$season$rest';
+}
+
+/// [_episodeCode] split into the season part (the detail link) and what
+/// follows it (" E2"; empty without an episode number).
+(String season, String rest) _episodeCodeParts(MediaItem mi) {
   final showEp = SettingsService.instance.read(SettingsService.showEpisodeNumberOnCards);
-  return (showEp && mi.index != null) ? ' E${mi.index}' : '';
+  if (!showEp || mi.index == null) return ('S${mi.parentIndex}', '');
+  final code = seasonEpisodeCode(mi.parentIndex!, mi.index!);
+  // Where the season ends in the translated pattern ("S2" in "S2 E3").
+  const seasonMark = '\u{E000}';
+  const episodeMark = '\u{E001}';
+  final pattern = t.tvDetail.episodeShort(season: seasonMark, episode: episodeMark);
+  final seasonAt = pattern.indexOf(seasonMark);
+  if (seasonAt < 0 || seasonAt > pattern.indexOf(episodeMark)) return (code, '');
+  final seasonPart = '${pattern.substring(0, seasonAt)}${mi.parentIndex}';
+  if (!code.startsWith(seasonPart)) return (code, '');
+  return (seasonPart, code.substring(seasonPart.length));
 }
 
 /// Whether the card renders any pointer detail link for this item.

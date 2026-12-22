@@ -235,9 +235,9 @@ class _ScheduleListTile extends StatelessWidget {
     final theme = Theme.of(context);
     final isLive = program.isCurrentlyAiring;
 
-    // Title line: S#·E# — Episode Title, or just Title for non-episodes
+    // Title line: S# E# — Episode Title, or just Title for non-episodes
     final titleText = (program.parentIndex != null && program.index != null)
-        ? 'S${program.parentIndex} · E${program.index} — ${program.title}'
+        ? '${seasonEpisodeCode(program.parentIndex!, program.index!)} — ${program.title}'
         : program.title;
 
     final timeInfo = _formatTimeInfo(is24Hour: MediaQuery.alwaysUse24HourFormatOf(context));

@@ -19,6 +19,7 @@ import '../tokens.dart';
 import '../tv/tv_layout.dart';
 import 'player_glass.dart';
 import 'player_metrics.dart';
+import '../../utils/formatters.dart';
 
 /// The light fill that grows across the primary pill of a prompt while its
 /// countdown runs (same colour as the skip pill's auto-skip fill).
@@ -357,7 +358,7 @@ class KPlayNextCard extends StatelessWidget {
     final season = episode.parentIndex;
     final number = episode.index;
     final eyebrow = season != null && number != null
-        ? '${t.kinoraPlayer.nextEpisode} · ${t.kinoraPlayer.episodeLine(season: '$season', episode: '$number')}'
+        ? '${t.kinoraPlayer.nextEpisode} · ${seasonEpisodeCode(season, number)}'
         : t.kinoraPlayer.nextEpisode;
     return _PromptCard(
       child: Column(

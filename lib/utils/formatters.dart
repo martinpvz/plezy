@@ -166,9 +166,14 @@ String toBulletedString(List<String> parts) {
   return parts.join(' · ');
 }
 
+/// "S1 E2" in English, "T1 E2" in Spanish: the one written form of a season
+/// and episode number wherever the user reads it.
+String seasonEpisodeCode(int season, int episode) =>
+    t.tvDetail.episodeShort(season: season.toString(), episode: episode.toString());
+
 String? formatSeasonEpisodeLabel(int? season, int? episode) {
   if (season == null || episode == null) return null;
-  return 'S$season E$episode';
+  return seasonEpisodeCode(season, episode);
 }
 
 String formatRating(double value) =>

@@ -189,7 +189,7 @@ class KLiveHero extends StatelessWidget {
   String? _subtitle() {
     if (program.grandparentTitle != null) {
       final se = program.parentIndex != null && program.index != null
-          ? 'S${program.parentIndex}E${program.index} · '
+          ? '${seasonEpisodeCode(program.parentIndex!, program.index!)} · '
           : '';
       return '$se${program.title}';
     }

@@ -5315,7 +5315,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   MediaItem? _showPlayEpisode() => _tvDetailFocusedEpisode.value ?? _onDeckEpisode;
 
   String _getPlayButtonLabel(MediaItem metadata) {
-    // For TV shows - use compact S1E1 format
+    // For TV shows - use the compact season/episode code
     if (metadata.isShow) {
       final episode = _showPlayEpisode();
       if (episode != null) {
@@ -5324,10 +5324,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
         // Use the same format for both play and resume
         // (icon will indicate the difference)
-        return t.discover.playEpisode(season: seasonNum.toString(), episode: episodeNum.toString());
+        return seasonEpisodeCode(seasonNum, episodeNum);
       } else {
         final seasonNum = defaultPlaybackSeason(_seasons)?.index ?? 1;
-        return t.discover.playEpisode(season: seasonNum.toString(), episode: '1');
+        return seasonEpisodeCode(seasonNum, 1);
       }
     }
 

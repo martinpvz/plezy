@@ -23,6 +23,7 @@ import '../phone_layout.dart';
 import '../pressable.dart';
 import '../tokens.dart';
 import '../tv/tv_tokens.dart';
+import '../../utils/formatters.dart';
 
 /// Hero height for a phone viewport: the canvas' ~600pt, never more than
 /// about three quarters of the screen so the first row still peeks.
@@ -333,7 +334,7 @@ class KinoraHeroPage extends StatelessWidget {
   List<String> _metaParts() {
     if (item.isEpisode) {
       return [
-        if (item.parentIndex != null && item.index != null) 'S${item.parentIndex}, E${item.index}',
+        if (item.parentIndex != null && item.index != null) seasonEpisodeCode(item.parentIndex!, item.index!),
         if (item.title case final title? when title.isNotEmpty) title,
       ];
     }

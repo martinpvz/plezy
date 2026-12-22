@@ -239,11 +239,11 @@ class PlaylistItemCardState extends State<PlaylistItemCard> with ContextMenuTapM
     final kind = item.kind;
 
     if (kind == MediaKind.episode) {
-      // For episodes, show "S#E# - Episode Title"
+      // For episodes, show "S# E# - Episode Title"
       final season = item.parentIndex;
       final episode = item.index;
       if (season != null && episode != null) {
-        return 'S${season}E$episode${item.displaySubtitle != null ? ' - ${item.displaySubtitle}' : ''}';
+        return '${seasonEpisodeCode(season, episode)}${item.displaySubtitle != null ? ' - ${item.displaySubtitle}' : ''}';
       }
       return item.displaySubtitle ?? t.discover.tvShow;
     } else if (kind == MediaKind.movie) {

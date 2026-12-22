@@ -59,7 +59,7 @@ void main() {
   testWidgets('continue card: 29 min in still shows bar and time left', (tester) async {
     await tester.pumpWidget(continueHost(29 * 60000, index: 3, duration: 50 * 60000));
     expect(find.byType(KProgressBar), findsOneWidget);
-    expect(find.text('S1E3 · 21 min left'), findsOneWidget);
+    expect(find.text('S1 E3 · 21 min left'), findsOneWidget);
   });
 
   testWidgets('media card overlay: bar only past the threshold', (tester) async {

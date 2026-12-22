@@ -14,6 +14,7 @@ import '../utils/media_server_http_client.dart';
 import 'plezy_server.dart';
 import '../kinora/plezy_services.dart';
 import 'settings_service.dart';
+import '../utils/formatters.dart';
 
 const Duration _defaultPosterCacheTtl = Duration(hours: 3);
 const Duration _maxPosterCacheTtl = Duration(days: 365);
@@ -519,7 +520,7 @@ class DiscordRPCService {
         final season = metadata.parentIndex;
         final episode = metadata.index;
         if (season != null && episode != null) {
-          return 'S$season E$episode - ${metadata.title ?? ''}';
+          return '${seasonEpisodeCode(season, episode)} - ${metadata.title ?? ''}';
         }
         return metadata.title;
 

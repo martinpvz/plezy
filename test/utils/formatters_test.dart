@@ -164,7 +164,13 @@ void main() {
   group('formatSeasonEpisodeLabel', () {
     test('formats season and episode numbers', () {
       expect(formatSeasonEpisodeLabel(1, 2), 'S1 E2');
+      expect(seasonEpisodeCode(1, 2), 'S1 E2');
       expect(formatSeasonEpisodeLabel(0, 10), 'S0 E10');
+    });
+
+    test('follows the language: T1 E2 in Spanish', () {
+      LocaleSettings.setLocaleSync(AppLocale.es);
+      expect(seasonEpisodeCode(1, 2), 'T1 E2');
     });
 
     test('requires both season and episode numbers', () {

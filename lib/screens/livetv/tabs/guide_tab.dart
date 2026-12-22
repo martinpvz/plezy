@@ -1783,7 +1783,7 @@ class GuideTabState extends State<GuideTab>
                     ),
                     if (program.grandparentTitle != null)
                       Text(
-                        '${program.parentIndex != null && program.index != null ? 'S${program.parentIndex}E${program.index} · ' : ''}${program.title}',
+                        '${program.parentIndex != null && program.index != null ? '${seasonEpisodeCode(program.parentIndex!, program.index!)} · ' : ''}${program.title}',
                         style: theme.textTheme.labelSmall?.copyWith(color: subtitleColor),
                         maxLines: 1,
                         overflow: .ellipsis,

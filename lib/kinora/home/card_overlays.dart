@@ -12,6 +12,7 @@ import '../../widgets/rasterized_gradient.dart';
 import '../resume_progress.dart';
 import '../tokens.dart';
 import '../tv/tv_layout.dart';
+import '../../utils/formatters.dart';
 
 /// Kinora phone version of `WatchedIndicator` for card artwork: a white
 /// "glass" check / unwatched count in the corner and a white progress bar
@@ -125,7 +126,7 @@ class KContinueCardOverlay extends StatelessWidget {
     final season = item.parentIndex;
     final episode = item.index;
     if (season != null && episode != null) {
-      parts.add(t.kinoraHome.nextEpisodeLabel(season: season.toString(), episode: episode.toString()));
+      parts.add(seasonEpisodeCode(season, episode));
     }
     final duration = item.durationMs;
     if (duration != null && duration > 0) {
@@ -139,7 +140,7 @@ class KContinueCardOverlay extends StatelessWidget {
     final season = item.parentIndex;
     final episode = item.index;
     if (item.isEpisode && season != null && episode != null) {
-      parts.add(t.discover.playEpisode(season: season.toString(), episode: episode.toString()));
+      parts.add(seasonEpisodeCode(season, episode));
     }
     final duration = item.durationMs;
     final offset = item.viewOffsetMs ?? 0;
