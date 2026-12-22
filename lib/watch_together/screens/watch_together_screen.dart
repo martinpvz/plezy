@@ -9,6 +9,8 @@ import '../../focus/focusable_text_field.dart';
 import '../../focus/focusable_wrapper.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/settings/choice_sheets.dart';
+import '../../kinora/settings/settings_style.dart';
+import '../../kinora/tokens.dart';
 import '../../mixins/mounted_set_state_mixin.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/dialogs.dart';
@@ -89,6 +91,21 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> with MountedS
       _View.connecting => _ConnectingView(attempt: _attempt),
       _View.room => const _RoomView(),
     };
+    if (watchKinora(context)) {
+      // Kinora: the settings page: large "Ver juntos" title, grouped rows.
+      return OverlaySheetHost(
+        canPop: true,
+        child: KinoraSettingsScaffold(
+          title: Text(t.watchTogether.title),
+          slivers: [
+            SliverToBoxAdapter(
+              child: KeyedSubtree(key: ValueKey(view), child: body),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          ],
+        ),
+      );
+    }
     return OverlaySheetHost(
       canPop: true,
       child: FocusedScrollScaffold(
@@ -143,6 +160,7 @@ class _LobbyViewState extends State<_LobbyView> with MountedSetStateMixin {
         ? const <RecentRoom>[]
         : RecentRoomsService.getRecentRooms(profileId: profileId, relayScope: relayScope);
     final relay = provider.customRelayBaseUrl;
+    if (watchKinora(context)) return _buildKinora(context, provider, rooms, relay, busy, profileId, relayScope);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -213,6 +231,112 @@ class _LobbyViewState extends State<_LobbyView> with MountedSetStateMixin {
     );
   }
 
+  /// Kinora lobby: what it is, "Crear sala" (white capsule), "Unirse a una
+  /// sala" (glass), the relay, then the recent rooms as an inset group.
+  Widget _buildKinora(
+    BuildContext context,
+    WatchTogetherProvider provider,
+    List<RecentRoom> rooms,
+    String? relay,
+    bool busy,
+    String? profileId,
+    String relayScope,
+  ) {
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final create = WatchButton(
+      label: widget.busyCode == '' ? t.watchTogether.creatingRoom : t.watchTogether.createRoom,
+      icon: Symbols.add_rounded,
+      style: WatchButtonStyle.filled,
+      autofocus: true,
+      busy: widget.busyCode == '',
+      onPressed: busy ? null : widget.onCreate,
+    );
+    final join = WatchButton(
+      label: t.watchTogether.joinRoom,
+      icon: Symbols.group_add_rounded,
+      style: WatchButtonStyle.tonal,
+      onPressed: busy ? null : widget.onJoin,
+    );
+    const muted = TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.35, color: KSettings.footer);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
+        const Center(child: AppIcon(Symbols.group_rounded, size: 56, fill: 1, color: KColors.text)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
+          child: Text(
+            t.watchTogether.description,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontFamily: 'Inter', fontSize: 15, height: 1.4, color: KSettings.value),
+          ),
+        ),
+        if (widget.error case final error?) ...[
+          const SizedBox(height: 16),
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: KSettings.groupMarginH),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: KSettings.destructive.withValues(alpha: 0.16),
+              borderRadius: const BorderRadius.all(Radius.circular(KSettings.groupRadius)),
+            ),
+            child: Row(
+              children: [
+                const AppIcon(Symbols.error_rounded, size: 22, color: KSettings.destructive),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    error,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      height: 1.35,
+                      color: KSettings.destructive,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 24),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KSettings.groupMarginH),
+          child: narrow
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [create, const SizedBox(height: 10), join],
+                )
+              : WatchButtonRow(alignment: WrapAlignment.center, children: [create, join]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
+          child: Text(
+            relay == null ? t.watchTogether.relayPublic : t.watchTogether.relayCustom(url: relay),
+            textAlign: TextAlign.center,
+            style: muted,
+          ),
+        ),
+        if (profileId != null && rooms.isNotEmpty) ...[
+          KSettingsHeader(t.watchTogether.recentRooms),
+          KSettingsGroupBox(
+            children: [
+              for (final room in rooms)
+                _RecentRoomTile(
+                  room: room,
+                  busy: busy,
+                  joining: widget.busyCode == room.code,
+                  onJoin: () => widget.onJoinRecent(room.code),
+                  onRename: () => unawaited(_rename(room, profileId, relayScope)),
+                  onRemove: () => unawaited(_remove(room, profileId, relayScope)),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
   Future<void> _rename(RecentRoom room, String profileId, String relayScope) async {
     final name = useKinoraChoiceSheets(context)
         ? await showTextInputDialog(
@@ -265,6 +389,31 @@ class _RecentRoomTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final code = owp.formatCode(room.code);
     final name = room.name;
+    if (watchKinora(context)) {
+      return KSettingsRow(
+        leading: joining
+            ? const SizedBox.square(dimension: KSettings.iconBox, child: LoadingIndicatorBox(size: 20))
+            : null,
+        icon: joining ? null : Symbols.meeting_room_rounded,
+        title: Text(name ?? code, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: name == null ? null : Text(code),
+        trailing: Semantics(
+          button: true,
+          label: t.watchTogether.roomActions,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _showActions(context),
+            child: const SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(child: AppIcon(Symbols.more_horiz_rounded, size: 22, color: KSettings.value)),
+            ),
+          ),
+        ),
+        onTap: busy ? null : onJoin,
+        onLongPress: () => _showActions(context),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: FocusableWrapper(
@@ -427,6 +576,7 @@ class _RoomView extends StatelessWidget {
       (provider) => (provider.hasMedia, provider.isHost),
     );
     final theme = Theme.of(context);
+    if (watchKinora(context)) return _buildKinora(context, hasMedia: hasMedia, isHost: isHost);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -479,6 +629,43 @@ class _RoomView extends StatelessWidget {
               ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+extension on _RoomView {
+  /// Kinora: the code and its two buttons, then inset groups: what plays,
+  /// the offset, the participants, the host's settings, and last "Salir de la
+  /// sala" with the host's red "Finalizar sala" under it.
+  Widget _buildKinora(BuildContext context, {required bool hasMedia, required bool isHost}) {
+    final provider = context.watch<WatchTogetherProvider>();
+    const card = EdgeInsets.all(16);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(KSettings.groupMarginH, 8, KSettings.groupMarginH, 0),
+          child: WatchReconnectingBanner(),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(KSettings.groupMarginH, 8, KSettings.groupMarginH, 0),
+          child: WatchRoomHeader(autofocus: true),
+        ),
+        KSettingsHeader(t.watchTogether.nowPlaying),
+        const KSettingsGroupBox(padding: card, children: [WatchMediaSection(showLabel: false)]),
+        if (hasMedia) ...[
+          const SizedBox(height: 12),
+          const KSettingsGroupBox(padding: card, children: [WatchOffsetSection()]),
+        ],
+        KSettingsHeader(t.watchTogether.participants),
+        const WatchParticipantsSection(),
+        if (isHost) ...[
+          KSettingsHeader(t.watchTogether.roomSettings),
+          KSettingsGroupBox(children: watchHostSettingRows(provider)),
+        ],
+        const SizedBox(height: 28),
+        KSettingsGroupBox(children: watchLeaveRows(context, provider)),
       ],
     );
   }

@@ -59,6 +59,7 @@ void main() {
       await tester.pumpWidget(
         watchTestApp(
           guest,
+          kinora: true,
           home: Builder(
             builder: (context) => Scaffold(
               body: Center(

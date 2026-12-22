@@ -47,19 +47,19 @@ String? watchNoticeText(WatchNotice notice, {owp.Media? media, owp.Participant? 
   final notices = t.watchTogether.notices;
   return switch (notice) {
     ActionNotice(:final kind, :final name, :final positionMs, :final rate) => switch (kind) {
-      'play' => name == null ? notices.playbackStarted : notices.pressedPlay(name: name),
-      'pause' => name == null ? notices.playbackPaused : notices.paused(name: name),
+      'play' => name == null ? notices.playbackStarted : notices.pressedPlay(name: watchDisplayName(name)),
+      'pause' => name == null ? notices.playbackPaused : notices.paused(name: watchDisplayName(name)),
       'seek' when positionMs != null => _seekText(name, formatDurationTimestamp(Duration(milliseconds: positionMs))),
       'rate' when rate != null => _rateText(name, formatPlaybackRate(rate)),
       'media' => _mediaText(name, media),
-      'stall' => name == null ? notices.waitingForSomeone : notices.waitingFor(name: name),
+      'stall' => name == null ? notices.waitingForSomeone : notices.waitingFor(name: watchDisplayName(name)),
       'ended' => notices.finished,
       'host' when host != null =>
-        host.peerId == myPeerId ? notices.youAreNowHost : notices.hostChangedTo(name: host.name),
+        host.peerId == myPeerId ? notices.youAreNowHost : notices.hostChangedTo(name: watchDisplayName(host.name)),
       _ => null,
     },
-    JoinedNotice(:final name) => notices.joined(name: name),
-    LeftNotice(:final name) => notices.left(name: name),
+    JoinedNotice(:final name) => notices.joined(name: watchDisplayName(name)),
+    LeftNotice(:final name) => notices.left(name: watchDisplayName(name)),
     RefusedNotice(:final code) => watchErrorText(code),
     ControlRefusedNotice() => notices.controlRefused,
     SearchFailedNotice() => notices.searchFailed,
@@ -82,7 +82,7 @@ String _rateText(String? name, String speed) => name == null
 
 String _mediaText(String? name, owp.Media? media) {
   final notices = t.watchTogether.notices;
-  if (media == null) return name == null ? notices.mediaStopped : notices.stoppedMedia(name: name);
+  if (media == null) return name == null ? notices.mediaStopped : notices.stoppedMedia(name: watchDisplayName(name));
   final title = watchMediaTitle(media);
   return name == null ? notices.mediaStarted(title: title) : notices.startedMedia(name: name, title: title);
 }
@@ -168,11 +168,19 @@ String watchLengthDifference(int? deltaMs) {
       : t.watchTogether.lengthShorter(duration: duration);
 }
 
-/// The app part of a participant's `client` ("Plezy/2.23.0" -> "Plezy").
+/// The app part of a participant's `client` (`Plezy/2.23.0` -> `Kinora`).
+///
+/// Our own client sends `Plezy/<version>` to the relay (the protocol string is
+/// not changed), and every compatible client names itself that way: shown to
+/// people it reads "Kinora", the name of this app.
 String watchClientApp(String client) {
   final slash = client.indexOf('/');
-  return slash < 0 ? client : client.substring(0, slash);
+  return watchDisplayName(slash < 0 ? client : client.substring(0, slash));
 }
+
+/// A participant, app or fallback name as people read it: the default name
+/// "Plezy" (a participant who set none) reads "Kinora".
+String watchDisplayName(String name) => name == 'Plezy' ? 'Kinora' : name;
 
 String watchPlayerStateText(owp.PlayerState state) => switch (state) {
   owp.PlayerState.idle => t.watchTogether.playerIdle,

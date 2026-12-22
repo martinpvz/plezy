@@ -324,6 +324,12 @@ Widget watchTestApp(
   required Widget home,
   TransitionBuilder? builder,
   GlobalKey<NavigatorState>? navigatorKey,
+
+  /// The Kinora look (grouped rows, capsules, sheets). By default the app is
+  /// drawn with a desktop-style theme, i.e. Plezy's own widgets, which most
+  /// of these tests drive (a test host's default Android theme would open the
+  /// Kinora look).
+  bool kinora = false,
 }) {
   return TranslationProvider(
     child: InputModeTracker(
@@ -331,7 +337,9 @@ Widget watchTestApp(
         value: provider,
         child: MaterialApp(
           navigatorKey: navigatorKey,
-          theme: monoTheme(MonoPalette.dark),
+          theme: kinora
+              ? monoTheme(MonoPalette.dark)
+              : monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.linux),
           navigatorObservers: [BackKeySuppressorObserver()],
           shortcuts: <ShortcutActivator, Intent>{
             ...WidgetsApp.defaultShortcuts,

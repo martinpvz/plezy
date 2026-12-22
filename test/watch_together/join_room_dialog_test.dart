@@ -35,7 +35,10 @@ List<bool> _results = [];
 /// tests are in join_room_kinora_test.dart).
 Widget _app(WatchTogetherProvider provider) => watchTestApp(
   provider,
-  builder: (context, child) => Theme(data: Theme.of(context).copyWith(platform: TargetPlatform.linux), child: child!),
+  builder: (context, child) => Theme(
+    data: Theme.of(context).copyWith(platform: TargetPlatform.linux),
+    child: child!,
+  ),
   home: Builder(
     builder: (context) => Scaffold(
       body: Center(

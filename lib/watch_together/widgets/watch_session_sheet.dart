@@ -2,9 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:openwatchparty/openwatchparty.dart' as owp;
 import 'package:provider/provider.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../kinora/settings/settings_style.dart';
+import '../../kinora/sheet_menu.dart';
+import '../../kinora/tokens.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/focusable_list_tile.dart';
 import '../../widgets/overlay_sheet.dart';
@@ -40,6 +44,13 @@ class WatchSessionSheet extends StatelessWidget {
         : provider.isConnected
         ? t.watchTogether.connected
         : t.watchTogether.connecting;
+    if (watchKinora(context)) {
+      return WatchSheetPage(
+        title: t.watchTogether.title,
+        nested: nested,
+        children: _kinoraChildren(context, provider, code, media, status),
+      );
+    }
     return WatchSheetPage(
       title: t.watchTogether.title,
       nested: nested,
@@ -103,6 +114,81 @@ class WatchSessionSheet extends StatelessWidget {
   }
 }
 
+/// The sheet in the Kinora look: inset groups of rows (room, then the host's
+/// switches, then leave and end, which is red and last).
+List<Widget> _kinoraChildren(
+  BuildContext context,
+  WatchTogetherProvider provider,
+  String code,
+  owp.Media? media,
+  String status,
+) {
+  Widget group(List<Widget> rows) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    child: KSheetGroup(children: rows),
+  );
+  Widget pageRow({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Widget Function(bool nested) page,
+  }) => KSettingsRow(
+    icon: icon,
+    title: Text(title),
+    subtitle: Text(subtitle, maxLines: 2),
+    trailing: const SettingsChevron(),
+    onTap: () => unawaited(showWatchPage<void>(context, page)),
+  );
+  return [
+    group([
+      KSettingsRow(
+        icon: Symbols.tag_rounded,
+        title: Text(
+          code,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 2,
+            color: KColors.text,
+          ),
+        ),
+        subtitle: Text([status, t.watchTogether.participantCount(n: provider.participantCount)].join(' · ')),
+        trailing: const AppIcon(Symbols.content_copy_rounded, size: 20, color: KSettings.value),
+        onTap: () => unawaited(copyRoomCode(context, code)),
+      ),
+      pageRow(
+        icon: Symbols.movie_rounded,
+        title: media == null ? t.watchTogether.nothingPlaying : watchMediaTitle(media),
+        subtitle: watchMatchSummary(provider) ?? t.watchTogether.nowPlaying,
+        page: (nested) => WatchMediaPage(nested: nested),
+      ),
+      if (provider.canJoinPlayback)
+        KSettingsRow(
+          icon: Symbols.play_arrow_rounded,
+          title: Text(t.watchTogether.joinCurrentPlayback),
+          subtitle: Text(t.watchTogether.joinCurrentPlaybackDescription, maxLines: 3),
+          onTap: () => unawaited(provider.openRoomCopy()),
+        ),
+      pageRow(
+        icon: Symbols.group_rounded,
+        title: t.watchTogether.participants,
+        subtitle: t.watchTogether.participantCount(n: provider.participantCount),
+        page: (nested) => WatchParticipantsPage(nested: nested),
+      ),
+      pageRow(
+        icon: Symbols.av_timer_rounded,
+        title: t.watchTogether.syncOffset,
+        subtitle: watchOffsetText(provider.state.offsetMs),
+        page: (nested) => WatchOffsetPage(nested: nested),
+      ),
+    ]),
+    const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 12), child: WatchReconnectingBanner()),
+    if (provider.isHost) group(watchHostSettingRows(provider)),
+    group(watchLeaveRows(context, provider)),
+  ];
+}
+
 /// The room's media and this user's match.
 class WatchMediaPage extends StatelessWidget {
   const WatchMediaPage({super.key, required this.nested});
@@ -123,8 +209,11 @@ class WatchParticipantsPage extends StatelessWidget {
   final bool nested;
 
   @override
-  Widget build(BuildContext context) =>
-      WatchSheetPage(title: t.watchTogether.participants, nested: nested, children: const [WatchParticipantsSection()]);
+  Widget build(BuildContext context) => WatchSheetPage(
+    title: t.watchTogether.participants,
+    nested: nested,
+    children: const [WatchParticipantsSection(inSheet: true)],
+  );
 }
 
 class WatchOffsetPage extends StatelessWidget {

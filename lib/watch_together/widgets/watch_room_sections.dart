@@ -8,6 +8,10 @@ import 'package:provider/provider.dart';
 
 import '../../focus/focusable_button.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/pressable.dart';
+import '../../kinora/sheet_menu.dart';
+import '../../kinora/settings/settings_style.dart';
+import '../../kinora/tokens.dart';
 import '../../utils/dialogs.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../widgets/app_icon.dart';
@@ -51,6 +55,7 @@ class WatchButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (watchKinora(context)) return _buildKinora(context);
     final icon = busy ? const LoadingIndicatorBox() : (this.icon == null ? null : AppIcon(this.icon!, fill: 1));
     final text = Text(label);
     final button = switch ((style, icon)) {
@@ -78,6 +83,62 @@ class WatchButton extends StatelessWidget {
     );
   }
 }
+
+extension on WatchButton {
+  /// Kinora: a 44 px capsule: white for the main action (filled), grey glass
+  /// for the others; the busy one shows a small spinner in place of its icon.
+  Widget _buildKinora(BuildContext context) {
+    final main = style == WatchButtonStyle.filled;
+    final enabled = onPressed != null;
+    final fg = main ? const Color(0xFF000000) : KColors.text;
+    final lead = busy
+        ? SizedBox.square(dimension: 18, child: LoadingIndicatorBox(size: 18, color: fg))
+        : (icon == null ? null : AppIcon(icon!, size: 18, fill: 1, color: fg));
+    final capsule = Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44, minWidth: 88),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        decoration: BoxDecoration(
+          color: main ? const Color(0xFFFFFFFF) : const Color(0x1FFFFFFF),
+          borderRadius: const BorderRadius.all(Radius.circular(22)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (lead != null) ...[lead, const SizedBox(width: 8)],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600, color: fg),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return FocusableButton(
+      onPressed: onPressed,
+      autofocus: autofocus,
+      focusNode: focusNode,
+      useBackgroundFocus: true,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: label,
+        excludeSemantics: true,
+        child: Pressable(onTap: onPressed, child: capsule),
+      ),
+    );
+  }
+}
+
+/// Whether the room UI draws the Kinora look (grouped rows, capsules): phones,
+/// tablets and desktop.
+bool watchKinora(BuildContext context) => useKinoraSettings(context);
 
 /// Buttons in a row that wraps on narrow screens.
 class WatchButtonRow extends StatelessWidget {
@@ -128,7 +189,7 @@ class WatchSheetPage extends StatelessWidget {
         title: title,
         onBack: nested ? () => OverlaySheetController.popAdaptive(context) : null,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 16),
+          padding: EdgeInsets.only(bottom: 16, top: watchKinora(context) ? 8 : 0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -198,7 +259,8 @@ class WatchRoomHeader extends StatelessWidget {
     final provider = context.watch<WatchTogetherProvider>();
     final code = provider.formattedRoomCode ?? '';
     final theme = Theme.of(context);
-    final hostName = provider.host?.name;
+    final hostName = provider.host?.name == null ? null : watchDisplayName(provider.host!.name);
+    if (watchKinora(context)) return _buildKinora(context, provider, code, hostName);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -262,6 +324,80 @@ class WatchRoomHeader extends StatelessWidget {
   }
 }
 
+extension on WatchRoomHeader {
+  /// Kinora: the code in big Inter, "Copiar código" (white capsule) and
+  /// "Compartir invitación" (glass), then who runs the room, quiet.
+  Widget _buildKinora(BuildContext context, WatchTogetherProvider provider, String code, String? hostName) {
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final copy = WatchButton(
+      label: t.watchTogether.copyCode,
+      icon: Symbols.content_copy_rounded,
+      style: WatchButtonStyle.filled,
+      autofocus: autofocus,
+      onPressed: () => unawaited(copyRoomCode(context, code)),
+    );
+    final share = WatchButton(
+      label: t.watchTogether.shareInvite,
+      icon: Symbols.share_rounded,
+      style: WatchButtonStyle.tonal,
+      onPressed: () => unawaited(shareRoomInvite(context, code)),
+    );
+    const muted = TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.3, color: KSettings.value);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(t.watchTogether.roomCode, textAlign: TextAlign.center, style: muted),
+        const SizedBox(height: 6),
+        Semantics(
+          label: '${t.watchTogether.roomCode} $code',
+          excludeSemantics: true,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              code,
+              maxLines: 1,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 44,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 5,
+                color: KColors.text,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (narrow) ...[
+          copy,
+          const SizedBox(height: 10),
+          share,
+        ] else
+          WatchButtonRow(alignment: WrapAlignment.center, children: [copy, share]),
+        const SizedBox(height: 16),
+        Text(
+          provider.isHost
+              ? t.watchTogether.youAreHost
+              : (hostName == null ? '' : t.watchTogether.hostedBy(name: hostName)),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600, color: KColors.text),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          [
+            provider.control == owp.Control.everyone
+                ? t.watchTogether.anyoneCanControl
+                : t.watchTogether.hostControlsPlayback,
+            if (provider.isLocked) t.watchTogether.roomLocked,
+          ].join(' · '),
+          textAlign: TextAlign.center,
+          style: muted,
+        ),
+      ],
+    );
+  }
+}
+
 /// The reconnecting state, while the party resumes on its own.
 class WatchReconnectingBanner extends StatelessWidget {
   const WatchReconnectingBanner({super.key});
@@ -271,6 +407,31 @@ class WatchReconnectingBanner extends StatelessWidget {
     final reconnecting = context.select<WatchTogetherProvider, bool>((provider) => provider.isReconnecting);
     if (!reconnecting) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
+    if (watchKinora(context)) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: const BoxDecoration(
+          color: Color(0x1FFFFFFF),
+          borderRadius: BorderRadius.all(Radius.circular(KSettings.groupRadius)),
+        ),
+        child: Row(
+          children: [
+            const AppIcon(Symbols.sync_problem_rounded, size: 22, color: KColors.text),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t.watchTogether.reconnecting, style: KSettings.title.copyWith(fontWeight: FontWeight.w600)),
+                  Text(t.watchTogether.reconnectingDescription, style: KSettings.subtitle),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Material(
       color: scheme.tertiaryContainer,
       borderRadius: const BorderRadius.all(Radius.circular(12)),
@@ -308,7 +469,10 @@ class WatchReconnectingBanner extends StatelessWidget {
 /// The room's media: its title, whether others can find it, this user's
 /// match, joining playback, and the host's stop.
 class WatchMediaSection extends StatelessWidget {
-  const WatchMediaSection({super.key});
+  const WatchMediaSection({super.key, this.showLabel = true});
+
+  /// Kinora: false where a section header above already says "Reproduciendo ahora".
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -318,8 +482,10 @@ class WatchMediaSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(t.watchTogether.nowPlaying, style: _muted(context, theme.textTheme.labelLarge)),
-        const SizedBox(height: 4),
+        if (!watchKinora(context) || showLabel) ...[
+          Text(t.watchTogether.nowPlaying, style: _muted(context, theme.textTheme.labelLarge)),
+          const SizedBox(height: 4),
+        ],
         if (media == null) ...[
           Text(t.watchTogether.nothingPlaying, style: theme.textTheme.titleMedium),
           Text(
@@ -569,25 +735,34 @@ class WatchCandidatesPage extends StatelessWidget {
     final state = provider.state;
     final current = provider.roomCopy?.ref;
     final searching = state.match?.state == owp.MatchState.searching;
+    final kinora = watchKinora(context);
+    Widget wrap(List<Widget> rows) => !kinora || rows.isEmpty
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows)
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: KSheetGroup(children: rows),
+          );
     return WatchSheetPage(
       title: t.watchTogether.chooseCopy,
       nested: nested,
       children: [
-        for (final ranked in state.candidates)
-          FocusableListTile(
-            leading: AppIcon(
-              ranked.candidate.ref == current ? Symbols.check_circle_rounded : Symbols.movie_rounded,
-              fill: 1,
+        wrap([
+          for (final ranked in state.candidates)
+            FocusableListTile(
+              leading: AppIcon(
+                ranked.candidate.ref == current ? Symbols.check_circle_rounded : Symbols.movie_rounded,
+                fill: 1,
+              ),
+              title: Text(watchCopyTitle(ranked.candidate.ref)),
+              subtitle: Text(
+                [
+                  watchCopyDetails(ranked.candidate.ref),
+                  watchLengthDifference(ranked.deltaMs),
+                ].where((part) => part.isNotEmpty).join(' · '),
+              ),
+              onTap: () => unawaited(_choose(context, provider, ranked.candidate)),
             ),
-            title: Text(watchCopyTitle(ranked.candidate.ref)),
-            subtitle: Text(
-              [
-                watchCopyDetails(ranked.candidate.ref),
-                watchLengthDifference(ranked.deltaMs),
-              ].where((part) => part.isNotEmpty).join(' · '),
-            ),
-            onTap: () => unawaited(_choose(context, provider, ranked.candidate)),
-          ),
+        ]),
         if (state.candidates.isEmpty && !searching)
           Padding(
             padding: watchPagePadding,
@@ -604,11 +779,13 @@ class WatchCandidatesPage extends StatelessWidget {
               ],
             ),
           ),
-        FocusableListTile(
-          leading: const AppIcon(Symbols.refresh_rounded, fill: 1),
-          title: Text(t.watchTogether.searchAgain),
-          onTap: searching ? null : provider.searchAgain,
-        ),
+        wrap([
+          FocusableListTile(
+            leading: const AppIcon(Symbols.refresh_rounded, fill: 1),
+            title: Text(t.watchTogether.searchAgain),
+            onTap: searching ? null : provider.searchAgain,
+          ),
+        ]),
       ],
     );
   }
@@ -691,11 +868,23 @@ class WatchOffsetSection extends StatelessWidget {
 
 /// Every participant of the room.
 class WatchParticipantsSection extends StatelessWidget {
-  const WatchParticipantsSection({super.key});
+  const WatchParticipantsSection({super.key, this.inSheet = false});
+
+  /// Kinora: drawn in a sheet's group (the sheet's own fill) instead of a page's.
+  final bool inSheet;
 
   @override
   Widget build(BuildContext context) {
     final participants = context.watch<WatchTogetherProvider>().participants;
+    if (watchKinora(context)) {
+      final rows = [for (final participant in participants) WatchParticipantTile(participant: participant)];
+      return inSheet
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: KSheetGroup(children: rows),
+            )
+          : KSettingsGroupBox(children: rows);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [for (final participant in participants) WatchParticipantTile(participant: participant)],
@@ -723,13 +912,37 @@ class WatchParticipantTile extends StatelessWidget {
       if (match != null) watchMatchStateText(match.state),
       if (participant.offsetMs != 0) t.watchTogether.participantOffset(offset: watchOffsetText(participant.offsetMs)),
     ].join(' · ');
+    if (watchKinora(context)) {
+      return KSettingsRow(
+        icon: participant.connected ? Symbols.person_rounded : Symbols.person_off_rounded,
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                me
+                    ? t.watchTogether.nameYou(name: watchDisplayName(participant.name))
+                    : watchDisplayName(participant.name),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (participant.host) ...[const SizedBox(width: 8), const WatchHostBadge()],
+          ],
+        ),
+        subtitle: Text(details, maxLines: 3),
+        trailing: canManage ? const SettingsChevron() : null,
+        onTap: canManage ? () => unawaited(showWatchParticipantActions(context, participant.peerId)) : null,
+      );
+    }
     return FocusableListTile(
       leading: AppIcon(participant.connected ? Symbols.person_rounded : Symbols.person_off_rounded, fill: 1),
       title: Row(
         children: [
           Flexible(
             child: Text(
-              me ? t.watchTogether.nameYou(name: participant.name) : participant.name,
+              me
+                  ? t.watchTogether.nameYou(name: watchDisplayName(participant.name))
+                  : watchDisplayName(participant.name),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -750,6 +963,22 @@ class WatchHostBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (watchKinora(context)) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: const BoxDecoration(color: Color(0x24FFFFFF), borderRadius: BorderRadius.all(Radius.circular(8))),
+        child: Text(
+          t.watchTogether.hostBadge,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+            color: KColors.text,
+          ),
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(color: scheme.primary, borderRadius: const BorderRadius.all(Radius.circular(4))),
@@ -777,10 +1006,29 @@ class WatchParticipantActionsPage extends StatelessWidget {
     final participant = provider.participants.where((p) => p.peerId == peerId).firstOrNull;
     final canManage = participant != null && provider.isHost && peerId != provider.myPeerId;
     return WatchSheetPage(
-      title: participant?.name ?? t.watchTogether.participants,
+      title: participant == null ? t.watchTogether.participants : watchDisplayName(participant.name),
       nested: nested,
       children: [
-        if (canManage) ...[
+        if (canManage && watchKinora(context))
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: KSheetGroup(
+              children: [
+                KSettingsRow(
+                  icon: Symbols.star_rounded,
+                  title: Text(t.watchTogether.makeHost),
+                  onTap: () => unawaited(_makeHost(context, provider, participant)),
+                ),
+                KSettingsRow(
+                  icon: Symbols.person_remove_rounded,
+                  title: Text(t.watchTogether.removeParticipant),
+                  destructive: true,
+                  onTap: () => unawaited(_remove(context, provider, participant)),
+                ),
+              ],
+            ),
+          )
+        else if (canManage) ...[
           FocusableListTile(
             leading: const AppIcon(Symbols.star_rounded, fill: 1),
             title: Text(t.watchTogether.makeHost),
@@ -800,7 +1048,7 @@ class WatchParticipantActionsPage extends StatelessWidget {
     final confirmed = await showConfirmDialog(
       context,
       title: t.watchTogether.makeHostQuestion,
-      message: t.watchTogether.makeHostConfirm(name: participant.name),
+      message: t.watchTogether.makeHostConfirm(name: watchDisplayName(participant.name)),
       confirmText: t.watchTogether.transfer,
     );
     if (!confirmed || !context.mounted) return;
@@ -811,8 +1059,8 @@ class WatchParticipantActionsPage extends StatelessWidget {
   Future<void> _remove(BuildContext context, WatchTogetherProvider provider, owp.Participant participant) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: t.watchTogether.removeParticipantQuestion(name: participant.name),
-      message: t.watchTogether.removeParticipantConfirm(name: participant.name),
+      title: t.watchTogether.removeParticipantQuestion(name: watchDisplayName(participant.name)),
+      message: t.watchTogether.removeParticipantConfirm(name: watchDisplayName(participant.name)),
       confirmText: t.watchTogether.remove,
       isDestructive: true,
     );
@@ -834,6 +1082,12 @@ class WatchHostSettingsSection extends StatelessWidget {
     final provider = context.watch<WatchTogetherProvider>();
     if (!provider.isHost) return const SizedBox.shrink();
     final everyone = provider.control == owp.Control.everyone;
+    if (watchKinora(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [for (final row in watchHostSettingRows(provider)) row],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -855,6 +1109,46 @@ class WatchHostSettingsSection extends StatelessWidget {
     );
   }
 }
+
+/// The host's two switches as Kinora rows (to put in a group): who controls
+/// playback, and the lock.
+List<Widget> watchHostSettingRows(WatchTogetherProvider provider) {
+  final everyone = provider.control == owp.Control.everyone;
+  void setEveryone(bool value) => provider.setControl(value ? owp.Control.everyone : owp.Control.host);
+  return [
+    KSettingsRow(
+      icon: Symbols.sports_esports_rounded,
+      title: Text(t.watchTogether.letEveryoneControl),
+      subtitle: Text(everyone ? t.watchTogether.anyoneCanControl : t.watchTogether.hostControlsPlayback),
+      trailing: KSettingsSwitch(value: everyone, onChanged: setEveryone),
+      onTap: () => setEveryone(!everyone),
+    ),
+    KSettingsRow(
+      icon: Symbols.lock_rounded,
+      title: Text(t.watchTogether.lockRoom),
+      subtitle: Text(t.watchTogether.lockRoomDescription),
+      trailing: KSettingsSwitch(value: provider.isLocked, onChanged: provider.setLocked),
+      onTap: () => provider.setLocked(!provider.isLocked),
+    ),
+  ];
+}
+
+/// "Salir de la sala" and, for the host, "Finalizar sala" (red, last), as
+/// Kinora rows for a group. Each asks first.
+List<Widget> watchLeaveRows(BuildContext context, WatchTogetherProvider provider) => [
+  KSettingsRow(
+    icon: Symbols.logout_rounded,
+    title: Text(t.watchTogether.leaveRoom),
+    onTap: () => unawaited(confirmLeaveRoom(context)),
+  ),
+  if (provider.isHost)
+    KSettingsRow(
+      icon: Symbols.cancel_rounded,
+      title: Text(t.watchTogether.endRoom),
+      destructive: true,
+      onTap: () => unawaited(confirmEndRoom(context)),
+    ),
+];
 
 /// Asks, then leaves the room.
 Future<void> confirmLeaveRoom(BuildContext context) async {

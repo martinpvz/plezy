@@ -58,4 +58,12 @@ void main() {
     expect(details, isNot(contains('Big Trouble')));
     expect(watchCopyTitle(copy), contains('Big Trouble'));
   });
+
+  test('our own client reads Kinora on screen; the relay string is untouched', () {
+    expect(watchClientApp('Plezy/2.23.0'), 'Kinora');
+    expect(watchClientApp('Plezy'), 'Kinora');
+    expect(watchClientApp('Jellyfin Web/10.9'), 'Jellyfin Web');
+    expect(watchDisplayName('Plezy'), 'Kinora');
+    expect(watchDisplayName('Ben'), 'Ben');
+  });
 }
