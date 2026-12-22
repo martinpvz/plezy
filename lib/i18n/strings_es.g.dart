@@ -2113,6 +2113,7 @@ class _Translations$watchTogether$es extends Translations$watchTogether$en {
 	@override String get createRoom => 'Crear sala';
 	@override String get creatingRoom => 'Creando sala...';
 	@override String get joinRoom => 'Unirse a una sala';
+	@override String get join => 'Unirse';
 	@override String get joiningRoom => 'Uniéndote a la sala...';
 	@override String get connecting => 'Conectando...';
 	@override String get relayPublic => 'Las salas usan los servidores de retransmisión públicos de Open Watch Party.';
@@ -2120,6 +2121,7 @@ class _Translations$watchTogether$es extends Translations$watchTogether$en {
 	@override String get recentRooms => 'Salas recientes';
 	@override String get roomActions => 'Acciones de la sala';
 	@override String get renameRoom => 'Renombrar sala';
+	@override String get roomName => 'Nombre de la sala';
 	@override String get removeRoom => 'Eliminar';
 	@override String get enterRoomCode => 'Introduce el código de 6 caracteres del anfitrión.';
 	@override String get roomCode => 'Código de sala';
@@ -5797,6 +5799,7 @@ extension on TranslationsEs {
 			'watchTogether.createRoom' => 'Crear sala',
 			'watchTogether.creatingRoom' => 'Creando sala...',
 			'watchTogether.joinRoom' => 'Unirse a una sala',
+			'watchTogether.join' => 'Unirse',
 			'watchTogether.joiningRoom' => 'Uniéndote a la sala...',
 			'watchTogether.connecting' => 'Conectando...',
 			'watchTogether.relayPublic' => 'Las salas usan los servidores de retransmisión públicos de Open Watch Party.',
@@ -5804,6 +5807,7 @@ extension on TranslationsEs {
 			'watchTogether.recentRooms' => 'Salas recientes',
 			'watchTogether.roomActions' => 'Acciones de la sala',
 			'watchTogether.renameRoom' => 'Renombrar sala',
+			'watchTogether.roomName' => 'Nombre de la sala',
 			'watchTogether.removeRoom' => 'Eliminar',
 			'watchTogether.enterRoomCode' => 'Introduce el código de 6 caracteres del anfitrión.',
 			'watchTogether.roomCode' => 'Código de sala',
@@ -5958,10 +5962,10 @@ extension on TranslationsEs {
 			'downloads.tracksQueued' => ({required Object count}) => '${count} canciones en cola para descargar',
 			'downloads.noDownloads' => 'No hay descargas aún',
 			'downloads.noDownloadsDescription' => 'El contenido descargado aparecerá aquí para verlo sin conexión',
-			'downloads.downloadNow' => 'Descargar',
-			'downloads.deleteDownload' => 'Eliminar descarga',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.downloadNow' => 'Descargar',
+			'downloads.deleteDownload' => 'Eliminar descarga',
 			'downloads.retryDownload' => 'Reintentar descarga',
 			'downloads.downloadQueued' => 'Descarga en cola',
 			'downloads.downloadResumed' => 'Descarga reanudada',
@@ -6472,10 +6476,10 @@ extension on TranslationsEs {
 			'addServer.connectToMediaBrowserCardSubtitle' => 'Introduce la URL de tu servidor, el nombre de usuario y la contraseña.',
 			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Inicia sesión en tu servidor ${product}. Se vincula a ${name}.',
 			'addServer.borrowFromAnotherProfile' => 'Tomar prestado de otro perfil',
-			'addServer.borrowFromAnotherProfileSubtitle' => 'Reutiliza la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
-			'addServer.invalidCredentials' => 'Usuario o contraseña no válidos',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.borrowFromAnotherProfileSubtitle' => 'Reutiliza la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
+			'addServer.invalidCredentials' => 'Usuario o contraseña no válidos',
 			'addServer.authResponseNotJson' => 'La respuesta de autenticación no era un JSON válido',
 			'addServer.authResponseIncomplete' => 'La respuesta de inicio de sesión del servidor estaba incompleta',
 			'addServer.quickConnectRejected' => 'Quick Connect fue rechazado por el servidor',

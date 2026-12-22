@@ -30,8 +30,12 @@ const _open = 'Open';
 /// What each [showJoinRoomDialog] returned.
 List<bool> _results = [];
 
+/// Plezy's own dialog: a desktop-style theme keeps the Kinora sheet gate shut
+/// (test hosts default to the Android theme, which would open the sheet; its
+/// tests are in join_room_kinora_test.dart).
 Widget _app(WatchTogetherProvider provider) => watchTestApp(
   provider,
+  builder: (context, child) => Theme(data: Theme.of(context).copyWith(platform: TargetPlatform.linux), child: child!),
   home: Builder(
     builder: (context) => Scaffold(
       body: Center(

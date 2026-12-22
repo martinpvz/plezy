@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../focus/focusable_text_field.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/settings/choice_sheets.dart';
+import '../../kinora/tokens.dart';
 import '../../utils/dialogs.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/dialog_action_button.dart';
@@ -14,8 +16,13 @@ import '../services/watch_party_relays.dart';
 import 'watch_labels.dart';
 
 /// Asks for a room code and joins that room. True once joined.
-Future<bool> showJoinRoomDialog(BuildContext context) async =>
-    await showScopedDialog<bool>(context: context, builder: (_) => const JoinRoomDialog()) ?? false;
+Future<bool> showJoinRoomDialog(BuildContext context) async {
+  if (useKinoraChoiceSheets(context)) {
+    // Kinora: a form sheet (phone, tablet), glass dialog (desktop) or side panel (TV).
+    return await showKContentSheet<bool>(context, builder: (_) => const JoinRoomDialog()) ?? false;
+  }
+  return await showScopedDialog<bool>(context: context, builder: (_) => const JoinRoomDialog()) ?? false;
+}
 
 /// The code entry of [showJoinRoomDialog]: typed or pasted, shown as
 /// `K7M-Q2X`, with the join's error under the field.
@@ -95,9 +102,68 @@ class _JoinRoomDialogState extends State<JoinRoomDialog> {
     if (didPop && _joining && joined != true) context.read<WatchTogetherProvider>().leave();
   }
 
+  /// The Kinora form: the message, the code (centred, `K7M-Q2X`) and the join's
+  /// error under it; "Pegar código" is a quiet capsule, "Unirse a la sala" the white one.
+  Widget _buildKinora(BuildContext context) {
+    return KFormSheetBody(
+      title: t.watchTogether.joinRoom,
+      saveLabel: _joining ? t.watchTogether.joiningRoom : t.watchTogether.join,
+      onSave: _join,
+      actionsBuilder: (context, _) => [
+        KSheetCapsule(
+          key: const ValueKey('join-paste'),
+          label: t.watchTogether.paste,
+          style: KCapsuleStyle.plain,
+          enabled: !_joining,
+          onTap: _paste,
+        ),
+      ],
+      contentBuilder: (context, _, saveFocus) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t.watchTogether.enterRoomCode,
+            textAlign: kSheetIsDesktopDialog(context) ? TextAlign.start : TextAlign.center,
+            style: const TextStyle(fontFamily: 'Inter', fontSize: 14, height: 1.4, color: KColors.textSecondary),
+          ),
+          const SizedBox(height: 14),
+          FocusableTextField(
+            controller: _controller,
+            focusNode: _fieldFocusNode,
+            autofocus: true,
+            enabled: !_joining,
+            autocorrect: false,
+            enableSuggestions: false,
+            textAlign: TextAlign.center,
+            textCapitalization: TextCapitalization.characters,
+            textInputAction: TextInputAction.go,
+            inputFormatters: const [RoomCodeInputFormatter()],
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 24,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 3,
+              color: KColors.text,
+            ),
+            decoration: InputDecoration(hintText: 'K7M-Q2X', errorText: _error, errorMaxLines: 3),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: (_) => _join(),
+            onNavigateDown: saveFocus.requestFocus,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (useKinoraChoiceSheets(context)) {
+      return PopScope<bool>(onPopInvokedWithResult: _onPopped, child: _buildKinora(context));
+    }
     return PopScope<bool>(
       onPopInvokedWithResult: _onPopped,
       child: AlertDialog(

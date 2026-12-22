@@ -5069,6 +5069,9 @@ class Translations$watchTogether$en {
 	/// en: 'Join Room'
 	String get joinRoom => 'Join Room';
 
+	/// en: 'Join'
+	String get join => 'Join';
+
 	/// en: 'Joining room...'
 	String get joiningRoom => 'Joining room...';
 
@@ -5089,6 +5092,9 @@ class Translations$watchTogether$en {
 
 	/// en: 'Rename Room'
 	String get renameRoom => 'Rename Room';
+
+	/// en: 'Room name'
+	String get roomName => 'Room name';
 
 	/// en: 'Remove'
 	String get removeRoom => 'Remove';
@@ -11065,6 +11071,7 @@ extension on Translations {
 			'watchTogether.createRoom' => 'Create Room',
 			'watchTogether.creatingRoom' => 'Creating room...',
 			'watchTogether.joinRoom' => 'Join Room',
+			'watchTogether.join' => 'Join',
 			'watchTogether.joiningRoom' => 'Joining room...',
 			'watchTogether.connecting' => 'Connecting...',
 			'watchTogether.relayPublic' => 'Rooms use the public Open Watch Party relays.',
@@ -11072,6 +11079,7 @@ extension on Translations {
 			'watchTogether.recentRooms' => 'Recent Rooms',
 			'watchTogether.roomActions' => 'Room actions',
 			'watchTogether.renameRoom' => 'Rename Room',
+			'watchTogether.roomName' => 'Room name',
 			'watchTogether.removeRoom' => 'Remove',
 			'watchTogether.enterRoomCode' => 'Enter the 6-character code from the host.',
 			'watchTogether.roomCode' => 'Room Code',
@@ -11226,10 +11234,10 @@ extension on Translations {
 			'downloads.tracksQueued' => ({required Object count}) => '${count} tracks queued for download',
 			'downloads.noDownloads' => 'No downloads yet',
 			'downloads.noDownloadsDescription' => 'Downloaded content will appear here for offline viewing',
-			'downloads.downloadNow' => 'Download',
-			'downloads.deleteDownload' => 'Delete download',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.downloadNow' => 'Download',
+			'downloads.deleteDownload' => 'Delete download',
 			'downloads.retryDownload' => 'Retry download',
 			'downloads.downloadQueued' => 'Download queued',
 			'downloads.downloadResumed' => 'Download resumed',
@@ -11740,10 +11748,10 @@ extension on Translations {
 			'addServer.connectToMediaBrowserCardSubtitle' => 'Enter your server URL, username, and password.',
 			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Sign in to your ${product} server. Binds to ${name}.',
 			'addServer.borrowFromAnotherProfile' => 'Borrow from another profile',
-			'addServer.borrowFromAnotherProfileSubtitle' => 'Reuse another profile\'s connection. PIN-protected profiles require a PIN.',
-			'addServer.invalidCredentials' => 'Invalid username or password',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.borrowFromAnotherProfileSubtitle' => 'Reuse another profile\'s connection. PIN-protected profiles require a PIN.',
+			'addServer.invalidCredentials' => 'Invalid username or password',
 			'addServer.authResponseNotJson' => 'The authentication response was not valid JSON',
 			'addServer.authResponseIncomplete' => 'The sign-in response from the server was incomplete',
 			'addServer.quickConnectRejected' => 'Quick Connect was rejected by the server',

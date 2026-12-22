@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../focus/focusable_wrapper.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/settings/choice_sheets.dart';
 import '../../mixins/mounted_set_state_mixin.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/dialogs.dart';
@@ -213,10 +214,19 @@ class _LobbyViewState extends State<_LobbyView> with MountedSetStateMixin {
   }
 
   Future<void> _rename(RecentRoom room, String profileId, String relayScope) async {
-    final name = await showScopedDialog<String>(
-      context: context,
-      builder: (_) => _RenameRoomDialog(room: room),
-    );
+    final name = useKinoraChoiceSheets(context)
+        ? await showTextInputDialog(
+            context,
+            title: t.watchTogether.renameRoom,
+            labelText: t.watchTogether.roomName,
+            hintText: owp.formatCode(room.code),
+            initialValue: room.name ?? '',
+            allowEmpty: true,
+          )
+        : await showScopedDialog<String>(
+            context: context,
+            builder: (_) => _RenameRoomDialog(room: room),
+          );
     if (name == null) return;
     final trimmed = name.trim();
     await RecentRoomsService.renameRoom(
