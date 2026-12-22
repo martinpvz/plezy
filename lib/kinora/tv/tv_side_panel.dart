@@ -230,7 +230,8 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
     if (more != _moreBelow.value) {
       // Metrics notifications arrive while the frame is laid out: notify after it.
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _moreBelow.value = more;
+        // Read again: the list may have moved between the notice and the end of the frame.
+        if (mounted && _scroll.hasClients) _moreBelow.value = _scroll.position.extentAfter > 1;
       });
     }
     return false;
