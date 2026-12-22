@@ -12,6 +12,7 @@ import '../../kinora/pressable.dart';
 import '../../kinora/sheet_menu.dart';
 import '../../kinora/settings/settings_style.dart';
 import '../../kinora/tokens.dart';
+import '../../kinora/tv/tv_layout.dart';
 import '../../utils/dialogs.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../widgets/app_icon.dart';
@@ -84,36 +85,58 @@ class WatchButton extends StatelessWidget {
   }
 }
 
+/// On TV the page's cards enlarge their text with a text scaler; the capsules
+/// inside them already have their own TV size and divide it out again.
+class WatchTvBodyScale extends InheritedWidget {
+  const WatchTvBodyScale({super.key, required this.scale, required super.child});
+
+  final double scale;
+
+  static double of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<WatchTvBodyScale>()?.scale ?? 1;
+
+  @override
+  bool updateShouldNotify(WatchTvBodyScale oldWidget) => scale != oldWidget.scale;
+}
+
 extension on WatchButton {
   /// Kinora: a 44 px capsule: white for the main action (filled), grey glass
   /// for the others; the busy one shows a small spinner in place of its icon.
   Widget _buildKinora(BuildContext context) {
     final main = style == WatchButtonStyle.filled;
+    final tv = kinoraTvLayout(context);
     final enabled = onPressed != null;
     final fg = main ? const Color(0xFF000000) : KColors.text;
     final lead = busy
-        ? SizedBox.square(dimension: 18, child: LoadingIndicatorBox(size: 18, color: fg))
-        : (icon == null ? null : AppIcon(icon!, size: 18, fill: 1, color: fg));
+        ? SizedBox.square(
+            dimension: tv ? 28 : 18,
+            child: LoadingIndicatorBox(size: tv ? 28 : 18, color: fg),
+          )
+        : (icon == null ? null : AppIcon(icon!, size: tv ? 28 : 18, fill: 1, color: fg));
     final capsule = Opacity(
       opacity: enabled ? 1 : 0.4,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 44, minWidth: 88),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        constraints: BoxConstraints(minHeight: tv ? 76 : 44, minWidth: tv ? 160 : 88),
+        padding: EdgeInsets.symmetric(horizontal: tv ? 32 : 20, vertical: 8),
         decoration: BoxDecoration(
           color: main ? const Color(0xFFFFFFFF) : const Color(0x1FFFFFFF),
-          borderRadius: const BorderRadius.all(Radius.circular(22)),
+          borderRadius: BorderRadius.all(Radius.circular(tv ? 38 : 22)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (lead != null) ...[lead, const SizedBox(width: 8)],
+            if (lead != null) ...[lead, SizedBox(width: tv ? 14 : 8)],
             Flexible(
               child: Text(
                 label,
                 maxLines: 2,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600, color: fg),
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: (tv ? 26 : 15) / WatchTvBodyScale.of(context),
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
               ),
             ),
           ],
@@ -137,8 +160,8 @@ extension on WatchButton {
 }
 
 /// Whether the room UI draws the Kinora look (grouped rows, capsules): phones,
-/// tablets and desktop.
-bool watchKinora(BuildContext context) => useKinoraSettings(context);
+/// tablets, desktop and TV (whose rows and capsules are the TV sizes).
+bool watchKinora(BuildContext context) => useKinoraSettingsLook(context);
 
 /// Buttons in a row that wraps on narrow screens.
 class WatchButtonRow extends StatelessWidget {
@@ -328,7 +351,8 @@ extension on WatchRoomHeader {
   /// Kinora: the code in big Inter, "Copiar código" (white capsule) and
   /// "Compartir invitación" (glass), then who runs the room, quiet.
   Widget _buildKinora(BuildContext context, WatchTogetherProvider provider, String code, String? hostName) {
-    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final tv = kinoraTvLayout(context);
+    final narrow = !tv && MediaQuery.sizeOf(context).width < 600;
     final copy = WatchButton(
       label: t.watchTogether.copyCode,
       icon: Symbols.content_copy_rounded,
@@ -342,7 +366,7 @@ extension on WatchRoomHeader {
       style: WatchButtonStyle.tonal,
       onPressed: () => unawaited(shareRoomInvite(context, code)),
     );
-    const muted = TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.3, color: KSettings.value);
+    final muted = TextStyle(fontFamily: 'Inter', fontSize: tv ? 22 : 13, height: 1.3, color: KSettings.value);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -356,11 +380,11 @@ extension on WatchRoomHeader {
             child: Text(
               code,
               maxLines: 1,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 44,
+                fontSize: tv ? 80 : 44,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 5,
+                letterSpacing: tv ? 8 : 5,
                 color: KColors.text,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
@@ -380,7 +404,12 @@ extension on WatchRoomHeader {
               ? t.watchTogether.youAreHost
               : (hostName == null ? '' : t.watchTogether.hostedBy(name: hostName)),
           textAlign: TextAlign.center,
-          style: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600, color: KColors.text),
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: tv ? 28 : 15,
+            fontWeight: FontWeight.w600,
+            color: KColors.text,
+          ),
         ),
         const SizedBox(height: 2),
         Text(

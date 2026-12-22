@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/focus/key_event_utils.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/phone_layout.dart';
+import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/theme/kinora_look.dart';
@@ -134,6 +135,32 @@ void main() {
       expect(find.textContaining('Plezy'), findsNothing);
       expect(watchClientApp('Plezy/1.0'), 'Kinora');
     });
+  });
+
+  testWidgets('TV: the same page with 76 px capsules; End room is still last and red', (tester) async {
+    debugKinoraTvLookOverride = true;
+    TvDetectionService.debugSetAppleTVOverride(true);
+    addTearDown(() => debugKinoraTvLookOverride = null);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1920, 1080);
+    addTearDown(tester.view.reset);
+    final world = WatchRoomHarness(tester);
+    try {
+      final host = world.host();
+      await world.settle(host.createRoom());
+      await open(tester, host);
+      expect(
+        tester
+            .getSize(find.ancestor(of: find.text(t.watchTogether.copyCode), matching: find.byType(Container)).first)
+            .height,
+        76,
+      );
+      final rows = tester.widgetList<KSettingsRow>(find.byType(KSettingsRow)).toList();
+      expect(rows.last.destructive, isTrue);
+      expect((rows.last.title as Text).data, t.watchTogether.endRoom);
+    } finally {
+      await world.close();
+    }
   });
 }
 

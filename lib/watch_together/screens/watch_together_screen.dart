@@ -11,6 +11,7 @@ import '../../i18n/strings.g.dart';
 import '../../kinora/settings/choice_sheets.dart';
 import '../../kinora/settings/settings_style.dart';
 import '../../kinora/tokens.dart';
+import '../../kinora/tv/tv_layout.dart';
 import '../../mixins/mounted_set_state_mixin.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/dialogs.dart';
@@ -242,7 +243,7 @@ class _LobbyViewState extends State<_LobbyView> with MountedSetStateMixin {
     String? profileId,
     String relayScope,
   ) {
-    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final narrow = !kinoraTvLayout(context) && MediaQuery.sizeOf(context).width < 600;
     final create = WatchButton(
       label: widget.busyCode == '' ? t.watchTogether.creatingRoom : t.watchTogether.createRoom,
       icon: Symbols.add_rounded,
@@ -257,7 +258,8 @@ class _LobbyViewState extends State<_LobbyView> with MountedSetStateMixin {
       style: WatchButtonStyle.tonal,
       onPressed: busy ? null : widget.onJoin,
     );
-    const muted = TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.35, color: KSettings.footer);
+    final tv = kinoraTvLayout(context);
+    final muted = TextStyle(fontFamily: 'Inter', fontSize: tv ? 22 : 13, height: 1.35, color: KSettings.footer);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -268,7 +270,7 @@ class _LobbyViewState extends State<_LobbyView> with MountedSetStateMixin {
           child: Text(
             t.watchTogether.description,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 15, height: 1.4, color: KSettings.value),
+            style: TextStyle(fontFamily: 'Inter', fontSize: tv ? 28 : 15, height: 1.4, color: KSettings.value),
           ),
         ),
         if (widget.error case final error?) ...[
@@ -638,9 +640,23 @@ extension on _RoomView {
   /// Kinora: the code and its two buttons, then inset groups: what plays,
   /// the offset, the participants, the host's settings, and last "Salir de la
   /// sala" with the host's red "Finalizar sala" under it.
+  /// A card's content inside a group: padded, and on TV at 10 foot size.
+  Widget _pad(BuildContext context, Widget child) {
+    final tv = kinoraTvLayout(context);
+    final padded = Padding(padding: EdgeInsets.all(tv ? 28 : 16), child: child);
+    return tv
+        ? WatchTvBodyScale(
+            scale: 1.8,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.8)),
+              child: padded,
+            ),
+          )
+        : padded;
+  }
+
   Widget _buildKinora(BuildContext context, {required bool hasMedia, required bool isHost}) {
     final provider = context.watch<WatchTogetherProvider>();
-    const card = EdgeInsets.all(16);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -653,10 +669,10 @@ extension on _RoomView {
           child: WatchRoomHeader(autofocus: true),
         ),
         KSettingsHeader(t.watchTogether.nowPlaying),
-        const KSettingsGroupBox(padding: card, children: [WatchMediaSection(showLabel: false)]),
+        KSettingsGroupBox(children: [_pad(context, const WatchMediaSection(showLabel: false))]),
         if (hasMedia) ...[
           const SizedBox(height: 12),
-          const KSettingsGroupBox(padding: card, children: [WatchOffsetSection()]),
+          KSettingsGroupBox(children: [_pad(context, const WatchOffsetSection())]),
         ],
         KSettingsHeader(t.watchTogether.participants),
         const WatchParticipantsSection(),

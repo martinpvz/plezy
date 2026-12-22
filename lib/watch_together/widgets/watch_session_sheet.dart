@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/settings/settings_style.dart';
 import '../../kinora/sheet_menu.dart';
-import '../../kinora/tokens.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/focusable_list_tile.dart';
 import '../../widgets/overlay_sheet.dart';
@@ -145,13 +144,7 @@ List<Widget> _kinoraChildren(
         icon: Symbols.tag_rounded,
         title: Text(
           code,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 2,
-            color: KColors.text,
-          ),
+          style: const TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 2),
         ),
         subtitle: Text([status, t.watchTogether.participantCount(n: provider.participantCount)].join(' · ')),
         trailing: const AppIcon(Symbols.content_copy_rounded, size: 20, color: KSettings.value),
