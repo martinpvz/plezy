@@ -299,6 +299,8 @@ class _SearchScreenState extends State<SearchScreen>
     final message = error is _SearchUnavailableException
         ? t.errors.searchUnavailable
         : t.errors.searchFailed(error: error);
+    // The Kinora page already shows the failure in place: no second message in a toast.
+    if (kinoraPhoneLayout(context)) return;
     showErrorSnackBar(context, message);
   }
 

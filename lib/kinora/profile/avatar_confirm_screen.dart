@@ -18,6 +18,7 @@ import '../../profiles/profile.dart';
 import '../../profiles/profile_avatar_store.dart';
 import '../../services/jellyfin_user_image.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/snackbar_helper.dart';
 import '../../widgets/app_icon.dart';
 import '../glass.dart';
 import '../settings/avatar_ring.dart';
@@ -149,9 +150,7 @@ class _AvatarConfirmScreenState extends State<AvatarConfirmScreen> {
       failed = true;
     }
     if (failed && messenger != null && messenger.mounted) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.profiles.avatarPicker.jellyfinFailed), backgroundColor: Colors.red),
-      );
+      showSnackBarOn(messenger, t.profiles.avatarPicker.jellyfinFailed, type: SnackBarType.error);
     }
   }
 
