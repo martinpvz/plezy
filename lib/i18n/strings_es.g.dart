@@ -1290,6 +1290,7 @@ class _Translations$profiles$es extends Translations$profiles$en {
 	@override String get borrowConnectionBorrowed => 'Conexión tomada prestada.';
 	@override String get borrowFailed => 'No se pudo tomar prestada la conexión.';
 	@override String get incorrectPin => 'PIN incorrecto.';
+	@override String get enterPin => 'Introduce el PIN';
 	@override String get incorrectPinTryAgain => 'PIN incorrecto. Inténtalo de nuevo.';
 	@override String get sourceProfileMissingParentAccount => 'Al perfil de origen le falta su cuenta principal.';
 	@override String get failedToLoadHomeUsers => 'No se pudieron cargar tus usuarios de Plex Home. Comprueba tu conexión e inténtalo de nuevo.';
@@ -4961,6 +4962,7 @@ extension on TranslationsEs {
 			'profiles.borrowConnectionBorrowed' => 'Conexión tomada prestada.',
 			'profiles.borrowFailed' => 'No se pudo tomar prestada la conexión.',
 			'profiles.incorrectPin' => 'PIN incorrecto.',
+			'profiles.enterPin' => 'Introduce el PIN',
 			'profiles.incorrectPinTryAgain' => 'PIN incorrecto. Inténtalo de nuevo.',
 			'profiles.sourceProfileMissingParentAccount' => 'Al perfil de origen le falta su cuenta principal.',
 			'profiles.failedToLoadHomeUsers' => 'No se pudieron cargar tus usuarios de Plex Home. Comprueba tu conexión e inténtalo de nuevo.',
@@ -5447,9 +5449,9 @@ extension on TranslationsEs {
 			'startup.repairBodySessionsUncertain' => 'Los rastreadores (MAL, AniList, Simkl, Trakt) y Seerr se guardan por separado y pueden sobrevivir o no. Kinora te dirá exactamente qué ha conservado.',
 			'startup.repairConfirm' => 'Reparar',
 			'startup.repairSucceeded' => 'Almacenamiento reparado',
-			'startup.repairNeedsRestart' => 'Almacenamiento reparado: es necesario reiniciar',
 			_ => null,
 		} ?? switch (path) {
+			'startup.repairNeedsRestart' => 'Almacenamiento reparado: es necesario reiniciar',
 			'startup.restartRequiredBody' => 'Tus datos se repararon, pero Kinora debe iniciarse de nuevo antes de poder usarlos. Cierra Kinora y ábrelo otra vez.',
 			'startup.quitPlezy' => 'Salir de Kinora',
 			'startup.repairFailed' => 'Error en la reparación',
@@ -5961,9 +5963,9 @@ extension on TranslationsEs {
 			'downloads.music' => 'Música',
 			'downloads.tracksQueued' => ({required Object count}) => '${count} canciones en cola para descargar',
 			'downloads.noDownloads' => 'No hay descargas aún',
-			'downloads.noDownloadsDescription' => 'El contenido descargado aparecerá aquí para verlo sin conexión',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.noDownloadsDescription' => 'El contenido descargado aparecerá aquí para verlo sin conexión',
 			'downloads.downloadNow' => 'Descargar',
 			'downloads.deleteDownload' => 'Eliminar descarga',
 			'downloads.retryDownload' => 'Reintentar descarga',
@@ -6475,9 +6477,9 @@ extension on TranslationsEs {
 			'addServer.connectToMediaBrowserCard' => ({required Object product}) => 'Conectar a ${product}',
 			'addServer.connectToMediaBrowserCardSubtitle' => 'Introduce la URL de tu servidor, el nombre de usuario y la contraseña.',
 			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Inicia sesión en tu servidor ${product}. Se vincula a ${name}.',
-			'addServer.borrowFromAnotherProfile' => 'Tomar prestado de otro perfil',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.borrowFromAnotherProfile' => 'Tomar prestado de otro perfil',
 			'addServer.borrowFromAnotherProfileSubtitle' => 'Reutiliza la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
 			'addServer.invalidCredentials' => 'Usuario o contraseña no válidos',
 			'addServer.authResponseNotJson' => 'La respuesta de autenticación no era un JSON válido',

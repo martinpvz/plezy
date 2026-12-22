@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/settings/choice_sheets.dart';
+import '../../kinora/tv/tv_layout.dart';
 import '../../kinora/tokens.dart';
 import '../../utils/dialogs.dart';
 import '../../widgets/app_icon.dart';
@@ -125,7 +126,12 @@ class _JoinRoomDialogState extends State<JoinRoomDialog> {
           Text(
             t.watchTogether.enterRoomCode,
             textAlign: kSheetIsDesktopDialog(context) ? TextAlign.start : TextAlign.center,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 14, height: 1.4, color: KColors.textSecondary),
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: kinoraTvLayout(context) ? 24 : 14,
+              height: 1.4,
+              color: KColors.textSecondary,
+            ),
           ),
           const SizedBox(height: 14),
           FocusableTextField(
@@ -139,11 +145,11 @@ class _JoinRoomDialogState extends State<JoinRoomDialog> {
             textCapitalization: TextCapitalization.characters,
             textInputAction: TextInputAction.go,
             inputFormatters: const [RoomCodeInputFormatter()],
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 24,
+              fontSize: kinoraTvLayout(context) ? 36 : 24,
               fontWeight: FontWeight.w600,
-              letterSpacing: 3,
+              letterSpacing: kinoraTvLayout(context) ? 4 : 3,
               color: KColors.text,
             ),
             decoration: InputDecoration(hintText: 'K7M-Q2X', errorText: _error, errorMaxLines: 3),

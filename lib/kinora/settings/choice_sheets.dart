@@ -1124,7 +1124,7 @@ class _KConfirmSheetBodyState extends State<KConfirmSheetBody> {
 
 /// Group-styled rounded text fields for everything inside a form sheet.
 ///
-/// On TV ([tv]) the field is 76 px high with 28 px text, a 22 px label and
+/// On TV ([tv]) the field is 76 px high with 28 px text, a 28 px label (19 px once floated) and
 /// 16 px corners: readable from the sofa, as big as the panel's rows.
 ThemeData _formTheme(ThemeData base, {bool tv = false}) {
   OutlineInputBorder border(Color? color) => OutlineInputBorder(
@@ -1150,7 +1150,7 @@ ThemeData _formTheme(ThemeData base, {bool tv = false}) {
       focusedBorder: border(const Color(0x4DFFFFFF)),
       errorBorder: border(KSettings.destructive),
       focusedErrorBorder: border(KSettings.destructive),
-      labelStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 22 : null, color: KColors.textSecondary),
+      labelStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 28 : null, color: KColors.textSecondary),
       hintStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 28 : null, color: KColors.textTertiary),
       errorStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 22 : 13, color: KSettings.destructive),
       suffixStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 28 : null, color: KColors.textSecondary),

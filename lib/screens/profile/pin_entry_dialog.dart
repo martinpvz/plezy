@@ -123,6 +123,7 @@ class _PinEntryDialogState extends State<PinEntryDialog> with SingleTickerProvid
     if (tv) {
       return KTvPanelScaffold(
         title: widget.userName,
+        subtitle: t.profiles.enterPin,
         body: Center(child: input),
       );
     }
@@ -143,7 +144,7 @@ class _PinEntryDialogState extends State<PinEntryDialog> with SingleTickerProvid
             const Center(child: AppIcon(Symbols.lock_rounded, fill: 1, size: 28, color: KColors.text)),
             const SizedBox(height: 12),
           ],
-          KSheetTitle(widget.userName),
+          KSheetTitle(widget.userName, message: t.profiles.enterPin),
           SizedBox(height: desktop ? 20 : 22),
           Center(child: input),
           const SizedBox(height: 22),
@@ -554,7 +555,8 @@ class _TvPinInputState extends State<_TvPinInput> with ControllerDisposerMixin {
         _deleteLastDigit();
         return;
       case _PinKeyType.close:
-        widget.onCancel();
+        // Desktop shows no X: the "Cancelar" button is right there.
+        if (_look != _PinLook.desktop) widget.onCancel();
         return;
     }
   }
@@ -642,6 +644,10 @@ class _TvPinInputState extends State<_TvPinInput> with ControllerDisposerMixin {
   }
 
   Widget _buildKey(BuildContext context, _PinKey key, int row, int column) {
+    // Desktop: the X would repeat "Cancelar"; its place stays empty.
+    if (key.type == _PinKeyType.close && _look == _PinLook.desktop) {
+      return SizedBox(width: _keySize, height: _keySize);
+    }
     final colorScheme = Theme.of(context).colorScheme;
     final selected = row == _row && column == _column;
     // Kinora: grey glass keys, only the selected one is solid white.

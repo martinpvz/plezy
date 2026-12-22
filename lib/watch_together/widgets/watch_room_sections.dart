@@ -13,6 +13,7 @@ import '../../kinora/sheet_menu.dart';
 import '../../kinora/settings/settings_style.dart';
 import '../../kinora/tokens.dart';
 import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_side_panel.dart';
 import '../../utils/dialogs.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../widgets/app_icon.dart';
@@ -207,6 +208,20 @@ class WatchSheetPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      // TV: the panel every other TV panel is (title 36 / 800, 56 px paddings);
+      // no close button, Back closes it (or pops a nested page).
+      return WatchSessionGuard(
+        child: KTvPanelScaffold(
+          title: title,
+          body: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      );
+    }
     return WatchSessionGuard(
       child: BottomSheetPageScaffold(
         title: title,
@@ -994,13 +1009,13 @@ class WatchHostBadge extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     if (watchKinora(context)) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: EdgeInsets.symmetric(horizontal: kinoraTvLayout(context) ? 12 : 8, vertical: 3),
         decoration: const BoxDecoration(color: Color(0x24FFFFFF), borderRadius: BorderRadius.all(Radius.circular(8))),
         child: Text(
           t.watchTogether.hostBadge,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 10,
+            fontSize: kinoraTvLayout(context) ? 20 : 10,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.6,
             color: KColors.text,

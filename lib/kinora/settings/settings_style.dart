@@ -289,7 +289,7 @@ class KSettingsRow extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: DefaultTextStyle.merge(
-                          style: TextStyle(fontFamily: 'Inter', fontSize: 20, height: 1.3, color: secondary),
+                          style: TextStyle(fontFamily: 'Inter', fontSize: 22, height: 1.3, color: secondary),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           child: subtitle!,

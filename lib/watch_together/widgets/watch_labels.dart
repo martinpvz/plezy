@@ -196,5 +196,14 @@ String watchMatchStateText(owp.MatchState state) => switch (state) {
   owp.MatchState.unavailable => t.watchTogether.matchUnavailable,
 };
 
-/// A sync offset as the offset controls show it: "+200ms", "-1.5s".
-String watchOffsetText(int offsetMs) => formatSyncOffset(offsetMs.toDouble());
+/// A sync offset as the room shows it: "0 ms", "+100 ms", "-1 s", "+1.5 s".
+/// Private to the watch-together screens; swap for the shared formatter once
+/// it reads this way.
+String watchOffsetText(int offsetMs) {
+  if (offsetMs == 0) return '0 ms';
+  final sign = offsetMs > 0 ? '+' : '-';
+  final abs = offsetMs.abs();
+  if (abs < 1000) return '$sign$abs ms';
+  final seconds = abs / 1000;
+  return '$sign${seconds == seconds.roundToDouble() ? seconds.round() : seconds.toStringAsFixed(1)} s';
+}

@@ -3198,6 +3198,9 @@ class Translations$profiles$en {
 	/// en: 'Incorrect PIN.'
 	String get incorrectPin => 'Incorrect PIN.';
 
+	/// en: 'Enter PIN'
+	String get enterPin => 'Enter PIN';
+
 	/// en: 'Incorrect PIN. Please try again.'
 	String get incorrectPinTryAgain => 'Incorrect PIN. Please try again.';
 
@@ -10233,6 +10236,7 @@ extension on Translations {
 			'profiles.borrowConnectionBorrowed' => 'Connection borrowed.',
 			'profiles.borrowFailed' => 'Failed to borrow connection.',
 			'profiles.incorrectPin' => 'Incorrect PIN.',
+			'profiles.enterPin' => 'Enter PIN',
 			'profiles.incorrectPinTryAgain' => 'Incorrect PIN. Please try again.',
 			'profiles.sourceProfileMissingParentAccount' => 'Source profile is missing its parent account.',
 			'profiles.failedToLoadHomeUsers' => 'Could not load your Plex Home users. Check your connection and try again.',
@@ -10719,9 +10723,9 @@ extension on Translations {
 			'startup.repairBodySessionsUncertain' => 'Trackers (MAL, AniList, Simkl, Trakt) and Seerr are stored separately and may or may not survive. Kinora will tell you exactly what it kept.',
 			'startup.repairConfirm' => 'Repair',
 			'startup.repairSucceeded' => 'Storage repaired',
-			'startup.repairNeedsRestart' => 'Storage repaired — restart required',
 			_ => null,
 		} ?? switch (path) {
+			'startup.repairNeedsRestart' => 'Storage repaired — restart required',
 			'startup.restartRequiredBody' => 'Your data was repaired, but Kinora has to start fresh before it can use it. Close Kinora and open it again.',
 			'startup.quitPlezy' => 'Quit Kinora',
 			'startup.repairFailed' => 'Repair failed',
@@ -11233,9 +11237,9 @@ extension on Translations {
 			'downloads.music' => 'Music',
 			'downloads.tracksQueued' => ({required Object count}) => '${count} tracks queued for download',
 			'downloads.noDownloads' => 'No downloads yet',
-			'downloads.noDownloadsDescription' => 'Downloaded content will appear here for offline viewing',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.noDownloadsDescription' => 'Downloaded content will appear here for offline viewing',
 			'downloads.downloadNow' => 'Download',
 			'downloads.deleteDownload' => 'Delete download',
 			'downloads.retryDownload' => 'Retry download',
@@ -11747,9 +11751,9 @@ extension on Translations {
 			'addServer.connectToMediaBrowserCard' => ({required Object product}) => 'Connect to ${product}',
 			'addServer.connectToMediaBrowserCardSubtitle' => 'Enter your server URL, username, and password.',
 			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Sign in to your ${product} server. Binds to ${name}.',
-			'addServer.borrowFromAnotherProfile' => 'Borrow from another profile',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.borrowFromAnotherProfile' => 'Borrow from another profile',
 			'addServer.borrowFromAnotherProfileSubtitle' => 'Reuse another profile\'s connection. PIN-protected profiles require a PIN.',
 			'addServer.invalidCredentials' => 'Invalid username or password',
 			'addServer.authResponseNotJson' => 'The authentication response was not valid JSON',

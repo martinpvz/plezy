@@ -204,7 +204,9 @@ void main() {
         await _tap(tester, find.text(label));
         await world.until(() => guest.state.offsetMs == expected, 'the offset is $expected');
         await tester.pump();
-        expect(find.text(watchOffsetText(expected)), findsOneWidget);
+        // The readout (it carries its own style), not a step button that happens to say the same ("+100 ms").
+        final readouts = find.text(watchOffsetText(expected)).evaluate().where((e) => (e.widget as Text).style != null);
+        expect(readouts, hasLength(1));
       }
 
       await step(t.watchTogether.offsetPlusTenth, 100);

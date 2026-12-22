@@ -1124,6 +1124,7 @@
     "borrowConnectionBorrowed": "Connection borrowed.",
     "borrowFailed": "Failed to borrow connection.",
     "incorrectPin": "Incorrect PIN.",
+    "enterPin": "Enter PIN",
     "incorrectPinTryAgain": "Incorrect PIN. Please try again.",
     "sourceProfileMissingParentAccount": "Source profile is missing its parent account.",
     "failedToLoadHomeUsers": "Could not load your Plex Home users. Check your connection and try again.",

@@ -66,4 +66,12 @@ void main() {
     expect(watchDisplayName('Plezy'), 'Kinora');
     expect(watchDisplayName('Ben'), 'Ben');
   });
+
+  test('offsets read with a space and no plus sign on zero', () {
+    expect(watchOffsetText(0), '0 ms');
+    expect(watchOffsetText(100), '+100 ms');
+    expect(watchOffsetText(-100), '-100 ms');
+    expect(watchOffsetText(-1000), '-1 s');
+    expect(watchOffsetText(1500), '+1.5 s');
+  });
 }

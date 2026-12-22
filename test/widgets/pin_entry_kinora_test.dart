@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/phone_layout.dart';
@@ -86,6 +87,9 @@ void main() {
     String? result = 'unset';
     await open(tester, _Mode.desktop, (r) => result = r);
     expect(find.byKey(const ValueKey('kdesktop-dialog')), findsOneWidget);
+    // One grey line under the name; the keypad's X would repeat "Cancelar".
+    expect(find.text(t.profiles.enterPin), findsOneWidget);
+    expect(find.byIcon(Symbols.close_rounded), findsNothing);
     expect(find.text('5'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
