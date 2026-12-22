@@ -106,6 +106,9 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> with SingleTicker
 
   Size _size = Size.zero;
   String? _wanted;
+
+  /// The path of the bake last put on show.
+  String? _shownPath;
   int _gen = 0;
   ImageProvider? _provider;
   ImageStream? _stream;
@@ -163,13 +166,17 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> with SingleTicker
     if (covered) {
       _gen++;
       _clearStream();
+      // What was asked but not yet on show was just cancelled: ask again on
+      // uncover (a quick Select and Back must not leave the old title's photo).
+      if (_wanted != _shownPath) _wanted = null;
       if (!KTvPerf.tight) return;
       KTvPerf.evict([_provider]);
       _provider = null;
       _wanted = null;
+      _shownPath = null;
       _fade.stop();
       setState(_dropBakes);
-    } else if (_base == null) {
+    } else {
       _sync(widget.item.value);
     }
   }
@@ -208,6 +215,7 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> with SingleTicker
     // Fully hidden: start over, nothing of the last visit should show.
     if (widget.visible.value == 0 && (_base != null || _incoming != null)) {
       _fade.stop();
+      _shownPath = null;
       if (KTvPerf.tight) KTvPerf.evict([_provider]);
       setState(_dropBakes);
     }
@@ -238,8 +246,11 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> with SingleTicker
     listener = ImageStreamListener(
       (info, _) {
         _clearStream();
-        if (!mounted || gen != _gen) return;
-        unawaited(_bake(gen, path, info.image.clone()));
+        final stale = !mounted || gen != _gen;
+        final image = stale ? null : info.image.clone();
+        // The listener's own handle: freed here, or the eviction below waits for the GC.
+        info.dispose();
+        if (image != null) unawaited(_bake(gen, path, image));
       },
       onError: (_, _) {
         _clearStream();
@@ -273,6 +284,7 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> with SingleTicker
       baked.dispose();
       return;
     }
+    _shownPath = path;
     _show(baked);
   }
 

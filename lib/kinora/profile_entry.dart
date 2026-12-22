@@ -167,7 +167,8 @@ class ProfileEntryFlight extends ChangeNotifier {
     final size = (KGlassAvatarRing.defaultAvatarSize * MediaQuery.devicePixelRatioOf(context)).round();
     final provider = profileAvatarImageProvider(profile, derivedUrl: avatarUrl, cacheSize: size);
     if (provider == null) return;
-    final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
+    // Each call hands the listener its own handle to free.
+    final listener = ImageStreamListener((info, _) => info.dispose(), onError: (_, _) {});
     _headerImage = provider.resolve(createLocalImageConfiguration(context))..addListener(listener);
     _headerImageListener = listener;
   }

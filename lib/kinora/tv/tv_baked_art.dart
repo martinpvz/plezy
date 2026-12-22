@@ -325,7 +325,10 @@ class KTvBakedArtState extends State<KTvBakedArt> {
   }
 
   void _onImage(int gen, ImageInfo info, bool synchronous) {
-    if (gen != _gen) return;
+    if (gen != _gen) {
+      info.dispose();
+      return;
+    }
     // One frame is all a backdrop needs.
     final stream = _stream;
     final listener = _listener;
@@ -334,6 +337,7 @@ class KTvBakedArtState extends State<KTvBakedArt> {
     _listener = null;
     final source = info.image.clone();
     final scale = info.scale;
+    info.dispose();
     final done = Completer<void>();
     _waiting = source;
     _waitingDone = done;

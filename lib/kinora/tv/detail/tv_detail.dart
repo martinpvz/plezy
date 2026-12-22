@@ -310,6 +310,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
     late final ImageStreamListener listener;
     listener = ImageStreamListener(
       (info, synchronous) {
+        info.dispose();
         if (!done.isCompleted) done.complete(synchronous);
       },
       onError: (_, _) {
