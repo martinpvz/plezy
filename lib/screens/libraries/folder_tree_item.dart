@@ -205,7 +205,7 @@ class _FolderTreeItemState extends State<FolderTreeItem> with ContextMenuTapMixi
       parts.add(formatDurationTextual(item.durationMs!));
     }
     if (item.rating != null) {
-      parts.add('★ ${item.rating!.toStringAsFixed(1)}');
+      parts.add('★ ${formatDecimal(item.rating!, 1)}');
     }
 
     return parts.join(' · ');

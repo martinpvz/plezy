@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/i18n/app_locale_utils.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/utils/formatters.dart';
+import 'package:plezy/utils/rating_utils.dart';
 
 void main() {
   setUp(() => LocaleSettings.setLocaleSync(AppLocale.en));
@@ -209,6 +210,28 @@ void main() {
     test('non-1 rate with normalAtOne still renders numeric', () {
       expect(formatPlaybackRate(0.5, normalAtOne: true), '0.5x');
       expect(formatPlaybackRate(2.0, normalAtOne: true), '2x');
+    });
+  });
+
+  group('season label', () {
+    test('is written in the locale (T1 in Spanish)', () async {
+      expect(t.tvDetail.seasonShort(season: '1'), 'S1');
+      await LocaleSettings.setLocale(AppLocale.es);
+      expect(t.tvDetail.seasonShort(season: '1'), 'T1');
+      expect(seasonEpisodeCode(1, 3), 'T1 E3');
+    });
+  });
+
+  group('scores', () {
+    test('use the locale decimal mark everywhere', () async {
+      expect(formatRating(7.8), '7.8');
+      expect(ratingInfoForSource('imdb', 7.8)!.formattedValue, '7.8');
+      await LocaleSettings.setLocale(AppLocale.es);
+      expect(formatRating(7.8), '7,8');
+      expect(formatRating(8), '8');
+      expect(ratingInfoForSource('imdb', 7.8)!.formattedValue, '7,8');
+      expect(ratingInfoForSource('letterboxd', 7.8)!.formattedValue, '3,9');
+      expect(ratingInfoForSource('tmdb', 7.8)!.formattedValue, '78%');
     });
   });
 

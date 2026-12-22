@@ -220,8 +220,21 @@ String? formatSeasonEpisodeLabel(int? season, int? episode) {
   return seasonEpisodeCode(season, episode);
 }
 
+/// [value] with exactly [digits] decimals and the locale's decimal mark ("7,8" in Spanish): the one way a score is
+/// written, so the chips and the meta line agree.
+String formatDecimal(double value, int digits) {
+  try {
+    return NumberFormat.decimalPatternDigits(
+      locale: LocaleSettings.currentLocale.languageTag,
+      decimalDigits: digits,
+    ).format(value);
+  } on ArgumentError {
+    return value.toStringAsFixed(digits);
+  }
+}
+
 String formatRating(double value) =>
-    value == value.truncateToDouble() ? value.toInt().toString() : value.toStringAsFixed(1);
+    value == value.truncateToDouble() ? value.toInt().toString() : formatDecimal(value, 1);
 
 final RegExp _trailingZeroPattern = RegExp(r'\.?0+$');
 

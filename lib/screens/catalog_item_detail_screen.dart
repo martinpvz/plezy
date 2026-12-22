@@ -849,7 +849,7 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
     }
 
     if (item.rating case final rating?) {
-      var score = rating.toStringAsFixed(1);
+      var score = formatDecimal(rating, 1);
       if (item.votes case final votes?) {
         score = '$score (${t.explore.stats.votes(n: compact.format(votes))})';
       }
@@ -957,7 +957,7 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
       final source = ratingSourceLabel(rating.source);
       final badge = ratingInfoForSource(rating.source, rating.value);
       if (source == null && badge == null) continue;
-      var label = badge == null ? '$source ${rating.value.toStringAsFixed(1)}' : badge.formattedValue;
+      var label = badge == null ? '$source ${formatDecimal(rating.value, 1)}' : badge.formattedValue;
       if (rating.votes case final votes?) {
         label = '$label (${t.explore.stats.votes(n: compact.format(votes))})';
       }
@@ -1094,7 +1094,7 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
       add(t.explore.detail.physicalRelease, dateFormat.format(date.toLocal()));
     }
     if (item.endDate case final date?) add(t.explore.detail.ended, dateFormat.format(date.toLocal()));
-    if (item.userRating case final rating?) add(t.explore.detail.yourRating, rating.toStringAsFixed(1));
+    if (item.userRating case final rating?) add(t.explore.detail.yourRating, formatDecimal(rating, 1));
     if (item.budget case final budget?) add(t.explore.detail.budget, currency.format(budget));
     if (item.revenue case final revenue?) add(t.explore.detail.revenue, currency.format(revenue));
     add(t.explore.detail.contentAdvisory, item.contentAdvisory);
