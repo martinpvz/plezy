@@ -76,7 +76,10 @@ class StateMessageWidget extends StatelessWidget {
         child: Column(
           mainAxisAlignment: .center,
           children: [
-            if (icon != null) ...[AppIcon(icon, size: 52, color: KColors.textTertiary), const SizedBox(height: 16)],
+            if (icon != null) ...[
+              AppIcon(icon, size: 52, fill: 0, color: KColors.textTertiary),
+              const SizedBox(height: 16),
+            ],
             Text(message, textAlign: TextAlign.center, style: KText.title.copyWith(fontSize: 20)),
             if (subtitle != null) ...[
               const SizedBox(height: 6),
