@@ -90,10 +90,26 @@ class KDownloadsPageState extends State<KDownloadsPage> {
   _Filter _filter = _Filter.all;
   int? _freeBytes;
 
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_loadFree());
+  /// [DownloadProvider.structureVersion] the free space was read at.
+  int? _freeFor;
+  Timer? _freeTimer;
+
+  /// Reads the free space on the first build and again after downloads start,
+  /// finish or go, at most every few seconds: a series queues its episodes one
+  /// by one.
+  void _syncFree(int version) {
+    if (_freeFor == version || _freeTimer != null) return;
+    if (_freeFor == null) {
+      _freeFor = version;
+      unawaited(_loadFree());
+      return;
+    }
+    _freeTimer = Timer(const Duration(seconds: 3), () {
+      _freeTimer = null;
+      if (!mounted) return;
+      _freeFor = context.read<DownloadProvider>().structureVersion;
+      unawaited(_loadFree());
+    });
   }
 
   Future<void> _loadFree() async {
@@ -110,6 +126,7 @@ class KDownloadsPageState extends State<KDownloadsPage> {
 
   @override
   void dispose() {
+    _freeTimer?.cancel();
     _scroll.dispose();
     _firstChipNode.dispose();
     super.dispose();
@@ -140,7 +157,7 @@ class KDownloadsPageState extends State<KDownloadsPage> {
   @override
   Widget build(BuildContext context) {
     // The list is rebuilt when the rows can change, not on every progress event.
-    context.select<DownloadProvider, int>((p) => p.structureVersion);
+    _syncFree(context.select<DownloadProvider, int>((p) => p.structureVersion));
     final provider = context.read<DownloadProvider>();
     final groups = provider.downloadGroups;
 
@@ -236,7 +253,6 @@ class KDownloadsPageState extends State<KDownloadsPage> {
       backgroundColor: KColors.bg,
       body: Stack(
         children: [
-          // Horizontal-only SafeArea: rows clear a landscape notch.
           Positioned.fill(
             child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
@@ -263,7 +279,7 @@ class KDownloadsPageState extends State<KDownloadsPage> {
   };
 
   Widget _rows(List<DownloadGroup> groups, {required bool held, required bool twoColumns}) {
-    final inset = EdgeInsetsDirectional.only(start: KSpace.screenH + kinoraSidebarInset(context), end: KSpace.screenH);
+    final inset = _rowInset(context);
     if (!twoColumns) {
       return SliverPadding(
         padding: inset,
@@ -423,7 +439,8 @@ class KDownloadsPageState extends State<KDownloadsPage> {
         if (running) _MenuItem('pause', Symbols.pause_rounded, t.common.pause),
         if (paused) _MenuItem('resume', Symbols.play_circle_rounded, t.common.resume),
         if (failed) _MenuItem('retry', Symbols.refresh_rounded, t.common.retry),
-        _MenuItem('view', Symbols.info_rounded, t.downloads.viewTitle),
+        // An album has no page offline: opening it is playing it.
+        if (group.kind != DownloadGroupKind.album) _MenuItem('view', Symbols.info_rounded, t.downloads.viewTitle),
         _MenuItem('delete', Symbols.delete_rounded, t.downloads.deleteDownload, destructive: true),
       ],
     );
@@ -462,8 +479,6 @@ class _MenuItem<T> {
   final bool destructive;
 }
 
-/// A [Listenable] that never fires: the page works without an offline-mode
-/// provider (tests, or before the shell has one).
 /// Whether running downloads are waiting for a connection: offline mode, no
 /// network, or Wi-Fi only on mobile data. Null provider (no server, no
 /// network stack yet) means nothing is held.
@@ -473,6 +488,8 @@ bool downloadsHeldForNetwork(OfflineModeProvider? offline) {
   return offline.isOffline || !offline.hasNetworkConnection || (wifiOnly && offline.isCellularOnly);
 }
 
+/// A [Listenable] that never fires: the page works without an offline-mode
+/// provider (tests, or before the shell has one).
 class _NeverChanges implements Listenable {
   const _NeverChanges();
   @override
@@ -642,6 +659,11 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
+/// Side margins of the rows and their labels: they clear the desktop sidebar,
+/// and the notch of a phone in landscape.
+EdgeInsets _rowInset(BuildContext context) =>
+    MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0) + const EdgeInsets.symmetric(horizontal: KSpace.screenH);
+
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
 
@@ -651,7 +673,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverToBoxAdapter(
       child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(KSpace.screenH + kinoraSidebarInset(context), 22, KSpace.screenH, 4),
+        padding: _rowInset(context).copyWith(top: 22, bottom: 4),
         child: Semantics(
           header: true,
           child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: KText.section),
@@ -666,8 +688,7 @@ class _SectionLabel extends StatelessWidget {
 // -----------------------------------------------------------------------
 
 /// The line under a title: "6 de 10 episodios · 3,1 GB" for a series,
-/// "1 h 51 min · 1,87 GB" for a single title.
-/// "6 de 10 episodios · 3,1 GB" / "1 h 51 min · 1,87 GB" / "9 canciones · 81 MB".
+/// "1 h 51 min · 1,87 GB" for a movie, "9 canciones · 81 MB" for an album.
 String downloadDetailLine(DownloadGroup group, DownloadSummary summary) {
   final parts = <String>[];
   switch (group.kind) {
@@ -717,7 +738,7 @@ Widget _poster(BuildContext context, DownloadGroup group, double width, double h
 
 /// One row of the list. It follows its own progress (the page behind it does
 /// not rebuild), so its text, bar and time left change while the rest stays.
-class DownloadRow extends StatelessWidget {
+class DownloadRow extends StatefulWidget {
   const DownloadRow({super.key, required this.group, required this.held, required this.actions, required this.onMenu});
 
   final DownloadGroup group;
@@ -732,12 +753,23 @@ class DownloadRow extends StatelessWidget {
   static const double posterHeight = 84;
 
   @override
+  State<DownloadRow> createState() => _DownloadRowState();
+}
+
+class _DownloadRowState extends State<DownloadRow> {
+  /// Lives with the row: a key made in [build] would rebuild the button, and
+  /// drop its focus, on every progress event.
+  final GlobalKey _moreKey = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
+    final DownloadRow(:group, :held, :actions, :onMenu) = widget;
+    const posterWidth = DownloadRow.posterWidth;
+    const posterHeight = DownloadRow.posterHeight;
     final summary = context.select<DownloadProvider, DownloadSummary>((p) => p.summaryFor(group));
-    final moreKey = GlobalKey();
     final ready = summary.state == DownloadGroupState.completed;
 
-    Rect? anchor() => KDownloadsPageState._anchorOf(moreKey);
+    Rect? anchor() => KDownloadsPageState._anchorOf(_moreKey);
     void menu() => unawaited(onMenu(context, group, anchor()));
 
     final posterH = group.kind == DownloadGroupKind.album ? posterWidth : posterHeight;
@@ -773,7 +805,7 @@ class DownloadRow extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   KeyedSubtree(
-                    key: moreKey,
+                    key: _moreKey,
                     child: _FocusTap(
                       onSelect: menu,
                       borderRadius: 22,

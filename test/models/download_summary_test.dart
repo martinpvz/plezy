@@ -103,4 +103,16 @@ void main() {
     final group = groupDownloads(downloads: downloads, metadata: metadata).single;
     expect(summarizeGroup(group, downloads), summarizeGroup(group, downloads));
   });
+
+  test('what a failed episode had stored is not progress of the rest', () {
+    final downloads = {
+      'srv:e1': p('srv:e1', DownloadStatus.failed, downloaded: 900, total: 1000),
+      'srv:e2': p('srv:e2', DownloadStatus.downloading, downloaded: 100, total: 1000),
+    };
+    final group = groupDownloads(downloads: downloads, metadata: metadata).single;
+    final summary = summarizeGroup(group, downloads);
+    expect(summary.fraction, 0.1);
+    // It does take space, though.
+    expect(summary.bytesOnDisk, 1000);
+  });
 }

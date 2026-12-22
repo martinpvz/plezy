@@ -45,6 +45,8 @@ import '../libraries/content_state_builder.dart';
 import 'downloads_options.dart';
 import 'downloads_page.dart';
 import '../../providers/offline_mode_provider.dart';
+import '../../providers/offline_watch_provider.dart';
+import '../../utils/dialogs.dart';
 import '../../media/media_backend.dart';
 import '../../media/media_kind.dart';
 import '../../models/download_summary.dart';
@@ -224,6 +226,7 @@ class DownloadsScreenState extends State<DownloadsScreen>
                   ? null
                   : downloadProvider.getArtworkLocalPath(ServerId(item.serverId!), item.thumbPath),
               onOpenItem: (item) => unawaited(navigateToMediaItem(context, item, isOffline: true)),
+              onPlayGroup: (group) => unawaited(_playGroup(group)),
               onOpenAlbum: (album) {
                 final tracks = downloadProvider.getDownloadedTracksForAlbum(album.globalKey);
                 if (tracks.isNotEmpty) {
@@ -248,7 +251,7 @@ class DownloadsScreenState extends State<DownloadsScreen>
                 globalKey,
                 (client) => unawaited(downloadProvider.retryDownload(globalKey, client)),
               ),
-              onDelete: downloadProvider.deleteDownload,
+              onDelete: (group) => unawaited(_confirmDeleteGroup(group)),
               onSyncRules: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SyncRulesScreen())),
               onRetryAllFailed: downloadProvider.hasFailedDownloads
                   ? () => _retryDownloads(downloadProvider.failedDownloadKeys)
@@ -266,7 +269,7 @@ class DownloadsScreenState extends State<DownloadsScreen>
     final provider = context.read<DownloadProvider>();
     return DownloadsActions(
       view: _viewGroup,
-      play: _playGroup,
+      play: (group) => unawaited(_playGroup(group)),
       pause: (key) => unawaited(provider.pauseDownload(key)),
       resume: (key) => _withDownloadClient(key, (client) => unawaited(provider.resumeDownload(key, client))),
       retry: _retryDownloads,
@@ -304,17 +307,33 @@ class DownloadsScreenState extends State<DownloadsScreen>
       case DownloadGroupKind.series:
         unawaited(navigateToMediaItem(context, _showOf(group), isOffline: true));
       case DownloadGroupKind.album:
-        _playGroup(group);
+        unawaited(_playGroup(group));
     }
   }
 
-  void _playGroup(DownloadGroup group) {
+  /// A row stands for a whole series: one press must not drop fifty episodes.
+  Future<void> _confirmDeleteGroup(DownloadGroup group) async {
+    final confirmed = await showDeleteConfirmation(
+      context,
+      title: t.downloads.deleteDownload,
+      message: t.downloads.deleteConfirm(title: group.title),
+    );
+    if (confirmed && mounted) await context.read<DownloadProvider>().deleteDownload(group.key);
+  }
+
+  Future<void> _playGroup(DownloadGroup group) async {
     final provider = context.read<DownloadProvider>();
     switch (group.kind) {
       case DownloadGroupKind.movie:
         unawaited(navigateToMediaItem(context, group.item!, isOffline: true, playDirectly: true));
       case DownloadGroupKind.series:
-        // The first episode that is on the device, in season and episode order.
+        // Where the viewer left the series, among what is on the device.
+        final next = await context.read<OfflineWatchProvider?>()?.getNextUnwatchedEpisode(group.key);
+        if (!mounted) return;
+        if (next != null) {
+          unawaited(navigateToMediaItem(context, next, isOffline: true, playDirectly: true));
+          return;
+        }
         for (var i = 0; i < group.leafKeys.length; i++) {
           if (provider.progressFor(group.leafKeys[i])?.status == DownloadStatus.completed) {
             unawaited(navigateToMediaItem(context, group.leaves[i], isOffline: true, playDirectly: true));

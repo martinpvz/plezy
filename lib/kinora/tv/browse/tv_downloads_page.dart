@@ -47,6 +47,7 @@ class KTvDownloadsPage extends StatefulWidget {
     required this.onSyncRules,
     this.onRetryAllFailed,
     required this.onFocusTopBar,
+    this.onPlayGroup,
     this.groups,
     this.summaryOf,
     this.heldForNetwork = false,
@@ -64,10 +65,15 @@ class KTvDownloadsPage extends StatefulWidget {
   final void Function(String globalKey) onPause;
   final void Function(String globalKey) onResume;
   final void Function(String globalKey) onRetry;
-  final void Function(String globalKey) onDelete;
+
+  /// Asks and deletes the whole row: a movie, a series or an album.
+  final void Function(DownloadGroup group) onDelete;
   final VoidCallback onSyncRules;
   final VoidCallback? onRetryAllFailed;
   final VoidCallback onFocusTopBar;
+
+  /// Plays what is on the device of a row. Null: opens its page.
+  final void Function(DownloadGroup group)? onPlayGroup;
 
   /// Movies, series and albums of the Manage tab. Null: grouped here from
   /// [downloads] and [metadata].
@@ -112,8 +118,11 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
   DownloadSummary _summary(DownloadGroup group) =>
       widget.summaryOf?.call(group) ?? summarizeGroup(group, widget.downloads);
 
+  /// Stops with the page out of sight (another tab, a film on top): each tick
+  /// would redraw the window under it.
   void _syncTimer() {
-    final need = _tab == KTvDownloadsTab.manage && _groups.any((g) => _summary(g).isActive);
+    final need =
+        (_tickers?.value.enabled ?? true) && _tab == KTvDownloadsTab.manage && _groups.any((g) => _summary(g).isActive);
     if (need && _timer == null) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick.value++);
     } else if (!need && _timer != null) {
@@ -122,9 +131,17 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
     }
   }
 
+  ValueListenable<TickerModeData>? _tickers;
+
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Listened to rather than depended on: a film on top must not rebuild the page.
+    final tickers = TickerMode.getValuesNotifier(context);
+    if (!identical(tickers, _tickers)) {
+      _tickers?.removeListener(_syncTimer);
+      _tickers = tickers..addListener(_syncTimer);
+    }
     _syncTimer();
   }
 
@@ -144,6 +161,7 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
 
   @override
   void dispose() {
+    _tickers?.removeListener(_syncTimer);
     _timer?.cancel();
     _tick.dispose();
     for (final node in _chipNodes) {
@@ -211,13 +229,13 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
     final stopped = _leavesIn(group, {DownloadStatus.paused, DownloadStatus.partial}).isNotEmpty;
     final failed = _leavesIn(group, {DownloadStatus.failed}).isNotEmpty;
     final item = group.item;
-    final canOpen = item != null && summary.itemsDone > 0;
+    final canOpen = summary.itemsDone > 0 && (item != null || widget.onPlayGroup != null);
     final entries = <KTvMenuEntry<String>>[
       if (canOpen) KTvMenuEntry(value: 'open', label: t.common.play, icon: Symbols.play_arrow_rounded),
       if (running) KTvMenuEntry(value: 'pause', label: t.common.pause, icon: Symbols.pause_rounded),
       if (stopped) KTvMenuEntry(value: 'resume', label: t.common.resume, icon: Symbols.play_arrow_rounded),
       if (failed) KTvMenuEntry(value: 'retry', label: t.common.retry, icon: Symbols.refresh_rounded),
-      if (item != null && group.kind != DownloadGroupKind.movie)
+      if (item != null && group.kind != DownloadGroupKind.album)
         KTvMenuEntry(value: 'view', label: t.downloads.viewTitle, icon: Symbols.info_rounded),
       KTvMenuEntry(value: 'delete', label: t.downloads.deleteDownload, icon: Symbols.delete_rounded),
     ];
@@ -233,9 +251,11 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
       case 'retry':
         _leavesIn(group, {DownloadStatus.failed}).forEach(widget.onRetry);
       case 'delete':
-        widget.onDelete(group.key);
+        widget.onDelete(group);
       case 'open':
-        if (group.kind == DownloadGroupKind.album) {
+        if (widget.onPlayGroup != null) {
+          widget.onPlayGroup!(group);
+        } else if (group.kind == DownloadGroupKind.album) {
           widget.onOpenAlbum(item!);
         } else {
           widget.onOpenItem(item!);

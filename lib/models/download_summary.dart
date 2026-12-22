@@ -193,6 +193,9 @@ DownloadSummary summarizeGroup(
   var queued = 0;
   var paused = 0;
   var onDisk = 0;
+  // Failed leaves have no size of their own in the total, so what they had
+  // stored does not count as progress either.
+  var failedBytes = 0;
   var knownSizeSum = 0;
   var knownSizeCount = 0;
   var bytesLeftKnown = 0;
@@ -216,6 +219,7 @@ DownloadSummary summarizeGroup(
       case DownloadStatus.failed:
         failed++;
         onDisk += p.downloadedBytes;
+        failedBytes += p.downloadedBytes;
       case DownloadStatus.paused || DownloadStatus.partial:
         paused++;
         onDisk += p.downloadedBytes;
@@ -262,7 +266,7 @@ DownloadSummary summarizeGroup(
   final estimatedTotal = knownSizeSum + averageSize * unknownActive;
   final double fraction;
   if (estimatedTotal > 0) {
-    fraction = (onDisk / estimatedTotal).clamp(0.0, 1.0);
+    fraction = ((onDisk - failedBytes) / estimatedTotal).clamp(0.0, 1.0);
   } else {
     fraction = total == 0 ? 0 : done / total;
   }

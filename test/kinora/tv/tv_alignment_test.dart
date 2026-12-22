@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -570,6 +572,89 @@ void main() {
       expect(find.text(t.tvHome.timeLeft(time: t.tvHome.minutes(minutes: 30))), findsNothing);
 
       // Leaving the page stops the timer (no pending timers at the end).
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the tick stops under a page on top, and delete names the whole row', (tester) async {
+      tvScreen(tester);
+      final movies = _items('Mov', 1);
+      final navigator = GlobalKey<NavigatorState>();
+      var reads = 0;
+      DownloadGroup? deleted;
+      final page = KTvDownloadsPage(
+        initialTab: KTvDownloadsTab.manage,
+        movies: movies,
+        shows: const [],
+        musicAlbums: const [],
+        downloads: {
+          movies.first.globalKey: DownloadProgress(
+            globalKey: movies.first.globalKey,
+            status: DownloadStatus.downloading,
+            progress: 10,
+          ),
+        },
+        metadata: {movies.first.globalKey: movies.first},
+        localArtworkFor: (_) => null,
+        onOpenItem: (_) {},
+        onOpenAlbum: (_) {},
+        onPause: (_) {},
+        onResume: (_) {},
+        onRetry: (_) {},
+        onDelete: (group) => deleted = group,
+        onSyncRules: () {},
+        onFocusTopBar: () {},
+        summaryOf: (g) {
+          reads++;
+          return const DownloadSummary(
+            state: DownloadGroupState.downloading,
+            itemsDone: 0,
+            itemsTotal: 1,
+            bytesOnDisk: 100,
+            bytesTotal: 1000,
+            fraction: 0.1,
+            failedCount: 0,
+          );
+        },
+      );
+      await tester.pumpWidget(
+        host(
+          Navigator(
+            key: navigator,
+            onGenerateRoute: (_) => PageRouteBuilder<void>(pageBuilder: (_, _, _) => page),
+          ),
+        ),
+      );
+      await tester.pump();
+      reads = 0;
+      await tester.pump(const Duration(seconds: 1));
+      expect(reads, greaterThan(0));
+
+      unawaited(
+        navigator.currentState!.push(
+          PageRouteBuilder<void>(pageBuilder: (_, _, _) => const ColoredBox(color: Colors.black)),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      reads = 0;
+      await tester.pump(const Duration(seconds: 3));
+      expect(reads, 0);
+
+      navigator.currentState!.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(seconds: 1));
+      expect(reads, greaterThan(0));
+
+      final state = tester.state<KTvDownloadsPageState>(find.byType(KTvDownloadsPage));
+      state.focusInitial();
+      await tester.pump();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.select);
+      await tester.tap(find.text(t.downloads.deleteDownload));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(deleted?.key, movies.first.globalKey);
       await tester.pumpWidget(const SizedBox());
     });
   });

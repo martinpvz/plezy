@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
@@ -62,7 +63,13 @@ void main() {
     openSyncRules: () {},
   );
 
-  Future<void> pump(WidgetTester tester, {bool offline = false, void Function(List<String>)? retry}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    bool offline = false,
+    void Function(List<String>)? retry,
+    Future<int?> Function()? freeBytes,
+    EdgeInsets notch = EdgeInsets.zero,
+  }) async {
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -74,9 +81,13 @@ void main() {
         ],
         child: MaterialApp(
           theme: monoTheme(MonoPalette.kinora),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(padding: notch, viewPadding: notch),
+            child: child!,
+          ),
           home: KDownloadsPage(
             actions: actions(retry: retry),
-            freeBytes: () async => null,
+            freeBytes: freeBytes ?? () async => null,
           ),
         ),
       ),
@@ -199,5 +210,65 @@ void main() {
     }
     expect(pageRebuilds, 0);
     expect(rowRebuilds, greaterThan(0));
+  });
+
+  testWidgets('the more button keeps its focus while the download runs', (tester) async {
+    seedSeries();
+    await pump(tester);
+    final more = find.descendant(of: find.byType(DownloadRow), matching: find.byIcon(Symbols.more_horiz_rounded));
+    Focus.of(tester.element(more)).requestFocus();
+    await tester.pump();
+    final focused = FocusManager.instance.primaryFocus;
+    expect(focused?.context, isNotNull);
+    manager.debugEmitProgress(
+      const DownloadProgress(
+        globalKey: 'srv:e3',
+        status: DownloadStatus.downloading,
+        progress: 80,
+        downloadedBytes: 800,
+        totalBytes: 1000,
+      ),
+    );
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus, same(focused));
+    expect(focused?.context?.mounted, isTrue);
+  });
+
+  testWidgets('the free space is read again after a download finishes', (tester) async {
+    seedSeries();
+    var free = 5 * 1024 * 1024 * 1024;
+    var reads = 0;
+    await pump(
+      tester,
+      freeBytes: () async {
+        reads++;
+        return free;
+      },
+    );
+    await tester.pump();
+    expect(find.textContaining('5.00 GB'), findsOneWidget);
+    free = 3 * 1024 * 1024 * 1024;
+    for (final key in ['srv:e3', 'srv:e4']) {
+      manager.debugEmitProgress(
+        DownloadProgress(
+          globalKey: key,
+          status: DownloadStatus.completed,
+          progress: 100,
+          downloadedBytes: 1000,
+          totalBytes: 1000,
+        ),
+      );
+      await tester.pump();
+    }
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.textContaining('3.00 GB'), findsOneWidget);
+    expect(reads, 2);
+  });
+
+  testWidgets('rows clear the notch of a phone in landscape', (tester) async {
+    seedSeries();
+    await pump(tester, notch: const EdgeInsets.only(left: 50));
+    expect(tester.getTopLeft(find.byType(DownloadRow)).dx, greaterThanOrEqualTo(50));
   });
 }
