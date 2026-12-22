@@ -13,12 +13,27 @@ import '../../../widgets/app_icon.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../tokens.dart';
 import '../home/tv_rows.dart';
+import '../tv_baked_art.dart';
 import '../tv_focus.dart';
 import '../tv_side_panel.dart';
 import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
 import 'tv_browse_kit.dart';
 import '../../loader.dart';
+
+const double _kBackdropHeight = 520;
+
+/// Test hook: the artwork of the header backdrop (replaces the server image).
+@visibleForTesting
+ImageProvider? Function(String path)? kTvGridDebugArtProvider;
+
+/// The dark ramp laid over the header artwork.
+const LinearGradient _kBackdropScrim = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [Color(0x99000000), Color(0x73000000), KColors.bg],
+  stops: [0, 0.55, 1],
+);
 
 /// Action pill shown in [KTvMediaGridPage]'s header.
 class KTvHeaderAction {
@@ -605,6 +620,13 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
     );
   }
 
+  KTvArtSource? _debugSource() {
+    final path = widget.backdropPath;
+    final hook = kTvGridDebugArtProvider;
+    final provider = hook == null || path == null ? null : hook(path);
+    return provider == null ? null : KTvArtSource(provider: provider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasBackdrop = widget.backdropPath != null || widget.backdropLocalFilePath != null;
@@ -618,34 +640,27 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
               left: 0,
               right: 0,
               top: 0,
-              height: 520,
+              height: _kBackdropHeight,
               child: IgnorePointer(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    RepaintBoundary(
-                      child: OptimizedMediaImage(
-                        client: widget.backdropClient,
-                        imagePath: widget.backdropPath,
-                        localFilePath: widget.backdropLocalFilePath,
-                        width: KTv.designWidth,
-                        height: 520,
-                        imageType: ImageType.art,
-                        placeholder: (_, _) => const ColoredBox(color: KColors.bg),
-                        errorWidget: (_, _, _) => const ColoredBox(color: KColors.bg),
-                      ),
+                // Artwork and scrim in one bitmap, one draw: the live pair is
+                // two full-width passes on every focus move (the gradient is
+                // shaded again each frame).
+                child: RepaintBoundary(
+                  child: KTvBakedArt(
+                    size: const Size(KTv.designWidth, _kBackdropHeight),
+                    scrims: const [KTvScrim(_kBackdropScrim)],
+                    source: _debugSource(),
+                    art: OptimizedMediaImage(
+                      client: widget.backdropClient,
+                      imagePath: widget.backdropPath,
+                      localFilePath: widget.backdropLocalFilePath,
+                      width: KTv.designWidth,
+                      height: _kBackdropHeight,
+                      imageType: ImageType.art,
+                      placeholder: (_, _) => const ColoredBox(color: KColors.bg),
+                      errorWidget: (_, _, _) => const ColoredBox(color: KColors.bg),
                     ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x99000000), Color(0x73000000), KColors.bg],
-                          stops: [0, 0.55, 1],
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

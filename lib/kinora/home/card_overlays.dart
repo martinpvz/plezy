@@ -8,8 +8,10 @@ import '../../media/media_kind.dart';
 import '../../services/settings_service.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/media_progress_bar.dart';
+import '../../widgets/rasterized_gradient.dart';
 import '../resume_progress.dart';
 import '../tokens.dart';
+import '../tv/tv_layout.dart';
 
 /// Kinora phone version of `WatchedIndicator` for card artwork: a white
 /// "glass" check / unwatched count in the corner and a white progress bar
@@ -103,6 +105,13 @@ class KContinueCardOverlay extends StatelessWidget {
   /// Size factor of the text, bar and capsule (the TV cards are drawn larger).
   final double scale;
 
+  static const LinearGradient _scrim = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0x00000000), Color(0x00000000), Color(0x66000000), Color(0xB3000000)],
+    stops: [0, 0.42, 0.72, 1],
+  );
+
   /// An episode nobody has started: the next one from On Deck. It gets the
   /// "Siguiente episodio" capsule instead of a progress bar.
   static bool isNextEpisode(MediaItem item) {
@@ -150,16 +159,13 @@ class KContinueCardOverlay extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00000000), Color(0x00000000), Color(0x66000000), Color(0xB3000000)],
-              stops: [0, 0.42, 0.72, 1],
-            ),
-          ),
-        ),
+        // On a TV the scrim is a strip stretched over the card: Skia shades a
+        // live gradient again on every frame the row repaints. Elsewhere it
+        // stays the plain gradient.
+        if (kinoraTvLayout(context))
+          const RasterizedGradient(gradient: _scrim)
+        else
+          const DecoratedBox(decoration: BoxDecoration(gradient: _scrim)),
         Positioned(
           left: 12 * scale,
           right: 12 * scale,

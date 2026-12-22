@@ -6,6 +6,7 @@ import '../../../media/media_hub.dart';
 import '../../../media/media_item.dart';
 import '../../../media/media_server_client.dart';
 import '../../../widgets/app_icon.dart';
+import '../../../widgets/rasterized_gradient.dart';
 import '../../home/featured_collection.dart';
 import '../../tokens.dart';
 import '../tv_focus.dart';
@@ -75,15 +76,15 @@ class KTvFeaturedCollection extends StatelessWidget {
                 Positioned.fill(
                   child: RepaintBoundary(child: KSeasonSky(theme: theme, fade: 0)),
                 ),
+                // A strip stretched over the card: a live gradient this size is
+                // shaded again on every repaint of the page.
                 const Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x18000000), Color(0x00000000), Color(0x40000000)],
-                        stops: [0.0, 0.45, 1.0],
-                      ),
+                  child: RasterizedGradient(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x18000000), Color(0x00000000), Color(0x40000000)],
+                      stops: [0.0, 0.45, 1.0],
                     ),
                   ),
                 ),

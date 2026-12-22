@@ -12,10 +12,19 @@ import '../../../screens/profile/profile_picker_phone.dart' show ProfilePickerAc
 import '../../../widgets/app_icon.dart';
 import '../../splash/kinora_logo.dart';
 import '../../tokens.dart';
+import '../tv_baked_gradient.dart';
 import '../tv_focus.dart';
 import '../tv_menu.dart';
 import '../tv_tokens.dart';
 import '../../loader.dart';
+
+/// The soft light behind the avatars.
+const RadialGradient kTvProfilePickerGlow = RadialGradient(
+  center: Alignment(0, -0.2),
+  radius: 0.9,
+  colors: [Color(0xFF1A1C22), Color(0xFF000000)],
+  stops: [0, 0.7],
+);
 
 /// "Who's watching?" on TV (Perfiles mockup): big avatar tiles with a white
 /// ring and a 1.1x pop when focused, a lock badge on PIN-protected profiles,
@@ -125,18 +134,9 @@ class _KTvProfilePickerState extends State<KTvProfilePicker> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(0, -0.2),
-                    radius: 0.9,
-                    colors: [Color(0xFF1A1C22), Color(0xFF000000)],
-                    stops: [0, 0.7],
-                  ),
-                ),
-              ),
-            ),
+            // One small bitmap: a live full-screen radial is shaded again on
+            // every frame the page repaints (spinner, focus).
+            const Positioned.fill(child: KTvBakedGradient(gradient: kTvProfilePickerGlow)),
             const Positioned(
               top: KTv.barTop,
               left: KTv.padH,
