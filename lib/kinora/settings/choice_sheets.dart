@@ -38,12 +38,22 @@ bool _desktopDialog(BuildContext context) => kinoraDesktop(context) && !kinoraTv
 /// Opens [builder] in a Kinora sheet capped at 90 % of the screen height; on
 /// desktop in a centred glass dialog instead ([showKDesktopDialog]), so every
 /// caller that goes through the sheet functions gets the desktop presentation.
-Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) {
-  if (_desktopDialog(context)) return showKDesktopDialog<T>(context, builder: builder);
+Future<T?> _showSheet<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  bool useRootNavigator = false,
+  bool dismissible = true,
+}) {
+  if (_desktopDialog(context)) {
+    return showKDesktopDialog<T>(context, builder: builder, dismissible: dismissible);
+  }
   final height = MediaQuery.sizeOf(context).height;
   return showKSheet<T>(
     context,
     isScrollControlled: true,
+    useRootNavigator: useRootNavigator,
+    isDismissible: dismissible,
+    enableDrag: dismissible,
     // An explicit constraint replaces the sheet's default 700 px width cap,
     // so tablets restate it (phones keep the full width).
     constraints: BoxConstraints(
@@ -60,11 +70,16 @@ Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) {
 /// back to where it was when it closes. Bodies close it with
 /// `Navigator.pop`; their buttons, titles and rows draw the desktop layout
 /// themselves (see [KSheetTitle], [KSheetCapsule]).
-Future<T?> showKDesktopDialog<T>(BuildContext context, {required WidgetBuilder builder, double width = 420}) {
+Future<T?> showKDesktopDialog<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  double width = 420,
+  bool dismissible = true,
+}) {
   final reduced = KMotion.reduced(context);
   return showGeneralDialog<T>(
     context: context,
-    barrierDismissible: true,
+    barrierDismissible: dismissible,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: const Color(0x73000000),
     transitionDuration: reduced ? Duration.zero : const Duration(milliseconds: 180),
@@ -114,6 +129,26 @@ class _KDesktopDialogFrame extends StatelessWidget {
     );
   }
 }
+
+/// Opens [builder] as a Kinora sheet (phone / tablet), centred glass dialog
+/// (desktop) or right side panel (TV): the presentation of every function of
+/// this file, for bodies that draw their own content (the profile PIN). The
+/// body closes it with `Navigator.pop`. [dismissible] false keeps a tap
+/// outside, a drag and Esc from closing it (the body must offer its own way out).
+Future<T?> showKContentSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool useRootNavigator = false,
+  bool dismissible = true,
+}) => _showSheet<T>(context, builder, useRootNavigator: useRootNavigator, dismissible: dismissible);
+
+/// Whether [context] draws the desktop dialog layout of this file's bodies
+/// (see [showKDesktopDialog]); for bodies that draw their own content.
+bool kSheetIsDesktopDialog(BuildContext context) => _desktopDialog(context);
+
+/// The padding of a form-like sheet body on this platform (phone sheet above
+/// the keyboard, desktop dialog, TV panel), for bodies that draw their own content.
+EdgeInsets kSheetBodyPadding(BuildContext context) => _bodyPadding(context);
 
 /// Closes the sheet [context] belongs to with [result], only while it is the
 /// top route (stale taps on a covered or closing sheet are dropped).

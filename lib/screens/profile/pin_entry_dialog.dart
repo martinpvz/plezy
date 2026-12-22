@@ -7,6 +7,11 @@ import '../../focus/focus_theme.dart';
 import '../../focus/key_event_utils.dart';
 import '../../focus/focusable_button.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/settings/choice_sheets.dart';
+import '../../kinora/settings/settings_style.dart';
+import '../../kinora/tokens.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_side_panel.dart';
 import '../../mixins/controller_disposer_mixin.dart';
 import '../../profiles/plex_home_switch.dart';
 import '../../utils/platform_detector.dart';
@@ -81,6 +86,7 @@ class _PinEntryDialogState extends State<PinEntryDialog> with SingleTickerProvid
     final theme = Theme.of(context);
     final isTV = PlatformDetector.isTV();
     final isMobile = PlatformDetector.isMobile(context) && !isTV;
+    if (useKinoraChoiceSheets(context)) return _buildKinora(context, isMobile: isMobile);
 
     return AnimatedBuilder(
       animation: _shakeAnimation,
@@ -88,6 +94,62 @@ class _PinEntryDialogState extends State<PinEntryDialog> with SingleTickerProvid
         return Transform.translate(offset: Offset(_shakeAnimation.value, 0), child: child);
       },
       child: isMobile ? _buildMobileDialog(theme) : _buildTvDialog(theme),
+    );
+  }
+
+  /// The Kinora presentation (inside the sheet / dialog / panel that
+  /// [showPinEntryDialog] opens): the lock, the profile's name, four boxes with
+  /// the error under them (the boxes shake), and the keypad on desktop and TV.
+  /// Phones and tablets type on the system keyboard, so they get a plain
+  /// "Cancelar" capsule instead.
+  Widget _buildKinora(BuildContext context, {required bool isMobile}) {
+    final tv = kinoraTvLayout(context);
+    final desktop = kSheetIsDesktopDialog(context);
+    final look = tv
+        ? _PinLook.tv
+        : desktop
+        ? _PinLook.desktop
+        : _PinLook.phone;
+    final input = _TvPinInput(
+      key: _pinInputKey,
+      onSubmit: _submit,
+      onCancel: _cancel,
+      hasError: widget.errorMessage != null,
+      isMobile: isMobile && !tv && !desktop,
+      look: look,
+      errorText: widget.errorMessage,
+      shake: _shakeAnimation,
+    );
+    if (tv) {
+      return KTvPanelScaffold(
+        title: widget.userName,
+        body: Center(child: input),
+      );
+    }
+    final cancel = KSheetCapsule(
+      key: const ValueKey('pin-cancel'),
+      label: t.common.cancel,
+      style: KCapsuleStyle.plain,
+      onTap: _cancel,
+    );
+    return SingleChildScrollView(
+      physics: const ClampingScrollPhysics(),
+      padding: kSheetBodyPadding(context),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!desktop) ...[
+            const Center(child: AppIcon(Symbols.lock_rounded, fill: 1, size: 28, color: KColors.text)),
+            const SizedBox(height: 12),
+          ],
+          KSheetTitle(widget.userName),
+          SizedBox(height: desktop ? 20 : 22),
+          Center(child: input),
+          const SizedBox(height: 22),
+          if (desktop) Align(alignment: Alignment.centerRight, child: cancel) else cancel,
+        ],
+      ),
     );
   }
 
@@ -177,22 +239,63 @@ class _TvPinInput extends StatefulWidget {
   final bool hasError;
   final bool isMobile;
 
+  /// Which presentation draws it: Plezy's own, or the Kinora one on phones, desktop or TV.
+  final _PinLook look;
+
+  /// The wrong-PIN message under the boxes (Kinora looks; Plezy's draws it outside).
+  final String? errorText;
+
+  /// Shakes the boxes and the message (Kinora looks).
+  final Animation<double>? shake;
+
   const _TvPinInput({
     super.key,
     required this.onSubmit,
     required this.onCancel,
     required this.hasError,
     required this.isMobile,
+    this.look = _PinLook.material,
+    this.errorText,
+    this.shake,
   });
 
   @override
   State<_TvPinInput> createState() => _TvPinInputState();
 }
 
+enum _PinLook { material, phone, desktop, tv }
+
 class _TvPinInputState extends State<_TvPinInput> with ControllerDisposerMixin {
-  static const _keySize = 60.0;
-  static const _keyGap = 6.0;
-  static const _rowGap = 6.0;
+  _PinLook get _look => widget.look;
+  bool get _kinora => _look != _PinLook.material;
+  double get _keySize => switch (_look) {
+    _PinLook.tv => 96,
+    _PinLook.desktop => 60,
+    _ => 60,
+  };
+  double get _keyGap => switch (_look) {
+    _PinLook.tv => 24,
+    _PinLook.desktop => 10,
+    _ => 6,
+  };
+  double get _rowGap => _keyGap;
+  double get _boxWidth => switch (_look) {
+    _PinLook.tv => 88,
+    _PinLook.phone => 56,
+    _PinLook.desktop => 52,
+    _ => 48,
+  };
+  double get _boxHeight => switch (_look) {
+    _PinLook.tv => 104,
+    _PinLook.phone => 64,
+    _PinLook.desktop => 60,
+    _ => 56,
+  };
+  double get _boxGap => switch (_look) {
+    _PinLook.tv => 20,
+    _PinLook.phone => 12,
+    _ => 10,
+  };
   static const _keypadColumns = 3;
   static const _rows = <List<_PinKey>>[
     [_PinKey.digit(1), _PinKey.digit(2), _PinKey.digit(3)],
@@ -485,7 +588,35 @@ class _TvPinInputState extends State<_TvPinInput> with ControllerDisposerMixin {
   Widget _buildKeypadLayout(BuildContext context) {
     return Column(
       mainAxisSize: .min,
-      children: [_buildDigitRow(context), const SizedBox(height: 18), _buildKeypad(context)],
+      children: [
+        _buildDigitRow(context),
+        if (_kinora) _buildError(context),
+        SizedBox(height: _look == _PinLook.tv ? 40 : 18),
+        _buildKeypad(context),
+      ],
+    );
+  }
+
+  /// The wrong-PIN message of the Kinora looks, announced to screen readers.
+  Widget _buildError(BuildContext context) {
+    final text = widget.errorText;
+    if (text == null) return const SizedBox.shrink();
+    final tv = _look == _PinLook.tv;
+    return Padding(
+      padding: EdgeInsets.only(top: tv ? 20 : 12),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: tv ? 24 : 14,
+            fontWeight: FontWeight.w600,
+            color: KSettings.destructive,
+          ),
+        ),
+      ),
     );
   }
 
@@ -494,13 +625,13 @@ class _TvPinInputState extends State<_TvPinInput> with ControllerDisposerMixin {
       mainAxisSize: .min,
       children: [
         for (int row = 0; row < _rows.length; row++) ...[
-          if (row > 0) const SizedBox(height: _rowGap),
+          if (row > 0) SizedBox(height: _rowGap),
           Row(
             mainAxisAlignment: .center,
             mainAxisSize: .min,
             children: [
               for (int col = 0; col < _keypadColumns; col++) ...[
-                if (col > 0) const SizedBox(width: _keyGap),
+                if (col > 0) SizedBox(width: _keyGap),
                 _buildKey(context, _rows[row][col], row, col),
               ],
             ],
@@ -513,8 +644,17 @@ class _TvPinInputState extends State<_TvPinInput> with ControllerDisposerMixin {
   Widget _buildKey(BuildContext context, _PinKey key, int row, int column) {
     final colorScheme = Theme.of(context).colorScheme;
     final selected = row == _row && column == _column;
-    final background = selected ? colorScheme.primary : colorScheme.surfaceContainerHighest.withValues(alpha: 0.88);
-    final foreground = selected ? colorScheme.onPrimary : colorScheme.onSurface;
+    // Kinora: grey glass keys, only the selected one is solid white.
+    final background = _kinora
+        ? (selected ? const Color(0xFFFFFFFF) : const Color(0x1FFFFFFF))
+        : selected
+        ? colorScheme.primary
+        : colorScheme.surfaceContainerHighest.withValues(alpha: 0.88);
+    final foreground = _kinora
+        ? (selected ? const Color(0xFF000000) : KColors.text)
+        : selected
+        ? colorScheme.onPrimary
+        : colorScheme.onSurface;
 
     return ClickableCursor(
       child: GestureDetector(
@@ -530,7 +670,10 @@ class _TvPinInputState extends State<_TvPinInput> with ControllerDisposerMixin {
           width: _keySize,
           height: _keySize,
           alignment: .center,
-          decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(_look == _PinLook.tv ? 20 : 16),
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: _buildKeyContent(context, key, foreground),
@@ -542,35 +685,55 @@ class _TvPinInputState extends State<_TvPinInput> with ControllerDisposerMixin {
 
   Widget _buildKeyContent(BuildContext context, _PinKey key, Color foreground) {
     final icon = key.icon;
-    if (icon != null) return AppIcon(icon, color: foreground, size: 30);
+    if (icon != null) return AppIcon(icon, color: foreground, size: _look == _PinLook.tv ? 36 : 30);
 
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(
         key.label,
         maxLines: 1,
-        style: Theme.of(context).textTheme.titleLarge?.copyWith(color: foreground, fontWeight: .w800),
+        style: _kinora
+            ? TextStyle(
+                fontFamily: 'Inter',
+                fontSize: _look == _PinLook.tv ? 36 : 24,
+                fontWeight: FontWeight.w700,
+                color: foreground,
+              )
+            : Theme.of(context).textTheme.titleLarge?.copyWith(color: foreground, fontWeight: .w800),
       ),
     );
   }
 
   Widget _buildDigitRow(BuildContext _) {
-    return Row(
+    final row = Row(
       mainAxisSize: .min,
       mainAxisAlignment: .center,
       children: [
         for (int i = 0; i < 4; i++) ...[
-          if (i > 0) const SizedBox(width: 10),
+          if (i > 0) SizedBox(width: _boxGap),
           _DigitBox(
             digit: _digits[i],
             isActive: (widget.isMobile ? _mobileFocusNode.hasFocus : true) && _activeIndex == i,
+            look: _look,
+            width: _boxWidth,
+            height: _boxHeight,
+            hasError: widget.hasError && _digits.every((d) => d == null),
           ),
         ],
       ],
     );
+    final shake = widget.shake;
+    if (!_kinora || shake == null) return row;
+    // The boxes and the message shake together; the sheet around them stays still.
+    return AnimatedBuilder(
+      animation: shake,
+      builder: (context, child) => Transform.translate(offset: Offset(shake.value, 0), child: child),
+      child: row,
+    );
   }
 
   Widget _buildMobileLayout(BuildContext context) {
+    final boxes = _buildDigitRow(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _requestMobileKeyboardFocus,
@@ -578,8 +741,8 @@ class _TvPinInputState extends State<_TvPinInput> with ControllerDisposerMixin {
         alignment: .center,
         children: [
           SizedBox(
-            width: 222,
-            height: 56,
+            width: 4 * _boxWidth + 3 * _boxGap,
+            height: _boxHeight,
             child: IgnorePointer(
               child: TextField(
                 controller: _mobileController,
@@ -595,14 +758,21 @@ class _TvPinInputState extends State<_TvPinInput> with ControllerDisposerMixin {
                 showCursor: false,
                 cursorColor: Colors.transparent,
                 style: const TextStyle(color: Colors.transparent, fontSize: 1, height: 1),
-                decoration: const InputDecoration(counterText: '', border: InputBorder.none, contentPadding: .zero),
+                decoration: const InputDecoration(
+                  counterText: '',
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: .zero,
+                ),
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
                 onChanged: _onMobilePinChanged,
                 onSubmitted: (_) => _trySubmit(),
               ),
             ),
           ),
-          _buildDigitRow(context),
+          if (_kinora) Column(mainAxisSize: .min, children: [boxes, _buildError(context)]) else boxes,
         ],
       ),
     );
@@ -612,11 +782,25 @@ class _TvPinInputState extends State<_TvPinInput> with ControllerDisposerMixin {
 class _DigitBox extends StatelessWidget {
   final int? digit;
   final bool isActive;
+  final _PinLook look;
+  final double width;
+  final double height;
 
-  const _DigitBox({required this.digit, required this.isActive});
+  /// A wrong PIN was just refused: the boxes are outlined in red.
+  final bool hasError;
+
+  const _DigitBox({
+    required this.digit,
+    required this.isActive,
+    required this.width,
+    required this.height,
+    this.look = _PinLook.material,
+    this.hasError = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    if (look != _PinLook.material) return _buildKinora();
     final theme = Theme.of(context);
     final focusColor = FocusTheme.getFocusBorderColor(context);
 
@@ -625,8 +809,8 @@ class _DigitBox extends StatelessWidget {
       children: [
         AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          width: 48,
-          height: 56,
+          width: width,
+          height: height,
           alignment: .center,
           decoration: BoxDecoration(
             borderRadius: const BorderRadius.all(Radius.circular(FocusTheme.defaultBorderRadius)),
@@ -654,6 +838,34 @@ class _DigitBox extends StatelessWidget {
 }
 
 enum _PinKeyType { digit, backspace, close }
+
+extension on _DigitBox {
+  /// Grey glass box; the active one has a white outline, a filled one a white
+  /// dot, and after a wrong PIN all four are outlined in red.
+  Widget _buildKinora() {
+    final tv = look == _PinLook.tv;
+    final Color border = hasError
+        ? KSettings.destructive
+        : isActive
+        ? const Color(0xE6FFFFFF)
+        : const Color(0x00FFFFFF);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      width: width,
+      height: height,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: KSettings.sheetGroupFill,
+        borderRadius: BorderRadius.all(Radius.circular(tv ? 16 : 14)),
+        border: Border.all(color: border, width: tv ? 3 : 1.5),
+      ),
+      child: Text(
+        digit != null ? '•' : '',
+        style: TextStyle(fontFamily: 'Inter', fontSize: tv ? 44 : 28, fontWeight: FontWeight.w700, color: KColors.text),
+      ),
+    );
+  }
+}
 
 class _PinKey {
   final _PinKeyType type;
@@ -683,6 +895,15 @@ class _PinKey {
 Future<String?> showPinEntryDialog(BuildContext context, String userName, {String? errorMessage}) {
   // PIN entry guards root-owned profile activation and must survive disposal of
   // the active profile session while the binder switches users.
+  if (useKinoraChoiceSheets(context)) {
+    // Kinora: a sheet (phone, tablet), a centred glass dialog (desktop) or the
+    // right side panel (TV). Dragging it away or Esc / Back is "Cancelar".
+    return showKContentSheet<String>(
+      context,
+      useRootNavigator: true,
+      builder: (context) => PinEntryDialog(userName: userName, errorMessage: errorMessage),
+    );
+  }
   return showDialog<String>(
     context: context,
     useRootNavigator: true,
