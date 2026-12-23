@@ -63,6 +63,10 @@ class FrameRateManager(
   private val restoreHandler = Handler(android.os.Looper.getMainLooper())
   private var pendingRestoreRunnable: Runnable? = null
 
+  // The caller waiting for a restore to land ([clearVideoFrameRate]'s
+  // onRestored). It never outlives the player that asked: [endRestoreWait].
+  private var restoreWait: RestoreWait? = null
+
   private fun getDisplayManager(): DisplayManager = activity.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
 
   // Request a display mode switch for the video's frame rate and/or, with
@@ -91,6 +95,7 @@ class FrameRateManager(
     // A new session's switch must not be clobbered by a still-pending
     // deferred restore from the previous session's teardown.
     cancelPendingRestore()
+    endRestoreWait()
     currentVideoFps = fps
     currentVideoWidth = videoWidth
     currentVideoHeight = videoHeight
@@ -122,7 +127,9 @@ class FrameRateManager(
   // [onRestored], when given, runs once on the main thread after the restore
   // landed: at once when no preferred mode was applied, else once the display
   // left the mode it was in and held a new one for [RESTORE_SETTLE_MS] (another
-  // change restarts that wait), else after [RESTORE_WATCHDOG_MS].
+  // change restarts that wait), else after [RESTORE_WATCHDOG_MS]. A new
+  // request, another clear or the player's disposal ([releasePending]) ends
+  // the wait at once: [onRestored] still runs, so its caller never hangs.
   fun clearVideoFrameRate(hdrActive: Boolean = false, onRestored: (() -> Unit)? = null) {
     PlayerDebugLog.d(TAG) { "clearVideoFrameRate(hdrActive=$hdrActive)" }
     currentVideoFps = 0f
@@ -130,6 +137,7 @@ class FrameRateManager(
     // the Dart caller's await doesn't hang on player dispose.
     firePendingCompletion("clear", switched = false)
     cancelPendingRestore()
+    endRestoreWait()
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
       onRestored?.invoke()
       return
@@ -162,7 +170,15 @@ class FrameRateManager(
     }
   }
 
-  private fun awaitRestoreSettled(onSettled: () -> Unit, watchdogMs: Long) = RestoreWait(onSettled, watchdogMs).start()
+  private fun awaitRestoreSettled(onSettled: () -> Unit, watchdogMs: Long) {
+    restoreWait = RestoreWait(onSettled, watchdogMs).also { it.start() }
+  }
+
+  // Ends a wait still running: its listener and timers go and its caller is
+  // answered now. The restore itself, deferred or not, is untouched.
+  private fun endRestoreWait() {
+    restoreWait?.finish()
+  }
 
   // Completes once the display has left the mode it was in when the restore was
   // requested and held another for [RESTORE_SETTLE_MS], or at the watchdog.
@@ -178,9 +194,10 @@ class FrameRateManager(
       restoreHandler.postDelayed(watchdog, watchdogMs)
     }
 
-    private fun finish() {
+    fun finish() {
       if (finished) return
       finished = true
+      if (restoreWait === this) restoreWait = null
       displayManager.unregisterDisplayListener(this)
       restoreHandler.removeCallbacks(settle)
       restoreHandler.removeCallbacks(watchdog)
@@ -230,7 +247,8 @@ class FrameRateManager(
     pendingRestoreRunnable = null
   }
 
-  // Release pending callbacks/listener without restoring the display mode.
+  // Release pending callbacks/listeners without restoring the display mode (a
+  // restore already deferred past the HDR exit still lands).
   // Used by player-core dispose paths so a backend handoff (e.g. ExoPlayer→MPV
   // audio fallback) doesn't clobber the just-applied refresh-rate switch —
   // window-scoped preferredDisplayModeId persists across the SurfaceView swap,
@@ -239,6 +257,7 @@ class FrameRateManager(
     PlayerDebugLog.d(TAG) { "releasePending" }
     currentVideoFps = 0f
     firePendingCompletion("release", switched = false)
+    endRestoreWait()
   }
 
   private fun cancelPendingCallbacks() {

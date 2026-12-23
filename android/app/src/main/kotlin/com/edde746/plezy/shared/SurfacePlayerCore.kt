@@ -18,10 +18,8 @@ interface SurfacePlayerCore {
   fun clearVideoFrameRate()
 
   /** [clearVideoFrameRate], then [onRestored] once the display has settled on its restored mode. */
-  fun clearVideoFrameRateAwaiting(onRestored: () -> Unit) {
-    clearVideoFrameRate()
-    onRestored()
-  }
+  fun clearVideoFrameRateAwaiting(onRestored: () -> Unit)
+
   fun setVideoFrameRate(
     fps: Float,
     videoDurationMs: Long,

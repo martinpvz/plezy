@@ -9,10 +9,12 @@ import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import com.edde746.plezy.mpv.MpvPlayerCore
 import com.edde746.plezy.shared.AudioFocusManager
+import com.edde746.plezy.shared.FrameRateManager
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.time.Duration
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
@@ -880,6 +882,41 @@ class ExoPlayerPluginTest {
       "custom" to "value"
     )
   )
+
+  @Test
+  fun leavingThePlayerWaitsForTheDisplayToBeRestored() {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val manager = FrameRateManager(activity, Handler(Looper.getMainLooper()))
+    val core = ExoPlayerCore(activity)
+    core.setPrivateField("frameRateManager", manager)
+    val plugin = ExoPlayerPlugin()
+    setField(plugin, "activity", activity)
+    setField(plugin, "playerCore", core)
+    // A mode this app applied, over another one the display must go back to.
+    activity.window.attributes = activity.window.attributes.apply { preferredDisplayModeId = 4 }
+    val baseline = FrameRateManager::class.java.getDeclaredField("baselineModeId").apply { isAccessible = true }
+    baseline.set(null, 99)
+
+    try {
+      val waiting = RecordingResult()
+      plugin.onMethodCall(MethodCall("clearVideoFrameRate", mapOf("awaitDisplayRestore" to true)), waiting)
+      assertEquals(0, activity.window.attributes.preferredDisplayModeId)
+      assertEquals("not answered while the link renegotiates", 0, waiting.completionCount)
+
+      // Leaving for good answers it, once.
+      plugin.onDetachedFromActivity()
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+      assertEquals(1, waiting.completionCount)
+      assertNull(waiting.errorCode)
+    } finally {
+      baseline.set(null, null)
+    }
+
+    // Without the wait it answers at once.
+    val plain = RecordingResult()
+    plugin.onMethodCall(MethodCall("clearVideoFrameRate", null), plain)
+    assertEquals(1, plain.completionCount)
+  }
 
   private fun fallbackPlugin(
     writer: suspend (String, String) -> Unit

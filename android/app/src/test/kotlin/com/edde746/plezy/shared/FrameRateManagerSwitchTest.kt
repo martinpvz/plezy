@@ -190,4 +190,80 @@ class FrameRateManagerSwitchTest {
     manager.clearVideoFrameRate()
     assertEquals(0, activity.window.attributes.preferredDisplayModeId)
   }
+
+  // --- Waiting for the restore that undoes a switch ---
+
+  private var restored = 0
+
+  /** A manager whose display has left 60 Hz for the content's mode. */
+  private fun switchedManager(activity: Activity): FrameRateManager {
+    setDisplayModes(Display.DEFAULT_DISPLAY, 0, hz60, hz23976)
+    val manager = buildManager(activity)
+    request(manager, 23.976f)
+    setDisplayModes(Display.DEFAULT_DISPLAY, hz23976.modeId, hz60, hz23976)
+    idle(2100)
+    assertEquals(listOf(true), completions)
+    return manager
+  }
+
+  @Test
+  fun aRestoreIsAwaitedUntilTheDisplayHoldsItsOwnMode() {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val manager = switchedManager(activity)
+
+    manager.clearVideoFrameRate { restored++ }
+    assertEquals(0, activity.window.attributes.preferredDisplayModeId)
+    idle(1000)
+    assertEquals(0, restored)
+
+    setDisplayModes(Display.DEFAULT_DISPLAY, 0, hz60, hz23976)
+    idle(300)
+    assertEquals(1, restored)
+    idle(5000)
+    assertEquals("the watchdog went with the wait", 1, restored)
+  }
+
+  @Test
+  fun disposingThePlayerEndsTheWaitAndAnswersOnce() {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val manager = switchedManager(activity)
+
+    manager.clearVideoFrameRate { restored++ }
+    manager.releasePending()
+    assertEquals("answered with the disposal, not seconds later", 1, restored)
+
+    // Neither the listener nor the timers are left behind.
+    setDisplayModes(Display.DEFAULT_DISPLAY, 0, hz60, hz23976)
+    idle(5000)
+    assertEquals(1, restored)
+  }
+
+  @Test
+  fun disposingThePlayerKeepsARestoreDeferredPastTheHdrExit() {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val manager = switchedManager(activity)
+
+    manager.clearVideoFrameRate(hdrActive = true) { restored++ }
+    manager.releasePending()
+    assertEquals(1, restored)
+    assertEquals(hz23976.modeId, activity.window.attributes.preferredDisplayModeId)
+    idle(500)
+    assertEquals(0, activity.window.attributes.preferredDisplayModeId)
+  }
+
+  @Test
+  fun aSecondClearAndANewSwitchEachEndTheWait() {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val manager = switchedManager(activity)
+    manager.clearVideoFrameRate(hdrActive = true) { restored++ }
+    manager.clearVideoFrameRate(hdrActive = true)
+    assertEquals(1, restored)
+
+    manager.clearVideoFrameRate(hdrActive = true) { restored++ }
+    assertEquals(1, restored)
+    request(manager, 23.976f)
+    assertEquals(2, restored)
+    idle(5000)
+    assertEquals(2, restored)
+  }
 }

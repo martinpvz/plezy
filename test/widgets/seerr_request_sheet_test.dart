@@ -1340,6 +1340,46 @@ void main() {
       expect(find.byType(KTvSidePanelSurface), findsNothing, reason: 'the panel closes after the request');
     });
 
+    testWidgets('a long season list: from Request, Up goes back to the seasons', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final mock = MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/v1/settings/public':
+            return _json(_publicSettings());
+          case '/api/v1/tv/1396':
+            return _json({
+              'id': 1396,
+              'name': 'Long Show',
+              'seasons': [
+                for (var i = 1; i <= 20; i++) {'seasonNumber': i, 'episodeCount': 10, 'name': 'Season $i'},
+              ],
+              'mediaInfo': {'status': 1, 'status4k': 1, 'seasons': [], 'requests': []},
+            });
+        }
+        fail('unexpected request ${request.url.path}');
+      });
+      await _pumpSheet(tester, source: _source(mock), kind: MediaKind.show, tmdbId: 1396, title: 'Long Show');
+
+      BuildContext? focused() => FocusManager.instance.primaryFocus?.context;
+      bool onRequest() => focused()?.findAncestorWidgetOfExactType<KTvPanelButton>() != null;
+      for (var i = 0; i < 40 && !onRequest(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+      }
+      expect(onRequest(), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(onRequest(), isFalse, reason: 'the button does not keep the focus');
+      final row = focused()?.findAncestorWidgetOfExactType<KTvListRow>();
+      expect(row, isNotNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(focused()?.findAncestorWidgetOfExactType<KTvListRow>(), isNot(same(row)));
+    });
+
     testWidgets('Back closes the panel', (tester) async {
       tester.view.physicalSize = const Size(1920, 1080);
       tester.view.devicePixelRatio = 1;

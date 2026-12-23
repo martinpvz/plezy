@@ -180,8 +180,9 @@ class KTvSidePanelRoute<T> extends PopupRoute<T> {
 /// a scrolling [body] and an optional [footer] pinned to the bottom (the
 /// "Cerrar" / "Guardar" button).
 ///
-/// Up / Down on a footer that has focus scroll the body, so long text (the
-/// synopsis) can be read with the D-pad.
+/// Up on a footer that has focus goes back to the body's rows. A body with
+/// nothing to focus (the synopsis) is scrolled by Up / Down instead, so long
+/// text can be read with the D-pad.
 class KTvPanelScaffold extends StatefulWidget {
   const KTvPanelScaffold({
     super.key,
@@ -209,6 +210,9 @@ class KTvPanelScaffold extends StatefulWidget {
 class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
   final ScrollController _scroll = ScrollController();
 
+  /// Never focused: it only tells whether the body has rows to go back to.
+  final FocusNode _body = FocusNode(debugLabel: 'KTvPanelBody', canRequestFocus: false, skipTraversal: true);
+
   /// More of the list below the visible part: a short fade says the list goes on instead of cutting a row.
   final ValueNotifier<bool> _moreBelow = ValueNotifier(false);
 
@@ -223,6 +227,7 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
   @override
   void dispose() {
     _scroll.dispose();
+    _body.dispose();
     _moreBelow.dispose();
     super.dispose();
   }
@@ -240,7 +245,8 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
     return false;
   }
 
-  /// Footer focus + Up / Down: scroll the body.
+  /// Footer focus + Up / Down: Up returns to the body's rows (the focus system's own move); with no rows, or
+  /// with more to see below, scroll the body. At either end the key is left alone.
   KeyEventResult _footerKey(FocusNode node, KeyEvent event) {
     if (!event.isActionable || !_scroll.hasClients) return KeyEventResult.ignored;
     final up = event.logicalKey == LogicalKeyboardKey.arrowUp;
@@ -248,7 +254,15 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
     if (!up && !down) return KeyEventResult.ignored;
     final position = _scroll.position;
     if (position.maxScrollExtent <= 0) return KeyEventResult.ignored;
+    if (up && _body.traversalDescendants.isNotEmpty) return KeyEventResult.ignored;
+    // Buttons one over another (Guardar / Cancelar): between them first.
+    final from = FocusManager.instance.primaryFocus?.rect.center.dy;
+    if (from != null &&
+        node.traversalDescendants.any((n) => up ? n.rect.center.dy < from - 1 : n.rect.center.dy > from + 1)) {
+      return KeyEventResult.ignored;
+    }
     final target = (position.pixels + (down ? 260 : -260)).clamp(0.0, position.maxScrollExtent);
+    if (target == position.pixels) return KeyEventResult.ignored;
     if (event is KeyRepeatEvent) KTvKeyRepeat.note();
     KMotion.scrollTo(
       _scroll,
@@ -313,7 +327,7 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
                       controller: _scroll,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       clipBehavior: Clip.hardEdge,
-                      child: widget.body,
+                      child: Focus(focusNode: _body, includeSemantics: false, child: widget.body),
                     ),
                   ),
                 ),

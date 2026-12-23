@@ -251,7 +251,7 @@ class ExoPlayerPlugin :
       "setVisible" -> handleSetVisible(call, result)
       "updateFrame" -> handleUpdateFrame(result)
       "setVideoFrameRate" -> handleSetVideoFrameRate(call, result)
-      "clearVideoFrameRate" -> handleClearVideoFrameRate(result)
+      "clearVideoFrameRate" -> handleClearVideoFrameRate(call, result)
       "requestAudioFocus" -> handleRequestAudioFocus(result)
       "abandonAudioFocus" -> handleAbandonAudioFocus(result)
       "isInitialized" -> result.success(
@@ -1043,9 +1043,16 @@ class ExoPlayerPlugin :
     }
   }
 
-  private fun handleClearVideoFrameRate(result: MethodChannel.Result) {
+  private fun handleClearVideoFrameRate(call: MethodCall, result: MethodChannel.Result) {
     Log.d(TAG, "clearVideoFrameRate")
-    activeSurfaceCore?.clearVideoFrameRate()
+    val core = activeSurfaceCore
+    if (core != null && call.argument<Boolean>("awaitDisplayRestore") == true) {
+      // As in MpvPlayerPlugin: answered once the display has settled on its
+      // restored mode, or at once when nothing will change.
+      core.clearVideoFrameRateAwaiting { result.success(null) }
+      return
+    }
+    core?.clearVideoFrameRate()
     result.success(null)
   }
 

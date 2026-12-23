@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -354,4 +357,78 @@ void main() {
     expect(current.debugDisposed, isTrue);
     expect(currentCover.debugDisposed, isTrue);
   });
+
+  testWidgets('a song whose cover already failed shows its icon, without a build error', (tester) async {
+    final image = (await tester.runAsync(() => solidImage(const Color(0xFF884422))))!;
+    addTearDown(image.dispose);
+    final service = album();
+    tvMusicSetUp(tester);
+    KTvMusicArt.debugProvider = (path) => path == '/cover/0' ? _ReadyImage(image) : const _FailedImage();
+    await pumpTvMusic(tester, service, const NowPlayingScreen());
+    final cover = find.byType(KTvMusicCover);
+    final icon = find.descendant(of: cover, matching: find.byType(Icon));
+    final art = tester.widget<KTvMusicCover>(cover).art;
+    for (var i = 0; i < 20 && art.cover == null; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(art.cover, isNotNull);
+    expect(icon, findsNothing);
+
+    // The next song's picture reports its error inside addListener, while the page builds.
+    await service.next();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(art.cover, isNull);
+
+    // The icon comes in as the old cover leaves, and stays.
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(icon, findsOneWidget);
+    final fade = tester.widget<FadeTransition>(find.descendant(of: cover, matching: find.byType(FadeTransition)));
+    expect(fade.opacity.value, inExclusiveRange(0, 1));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(art.previousCover, isNull);
+    expect(icon, findsOneWidget);
+    expect(fade.opacity.value, 1);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+/// A picture already in memory.
+class _ReadyImage extends ImageProvider<_ReadyImage> {
+  const _ReadyImage(this.image);
+
+  final ui.Image image;
+
+  @override
+  Future<_ReadyImage> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_ReadyImage key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: image.clone())));
+}
+
+/// A picture that failed before anyone listened to it.
+class _FailedImage extends ImageProvider<_FailedImage> {
+  const _FailedImage();
+
+  @override
+  Future<_FailedImage> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_FailedImage key, ImageDecoderCallback decode) => _FailedCompleter();
+}
+
+class _FailedCompleter extends ImageStreamCompleter {
+  _FailedCompleter() {
+    // Kept alive as the image cache keeps it; the error is replayed to whoever listens next.
+    keepAlive();
+    final first = ImageStreamListener((_, _) {}, onError: (_, _) {});
+    addListener(first);
+    reportError(exception: StateError('404'), silent: true);
+    removeListener(first);
+  }
 }

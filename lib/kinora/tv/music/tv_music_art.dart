@@ -96,10 +96,7 @@ class KTvMusicArt extends ChangeNotifier {
     _unlisten();
     final gen = ++_gen;
     if (provider == null) {
-      // Not now: this runs while the page builds.
-      scheduleMicrotask(() {
-        if (gen == _gen && !_disposed) _swap(null, null);
-      });
+      _showNone(gen);
       return;
     }
     final stream = provider.resolve(createLocalImageConfiguration(context));
@@ -115,13 +112,21 @@ class KTvMusicArt extends ChangeNotifier {
         info.dispose();
         unawaited(_load(gen, source));
       },
-      onError: (_, _) {
-        if (gen == _gen && !_disposed) _swap(null, null);
-      },
+      // A picture that already failed reports it inside addListener.
+      onError: (_, _) => _showNone(gen),
     );
     _stream = stream;
     _listener = listener;
     stream.addListener(listener);
+  }
+
+  /// No cover for the song of [gen]. Not at once: [show] runs while the page builds, and listeners rebuild.
+  void _showNone(int gen) {
+    scheduleMicrotask(() {
+      if (gen != _gen || _disposed) return;
+      _unlisten();
+      _swap(null, null);
+    });
   }
 
   Future<void> _load(int gen, ui.Image source) async {
@@ -288,7 +293,7 @@ class _BackdropPainter extends CustomPainter {
 
 /// The cover of [art]: a square of [side] with rounded corners, never
 /// stretched (cover-fitted). [fallbackIcon] shows over a dark tile while there
-/// is no picture.
+/// is no picture, fading in as the picture before it leaves.
 class KTvMusicCover extends StatelessWidget {
   const KTvMusicCover({
     super.key,
@@ -317,9 +322,12 @@ class KTvMusicCover extends StatelessWidget {
           listenable: art,
           builder: (context, _) => CustomPaint(
             painter: _CoverPainter(art, radius: circle ? side / 2 : radius),
-            child: art.cover == null && art.previousCover == null && fallbackIcon != null
-                ? Center(
-                    child: Icon(fallbackIcon, size: side * 0.28, color: const Color(0x66FFFFFF)),
+            child: art.cover == null && fallbackIcon != null
+                ? FadeTransition(
+                    opacity: art.fade,
+                    child: Center(
+                      child: Icon(fallbackIcon, size: side * 0.28, color: const Color(0x66FFFFFF)),
+                    ),
                   )
                 : null,
           ),
