@@ -368,6 +368,10 @@ class MobileVideoControlsState extends State<MobileVideoControls>
     if (rect != null) {
       chrome?.hold(PlayerChromeHold.panel);
       setState(() => _openPanelId = id);
+    } else {
+      // Over a panel still closing: it will not answer for itself any more (its token is old).
+      chrome?.release(PlayerChromeHold.panel, restartAutoHide: false);
+      if (_openPanelId != null) setState(() => _openPanelId = null);
     }
     unawaited(
       OverlaySheetController.of(

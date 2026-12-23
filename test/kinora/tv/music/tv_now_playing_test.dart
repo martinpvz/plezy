@@ -10,6 +10,7 @@ import 'package:plezy/kinora/tv/music/tv_music_art.dart';
 import 'package:plezy/kinora/tv/music/tv_music_widgets.dart';
 import 'package:plezy/kinora/tv/music/tv_now_playing.dart';
 import 'package:plezy/kinora/tv/music/tv_queue_panel.dart';
+import 'package:plezy/kinora/tv/tv_side_panel.dart';
 import 'package:plezy/media/lyrics.dart';
 import 'package:plezy/screens/music/now_playing_screen.dart';
 import 'package:plezy/services/music/music_playback_service.dart';
@@ -223,6 +224,71 @@ void main() {
     expect(find.byType(NowPlayingScreen), findsOneWidget, reason: 'Back only closed the lyrics');
   });
 
+  testWidgets('the lyrics follow the song, but not while they are read with the D-pad', (tester) async {
+    final service = album()
+      ..pos = Duration.zero
+      ..lyrics = Lyrics(
+        synced: true,
+        lines: [for (var i = 0; i < 40; i++) LyricLine(text: 'Line $i', startMs: i * 1000)],
+      );
+    await open(tester, service);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 400));
+    final view = find.byType(KTvLyricsView);
+    double offset() =>
+        tester.state<ScrollableState>(find.descendant(of: view, matching: find.byType(Scrollable))).position.pixels;
+    Future<void> sing(int second) async {
+      service.positions.add(Duration(seconds: second));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16)); // the scroll starts here
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    String highlighted() => tester
+        .widgetList<Container>(find.descendant(of: view, matching: find.byType(Container)))
+        .where((c) => (c.decoration as BoxDecoration?)?.color == const Color(0x1FFFFFFF))
+        .map((c) => (c.child! as Text).data!)
+        .single;
+
+    // Focused and untouched: the view and the highlight go with the song.
+    await sing(5);
+    expect(highlighted(), 'Line 5');
+    final at5 = offset();
+    await sing(6);
+    expect(highlighted(), 'Line 6');
+    expect(offset(), greaterThan(at5));
+
+    // Reading ahead: new lines are sung and nothing is taken away.
+    await press(tester, LogicalKeyboardKey.arrowDown, 10);
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(highlighted(), 'Line 16');
+    final reading = offset();
+    await sing(7);
+    await sing(8);
+    expect(highlighted(), 'Line 16');
+    expect(offset(), reading);
+
+    // A while without a key: the next line sung brings it back, the wait alone does not.
+    await tester.pump(KTvLyricsView.resumeAfter);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(offset(), reading);
+    await sing(14);
+    expect(highlighted(), 'Line 14');
+    expect(offset(), lessThan(reading));
+
+    // Select seeks and follows from there at once.
+    await press(tester, LogicalKeyboardKey.arrowDown, 6);
+    await press(tester, LogicalKeyboardKey.select);
+    expect(service.seeks.last, const Duration(seconds: 20));
+    await sing(20);
+    final at20 = offset();
+    await sing(21);
+    expect(highlighted(), 'Line 21');
+    expect(offset(), greaterThan(at20));
+  });
+
   testWidgets('no lyrics: the page says so', (tester) async {
     final service = album();
     await open(tester, service);
@@ -262,6 +328,36 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(KTvQueuePanel), findsNothing);
     expect(focusLabel(), 'tv_np_queue_pill');
+  });
+
+  testWidgets('the queue: removing lands on what is left, and Up from "clear" on the last song', (tester) async {
+    final service = _TrimmingMusic([for (var i = 0; i < 6; i++) tvTrack(i)], index: 1);
+    await open(tester, service);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(focusLabel(), 'queue[1]');
+
+    await press(tester, LogicalKeyboardKey.arrowDown, 5);
+    expect(focusLabel(), 'queue_clear');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(focusLabel(), 'queue[5]', reason: 'the row above the button, not the song playing');
+
+    // The key handler around the button is no stop of its own.
+    final handler = tester
+        .widgetList<Focus>(find.ancestor(of: find.byType(KTvPanelButton), matching: find.byType(Focus)))
+        .first;
+    expect(handler.canRequestFocus, isFalse);
+    expect(handler.skipTraversal, isTrue);
+
+    // The queue lost another song at the same time: the focus goes to the row that is there now.
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.select);
+    expect(service.calls.last, 'remove5');
+    await tester.pump();
+    expect(service.queue, hasLength(4));
+    expect(focusLabel(), 'queue[3]');
   });
 
   testWidgets('an empty queue shows a message and a Close button', (tester) async {
@@ -395,6 +491,18 @@ void main() {
     expect(fade.opacity.value, 1);
     expect(tester.takeException(), isNull);
   });
+}
+
+/// A removal takes the song before it along, as a queue edited elsewhere at the same moment does.
+class _TrimmingMusic extends FakeMusic {
+  _TrimmingMusic(super.items, {super.index});
+
+  @override
+  void removeAt(int i) {
+    items = [...items]..removeAt(i - 1);
+    super.removeAt(i - 1);
+    calls.last = 'remove$i';
+  }
 }
 
 /// A picture already in memory.

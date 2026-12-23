@@ -11,6 +11,7 @@ import 'package:plezy/database/app_database.dart';
 import 'package:plezy/focus/transport_keys.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/phone_layout.dart';
+import 'package:plezy/kinora/player/info_sheet.dart';
 import 'package:plezy/kinora/player/player_glass.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/play_queue.dart';
@@ -232,6 +233,32 @@ void main() {
     expect(panel(), findsNothing);
     expect(chrome.isHeld(PlayerChromeHold.panel), isFalse);
     expect(tester.widgetList<PlayerIconButton>(find.byType(PlayerIconButton)).any((b) => b.open), isFalse);
+    await unmount(tester);
+  });
+
+  testWidgets('a sheet opened while a panel is leaving does not keep the controls up for good', (tester) async {
+    await pumpControls(tester);
+    await tester.tap(find.byTooltip('Ajustes de reproducción'));
+    await tester.pumpAndSettle();
+    expect(chrome.isHeld(PlayerChromeHold.panel), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(panel(), findsOneWidget, reason: 'still on its way out');
+    // The barrier takes the clicks meanwhile, so this is the button's action itself.
+    tester
+        .widgetList<PlayerPill>(find.byType(PlayerPill))
+        .firstWhere((p) => p.label == t.kinoraPlayer.info)
+        .onPressed!();
+    await tester.pumpAndSettle();
+    expect(find.byType(PlayerInfoSheet), findsOneWidget);
+    expect(chrome.isHeld(PlayerChromeHold.panel), isFalse);
+    expect(tester.widgetList<PlayerIconButton>(find.byType(PlayerIconButton)).any((b) => b.open), isFalse);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(PlayerInfoSheet), findsNothing);
+    expect(chrome.isHeld(PlayerChromeHold.panel), isFalse);
     await unmount(tester);
   });
 

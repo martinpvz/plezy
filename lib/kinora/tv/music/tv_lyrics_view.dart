@@ -18,16 +18,20 @@ import 'tv_music_widgets.dart';
 /// line being sung white and the rest grey, dimmer the further they are (so
 /// none is cut at the edges), scrolled to keep it under the top third. Unsynced lyrics are all white and scroll with the D-pad.
 ///
-/// Up / Down move a highlighted line (synced) or scroll (unsynced); Select
-/// seeks to the highlighted line. Back is the host's (it closes the pane).
-/// The line follows the playback position, but the view only changes when the
-/// sung line does: nothing repaints per frame.
+/// The view and the highlighted line follow the song. Up / Down move the
+/// highlight (synced) or scroll (unsynced): from then on the view stays where
+/// the reader took it, and follows again at the first new line sung after
+/// [resumeAfter] without a key. Select seeks to the highlighted line, and
+/// follows from there. Back is the host's (it closes the pane).
+/// The view only changes when the sung line does: nothing repaints per frame.
 class KTvLyricsView extends StatefulWidget {
-  const KTvLyricsView({super.key, required this.lyricsFuture, required this.focusNode, this.onBack});
+  const KTvLyricsView({super.key, required this.lyricsFuture, required this.focusNode});
 
   final Future<Lyrics?> lyricsFuture;
   final FocusNode focusNode;
-  final VoidCallback? onBack;
+
+  /// How long after the last Up / Down the view goes back to the sung line.
+  static const Duration resumeAfter = Duration(seconds: 5);
 
   @override
   State<KTvLyricsView> createState() => _KTvLyricsViewState();
@@ -56,6 +60,10 @@ class _KTvLyricsViewState extends State<KTvLyricsView> {
   int _highlight = 0;
   bool _focused = false;
 
+  /// Reading another part of the lyrics with the D-pad: the song does not move the view.
+  bool _browsing = false;
+  Timer? _browseTimer;
+
   @override
   void initState() {
     super.initState();
@@ -72,6 +80,7 @@ class _KTvLyricsViewState extends State<KTvLyricsView> {
   void didUpdateWidget(KTvLyricsView old) {
     super.didUpdateWidget(old);
     if (widget.lyricsFuture == old.lyricsFuture) return;
+    _stopBrowsing();
     setState(() {
       _lyrics = null;
       _loading = true;
@@ -85,6 +94,7 @@ class _KTvLyricsViewState extends State<KTvLyricsView> {
   @override
   void dispose() {
     _sub?.cancel();
+    _browseTimer?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -128,9 +138,23 @@ class _KTvLyricsViewState extends State<KTvLyricsView> {
     if (index == _active) return;
     setState(() {
       _active = index;
-      if (!_focused) _highlight = index < 0 ? 0 : index;
+      if (!_browsing) _highlight = math.max(0, index);
     });
-    if (index >= 0) _reveal(index, animate: animate);
+    if (!_browsing) _reveal(_highlight, animate: animate);
+  }
+
+  /// Each Up / Down starts the wait again. Its end moves nothing by itself: the next line sung does, so a paused song
+  /// never takes the reader away.
+  void _browse() {
+    _browsing = true;
+    _browseTimer?.cancel();
+    _browseTimer = Timer(KTvLyricsView.resumeAfter, () => _browsing = false);
+  }
+
+  void _stopBrowsing() {
+    _browsing = false;
+    _browseTimer?.cancel();
+    _browseTimer = null;
   }
 
   void _reveal(int index, {bool animate = true}) {
@@ -161,6 +185,7 @@ class _KTvLyricsViewState extends State<KTvLyricsView> {
       unawaited(_scroll.animateTo(target, duration: const Duration(milliseconds: 160), curve: Curves.easeOutCubic));
       return;
     }
+    _browse();
     final next = (_highlight + delta).clamp(0, lyrics.lines.length - 1);
     if (next == _highlight) return;
     setState(() => _highlight = next);
@@ -171,7 +196,9 @@ class _KTvLyricsViewState extends State<KTvLyricsView> {
     final lyrics = _lyrics;
     if (lyrics == null || !lyrics.synced || index < 0 || index >= lyrics.lines.length) return;
     final start = lyrics.lines[index].startMs;
-    if (start != null) unawaited(context.read<MusicPlaybackService>().seek(Duration(milliseconds: start)));
+    if (start == null) return;
+    _stopBrowsing();
+    unawaited(context.read<MusicPlaybackService>().seek(Duration(milliseconds: start)));
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -228,6 +255,7 @@ class _KTvLyricsViewState extends State<KTvLyricsView> {
       onKeyEvent: _onKey,
       onFocusChange: (focused) => setState(() {
         _focused = focused;
+        _stopBrowsing();
         if (focused && _active >= 0) _highlight = _active;
       }),
       child: ClipRect(child: body),

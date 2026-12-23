@@ -72,10 +72,11 @@ class _KTvQueuePanelState extends State<KTvQueuePanel> {
   );
 
   void _remove(MusicPlaybackService service, int index) {
-    final count = service.queue.length;
     service.removeAt(index);
     kTvMusicAfterFrame(() {
-      if (mounted && count > 1) _focus.focus(math.min(index, count - 2));
+      // What is left now, not what there was: the queue may have changed on its own too. Empty: "Cerrar" has focus.
+      final count = service.queue.length;
+      if (mounted && count > 0) _focus.focus(math.min(index, count - 1));
     });
   }
 
@@ -139,10 +140,9 @@ class _KTvQueuePanelState extends State<KTvQueuePanel> {
             KTvPanelButton(label: t.common.close, autofocus: true, onSelect: () => Navigator.of(context).maybePop())
           else if (hasUpcoming)
             Focus(
-              onKeyEvent: kTvMusicKeys(
-                up: () => _focus.focus(math.max(0, current)),
-                trap: {LogicalKeyboardKey.arrowDown},
-              ),
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: kTvMusicKeys(up: () => _focus.focus(queue.length - 1), trap: {LogicalKeyboardKey.arrowDown}),
               child: KTvPanelButton(
                 label: t.music.clearQueue,
                 primary: false,

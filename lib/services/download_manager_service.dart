@@ -1814,13 +1814,15 @@ class DownloadManagerService {
   }
 
   /// Delete the stored scrub previews of every file of [record]: the folders
-  /// beside its videos, and for SAF documents the app-managed folder.
+  /// beside its videos, and for SAF documents the app-managed folder. The
+  /// folder of a file another download still plays stays with that file.
   Future<void> _deletePreviewFiles(DownloadedMediaItem record) async {
     try {
       final serverId = ServerId(record.serverId);
       for (var partIndex = 0; partIndex < record.partCount; partIndex++) {
         final stored = record.storedPartPath(partIndex);
         if (stored == null || _storageService.isSafUri(stored)) continue;
+        if (await _isVideoPathSharedWithOtherDownload(record, stored)) continue;
         final dir = await _storageService.getPreviewsDirectory(
           stored,
           serverId: serverId,

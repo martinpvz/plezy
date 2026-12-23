@@ -38,6 +38,7 @@ import 'package:plezy/services/jellyfin_api_cache.dart';
 import 'package:plezy/services/plex_api_cache.dart';
 import 'package:plezy/services/saf_storage_service.dart';
 import 'package:plezy/services/settings_service.dart';
+import 'package:plezy/utils/global_key_utils.dart';
 import 'package:plezy/utils/media_server_http_client.dart';
 import 'package:plezy/utils/active_client_scope.dart';
 import 'package:saf_util/saf_util_platform_interface.dart';
@@ -4243,6 +4244,37 @@ void main() {
       expect(File(videoPath).existsSync(), isFalse);
       expect(await fixture.db.getDownloadedMedia(fixture.metadata.globalKey), isNull);
       expect(Directory(p.dirname(videoPath)).existsSync(), isFalse, reason: 'the movie folder is left empty and goes');
+    });
+
+    test('two downloads on one file: its previews stay until the last one goes', () async {
+      final fixture = await _createSupplementaryFixture();
+      final client = _PreviewClient(metadata: fixture.metadata, respond: (_) async => bifPreview());
+      final manager = startManager(fixture, client);
+      // Named after the title alone, as downloads were before their names carried the item.
+      final videoPath = p.join((await fixture.storage.getMovieDirectory(fixture.metadata)).path, 'Movie.mkv');
+      await File(videoPath).writeAsString('video');
+      await seedOldDownload(fixture, videoPath: videoPath);
+      await manager.repairMissingScrubPreviews();
+      await manager.debugPreviewsIdle();
+      final dir = await previewsDir(fixture);
+      final other = buildGlobalKey(ServerId('srv'), 'item-2');
+      await fixture.db.insertDownload(
+        serverId: ServerId('srv'),
+        ratingKey: 'item-2',
+        globalKey: other,
+        type: 'movie',
+        status: DownloadStatus.completed.index,
+      );
+      await fixture.db.updateVideoFilePath(other, videoPath);
+
+      await manager.deleteDownload(fixture.metadata.globalKey);
+      expect(await fixture.db.getDownloadedMedia(fixture.metadata.globalKey), isNull);
+      expect(File(videoPath).existsSync(), isTrue);
+      expect((await StoredScrubPreview.readManifest(dir))?.isUsable, isTrue);
+
+      await manager.deleteDownload(other);
+      expect(File(videoPath).existsSync(), isFalse);
+      expect(dir.existsSync(), isFalse);
     });
 
     test('a delete that runs while previews are being fetched leaves nothing behind', () async {
