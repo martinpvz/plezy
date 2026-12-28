@@ -73,6 +73,7 @@ import '../kinora/phone_layout.dart';
 import '../theme/kinora_look.dart';
 import '../kinora/shell/kinora_shell.dart';
 import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_page_route.dart';
 import '../kinora/tv/tv_menu.dart';
 import '../kinora/tv/tv_tokens.dart';
 import '../kinora/tv/tv_top_bar.dart';
@@ -912,7 +913,7 @@ class _MainScreenState extends State<MainScreen>
     await Navigator.of(
       context,
       rootNavigator: true,
-    ).push(MaterialPageRoute(builder: (context) => const ProfileSwitchScreen(requireSelection: true)));
+    ).push(kinoraTvAwareRoute(builder: (context) => const ProfileSwitchScreen(requireSelection: true)));
     if (!mounted) return;
     _isShowingProfileSelection = false;
     _updateTvosMenuPassthrough();

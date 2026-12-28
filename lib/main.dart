@@ -4,6 +4,7 @@ import 'kinora/touch_resampling.dart';
 import 'kinora/kinora.dart';
 import 'kinora/splash/kinora_launch_reveal.dart';
 import 'kinora/splash/kinora_logo.dart';
+import 'kinora/splash/launch_loading.dart';
 import 'kinora/tv/tv_layout.dart';
 import 'dart:async';
 import 'dart:io' show Directory, Platform, ProcessInfo;
@@ -2667,34 +2668,13 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
     );
   }
 
-  /// Phones: the native splash continues untouched (black, the K centred
-  /// exactly where Android drew it) until [KinoraLaunchReveal] opens the app
-  /// through the logo. Only the loader fades in when the start is slow: no
-  /// status text and no per-server check marks.
-  Widget _buildPhoneSplash(BuildContext context) {
-    final height = MediaQuery.sizeOf(context).height;
-    return ColoredBox(
-      color: KColors.bg,
-      child: Stack(
-        children: [
-          const KinoraLaunchLogo(),
-          Positioned(
-            left: 24,
-            right: 24,
-            top: height / 2 + kLaunchLogoHeight / 2 + 56,
-            child: LaunchDelayedFadeIn(
-              child: const Center(child: KLoader(size: 20, color: KColors.textSecondary)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if ((PlatformDetector.isMobile(context) && !PlatformDetector.isAutomotive()) || kinoraTvLayout(context)) {
-      return _buildPhoneSplash(context);
+      // The native splash continues untouched (black, the K centred exactly
+      // where Android drew it) until [KinoraLaunchReveal] opens the app
+      // through the logo.
+      return const KinoraLaunchLoading();
     }
     const coralColor = Color(0xFFE5A00D);
     final height = MediaQuery.sizeOf(context).height;

@@ -28,6 +28,7 @@ import '../../../utils/device_identity.dart';
 import '../../tokens.dart';
 import '../tv_button.dart';
 import '../tv_focus.dart';
+import '../tv_page_route.dart';
 import '../tv_tokens.dart';
 import '../../loader.dart';
 
@@ -664,7 +665,7 @@ Future<bool> persistTvJellyfinConnection(BuildContext context, JellyfinConnectio
     await Navigator.of(
       context,
       rootNavigator: true,
-    ).push<bool>(MaterialPageRoute(builder: (_) => const ProfileSwitchScreen(requireSelection: true)));
+    ).push<bool>(kinoraTvAwareRoute(builder: (_) => const ProfileSwitchScreen(requireSelection: true)));
     if (!context.mounted) return false;
     boundProfile = activeProvider.active;
     if (boundProfile == null) return false;

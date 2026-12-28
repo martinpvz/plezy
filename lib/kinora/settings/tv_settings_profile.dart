@@ -10,6 +10,7 @@ import '../../providers/multi_server_provider.dart';
 import '../../screens/profile/profile_switch_screen.dart';
 import '../tokens.dart';
 import '../tv/tv_focus.dart';
+import '../tv/tv_page_route.dart';
 import '../tv/tv_tokens.dart';
 
 /// The names of the servers online now, in order (empty when none).
@@ -39,7 +40,7 @@ class _KTvSettingsProfileCardState extends State<KTvSettingsProfileCard> {
     Navigator.of(
       context,
       rootNavigator: true,
-    ).push(MaterialPageRoute<void>(builder: (_) => const ProfileSwitchScreen()));
+    ).push(kinoraTvAwareRoute<void>(builder: (_) => const ProfileSwitchScreen()));
   }
 
   @override

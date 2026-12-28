@@ -31,6 +31,7 @@ import 'add_local_profile_screen.dart';
 import '../../kinora/tv/onboarding/tv_profile_picker.dart';
 import '../../kinora/profile_entry.dart';
 import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_page_route.dart';
 import 'profile_picker_phone.dart';
 import 'pin_entry_dialog.dart';
 import 'profile_teardown.dart';
@@ -103,7 +104,7 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
     final profiles = activeProvider.profiles;
     _pruneProfileFocusResources(profiles.map((p) => p.id).toSet());
     final activeId = activeProvider.activeId;
-    if (useKinoraSettings(context)) return _buildPhone(activeProvider, loading);
+    if (useKinoraSettings(context) || kinoraTvLayout(context)) return _buildKinora(activeProvider, loading);
     return PopScope(
       canPop: !widget.requireSelection || _allowPop,
       onPopInvokedWithResult: (didPop, _) {
@@ -155,10 +156,11 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
     );
   }
 
-  /// Phone: "Who's watching?" avatar grid (docs/design/Perfiles.dc.html).
+  /// "Who's watching?": the avatar grid on phones, tablets and desktop
+  /// (docs/design/Perfiles.dc.html), [KTvProfilePicker] on TV.
   /// Same actions as the list: tap switches, edit mode / long-press opens
   /// manage, link, delete and sign-out.
-  Widget _buildPhone(ActiveProfileProvider activeProvider, bool loading) {
+  Widget _buildKinora(ActiveProfileProvider activeProvider, bool loading) {
     void exitOrBack() =>
         widget.requireSelection ? unawaited(AppExitService.requestExit()) : Navigator.of(context).maybePop();
     return PopScope(
@@ -418,7 +420,7 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
   Future<void> _manageProfile(Profile profile) async {
     if (!await _verifyPinForProfileAction(profile)) return;
     if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileDetailScreen(profile: profile)));
+    await Navigator.of(context).push(kinoraTvAwareRoute(builder: (_) => ProfileDetailScreen(profile: profile)));
   }
 
   /// Not behind [_verifyPinForProfileAction]: opening the link still asks
@@ -526,7 +528,7 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
   }
 
   Future<void> _addLocalProfile() async {
-    await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const AddLocalProfileScreen()));
+    await Navigator.of(context).push<bool>(kinoraTvAwareRoute(builder: (_) => const AddLocalProfileScreen()));
   }
 
   Future<void> _switchTo(Profile profile) async {

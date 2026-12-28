@@ -10,6 +10,8 @@ import 'package:plezy/database/app_database.dart';
 import 'package:plezy/focus/focusable_wrapper.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/tv/onboarding/tv_profile_picker.dart';
+import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/models/plex/plex_home_user.dart';
 import 'package:plezy/profiles/active_profile_provider.dart';
 import 'package:plezy/profiles/plex_home_service.dart';
@@ -26,6 +28,7 @@ import 'package:plezy/services/storage_service.dart';
 import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/widgets/deep_link_dialog.dart';
+import 'package:plezy/widgets/profile_switching_overlay.dart';
 import 'package:provider/provider.dart';
 
 import '../../test_helpers/prefs.dart';
@@ -79,6 +82,48 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
     semantics.dispose();
+  });
+
+  // The TV picker was built and tested on its own while this screen's gate never
+  // let a TV reach it: always go through the real screen here.
+  testWidgets('a TV gets the Kinora picker, not the list, and its loader while switching', (tester) async {
+    debugKinoraTvLookOverride = true;
+    TvDetectionService.debugSetAppleTVOverride(true);
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(() {
+      debugKinoraTvLookOverride = null;
+      TvDetectionService.debugReset();
+      tester.view.reset();
+    });
+    await _pumpPicker(
+      tester,
+      phone: true,
+      settle: false,
+      profiles: [
+        Profile.local(id: 'local-owner', displayName: 'Owner', createdAt: DateTime(2026, 1, 1)),
+        Profile.local(id: 'local-kids', displayName: 'Kids', createdAt: DateTime(2026, 1, 2)),
+      ],
+      connections: const [],
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(KTvProfilePicker), findsOneWidget);
+    expect(find.text(t.profiles.whoIsWatching), findsOneWidget);
+    expect(find.text(t.screens.switchProfile), findsNothing, reason: 'the old list has a title bar');
+    expect(find.byType(ProfileSwitchingOverlay), findsNothing);
+    // Drawn on the 1920 canvas: the 72 px title is 36 logical pixels tall on a 960 dp TV.
+    final title = tester.getRect(find.text(t.profiles.whoIsWatching));
+    expect(title.height, lessThan(60));
+
+    // The D-pad moves between the tiles.
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvProfiles.local-owner');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvProfiles.local-kids');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   testWidgets('D-pad can focus profile actions and open the manage menu', (tester) async {

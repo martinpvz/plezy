@@ -23,10 +23,12 @@ import '../kinora/onboarding/plex_link_code.dart';
 import '../kinora/onboarding/servers_found_screen.dart';
 import '../kinora/motion.dart';
 import '../kinora/splash/kinora_logo.dart';
+import '../kinora/splash/launch_loading.dart';
 import '../kinora/onboarding/welcome_view.dart';
 import '../kinora/tv/onboarding/tv_connect_view.dart';
 import '../kinora/tv/onboarding/tv_jellyfin_panel.dart';
 import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_page_route.dart';
 import '../kinora/settings/settings_style.dart';
 import '../kinora/tokens.dart';
 import '../utils/app_logger.dart';
@@ -245,7 +247,7 @@ class _AuthScreenState extends State<AuthScreen> {
       if (promptHandled) {
         final selected = await Navigator.of(
           context,
-        ).push<bool>(MaterialPageRoute(builder: (_) => const ProfileSwitchScreen(requireSelection: true)));
+        ).push<bool>(kinoraTvAwareRoute(builder: (_) => const ProfileSwitchScreen(requireSelection: true)));
         if (!mounted) return;
         if (selected != true || activeProfiles.active == null) {
           setState(() => _isAuthenticating = false);
@@ -366,22 +368,11 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _buildTv(BuildContext context) {
+    // The launch picture for both waits: after the code is approved, and after
+    // the user is chosen. The viewer already did their part, so the loader
+    // shows at once instead of only when the start is slow.
     final Widget body = _isAuthenticating
-        ? Center(
-            key: const ValueKey('authenticating'),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const KLoader(size: 40, color: KColors.text),
-                const SizedBox(height: 28),
-                Text(
-                  t.auth.waitingForAuth,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 30, color: KColors.text),
-                ),
-              ],
-            ),
-          )
+        ? const KinoraLaunchLoading(key: ValueKey('authenticating'), loaderDelay: Duration(milliseconds: 250))
         : KTvConnectView(
             key: const ValueKey('connect'),
             plexBuilder: (context, firstButton, onUp) => KPlexLinkCode(
