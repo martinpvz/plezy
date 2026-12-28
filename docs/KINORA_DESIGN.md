@@ -118,7 +118,24 @@ Todo sale de `lib/kinora/kinora.dart` — no inventes colores, radios ni curvas 
 - Imágenes con tamaño de caché acorde (`cacheWidth`/`memCacheWidth`), como ya hace Plezy.
 - No reconstruyas pantallas completas en cada tick de animación: `AnimatedBuilder` con `child`.
 
+## TV
+Se lee desde el sofá y se maneja con cruceta. Todo se dibuja en un lienzo de 1920×1080 (`KTvCanvas`), con las
+medidas y tiempos de `lib/kinora/tv/tv_tokens.dart`; no pongas números sueltos.
+- **El blanco es dónde estás.** Un solo elemento blanco macizo por pantalla: el que tiene el foco. Todo lo demás,
+  Reproducir incluido, es vidrio gris; lo elegido (chip, pestaña) es blanco al 24 %. Las tarjetas llevan aro blanco.
+- **Un solo botón:** `KTvButton`. Dos alturas (68 y 56), un tamaño de letra para cada una, siempre cápsula, y aire
+  entre ellos (`buttonGap` 24, `chipGap` 16). El peligro es texto rojo, no fondo rojo. No dibujes píldoras a mano.
+- **Orilla y tamaños:** todo empieza a 80 del borde izquierdo. Título de página 64. Ningún texto bajo 23.
+- **Movimiento:** arranca rápido y se asienta suave (`KTv.settle`): foco 340 ms, desplazamiento 420 ms. OK hunde la
+  tarjeta (`KTvFocusable` lo hace solo). El título de la fila activa va encendido y los demás al 45 %. Un texto que
+  cambia sale primero y luego entra el nuevo (`KTvTextSwap`), nunca los dos encima.
+- **Tarjetas:** las anchas llevan el logo del título (o su nombre si no hay), el avance debajo y una sola línea abajo.
+  Como mucho una etiqueta, y nunca junto a avance, palomita o contador.
+- **Coste:** en Fire TV pinta Skia y cualquier cambio redibuja la ventana entera. Anima solo escala y opacidad de
+  piezas chicas; degradados a pantalla completa, horneados (`RasterizedGradient`); nada de desenfoque en vivo.
+
 ## Alcance
-Esto es la versión de **teléfono**. No rompas el modo TV/escritorio de Plezy: si una pantalla
-tiene ramas para TV (`PlatformDetector.isTV()`, `isDesktop(context)`), deja la rama de TV como está y aplica
-el diseño nuevo a la rama táctil/móvil.
+Cada aparato tiene su propia versión: teléfono y tableta, escritorio (`lib/kinora/desktop/`) y TV
+(`lib/kinora/tv/`). Un cambio en una no debe mover un píxel de las otras. Las puertas están en
+`lib/kinora/phone_layout.dart` y `lib/kinora/tv/tv_layout.dart`; si una pantalla de Plezy tiene ramas por aparato, toca
+solo la que corresponde.

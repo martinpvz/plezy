@@ -790,7 +790,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
           const SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [KTvRowSkeleton(wide: true, topGap: 10), KTvRowSkeleton(hasCaption: true)],
+              children: [KTvRowSkeleton(wide: true, hasCaption: true, topGap: 10), KTvRowSkeleton(hasCaption: true)],
             ),
           )
         else if (widget.errorMessage != null && !hasContent)

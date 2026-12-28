@@ -71,7 +71,7 @@ class KTvTopBar extends StatefulWidget {
 class KTvTopBarState extends State<KTvTopBar> {
   /// How much the capsule grows while the bar has focus.
   static const double grownScale = 1.15;
-  static const Duration _growDuration = Duration(milliseconds: 180);
+  static const Duration _growDuration = Duration(milliseconds: 300);
 
   final Map<String, FocusNode> _nodes = {};
   final FocusNode _avatarNode = FocusNode(debugLabel: 'ktv-bar-avatar');
@@ -172,7 +172,7 @@ class KTvTopBarState extends State<KTvTopBar> {
                 scale: _away ? 0.8 : 1,
                 alignment: Alignment.centerLeft,
                 duration: duration,
-                curve: Curves.easeOutCubic,
+                curve: KTv.settle,
                 child: const KinoraLogo(height: KTv.logoSize, semanticLabel: 'Kinora'),
               ),
               _Away(
@@ -182,10 +182,10 @@ class KTvTopBarState extends State<KTvTopBar> {
                   key: const ValueKey('ktv-bar-capsule'),
                   scale: _grown ? grownScale : 1,
                   duration: duration,
-                  curve: Curves.easeOutCubic,
+                  curve: KTv.settle,
                   child: AnimatedContainer(
                     duration: duration,
-                    curve: Curves.easeOutCubic,
+                    curve: KTv.settle,
                     // The glass capsule without a blur: a translucent tint, a
                     // hairline rim and a shadow, so it reads over any artwork
                     // and costs the GPU nothing. Brighter, with a deeper
@@ -274,8 +274,8 @@ class _Away extends StatelessWidget {
       child: AnimatedSlide(
         offset: away ? const Offset(0, -0.5) : Offset.zero,
         duration: duration,
-        curve: Curves.easeOutCubic,
-        child: AnimatedOpacity(opacity: away ? 0 : 1, duration: duration, curve: Curves.easeOutCubic, child: child),
+        curve: KTv.settle,
+        child: AnimatedOpacity(opacity: away ? 0 : 1, duration: duration, curve: KTv.settle, child: child),
       ),
     );
   }
