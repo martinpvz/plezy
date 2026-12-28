@@ -898,9 +898,12 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
   );
 
   /// Widths of the cells' second lines: every focus move rebuilds the visible cells.
+  /// Bounded: a guide left open goes through new programmes for hours.
   final Map<String, double> _lineWidths = {};
+  static const int _maxLineWidths = 500;
 
   double _lineWidth(String line) => _lineWidths[line] ??= () {
+    if (_lineWidths.length >= _maxLineWidths) _lineWidths.clear();
     final painter = TextPainter(
       text: TextSpan(text: line, style: _lineStyle),
       textDirection: TextDirection.ltr,

@@ -214,7 +214,7 @@ class _Chip extends StatefulWidget {
 }
 
 class _ChipState extends State<_Chip> {
-  bool _focused = false;
+  late bool _focused = widget.node.hasFocus;
 
   @override
   Widget build(BuildContext context) {

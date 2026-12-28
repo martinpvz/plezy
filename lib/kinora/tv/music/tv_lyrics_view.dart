@@ -60,7 +60,7 @@ class _KTvLyricsViewState extends State<KTvLyricsView> {
   StreamSubscription<Duration>? _sub;
   int _active = -1;
   int _highlight = 0;
-  bool _focused = false;
+  late bool _focused = widget.focusNode.hasFocus;
 
   /// Reading another part of the lyrics with the D-pad: the song does not move the view.
   bool _browsing = false;

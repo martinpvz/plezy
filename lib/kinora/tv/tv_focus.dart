@@ -547,6 +547,35 @@ class _KTvFocusableState extends State<KTvFocusable> {
   FocusNode get _node =>
       widget.focusNode ?? _row?.focus.nodeAt(widget.index!) ?? (_ownNode ??= FocusNode(debugLabel: 'KTvFocusable'));
 
+  FocusNode? _syncedNode;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncNode();
+  }
+
+  @override
+  void didUpdateWidget(KTvFocusable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncNode();
+  }
+
+  /// [Focus] reports changes, not the state a node arrives with: a widget rebuilt on a node that already has the
+  /// D-pad, or handed another node, would keep the wrong look. The listener hears it after the frame, since it may
+  /// call setState or scroll.
+  void _syncNode() {
+    final node = _node;
+    if (identical(node, _syncedNode)) return;
+    _syncedNode = node;
+    final focused = node.hasFocus;
+    if (_focused == focused) return;
+    _focused = focused;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && identical(node, _syncedNode) && node.hasFocus == focused) widget.onFocusChange?.call(focused);
+    });
+  }
+
   @override
   void dispose() {
     _ownNode?.dispose();

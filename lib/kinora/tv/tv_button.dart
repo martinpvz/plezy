@@ -78,10 +78,26 @@ enum KTvButtonSize {
   final double fontSize;
   final double iconSize;
   final double padding;
+
+  TextStyle labelStyle(Color color) =>
+      TextStyle(fontFamily: 'Inter', fontSize: fontSize, fontWeight: FontWeight.w700, height: 1.1, color: color);
+
+  /// The width a button of this size needs to show [label] whole, without an icon.
+  double widthFor(BuildContext context, String label) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: DefaultTextStyle.of(context).style.merge(labelStyle(KTv.onFocus))),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width.ceilToDouble() + padding * 2;
+    painter.dispose();
+    return width;
+  }
 }
 
 class _KTvButtonState extends State<KTvButton> {
-  bool _focused = false;
+  late bool _focused = widget.focusNode?.hasFocus ?? false;
 
   void _onFocus(bool focused) {
     if (_focused != focused) setState(() => _focused = focused);
@@ -164,18 +180,7 @@ class KTvButtonFace extends StatelessWidget {
           const SizedBox(width: 14),
         ],
         Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: size.fontSize,
-              fontWeight: FontWeight.w700,
-              height: 1.1,
-              color: color,
-            ),
-          ),
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: size.labelStyle(color)),
         ),
       ],
     );

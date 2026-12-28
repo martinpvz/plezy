@@ -50,6 +50,57 @@ void main() {
     expect(fillOf(tester, 'Guardar'), KTv.glassPrimary);
   });
 
+  testWidgets('a button built on a node that already has the focus is white; one that loses its node is not', (
+    tester,
+  ) async {
+    final a = FocusNode();
+    final b = FocusNode();
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    final changes = <String>[];
+    Future<void> show({required Key key, required FocusNode first, required FocusNode second}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Column(
+            children: [
+              KTvButton(
+                key: key,
+                label: 'Uno',
+                focusNode: first,
+                onSelect: () {},
+                onFocusChange: (focused) => changes.add('Uno $focused'),
+              ),
+              KTvButton(label: 'Dos', focusNode: second, onSelect: () {}),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await show(key: const ValueKey(1), first: a, second: b);
+    a.requestFocus();
+    await tester.pumpAndSettle();
+    expect(fillOf(tester, 'Uno'), KTv.focusFill);
+    changes.clear();
+
+    // A new button takes over the node: the focus stays, and nobody announces it.
+    await show(key: const ValueKey(2), first: a, second: b);
+    expect(a.hasFocus, isTrue);
+    expect(fillOf(tester, 'Uno'), KTv.focusFill);
+    expect(changes, ['Uno true']);
+    await tester.pumpAndSettle();
+    expect(changes, ['Uno true']);
+
+    // The same button on another node, one without the focus.
+    final c = FocusNode();
+    addTearDown(c.dispose);
+    await show(key: const ValueKey(2), first: c, second: b);
+    expect(c.hasFocus, isFalse);
+    expect(fillOf(tester, 'Uno'), KTv.glass);
+    expect(changes, ['Uno true', 'Uno false']);
+  });
+
   testWidgets('expanded buttons share the width of their panel and hug their label otherwise', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

@@ -121,5 +121,19 @@ void main() {
 
     await open(120);
     expect(focused(minus), isTrue, reason: 'nothing left to add');
+
+    // Holding OK keeps stepping, as holding the button does on a phone.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+    for (var i = 0; i < 4; i++) {
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(value(), '115');
+
+    // An OK still held from the row that opened the panel is not a press of its buttons.
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(value(), '115');
   });
 }

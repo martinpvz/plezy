@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../focus/dpad_navigator.dart';
 import '../../i18n/strings.g.dart';
 import '../sheet.dart';
 import '../tokens.dart';
@@ -414,6 +415,7 @@ class KPillChips<T> extends StatelessWidget {
           Expanded(
             child: _Chip(
               label: builder != null ? builder!(values[i]) : Text(labelOf!(values[i])),
+              first: i == 0,
               selected: values[i] == selected,
               onTap: onSelected == null ? null : () => onSelected!(values[i]),
             ),
@@ -425,15 +427,16 @@ class KPillChips<T> extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.selected, this.onTap});
+  const _Chip({required this.label, required this.first, required this.selected, this.onTap});
   final Widget label;
+  final bool first;
   final bool selected;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final fg = selected ? const Color(0xFF000000) : KColors.text;
-    if (kinoraTvLayout(context)) return _TvChip(label: label, selected: selected, onTap: onTap);
+    if (kinoraTvLayout(context)) return _TvChip(label: label, first: first, selected: selected, onTap: onTap);
     return Semantics(
       button: true,
       selected: selected,
@@ -550,8 +553,11 @@ class _StepButtonState extends State<_StepButton> {
 
 /// TV chip: a compact capsule, focusable; focused it is solid white with black text, chosen a translucent white.
 class _TvChip extends StatefulWidget {
-  const _TvChip({required this.label, required this.selected, this.onTap});
+  const _TvChip({required this.label, required this.first, required this.selected, this.onTap});
   final Widget label;
+
+  /// Left from the first chip is the page's (Settings goes back to its list).
+  final bool first;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -574,6 +580,13 @@ class _TvChipState extends State<_TvChip> {
       scrollIntoView: false,
       borderRadius: const BorderRadius.all(Radius.circular(KTv.pillHeight / 2)),
       onSelect: widget.onTap,
+      onKeyEvent: (node, event) =>
+          !widget.first &&
+              event.isActionable &&
+              event.logicalKey.isLeftKey &&
+              node.focusInDirection(TraversalDirection.left)
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored,
       onFocusChange: (f) {
         if (_focused != f) setState(() => _focused = f);
       },
@@ -599,7 +612,7 @@ class _TvChipState extends State<_TvChip> {
   }
 }
 
-/// TV -/+ button: 96 px circle, focusable; holding Select repeats.
+/// TV -/+ button: 96 px circle, focusable; holding OK repeats at the remote's own rate.
 class _TvStepButton extends StatefulWidget {
   const _TvStepButton({
     required this.icon,
@@ -621,6 +634,19 @@ class _TvStepButton extends StatefulWidget {
 class _TvStepButtonState extends State<_TvStepButton> {
   bool _focused = false;
 
+  /// OK went down on this button: one still held from the row that opened the panel steps nothing.
+  bool _held = false;
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    if (!event.logicalKey.isSelectKey) return KeyEventResult.ignored;
+    if (event is KeyRepeatEvent) {
+      if (_held && widget.enabled) widget.onStep();
+      return KeyEventResult.handled;
+    }
+    _held = event is KeyDownEvent;
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
     final fg = _focused ? const Color(0xFF000000) : KColors.text;
@@ -633,7 +659,9 @@ class _TvStepButtonState extends State<_TvStepButton> {
       borderRadius: const BorderRadius.all(Radius.circular(48)),
       semanticLabel: widget.label,
       onSelect: widget.enabled ? widget.onStep : null,
+      onKeyEvent: _onKey,
       onFocusChange: (f) {
+        if (!f) _held = false;
         if (_focused != f) setState(() => _focused = f);
       },
       child: Opacity(

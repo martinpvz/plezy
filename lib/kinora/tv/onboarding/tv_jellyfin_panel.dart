@@ -329,7 +329,6 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
 
   Widget _form() {
     const jellyfin = MediaBrowserDialect.jellyfin;
-    const emby = MediaBrowserDialect.emby;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -402,33 +401,53 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
           onKey: (e) => _buttonKey(e, up: _passwordNode, down: _embyNode),
         ),
         const SizedBox(height: KTv.buttonGap),
-        Row(
-          children: [
-            Expanded(
-              child: KTvButton(
-                focusNode: _embyNode,
-                expand: true,
-                label: t.auth.connectToMediaBrowser(product: emby.productName),
-                onSelect: () => unawaited(_signIn(emby)),
-                onKeyEvent: (_, e) => _buttonKey(e, up: _goNode, right: _quickNode),
-              ),
-            ),
-            if (jellyfin.supportsQuickConnect) ...[
-              const SizedBox(width: KTv.buttonGap),
-              Expanded(
-                child: KTvButton(
-                  focusNode: _quickNode,
-                  expand: true,
-                  label: t.auth.useQuickConnect,
-                  onSelect: () => unawaited(_quickConnect()),
-                  onKeyEvent: (_, e) => _buttonKey(e, up: _goNode, left: _embyNode),
-                ),
-              ),
-            ],
-          ],
-        ),
+        LayoutBuilder(builder: _secondaryButtons),
       ],
     );
+  }
+
+  /// Emby and Quick Connect: halves of one line, or one under the other in the languages whose labels need more.
+  Widget _secondaryButtons(BuildContext context, BoxConstraints constraints) {
+    final embyLabel = t.auth.connectToMediaBrowser(product: MediaBrowserDialect.emby.productName);
+    final quickLabel = t.auth.useQuickConnect;
+    final half = (constraints.maxWidth - KTv.buttonGap) / 2;
+    bool fits(String label) => KTvButtonSize.regular.widthFor(context, label) <= half;
+    final quick = MediaBrowserDialect.jellyfin.supportsQuickConnect;
+    final stacked = quick && !(fits(embyLabel) && fits(quickLabel));
+    final embyButton = KTvButton(
+      focusNode: _embyNode,
+      expand: true,
+      label: embyLabel,
+      onSelect: () => unawaited(_signIn(MediaBrowserDialect.emby)),
+      onKeyEvent: (_, e) => stacked
+          ? _buttonKey(e, up: _goNode, down: _quickNode)
+          : _buttonKey(e, up: _goNode, right: quick ? _quickNode : null),
+    );
+    if (!quick) return embyButton;
+    final quickButton = KTvButton(
+      focusNode: _quickNode,
+      expand: true,
+      label: quickLabel,
+      onSelect: () => unawaited(_quickConnect()),
+      onKeyEvent: (_, e) => stacked ? _buttonKey(e, up: _embyNode) : _buttonKey(e, up: _goNode, left: _embyNode),
+    );
+    return stacked
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              embyButton,
+              const SizedBox(height: KTv.buttonGap),
+              quickButton,
+            ],
+          )
+        : Row(
+            children: [
+              Expanded(child: embyButton),
+              const SizedBox(width: KTv.buttonGap),
+              Expanded(child: quickButton),
+            ],
+          );
   }
 
   KeyEventResult _buttonKey(KeyEvent event, {FocusNode? up, FocusNode? down, FocusNode? left, FocusNode? right}) {

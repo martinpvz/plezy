@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/kinora/settings/tv_settings.dart';
+import 'package:plezy/kinora/settings/value_sheet.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/utils/platform_detector.dart';
@@ -155,6 +156,63 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     expect(_focusLabel(), 'ktv-settings-nav[0]');
+  });
+
+  testWidgets('Left walks back along the choices of a row and only the first one returns to the list', (tester) async {
+    tvScreen(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KinoraTvSettings(
+          title: 'Settings',
+          sections: [
+            KTvSettingsSection(
+              id: 'general',
+              label: 'S general',
+              icon: Icons.circle,
+              builder: (_) => KTvSettingsPaneBody.list(
+                children: [
+                  KPillChips<String>(
+                    values: const ['one', 'two', 'three'],
+                    selected: 'one',
+                    labelOf: (v) => v,
+                    onSelected: (_) {},
+                  ),
+                ],
+              ),
+            ),
+          ],
+          profileBuilder: (context, node, onKey) =>
+              Focus(focusNode: node, onKeyEvent: onKey, child: const Text('profile')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    String? chip() {
+      final context = FocusManager.instance.primaryFocus!.context!;
+      for (final v in ['one', 'two', 'three']) {
+        if (find.descendant(of: find.byWidget(context.widget), matching: find.text(v)).evaluate().length == 1) return v;
+      }
+      return null;
+    }
+
+    final section = _focusLabel();
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(chip(), 'one');
+    await press(LogicalKeyboardKey.arrowRight);
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(chip(), 'three');
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(chip(), 'two');
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(chip(), 'one');
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(_focusLabel(), section);
   });
 
   testWidgets('Up from the first section reaches the profile card and Down comes back', (tester) async {

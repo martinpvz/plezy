@@ -50,7 +50,7 @@ class _KTvSeekBarState extends State<KTvSeekBar> {
   late final DebouncedSeekAccumulator _keySeek;
   int _repeat = 0;
   LogicalKeyboardKey? _direction;
-  bool _focused = false;
+  late bool _focused = widget.focusNode.hasFocus;
 
   @override
   void initState() {

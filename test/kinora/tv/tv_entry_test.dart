@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,8 @@ import 'package:plezy/connection/connection.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/onboarding/plex_link_code.dart';
 import 'package:plezy/kinora/splash/kinora_launch_reveal.dart';
+import 'package:plezy/kinora/tv/tv_tokens.dart';
+import 'package:plezy/kinora/tv/tv_button.dart';
 import 'package:plezy/kinora/tv/onboarding/tv_connect_view.dart';
 import 'package:plezy/kinora/tv/onboarding/tv_jellyfin_panel.dart';
 import 'package:plezy/kinora/tv/onboarding/tv_profile_picker.dart';
@@ -40,6 +43,13 @@ class _Profiles extends ChangeNotifier implements ActiveProfileProvider {
 }
 
 void main() {
+  // The real font: whether two labels fit side by side depends on its widths.
+  setUpAll(() async {
+    final inter = FontLoader('Inter')
+      ..addFont(Future.value(ByteData.sublistView(File('assets/fonts/InterVariable.ttf').readAsBytesSync())));
+    await inter.load();
+  });
+
   setUp(() {
     LocaleSettings.setLocaleSync(AppLocale.en);
     KinoraLaunchReveal.debugReset();
@@ -195,6 +205,49 @@ void main() {
       expect(find.text(t.auth.connectToMediaBrowser(product: 'Emby')), findsOneWidget);
       expect(find.text(t.auth.useQuickConnect), findsOneWidget);
       expect(find.byType(BackdropFilter), findsNothing);
+    });
+
+    testWidgets('Emby and Quick Connect share a line, or stack where their labels would be cut', (tester) async {
+      addTearDown(() => LocaleSettings.setLocaleSync(AppLocale.en));
+      Future<(Rect, Rect)> rects(AppLocale locale) async {
+        // The languages other than English load on demand.
+        await tester.runAsync(() => LocaleSettings.setLocale(locale));
+        await pumpPanel(tester);
+        Rect of(String label) => tester.getRect(find.ancestor(of: find.text(label), matching: find.byType(KTvButton)));
+        return (of(t.auth.connectToMediaBrowser(product: 'Emby')), of(t.auth.useQuickConnect));
+      }
+
+      Future<String?> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+        return FocusManager.instance.primaryFocus?.debugLabel;
+      }
+
+      var (emby, quick) = await rects(AppLocale.en);
+      expect(quick.top, emby.top);
+      expect(quick.width, emby.width);
+
+      await tester.pumpWidget(const SizedBox());
+      (emby, quick) = await rects(AppLocale.hu);
+      expect(quick.top, emby.bottom + KTv.buttonGap);
+      expect(quick.width, emby.width);
+      first.requestFocus();
+      await tester.pump();
+      for (var i = 0; i < 4; i++) {
+        await press(LogicalKeyboardKey.arrowDown);
+      }
+      final onEmby = FocusManager.instance.primaryFocus?.debugLabel;
+      final onQuick = await press(LogicalKeyboardKey.arrowDown);
+      expect(onQuick, isNot(onEmby));
+      expect(await press(LogicalKeyboardKey.arrowUp), onEmby);
+      expect(await press(LogicalKeyboardKey.arrowUp), 'KTvJelly.connect');
+
+      // The tallest card: stacked buttons under an error.
+      await typeInto(tester, 'ktv-jelly-server', 'http://192.168.1.20:8096');
+      await tester.tap(find.text(t.auth.useQuickConnect));
+      await settle(tester);
+      expect(find.text(t.auth.quickConnectUnavailable), findsOneWidget);
+      expect(tester.getRect(find.byType(KTvJellyfinPanel)).height, lessThan(1000));
     });
 
     testWidgets('D-pad: Down walks the fields and Up from the server leaves the card', (tester) async {
