@@ -15,6 +15,7 @@ import '../../../widgets/video_controls/models/track_controls_state.dart';
 import '../../../widgets/video_controls/sheets/subtitle_search_sheet.dart';
 import '../tv_list.dart';
 import '../tv_side_panel.dart';
+import '../tv_tokens.dart';
 import '../../tokens.dart';
 
 /// Panel width on the 1920 canvas (Reproductor mockup).
@@ -77,7 +78,7 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
                 title,
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 20,
+                  fontSize: KTv.textSmall,
                   fontWeight: FontWeight.w600,
                   color: Color(0x8CFFFFFF),
                 ),
@@ -93,7 +94,7 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
                   semanticLabel: options[i].label.joined,
                   onSelect: options[i].onSelect,
                   onKeyEvent: _onKey,
-                  fontSize: 24,
+                  fontSize: KTv.textBody,
                   child: _label(options[i]),
                 ),
             ],
@@ -112,7 +113,7 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
           key: const ValueKey('ktv-track-empty'),
           autofocus: true,
           label: t.videoControls.noTracksAvailable,
-          fontSize: 24,
+          fontSize: KTv.textBody,
           semanticLabel: t.videoControls.noTracksAvailable,
           onKeyEvent: _onKey,
         ),
@@ -131,12 +132,16 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
               child: Text.rich(
                 TextSpan(
                   text: opt.label.primary,
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 24, fontWeight: FontWeight.w600, color: fg),
+                  style: TextStyle(fontFamily: 'Inter', fontSize: KTv.textBody, fontWeight: FontWeight.w600, color: fg),
                   children: [
                     if (opt.label.secondary != null)
                       TextSpan(
                         text: '   ${opt.label.secondary}',
-                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.w500, color: fg.withValues(alpha: 0.6)),
+                        style: TextStyle(
+                          fontSize: KTv.textSmall,
+                          fontWeight: FontWeight.w500,
+                          color: fg.withValues(alpha: 0.6),
+                        ),
                       ),
                   ],
                 ),

@@ -7,6 +7,7 @@ import '../../../services/scrub_preview_source.dart';
 import '../../../utils/formatters.dart';
 import '../../../widgets/video_controls/widgets/timeline_slider.dart' show ScrubFrameView;
 import '../../motion.dart';
+import '../tv_tokens.dart';
 
 /// The TV player's progress bar: a 12 px track that grows to 1.5x with a knob
 /// while the bar has focus, elapsed and remaining time under it, and, while a
@@ -243,7 +244,7 @@ class _Bubble extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 19,
+              fontSize: KTv.textSmall,
               fontWeight: FontWeight.w500,
               color: Color(0xB3FFFFFF),
             ),

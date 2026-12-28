@@ -11,7 +11,7 @@ import '../../../mpv/mpv.dart';
 import '../../../providers/multi_server_provider.dart';
 import '../../../utils/formatters.dart';
 import '../../../utils/live_tv_matching.dart';
-import '../tv_focus.dart';
+import '../tv_button.dart';
 
 /// What the TV OSD needs to present live TV (Kinora style): the channel, what
 /// is on now, and the channel zap callbacks. Passing one to `KTvVideoControls`
@@ -137,8 +137,7 @@ class KTvLiveBadge extends StatelessWidget {
   }
 }
 
-/// The "En vivo" capsule that jumps back to the live edge; shown (focusable)
-/// only while time-shifted behind it. Same pill language as the VOD buttons.
+/// The "En vivo" button that jumps back to the live edge; shown only while time-shifted behind it.
 class KTvGoLiveCapsule extends StatelessWidget {
   const KTvGoLiveCapsule({super.key, required this.node, required this.onSelect, required this.onKey});
 
@@ -148,41 +147,16 @@ class KTvGoLiveCapsule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return KTvFocusable(
-      focusNode: node,
-      scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(44)),
-      semanticLabel: t.liveTv.goToLive,
-      onSelect: onSelect,
-      onKeyEvent: onKey,
-      child: Container(
-        height: 88,
-        padding: const EdgeInsets.symmetric(horizontal: 28),
-        alignment: Alignment.center,
-        decoration: const BoxDecoration(color: Color(0xBF3C3C42), borderRadius: BorderRadius.all(Radius.circular(44))),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(
-              width: 14,
-              height: 14,
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: Color(0xFFFF3B30), shape: BoxShape.circle),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              t.liveTv.live,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ],
-        ),
+    return KTvButton(
+      label: t.liveTv.live,
+      leading: const DecoratedBox(
+        decoration: BoxDecoration(color: Color(0xFFFF3B30), shape: BoxShape.circle),
+        child: SizedBox.square(dimension: 14),
       ),
+      focusNode: node,
+      semanticLabel: t.liveTv.goToLive,
+      onSelect: () => onSelect?.call(),
+      onKeyEvent: onKey,
     );
   }
 }

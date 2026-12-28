@@ -9,7 +9,8 @@ import '../../../i18n/strings.g.dart';
 import '../../../media/media_item.dart';
 import '../../../utils/formatters.dart';
 import '../../tokens.dart';
-import '../tv_focus.dart';
+import '../tv_button.dart';
+import '../tv_tokens.dart';
 
 /// The end-of-episode card of the TV player (SiguienteEpisodio mockup):
 /// thumbnail, title, synopsis, "Play next" with a countdown ring and "View
@@ -85,7 +86,7 @@ class _KTvPlayNextCardState extends State<KTvPlayNextCard> {
             t.kinoraPlayer.nextEpisode.toUpperCase(),
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 21,
+              fontSize: KTv.textSmall,
               fontWeight: FontWeight.w700,
               letterSpacing: 2,
               color: Color(0x99FFFFFF),
@@ -131,7 +132,7 @@ class _KTvPlayNextCardState extends State<KTvPlayNextCard> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 22,
+                            fontSize: KTv.textSmall,
                             fontWeight: FontWeight.w500,
                             color: Color(0xA6FFFFFF),
                           ),
@@ -146,7 +147,7 @@ class _KTvPlayNextCardState extends State<KTvPlayNextCard> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 21,
+                            fontSize: KTv.textSmall,
                             height: 1.4,
                             color: Color(0xCCFFFFFF),
                           ),
@@ -163,70 +164,33 @@ class _KTvPlayNextCardState extends State<KTvPlayNextCard> {
             alignment: Alignment.centerLeft,
             child: Row(
               children: [
-                KTvFocusable(
+                KTvButton(
+                  label: t.videoControls.playNext,
+                  primary: true,
                   focusNode: widget.playFocusNode,
-                  scrollIntoView: false,
-                  borderRadius: const BorderRadius.all(Radius.circular(42)),
-                  semanticLabel: t.videoControls.playNext,
+                  leading: ListenableBuilder(
+                    listenable: widget.playFocusNode,
+                    builder: (context, _) => ValueListenableBuilder<int>(
+                      valueListenable: widget.countdown,
+                      builder: (context, seconds, _) {
+                        if (seconds > _total) _total = seconds;
+                        return _CountdownRing(
+                          seconds: seconds,
+                          total: _total,
+                          color: widget.playFocusNode.hasFocus ? KTv.onFocus : KColors.text,
+                        );
+                      },
+                    ),
+                  ),
                   onSelect: widget.onPlayNext,
                   onKeyEvent: _onKey,
-                  child: Container(
-                    height: 84,
-                    padding: const EdgeInsets.only(left: 20, right: 44),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.all(Radius.circular(42)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ValueListenableBuilder<int>(
-                          valueListenable: widget.countdown,
-                          builder: (context, seconds, _) {
-                            if (seconds > _total) _total = seconds;
-                            return _CountdownRing(seconds: seconds, total: _total);
-                          },
-                        ),
-                        const SizedBox(width: 20),
-                        Text(
-                          t.videoControls.playNext,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
-                const SizedBox(width: 20),
-                KTvFocusable(
+                const SizedBox(width: KTv.buttonGap),
+                KTvButton(
+                  label: t.kinoraPlayer.viewCredits,
                   focusNode: widget.cancelFocusNode,
-                  scrollIntoView: false,
-                  borderRadius: const BorderRadius.all(Radius.circular(42)),
-                  semanticLabel: t.kinoraPlayer.viewCredits,
                   onSelect: widget.onCancel,
                   onKeyEvent: _onKey,
-                  child: Container(
-                    height: 84,
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: Color(0xD93C3C42),
-                      borderRadius: BorderRadius.all(Radius.circular(42)),
-                    ),
-                    child: Text(
-                      t.kinoraPlayer.viewCredits,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
                 ),
               ],
             ),
@@ -237,21 +201,24 @@ class _KTvPlayNextCardState extends State<KTvPlayNextCard> {
   }
 }
 
-/// The 52 px ring inside "Play next": the remaining share of the countdown as
+/// The 48 px ring inside "Play next": the remaining share of the countdown as
 /// an arc that sweeps down continuously between the per-second ticks, the
 /// second count in its centre. With no countdown (auto-play off) it is a plain
 /// ring with a play glyph.
 class _CountdownRing extends StatelessWidget {
-  const _CountdownRing({required this.seconds, required this.total});
+  const _CountdownRing({required this.seconds, required this.total, required this.color});
 
   final int seconds;
   final int total;
+
+  /// The button's foreground.
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final active = seconds > 0 && total > 0;
     return SizedBox.square(
-      dimension: 52,
+      dimension: 48,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -260,21 +227,22 @@ class _CountdownRing extends StatelessWidget {
             tween: Tween(end: active ? math.max(0.0, (seconds - 1) / total) : 1.0),
             duration: active ? const Duration(seconds: 1) : Duration.zero,
             curve: Curves.linear,
-            builder: (context, value, _) => CustomPaint(size: const Size.square(52), painter: _RingPainter(value)),
+            builder: (context, value, _) =>
+                CustomPaint(size: const Size.square(48), painter: _RingPainter(value, color)),
           ),
           if (active)
             Text(
               '$seconds',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 26,
+                fontSize: KTv.textSmall,
                 fontWeight: FontWeight.w800,
-                color: Colors.black,
+                color: color,
                 height: 1,
               ),
             )
           else
-            const Icon(Icons.play_arrow_rounded, size: 30, color: Colors.black),
+            Icon(Icons.play_arrow_rounded, size: 30, color: color),
         ],
       ),
     );
@@ -282,9 +250,10 @@ class _CountdownRing extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  const _RingPainter(this.value);
+  const _RingPainter(this.value, this.color);
 
   final double value;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -293,16 +262,16 @@ class _RingPainter extends CustomPainter {
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = const Color(0x2E000000);
+      ..color = color.withValues(alpha: 0.18);
     canvas.drawArc(arc, 0, math.pi * 2, false, track);
     final fill = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
-      ..color = Colors.black;
+      ..color = color;
     canvas.drawArc(arc, -math.pi / 2, math.pi * 2 * value, false, fill);
   }
 
   @override
-  bool shouldRepaint(_RingPainter oldDelegate) => oldDelegate.value != value;
+  bool shouldRepaint(_RingPainter oldDelegate) => oldDelegate.value != value || oldDelegate.color != color;
 }

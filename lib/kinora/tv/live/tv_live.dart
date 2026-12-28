@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -11,16 +12,21 @@ import '../../../media/media_server_client.dart';
 import '../../../models/livetv_channel.dart';
 import '../../../models/livetv_program.dart';
 import '../../../utils/formatters.dart';
+import '../../../utils/media_image_helper.dart' show ImageType;
 import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/placeholder_container.dart';
 import '../../livetv/live_schedule.dart';
 import '../../livetv/live_widgets.dart' show kProgramImage;
-import '../../livetv/phone_guide.dart' show kChannelColors, kChannelMark;
+import '../../livetv/phone_guide.dart' show kChannelColors;
+import '../../motion.dart';
 import '../../tokens.dart';
 import '../browse/tv_browse_kit.dart';
+import '../tv_button.dart';
 import '../tv_focus.dart';
+import '../tv_text_swap.dart';
 import '../tv_tokens.dart';
 import '../../loader.dart';
+import 'tv_program_line.dart';
 
 /// One category chip of the TV guide ("Todos", "Favoritos", ...).
 class KTvLiveCategory {
@@ -32,8 +38,8 @@ class KTvLiveCategory {
   final IconData? icon;
 }
 
-/// Geometry of the TV guide on the 1920 canvas (TV.dc.html): a 1760 x 480
-/// panel, a 44 px time header, 80 px rows, the channel column 260 px wide.
+/// Geometry of the TV guide on the 1920 canvas: a 1760 x 480 panel, a 76 px
+/// time header, 88 px rows, the channel column 270 px wide.
 abstract final class KTvGuideMetrics {
   static const double panelLeft = KTv.padH;
   static const double panelTop = 560;
@@ -46,9 +52,14 @@ abstract final class KTvGuideMetrics {
   /// header and one row.
   static double panelHeightFor(double canvasHeight) =>
       (canvasHeight - panelTop - panelBottom).clamp(headerHeight + rowHeight, double.infinity);
-  static const double headerHeight = 44;
-  static const double rowHeight = 80;
-  static const double channelColumn = 260;
+  static const double headerHeight = 76;
+  static const double rowHeight = 88;
+  static const double cellHeight = 74;
+  static const double cellPadding = 18;
+
+  /// Most a focused cell grows past each of its sides, so a long one stays off its neighbours and inside the panel.
+  static const double cellGrowth = 6;
+  static const double channelColumn = 270;
   static const double timelineWidth = panelWidth - channelColumn;
 }
 
@@ -345,6 +356,24 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
       ..scheduleFrame();
   }
 
+  /// Scrolls the guide by whole rows, just far enough to show [row].
+  void _revealRow(int row) {
+    if (!_rows.hasClients || !_rows.position.hasViewportDimension) return;
+    final position = _rows.position;
+    final top = row * KTvGuideMetrics.rowHeight;
+    final hidden = top + KTvGuideMetrics.rowHeight - position.viewportDimension;
+    final lowest = (hidden / KTvGuideMetrics.rowHeight).ceil() * KTvGuideMetrics.rowHeight;
+    final target = position.pixels > top ? top : math.max(position.pixels, lowest);
+    final offset = target.clamp(position.minScrollExtent, position.maxScrollExtent);
+    if ((offset - position.pixels).abs() < 0.5) return;
+    final duration = KMotion.d(context, KTvKeyRepeat.pick(KTv.scrollDuration, KTvKeyRepeat.fastScroll));
+    if (duration <= Duration.zero) {
+      _rows.jumpTo(offset);
+    } else {
+      unawaited(_rows.animateTo(offset, duration: duration, curve: KTvKeyRepeat.curve));
+    }
+  }
+
   /// The program of [row] under x position [centerEpoch] (seconds), else the
   /// nearest.
   int _colAt(int row, int centerEpoch) {
@@ -491,12 +520,12 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
         children: [
           Text(text, style: KText.title.copyWith(fontSize: 30), textAlign: TextAlign.center),
           if (retry) ...[
-            const SizedBox(height: 24),
-            KTvFocusable(
+            const SizedBox(height: KTv.buttonGap),
+            KTvButton(
+              label: t.common.retry,
+              icon: Symbols.refresh_rounded,
               focusNode: _retryNode,
-              scrollIntoView: false,
-              borderRadius: BorderRadius.circular(28),
-              onSelect: widget.onRetry,
+              onSelect: () => widget.onRetry?.call(),
               onKeyEvent: (_, event) {
                 if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
                   widget.onFocusTopBar();
@@ -504,16 +533,6 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
                 }
                 return KeyEventResult.ignored;
               },
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(28)),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 16),
-                  child: Text(
-                    t.common.retry,
-                    style: KText.button.copyWith(fontSize: 24, color: const Color(0xFF000000)),
-                  ),
-                ),
-              ),
             ),
           ],
         ],
@@ -581,11 +600,10 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
         Positioned(
           left: KTv.padH,
           right: KTv.padH,
-          top: 492,
+          top: 488,
           child: KTvChipRow(
             chips: specs,
             nodes: [for (var i = 0; i < specs.length; i++) _chipNode(i)],
-            height: 48,
             onUp: () {
               if (_watchNode.context != null) {
                 _watchNode.requestFocus();
@@ -612,6 +630,8 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     return (epoch.clamp(start, end) - start) / (end - start) * KTvGuideMetrics.timelineWidth;
   }
 
+  static final TextStyle _headerStyle = KText.callout.copyWith(fontSize: KTv.textSmall, fontWeight: FontWeight.w600);
+
   Widget _guide(BuildContext context) {
     final is24h = MediaQuery.alwaysUse24HourFormatOf(context);
     final schedule = widget.schedule;
@@ -625,14 +645,14 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
           child: Center(
             child: Text(
               formatClockTime(DateTime.fromMillisecondsSinceEpoch(epoch * 1000), is24Hour: is24h),
-              style: KText.callout.copyWith(fontSize: 19, fontWeight: FontWeight.w600),
+              style: _headerStyle,
             ),
           ),
         ),
       );
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(24),
       child: ColoredBox(
         color: KColors.surface,
         child: Stack(
@@ -657,7 +677,7 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
                           valueListenable: widget.now,
                           builder: (context, now, _) => Text(
                             '${t.liveTv.today} · ${formatClockTime(DateTime.fromMillisecondsSinceEpoch(now * 1000), is24Hour: is24h)}',
-                            style: KText.callout.copyWith(fontSize: 19, fontWeight: FontWeight.w600),
+                            style: _headerStyle,
                           ),
                         ),
                       ),
@@ -674,16 +694,8 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
               bottom: 0,
               child: Stack(
                 children: [
-                  ListView.builder(
-                    controller: _rows,
-                    padding: EdgeInsets.zero,
-                    itemExtent: KTvGuideMetrics.rowHeight,
-                    addAutomaticKeepAlives: false,
-                    addSemanticIndexes: false,
-                    itemCount: widget.channels.length,
-                    itemBuilder: (context, row) => _row(context, row),
-                  ),
-                  // The now line.
+                  // The now line, under the rows: it shows through their translucent cells, and the focused one (solid)
+                  // covers it instead of being struck through.
                   Positioned.fill(
                     child: IgnorePointer(
                       child: ValueListenableBuilder<int>(
@@ -705,6 +717,20 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
                       ),
                     ),
                   ),
+                  ListView.builder(
+                    controller: _rows,
+                    // So the last scroll position also starts on a whole row.
+                    padding: EdgeInsets.only(
+                      bottom:
+                          (KTvGuideMetrics.panelHeightFor(_canvasHeight(context)) - KTvGuideMetrics.headerHeight) %
+                          KTvGuideMetrics.rowHeight,
+                    ),
+                    itemExtent: KTvGuideMetrics.rowHeight,
+                    addAutomaticKeepAlives: false,
+                    addSemanticIndexes: false,
+                    itemCount: widget.channels.length,
+                    itemBuilder: (context, row) => _row(context, row),
+                  ),
                 ],
               ),
             ),
@@ -718,7 +744,6 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     final channel = widget.channels[row];
     final programs = _programsOf(row);
     final now = widget.now.value;
-    final (light, dark) = kChannelColors(channel);
     return DecoratedBox(
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: Color(0x12FFFFFF))),
@@ -730,26 +755,10 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
             left: 20,
             top: 0,
             bottom: 0,
-            width: KTvGuideMetrics.channelColumn - 20,
+            width: KTvGuideMetrics.channelColumn - 26,
             child: Row(
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [light, dark]),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: SizedBox.square(
-                    dimension: 48,
-                    child: Center(
-                      child: Text(
-                        kChannelMark(channel),
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        style: KText.button.copyWith(fontSize: 14, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ),
-                ),
+                _ChannelBadge(channel: channel, client: widget.clientFor(channel)),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -760,13 +769,17 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
                         channel.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: KText.button.copyWith(fontSize: 21, fontWeight: FontWeight.w700),
+                        style: KText.button.copyWith(fontSize: 25, fontWeight: FontWeight.w700, height: 1.2),
                       ),
                       if (channel.number != null)
                         Text(
                           t.liveTv.channelNumber(number: channel.number!),
                           maxLines: 1,
-                          style: KText.callout.copyWith(fontSize: 16, color: KColors.textTertiary),
+                          style: KText.callout.copyWith(
+                            fontSize: KTv.textSmall,
+                            height: 1.2,
+                            color: const Color(0x94FFFFFF),
+                          ),
                         ),
                     ],
                   ),
@@ -785,8 +798,8 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
                   children: [
                     if (programs.isEmpty) _emptyCell(row, channel),
                     for (var col = 0; col < programs.length; col++)
-                      if (col != top) _cell(context, row, col, programs[col], now, channel),
-                    if (top >= 0) _cell(context, row, top, programs[top], now, channel),
+                      if (col != top) _cell(row, col, programs[col], now),
+                    if (top >= 0) _cell(row, top, programs[top], now),
                   ],
                 );
               },
@@ -800,39 +813,25 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
   /// A channel with no guide data: one cell across the row, so the D-pad
   /// reaches it and Select tunes it.
   Widget _emptyCell(int row, LiveTvChannel channel) {
-    return Positioned(
-      key: const ValueKey(0),
+    return _guideCell(
+      row: row,
+      col: 0,
       left: KTvGuideMetrics.channelColumn + 2,
-      top: 6,
-      width: KTvGuideMetrics.timelineWidth - 6,
-      height: 68,
-      child: KTvFocusable(
-        focusNode: _cellNode(row, 0),
-        scrollIntoView: false,
-        scale: 1.01,
-        shadow: false,
-        borderRadius: BorderRadius.circular(12),
-        semanticLabel: channel.displayName,
-        onSelect: () => _activateCell(row, 0),
-        onFocusChange: (focused) {
-          if (focused) {
-            _focusedCell.value = (row, 0);
-            _selectCell(row, 0);
-          }
-        },
-        onKeyEvent: (_, event) => _onCellKey(row, 0, event),
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: const Color(0x0DFFFFFF), borderRadius: BorderRadius.circular(12)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                widget.guideFailed ? t.liveTv.guideReloadFailed : t.liveTv.noPrograms,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: KText.callout.copyWith(fontSize: 18, color: KColors.textSecondary),
-              ),
+      // Short of the panel's edge by what it grows when focused.
+      width: KTvGuideMetrics.timelineWidth - 10,
+      fill: const Color(0x0DFFFFFF),
+      semanticLabel: channel.displayName,
+      builder: (focused) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: KTvGuideMetrics.cellPadding),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            widget.guideFailed ? t.liveTv.guideReloadFailed : t.liveTv.noPrograms,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: KText.callout.copyWith(
+              fontSize: KTv.textSmall,
+              color: focused ? const Color(0xA6000000) : KColors.textSecondary,
             ),
           ),
         ),
@@ -840,62 +839,220 @@ class KinoraTvLiveState extends State<KinoraTvLive> {
     );
   }
 
-  Widget _cell(BuildContext context, int row, int col, LiveTvProgram program, int now, LiveTvChannel channel) {
+  Widget _cell(int row, int col, LiveTvProgram program, int now) {
     final begins = program.beginsAt!, ends = program.endsAt!;
     final left = KTvGuideMetrics.channelColumn + _px(begins) + (begins <= widget.schedule.startEpoch ? 2 : 0);
     final right = KTvGuideMetrics.channelColumn + _px(ends) - 4;
     final width = (right - left).clamp(24.0, KTvGuideMetrics.panelWidth);
     final live = begins <= now && now < ends;
-    final subtitle = program.grandparentTitle != null ? program.title : program.type;
+    final line = kTvProgramLine(program);
+    // A short airing keeps what it has for its title; the second line shows only where it fits whole.
+    final padding = width < 140 ? 10.0 : KTvGuideMetrics.cellPadding;
+    final room = width - padding * 2;
+    final showLine = line.isNotEmpty && _lineWidth(line) <= room;
+    return _guideCell(
+      row: row,
+      col: col,
+      left: left,
+      width: width,
+      fill: live ? const Color(0x33FFFFFF) : const Color(0x17FFFFFF),
+      semanticLabel: program.displayTitle,
+      builder: (focused) => room < 16
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: EdgeInsets.symmetric(horizontal: padding),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    program.grandparentTitle ?? program.title,
+                    maxLines: 1,
+                    softWrap: false,
+                    // Too little room for an ellipsis to leave anything readable.
+                    overflow: room < 60 ? TextOverflow.clip : TextOverflow.ellipsis,
+                    style: KText.button.copyWith(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                      color: focused ? KTv.onFocus : KColors.text,
+                    ),
+                  ),
+                  if (showLine)
+                    Text(
+                      line,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: _lineStyle.copyWith(color: focused ? const Color(0xA6000000) : const Color(0xADFFFFFF)),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  static final TextStyle _lineStyle = KText.callout.copyWith(
+    fontSize: KTv.textSmall,
+    fontWeight: FontWeight.w500,
+    height: 1.2,
+  );
+
+  /// Widths of the cells' second lines: every focus move rebuilds the visible cells.
+  final Map<String, double> _lineWidths = {};
+
+  double _lineWidth(String line) => _lineWidths[line] ??= () {
+    final painter = TextPainter(
+      text: TextSpan(text: line, style: _lineStyle),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }();
+
+  Widget _guideCell({
+    required int row,
+    required int col,
+    required double left,
+    required double width,
+    required Color fill,
+    required String semanticLabel,
+    required Widget Function(bool focused) builder,
+  }) {
     return Positioned(
       key: ValueKey(col),
       left: left,
-      top: 6,
+      top: (KTvGuideMetrics.rowHeight - KTvGuideMetrics.cellHeight) / 2,
       width: width,
-      height: 68,
-      child: KTvFocusable(
+      height: KTvGuideMetrics.cellHeight,
+      child: _GuideCell(
         focusNode: _cellNode(row, col),
-        scrollIntoView: false,
-        scale: 1.03,
-        // The cell fill is translucent: a shadow under it shows as a dark box.
-        shadow: false,
-        borderRadius: BorderRadius.circular(12),
-        semanticLabel: program.displayTitle,
+        scale: math.min(1.03, 1 + KTvGuideMetrics.cellGrowth * 2 / width),
+        fill: fill,
+        semanticLabel: semanticLabel,
         onSelect: () => _activateCell(row, col),
-        onFocusChange: (focused) {
-          if (focused) {
-            _focusedCell.value = (row, col);
-            _selectCell(row, col);
-          }
+        onFocus: () {
+          _revealRow(row);
+          _focusedCell.value = (row, col);
+          _selectCell(row, col);
         },
-        onKeyEvent: (_, event) => _onCellKey(row, col, event),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: live ? const Color(0x33FFFFFF) : const Color(0x17FFFFFF),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  program.grandparentTitle ?? program.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: KText.button.copyWith(fontSize: 20, fontWeight: FontWeight.w700, height: 1.15),
+        onKeyEvent: (event) => _onCellKey(row, col, event),
+        builder: builder,
+      ),
+    );
+  }
+}
+
+/// One cell of the guide: translucent at rest, solid white with black text where the D-pad is.
+class _GuideCell extends StatefulWidget {
+  const _GuideCell({
+    required this.focusNode,
+    required this.scale,
+    required this.fill,
+    required this.semanticLabel,
+    required this.onSelect,
+    required this.onFocus,
+    required this.onKeyEvent,
+    required this.builder,
+  });
+
+  final FocusNode focusNode;
+  final double scale;
+  final Color fill;
+  final String semanticLabel;
+  final VoidCallback onSelect;
+  final VoidCallback onFocus;
+  final KeyEventResult Function(KeyEvent event) onKeyEvent;
+  final Widget Function(bool focused) builder;
+
+  @override
+  State<_GuideCell> createState() => _GuideCellState();
+}
+
+class _GuideCellState extends State<_GuideCell> {
+  late bool _focused = widget.focusNode.hasFocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(14);
+    return KTvFocusable(
+      focusNode: widget.focusNode,
+      scrollIntoView: false,
+      scale: widget.scale,
+      ring: false,
+      shadow: false,
+      borderRadius: radius,
+      semanticLabel: widget.semanticLabel,
+      onSelect: widget.onSelect,
+      onFocusChange: (focused) {
+        if (_focused != focused) setState(() => _focused = focused);
+        if (focused) widget.onFocus();
+      },
+      onKeyEvent: (_, event) => widget.onKeyEvent(event),
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: _focused ? KTv.focusFill : widget.fill, borderRadius: radius),
+        child: widget.builder(_focused),
+      ),
+    );
+  }
+}
+
+/// Up to four letters that stand for a channel inside its square: a short name whole, else the first letter of its
+/// first two words ("Doc Planeta" -> "DP"), else its first two ("Serie+" keeps its plus: "S+").
+String kTvChannelInitials(LiveTvChannel channel) {
+  final call = channel.callSign?.trim() ?? '';
+  final name = (call.isNotEmpty ? call : channel.displayName.trim()).toUpperCase();
+  if (name.length <= 4) return name;
+  final words = name.split(RegExp(r'\s+'));
+  if (words.length > 1) return '${words[0].characters.first}${words[1].characters.first}';
+  if (name.endsWith('+')) return '${name.characters.first}+';
+  return name.characters.take(2).toString();
+}
+
+/// The channel's logo on its colour; its initials when it has none or the picture fails.
+class _ChannelBadge extends StatelessWidget {
+  const _ChannelBadge({required this.channel, required this.client});
+
+  final LiveTvChannel channel;
+  final MediaServerClient? client;
+
+  static const double size = 56;
+  static const double logoSize = 48;
+
+  @override
+  Widget build(BuildContext context) {
+    final (light, dark) = kChannelColors(channel);
+    final initials = kTvChannelInitials(channel);
+    final mark = Text(
+      initials,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.clip,
+      style: KText.button.copyWith(fontSize: initials.length > 2 ? 17 : KTv.textSmall, fontWeight: FontWeight.w800),
+    );
+    final logo = channel.thumb;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [light, dark]),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: logo == null || logo.isEmpty || client == null
+              ? mark
+              : OptimizedMediaImage(
+                  client: client,
+                  imagePath: logo,
+                  width: logoSize,
+                  height: logoSize,
+                  fit: BoxFit.contain,
+                  imageType: ImageType.logo,
+                  fadeInDuration: Duration.zero,
+                  placeholder: (_, _) => const SizedBox.shrink(),
+                  errorWidget: (_, _, _) => Center(child: mark),
                 ),
-                if (subtitle != null && subtitle.isNotEmpty)
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KText.callout.copyWith(fontSize: 16, color: KColors.textSecondary, height: 1.15),
-                  ),
-              ],
-            ),
-          ),
         ),
       ),
     );
@@ -942,13 +1099,8 @@ class _Preview extends StatelessWidget {
         : end == null
         ? formatClockTime(start, is24Hour: is24h)
         : '${formatClockTime(start, is24Hour: is24h)} – ${formatClockTime(end, is24Hour: is24h)}';
-    final (light, dark) = kChannelColors(channel);
     final art = program == null ? (channel.art ?? channel.thumb) : kProgramImage(program, channel);
-    final subtitle = program == null
-        ? null
-        : program.grandparentTitle != null
-        ? program.displayTitle
-        : program.type;
+    final line = program == null ? '' : kTvProgramLine(program, withLength: false);
     final recording = program != null && isRecording(program);
 
     return Row(
@@ -974,15 +1126,7 @@ class _Preview extends StatelessWidget {
                     const ColoredBox(color: Color(0xFF111113)),
                     if (art != null && client != null)
                       RepaintBoundary(
-                        child: OptimizedMediaImage(
-                          client: client,
-                          imagePath: art,
-                          width: 560,
-                          height: 315,
-                          fadeInDuration: const Duration(milliseconds: 120),
-                          placeholder: (_, _) => const PlaceholderContainer(),
-                          errorWidget: (_, _, _) => const PlaceholderContainer(),
-                        ),
+                        child: _PreviewArt(client: client!, path: art),
                       ),
                     const DecoratedBox(
                       decoration: BoxDecoration(
@@ -1052,124 +1196,119 @@ class _Preview extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 36),
+        const SizedBox(width: 40),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [light, dark]),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: SizedBox.square(
-                      dimension: 56,
-                      child: Center(
-                        child: Text(
-                          kChannelMark(channel),
-                          maxLines: 1,
-                          overflow: TextOverflow.clip,
-                          style: KText.button.copyWith(fontSize: 18, fontWeight: FontWeight.w800),
+              Expanded(
+                child: KTvTextSwap(
+                  child: Column(
+                    key: ValueKey((channel.key, program?.beginsAt, program?.title)),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          _ChannelBadge(channel: channel, client: client),
+                          const SizedBox(width: 14),
+                          Flexible(
+                            child: Text(
+                              [
+                                channel.displayName,
+                                if (channel.number != null) t.liveTv.channelNumber(number: channel.number!),
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: KText.callout.copyWith(fontSize: KTv.textBody, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        program?.grandparentTitle ?? program?.title ?? channel.displayName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: KText.largeTitle.copyWith(
+                          fontSize: 56,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -2,
+                          height: 1.02,
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Flexible(
-                    child: Text(
-                      [
-                        channel.displayName,
-                        if (channel.number != null) t.liveTv.channelNumber(number: channel.number!),
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KText.callout.copyWith(fontSize: 24, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                program?.grandparentTitle ?? program?.title ?? channel.displayName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: KText.largeTitle.copyWith(
-                  fontSize: 56,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -2,
-                  height: 1.02,
-                ),
-              ),
-              if (time != null || subtitle != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    [?time, if (subtitle != null && subtitle.isNotEmpty) subtitle].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KText.callout.copyWith(fontSize: 24),
-                  ),
-                ),
-              // The summary takes whatever room the title block leaves above the
-              // buttons: two lines when they fit, fewer (down to none) when a long
-              // title leaves less, so the column never overflows the 315 pt preview.
-              Expanded(
-                child: program?.summary == null || program!.summary!.isEmpty
-                    ? const SizedBox.shrink()
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          const topGap = 10.0;
-                          final lineHeight = MediaQuery.textScalerOf(context).scale(22) * 1.3;
-                          final lines = ((constraints.maxHeight - topGap) / lineHeight).floor().clamp(0, 2);
-                          if (lines == 0) return const SizedBox.shrink();
-                          return Align(
-                            alignment: AlignmentDirectional.topStart,
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: topGap),
-                              child: Text(
-                                program.summary!,
-                                maxLines: lines,
-                                overflow: TextOverflow.ellipsis,
-                                style: KText.callout.copyWith(fontSize: 22, color: KColors.textTertiary, height: 1.3),
+                      if (time != null || line.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            [?time, if (line.isNotEmpty) line].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: KText.callout.copyWith(fontSize: KTv.textBody),
+                          ),
+                        ),
+                      // The summary takes whatever room the title block leaves above the
+                      // buttons: two lines when they fit, fewer (down to none) when a long
+                      // title leaves less, so the column never overflows the 315 pt preview.
+                      Expanded(
+                        child: program?.summary == null || program!.summary!.isEmpty
+                            ? const SizedBox.shrink()
+                            : LayoutBuilder(
+                                builder: (context, constraints) {
+                                  const topGap = 10.0;
+                                  final lineHeight = MediaQuery.textScalerOf(context).scale(KTv.textSmall) * 1.3;
+                                  final lines = ((constraints.maxHeight - topGap) / lineHeight).floor().clamp(0, 2);
+                                  if (lines == 0) return const SizedBox.shrink();
+                                  return Align(
+                                    alignment: AlignmentDirectional.topStart,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(top: topGap),
+                                      child: Text(
+                                        program.summary!,
+                                        maxLines: lines,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: KText.callout.copyWith(
+                                          fontSize: KTv.textSmall,
+                                          color: KColors.textTertiary,
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
-                            ),
-                          );
-                        },
                       ),
+                    ],
+                  ),
+                ),
               ),
               Row(
                 children: [
-                  KTvFocusable(
-                    focusNode: watchNode,
-                    scrollIntoView: false,
-                    borderRadius: BorderRadius.circular(32),
-                    onSelect: onWatch,
-                    onKeyEvent: (_, event) => onKey(event, isRecord: false),
-                    child: _Pill(
-                      icon: Symbols.play_arrow_rounded,
-                      label: t.liveTv.watchLive,
-                      background: const Color(0xFFFFFFFF),
-                      foreground: const Color(0xFF000000),
-                      filled: true,
-                    ),
+                  ValueListenableBuilder<int>(
+                    valueListenable: now,
+                    builder: (context, nowEpoch, _) {
+                      // Without times there is nothing to say it is not on.
+                      final begins = program?.beginsAt, ends = program?.endsAt;
+                      final onNow = (begins == null || begins <= nowEpoch) && (ends == null || nowEpoch < ends);
+                      return KTvButton(
+                        label: onNow ? t.liveTv.watchLive : t.liveTv.watchChannel,
+                        icon: Symbols.play_arrow_rounded,
+                        focusNode: watchNode,
+                        onSelect: onWatch,
+                        onKeyEvent: (_, event) => onKey(event, isRecord: false),
+                      );
+                    },
                   ),
                   if (canRecord) ...[
-                    const SizedBox(width: 16),
-                    KTvFocusable(
+                    const SizedBox(width: KTv.buttonGap),
+                    KTvButton(
+                      label: recording ? t.liveTv.manageRecording : t.liveTv.record,
+                      leading: const DecoratedBox(
+                        decoration: BoxDecoration(color: KColors.live, shape: BoxShape.circle),
+                        child: SizedBox.square(dimension: 18),
+                      ),
                       focusNode: recordNode,
-                      scrollIntoView: false,
-                      borderRadius: BorderRadius.circular(32),
                       onSelect: onRecord,
                       onKeyEvent: (_, event) => onKey(event, isRecord: true),
-                      child: _Pill(
-                        icon: Symbols.fiber_manual_record_rounded,
-                        label: recording ? t.liveTv.manageRecording : t.liveTv.record,
-                        background: const Color(0xD93C3C42),
-                        foreground: KColors.text,
-                        filled: false,
-                      ),
                     ),
                   ],
                 ],
@@ -1182,46 +1321,30 @@ class _Preview extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.icon,
-    required this.label,
-    required this.background,
-    required this.foreground,
-    required this.filled,
-  });
+/// The preview's picture. The one on screen stays until the next is decoded, so walking the guide never flashes.
+class _PreviewArt extends StatelessWidget {
+  const _PreviewArt({required this.client, required this.path});
 
-  final IconData icon;
-  final String label;
-  final Color background;
-  final Color foreground;
-  final bool filled;
+  final MediaServerClient client;
+  final String path;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(32)),
-      child: SizedBox(
-        height: 64,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: filled ? 40 : 34),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 30, fill: 1, color: filled ? foreground : KColors.live),
-              const SizedBox(width: 12),
-              Text(
-                label,
-                style: KText.button.copyWith(
-                  fontSize: filled ? 24 : 22,
-                  fontWeight: FontWeight.w700,
-                  color: foreground,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final provider = OptimizedMediaImage.serverImageProvider(
+      context,
+      client: client,
+      imagePath: path,
+      width: 560,
+      height: 315,
+      imageType: ImageType.art,
+    );
+    if (provider == null) return const PlaceholderContainer();
+    return Image(
+      image: provider,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => const PlaceholderContainer(),
     );
   }
 }

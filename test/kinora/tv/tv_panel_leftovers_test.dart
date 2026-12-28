@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/kinora/tv/player/tv_settings_panel.dart';
 import 'package:plezy/kinora/tv/tv_side_panel.dart';
 import 'package:plezy/widgets/rasterized_gradient.dart';
@@ -51,7 +52,7 @@ void main() {
     expect(find.byType(RasterizedGradient), findsNothing);
   });
 
-  testWidgets('a stacked setting row puts the value under the label at 22 / 500', (tester) async {
+  testWidgets('a stacked setting row puts the value under the label at 23 / 500', (tester) async {
     screen(tester);
     await tester.pumpWidget(
       MaterialApp(
@@ -67,6 +68,6 @@ void main() {
     final value = tester.getRect(find.text('4K HEVC MKV (38 Mbps) / Original'));
     expect(value.top, greaterThanOrEqualTo(label.bottom));
     expect(value.left, label.left);
-    expect(tester.widget<Text>(find.text('4K HEVC MKV (38 Mbps) / Original')).style!.fontSize, 22);
+    expect(tester.widget<Text>(find.text('4K HEVC MKV (38 Mbps) / Original')).style!.fontSize, KTv.textSmall);
   });
 }

@@ -8,6 +8,7 @@ import '../../../widgets/app_icon.dart';
 import '../../settings/settings_style.dart';
 import '../tv_list.dart';
 import '../tv_side_panel.dart';
+import '../tv_tokens.dart';
 
 /// The pieces of the TV player's settings panel (Kinora TV look): the same
 /// right-hand panel as the audio / subtitles one ([KTvPanelScaffold], 36 px
@@ -129,7 +130,7 @@ class _Header extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 22,
+                  fontSize: KTv.textSmall,
                   fontWeight: FontWeight.w500,
                   height: 1.3,
                   color: Color(0x8CFFFFFF),
@@ -165,7 +166,7 @@ class KTvSettingsGroup extends StatelessWidget {
                 title!,
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 20,
+                  fontSize: KTv.textSmall,
                   fontWeight: FontWeight.w600,
                   color: Color(0x8CFFFFFF),
                 ),
@@ -196,7 +197,7 @@ class KTvSettingRow extends StatelessWidget {
     this.stacked = false,
   });
 
-  static const double fontSize = 26;
+  static const double fontSize = KTv.textBody;
   static const double valueFontSize = 24;
 
   final String label;
@@ -244,7 +245,7 @@ class KTvSettingRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 22,
+                              fontSize: KTv.textSmall,
                               fontWeight: FontWeight.w500,
                               height: 1.25,
                               color: fg.withValues(alpha: 0.6),

@@ -26,6 +26,7 @@ import '../../../widgets/video_controls/widgets/first_frame_guard.dart';
 import '../../../widgets/video_controls/widgets/play_pause_stream_builder.dart';
 import '../../player/quality_label.dart';
 import '../../tokens.dart';
+import '../tv_button.dart';
 import '../tv_focus.dart';
 import '../tv_tokens.dart';
 import 'tv_live_osd.dart';
@@ -563,15 +564,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
       right: KTv.padH,
       child: Row(
         children: [
-          KTvFocusable(
-            focusNode: _back,
-            scrollIntoView: false,
-            borderRadius: const BorderRadius.all(Radius.circular(36)),
-            semanticLabel: t.common.back,
-            onSelect: widget.onBack,
-            onKeyEvent: (_, event) => _onBackKey(event),
-            child: const KTvOsdDisc(size: 72, child: AppIcon(Symbols.arrow_back_ios_new_rounded, size: 32)),
-          ),
+          _backButton(),
           const SizedBox(width: 28),
           Expanded(
             child: Column(
@@ -613,6 +606,15 @@ class KTvVideoControlsState extends State<KTvVideoControls>
     );
   }
 
+  Widget _backButton() => KTvOsdButton(
+    node: _back,
+    size: 72,
+    label: t.common.back,
+    onSelect: widget.onBack,
+    onKey: (_, event) => _onBackKey(event),
+    child: const AppIcon(Symbols.arrow_back_ios_new_rounded, size: 32),
+  );
+
   Widget _liveTopRow(KTvLiveInfo live) {
     final program = _program;
     final range = program == null ? '' : liveProgramTimeRange(context, program);
@@ -623,15 +625,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
       right: KTv.padH,
       child: Row(
         children: [
-          KTvFocusable(
-            focusNode: _back,
-            scrollIntoView: false,
-            borderRadius: const BorderRadius.all(Radius.circular(36)),
-            semanticLabel: t.common.back,
-            onSelect: widget.onBack,
-            onKeyEvent: (_, event) => _onBackKey(event),
-            child: const KTvOsdDisc(size: 72, child: AppIcon(Symbols.arrow_back_ios_new_rounded, size: 32)),
-          ),
+          _backButton(),
           const SizedBox(width: 28),
           if (live.logo != null) ...[SizedBox(width: 120, height: 72, child: live.logo), const SizedBox(width: 24)],
           Expanded(
@@ -703,27 +697,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
     return Row(
       children: [
         Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: KTvOsdButton(
-              node: _quality,
-              label: t.videoControls.settingsButton,
-              onSelect: _openSettings,
-              onKey: _onRowKey,
-              wide: qualityLabel != null,
-              child: qualityLabel == null
-                  ? const AppIcon(Symbols.tune_rounded, size: 40)
-                  : Text(
-                      qualityLabel,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-            ),
-          ),
+          child: Align(alignment: Alignment.centerLeft, child: _qualityButton(qualityLabel)),
         ),
         if (_canControl)
           KTvOsdButton(
@@ -734,26 +708,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
             child: AppIcon(widget.getReplayIcon(seek), size: 42),
           ),
         if (_canControl) const SizedBox(width: 32),
-        PlayPauseStreamBuilder(
-          player: widget.player,
-          builder: (context, playing) => KTvFocusable(
-            focusNode: _playPause,
-            scrollIntoView: false,
-            borderRadius: const BorderRadius.all(Radius.circular(56)),
-            semanticLabel: playing ? t.videoControls.pauseButton : t.videoControls.playButton,
-            onSelect: _canControl ? widget.onPlayPause : null,
-            onKeyEvent: (node, event) => _onRowKey(node, event),
-            child: KTvOsdDisc(
-              size: 112,
-              color: Colors.white,
-              child: AppIcon(
-                playing ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
-                size: 56,
-                color: Colors.black,
-              ),
-            ),
-          ),
-        ),
+        _playPauseButton(),
         if (_canControl) const SizedBox(width: 32),
         if (_canControl)
           KTvOsdButton(
@@ -777,7 +732,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
                   child: const AppIcon(Symbols.subtitles_rounded, size: 40),
                 ),
                 if (_nextEnabled) ...[
-                  const SizedBox(width: 20),
+                  const SizedBox(width: KTv.buttonGap),
                   KTvOsdButton(
                     node: _next,
                     label: t.videoControls.nextButton,
@@ -793,6 +748,35 @@ class KTvVideoControlsState extends State<KTvVideoControls>
       ],
     );
   }
+
+  Widget _playPauseButton() => PlayPauseStreamBuilder(
+    player: widget.player,
+    builder: (context, playing) => KTvOsdButton(
+      node: _playPause,
+      size: 112,
+      label: playing ? t.videoControls.pauseButton : t.videoControls.playButton,
+      onSelect: _canControl ? widget.onPlayPause : null,
+      onKey: _onRowKey,
+      child: AppIcon(playing ? Symbols.pause_rounded : Symbols.play_arrow_rounded, size: 56),
+    ),
+  );
+
+  /// The source's quality as a text button; a settings glyph when there is no label for it.
+  Widget _qualityButton(String? label) => label == null
+      ? KTvOsdButton(
+          node: _quality,
+          label: t.videoControls.settingsButton,
+          onSelect: _openSettings,
+          onKey: _onRowKey,
+          child: const AppIcon(Symbols.tune_rounded, size: 40),
+        )
+      : KTvButton(
+          label: label,
+          semanticLabel: t.videoControls.settingsButton,
+          focusNode: _quality,
+          onSelect: _openSettings,
+          onKeyEvent: _onRowKey,
+        );
 
   Widget _liveControlsRow() {
     final live = widget.live!;
@@ -813,26 +797,9 @@ class KTvVideoControlsState extends State<KTvVideoControls>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                KTvOsdButton(
-                  node: _quality,
-                  label: t.videoControls.settingsButton,
-                  onSelect: _openSettings,
-                  onKey: _onRowKey,
-                  wide: qualityLabel != null,
-                  child: qualityLabel == null
-                      ? const AppIcon(Symbols.tune_rounded, size: 40)
-                      : Text(
-                          qualityLabel,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                ),
+                _qualityButton(qualityLabel),
                 if (_showGoLive) ...[
-                  const SizedBox(width: 20),
+                  const SizedBox(width: KTv.buttonGap),
                   KTvGoLiveCapsule(node: _goLive, onSelect: _jumpToLive, onKey: _onRowKey),
                 ],
               ],
@@ -848,26 +815,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
             child: AppIcon(widget.getReplayIcon(seek), size: 42),
           ),
         if (shift) const SizedBox(width: 32),
-        PlayPauseStreamBuilder(
-          player: widget.player,
-          builder: (context, playing) => KTvFocusable(
-            focusNode: _playPause,
-            scrollIntoView: false,
-            borderRadius: const BorderRadius.all(Radius.circular(56)),
-            semanticLabel: playing ? t.videoControls.pauseButton : t.videoControls.playButton,
-            onSelect: _canControl ? widget.onPlayPause : null,
-            onKeyEvent: (node, event) => _onRowKey(node, event),
-            child: KTvOsdDisc(
-              size: 112,
-              color: Colors.white,
-              child: AppIcon(
-                playing ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
-                size: 56,
-                color: Colors.black,
-              ),
-            ),
-          ),
-        ),
+        _playPauseButton(),
         if (shift) const SizedBox(width: 32),
         if (shift)
           KTvOsdButton(
@@ -896,14 +844,14 @@ class KTvVideoControlsState extends State<KTvVideoControls>
                     t.kinoraPlayer.channelHint,
                     style: const TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 22,
+                      fontSize: KTv.textSmall,
                       fontWeight: FontWeight.w600,
                       color: Color(0x99FFFFFF),
                     ),
                   ),
                 ],
                 if (live.onChannelDown != null) ...[
-                  const SizedBox(width: 16),
+                  const SizedBox(width: KTv.buttonGap),
                   KTvOsdButton(
                     node: _chDown,
                     label: t.kinoraPlayer.channelDown,
@@ -913,7 +861,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
                   ),
                 ],
                 if (live.onChannelUp != null) ...[
-                  const SizedBox(width: 20),
+                  const SizedBox(width: KTv.buttonGap),
                   KTvOsdButton(
                     node: _chUp,
                     label: t.kinoraPlayer.channelUp,
@@ -973,12 +921,19 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   }
 }
 
-/// A flat translucent disc (no blur, so it is cheap over the video).
+/// A flat disc (no blur, so it is cheap over the video).
 class KTvOsdDisc extends StatelessWidget {
-  const KTvOsdDisc({super.key, required this.size, required this.child, this.color = const Color(0xBF3C3C42)});
+  const KTvOsdDisc({
+    super.key,
+    required this.size,
+    required this.child,
+    this.color = KTv.glass,
+    this.foreground = Colors.white,
+  });
 
   final double size;
   final Color color;
+  final Color foreground;
   final Widget child;
 
   @override
@@ -989,14 +944,15 @@ class KTvOsdDisc extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       child: IconTheme(
-        data: const IconThemeData(color: Colors.white),
+        data: IconThemeData(color: foreground),
         child: child,
       ),
     );
   }
 }
 
-class KTvOsdButton extends StatelessWidget {
+/// A round button of the OSD: grey glass at rest, solid white with a black glyph where the D-pad is.
+class KTvOsdButton extends StatefulWidget {
   const KTvOsdButton({
     super.key,
     required this.node,
@@ -1004,7 +960,7 @@ class KTvOsdButton extends StatelessWidget {
     required this.onSelect,
     required this.onKey,
     required this.child,
-    this.wide = false,
+    this.size = 88,
   });
 
   final FocusNode node;
@@ -1012,29 +968,36 @@ class KTvOsdButton extends StatelessWidget {
   final VoidCallback? onSelect;
   final KeyEventResult Function(FocusNode node, KeyEvent event) onKey;
   final Widget child;
-  final bool wide;
+  final double size;
+
+  @override
+  State<KTvOsdButton> createState() => _KTvOsdButtonState();
+}
+
+class _KTvOsdButtonState extends State<KTvOsdButton> {
+  late bool _focused = widget.node.hasFocus;
 
   @override
   Widget build(BuildContext context) {
     return KTvFocusable(
-      focusNode: node,
+      focusNode: widget.node,
+      ring: false,
+      shadow: false,
+      scale: KTv.buttonFocusScale,
       scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(44)),
-      semanticLabel: label,
-      onSelect: onSelect,
-      onKeyEvent: onKey,
-      child: wide
-          ? Container(
-              height: 88,
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: Color(0xBF3C3C42),
-                borderRadius: BorderRadius.all(Radius.circular(44)),
-              ),
-              child: child,
-            )
-          : KTvOsdDisc(size: 88, child: child),
+      borderRadius: BorderRadius.all(Radius.circular(widget.size / 2)),
+      semanticLabel: widget.label,
+      onSelect: widget.onSelect,
+      onKeyEvent: widget.onKey,
+      onFocusChange: (focused) {
+        if (_focused != focused) setState(() => _focused = focused);
+      },
+      child: KTvOsdDisc(
+        size: widget.size,
+        color: _focused ? KTv.focusFill : KTv.glass,
+        foreground: _focused ? KTv.onFocus : Colors.white,
+        child: widget.child,
+      ),
     );
   }
 }

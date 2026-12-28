@@ -291,4 +291,75 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('the TV guide look and reach', () {
+    Color? cellFill(WidgetTester tester, String title) {
+      final box = tester.widget<DecoratedBox>(
+        find.ancestor(of: find.text(title).last, matching: find.byType(DecoratedBox)).first,
+      );
+      return (box.decoration as BoxDecoration).color;
+    }
+
+    testWidgets('only the focused cell is solid white, and it goes back when focus leaves', (tester) async {
+      schedule.data = {
+        'c1': [program('c1', 'First', 0, 60), program('c1', 'Second', 60, 120)],
+      };
+      await pumpLive(tester, [channel('c1')]);
+      expect(cellFill(tester, 'First'), isNot(KTv.focusFill));
+      tester.state<KinoraTvLiveState>(find.byType(KinoraTvLive)).jumpTo(channel('c1'));
+      await tester.pumpAndSettle();
+      expect(cellFill(tester, 'First'), KTv.focusFill);
+      expect(cellFill(tester, 'Second'), isNot(KTv.focusFill));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(_focusLabel(), startsWith('ktv-live-chip'));
+      expect(cellFill(tester, 'First'), isNot(KTv.focusFill));
+    });
+
+    testWidgets('the first button says whether the previewed program is on now', (tester) async {
+      schedule.data = {
+        'c1': [program('c1', 'First', 0, 60), program('c1', 'Second', 60, 120)],
+      };
+      await pumpLive(tester, [channel('c1')]);
+      expect(find.text(t.liveTv.watchLive), findsOneWidget);
+      tester
+          .state<KinoraTvLiveState>(find.byType(KinoraTvLive))
+          .jumpTo(channel('c1'), program: schedule.data['c1']![1]);
+      await tester.pumpAndSettle();
+      expect(find.text(t.liveTv.watchChannel), findsOneWidget);
+      now.value = schedule.startEpoch + 61 * 60;
+      await tester.pumpAndSettle();
+      expect(find.text(t.liveTv.watchLive), findsOneWidget);
+    });
+
+    testWidgets('a short airing drops the second line instead of cutting it', (tester) async {
+      schedule.data = {
+        'c1': [program('c1', 'Short', 0, 15), program('c1', 'Long', 15, 180)],
+      };
+      await pumpLive(tester, [channel('c1')]);
+      expect(find.text('${t.common.mediaKind.movie} · 2 h 45 min'), findsOneWidget);
+      expect(find.text('${t.common.mediaKind.movie} · 15 min'), findsNothing);
+    });
+
+    testWidgets('walking down scrolls the focused channel into view, and back up', (tester) async {
+      final channels = [for (var i = 0; i < 12; i++) channel('c$i')];
+      await pumpLive(tester, channels);
+      tester.state<KinoraTvLiveState>(find.byType(KinoraTvLive)).jumpTo(channels.first);
+      await tester.pumpAndSettle();
+      final guide = tester.getRect(find.byType(ListView));
+      Rect focused() => FocusManager.instance.primaryFocus!.rect;
+      for (var i = 1; i < 12; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(_focusLabel(), 'ktv-live-cell-$i-0');
+        expect(focused().bottom, lessThanOrEqualTo(guide.bottom), reason: 'row $i');
+        expect(focused().top, greaterThanOrEqualTo(guide.top), reason: 'row $i');
+      }
+      for (var i = 10; i >= 0; i--) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+        expect(focused().top, greaterThanOrEqualTo(guide.top), reason: 'row $i');
+      }
+    });
+  });
 }
