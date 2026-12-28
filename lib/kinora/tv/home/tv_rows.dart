@@ -296,7 +296,8 @@ class KTvMediaCard extends StatelessWidget {
     final caption = titled
         ? (continueCaption ? KTvHomeInfo.continueCaption(item) : KTvHomeInfo.wideCaption(item))
         : (label ? item.displayTitle : null);
-    if (caption == null) return card;
+    // In a row that leaves room for captions the card keeps its own height, not the row's.
+    if (caption == null) return titled ? Align(alignment: Alignment.topLeft, child: card) : card;
     return SizedBox(
       width: width,
       child: Column(

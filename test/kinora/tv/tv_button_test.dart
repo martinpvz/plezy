@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/kinora/motion/bitmap_scale.dart';
+import 'package:plezy/kinora/tv/home/tv_home_info.dart';
 import 'package:plezy/kinora/tv/home/tv_rows.dart';
 import 'package:plezy/kinora/tv/tv_button.dart';
 import 'package:plezy/kinora/tv/tv_focus.dart';
 import 'package:plezy/kinora/tv/tv_text_swap.dart';
 import 'package:plezy/kinora/tv/tv_tokens.dart';
+import 'package:plezy/media/media_kind.dart';
+
+import '../../test_helpers/media_items.dart';
 
 void main() {
   tearDown(KTvKeyRepeat.reset);
@@ -171,19 +177,20 @@ void main() {
       itemExtent: 100,
       itemBuilder: (_, i) => KTvFocusable(index: i, child: const SizedBox(width: 100, height: 100)),
     );
-    await tester.pumpWidget(
+    Future<void> show({bool first = true}) => tester.pumpWidget(
       MaterialApp(
         home: Material(
           child: Column(
             children: [
               Focus(focusNode: above, child: const SizedBox(height: 10)),
-              row(a, 'Una'),
+              if (first) row(a, 'Una'),
               row(b, 'Otra'),
             ],
           ),
         ),
       ),
     );
+    await show();
     double opacity(String title) => tester
         .widget<AnimatedOpacity>(find.ancestor(of: find.text(title), matching: find.byType(AnimatedOpacity)))
         .opacity;
@@ -201,5 +208,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(opacity('Una'), 1);
     expect(opacity('Otra'), 1);
+
+    // The active row can leave from behind a page (its last title was finished there): the others light up again.
+    a.requestFocus();
+    await tester.pumpAndSettle();
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        PageRouteBuilder<void>(
+          opaque: false,
+          pageBuilder: (_, _, _) => const Focus(autofocus: true, child: SizedBox()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(opacity('Otra'), KTvRowTitleDim.dimmed, reason: 'covered, the page behind stays as it was');
+    await show(first: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Una'), findsNothing);
+    expect(opacity('Otra'), 1);
+  });
+
+  testWidgets('a wide card with nothing to say under it keeps its height in a row that leaves room for captions', (
+    tester,
+  ) async {
+    final focus = KTvRowFocus();
+    addTearDown(focus.dispose);
+    final item = testMediaItem(id: 'm', title: 'Marea', kind: MediaKind.movie, serverId: 's1');
+    expect(KTvHomeInfo.continueCaption(item), isNull);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: KTvCardRow(
+            focus: focus,
+            nav: KTvNav()..targets = [focus],
+            itemCount: 1,
+            cardHeight: KTv.wideCardH,
+            captionHeight: KTv.captionHeight,
+            itemExtent: KTv.wideCardW,
+            itemBuilder: (_, i) => KTvMediaCard(
+              item: item,
+              client: null,
+              index: i,
+              onSelect: () {},
+              wide: true,
+              titled: true,
+              continueCaption: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      tester.getSize(find.descendant(of: find.byType(KTvMediaCard), matching: find.byType(ClipRRect)).first).height,
+      KTv.wideCardH,
+    );
   });
 }

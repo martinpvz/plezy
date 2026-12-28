@@ -368,13 +368,25 @@ class _KTvRowHostState extends State<KTvRowHost> {
     if (!identical(old.focus, widget.focus)) {
       old.focus.detach();
       widget.focus.attach();
+      _release(old);
     }
   }
 
   @override
   void dispose() {
     widget.focus.detach();
+    _release(widget);
     super.dispose();
+  }
+
+  /// A row that leaves the page while it is the active one (its last title was finished on the page opened from it)
+  /// hears nothing from its [Focus]: without this every other row's title would stay dimmed.
+  static void _release(KTvRowHost row) {
+    final active = row.nav.activeRow;
+    if (!identical(active.value, row.focus)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (identical(active.value, row.focus) && !row.focus.mounted) active.value = null;
+    });
   }
 
   void _reveal() {
