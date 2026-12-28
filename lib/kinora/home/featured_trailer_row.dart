@@ -909,7 +909,7 @@ class _FeaturedCardState extends State<_FeaturedCard> {
               _TrailerVideoLayer(controller: widget.controller, index: widget.index),
               // Scrim and the title block.
               RepaintBoundary(
-                child: _CardForeground(data: widget.data, client: client, k: k),
+                child: _CardForeground(data: widget.data, client: client, k: k, tv: tv),
               ),
               _TrailerChrome(controller: widget.controller, index: widget.index, k: k, tv: tv),
               IgnorePointer(
@@ -945,13 +945,16 @@ class _FeaturedCardState extends State<_FeaturedCard> {
 
 /// The scrim and the title, meta line and score at the bottom left.
 class _CardForeground extends StatelessWidget {
-  const _CardForeground({required this.data, required this.client, this.k = 1});
+  const _CardForeground({required this.data, required this.client, this.k = 1, this.tv = false});
 
   final ValueListenable<KFeaturedCardData> data;
   final MediaServerClient? client;
 
   /// Size factor against the 300 x 400 phone card (1.6 on the TV's 480 x 640).
   final double k;
+
+  /// Read from the sofa: the meta line does not go under the TV's smallest text.
+  final bool tv;
 
   /// rgba(0,0,0): .25 at the top, 0 at 30 %, .2 at 55 %, .9 at the bottom.
   static const BoxDecoration _scrim = BoxDecoration(
@@ -1043,7 +1046,12 @@ class _CardForeground extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: TextStyle(fontFamily: 'Inter', fontSize: 13 * k, height: 1.2, color: const Color(0xB3FFFFFF)),
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: tv ? KTv.textSmall : 13 * k,
+            height: 1.2,
+            color: const Color(0xB3FFFFFF),
+          ),
         ),
         if (rating.isNotEmpty || ratings.isNotEmpty) ...[
           SizedBox(height: 8 * k),
@@ -1175,10 +1183,10 @@ class _TrailerChrome extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: const BoxDecoration(
                       color: Color(0xD928282C),
-                      borderRadius: BorderRadius.all(Radius.circular(18)),
+                      borderRadius: BorderRadius.all(Radius.circular(20)),
                     ),
                     child: SizedBox(
-                      height: 36,
+                      height: 40,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Center(
@@ -1187,7 +1195,7 @@ class _TrailerChrome extends StatelessWidget {
                             t.kinoraMenu.trailer,
                             style: const TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 18,
+                              fontSize: KTv.textSmall,
                               fontWeight: FontWeight.w600,
                               color: KColors.text,
                               height: 1,

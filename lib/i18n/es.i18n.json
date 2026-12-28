@@ -1362,11 +1362,9 @@
   },
   "tvHome": {
     "moreInfo": "Más información",
-    "eyebrowNew": "NUEVA EN TU SERVIDOR",
-    "eyebrowNewEpisode": "NUEVO EPISODIO",
-    "eyebrowContinue": "SEGUIR VIENDO",
     "tagNew": "Recién agregada",
     "tagNewEpisode": "Episodio nuevo",
+    "tagNewShort": "Nueva",
     "tagRank": "N.º ${rank} en tu servidor",
     "episodeShort": "T${season} · E${episode}",
     "timeLeft": "Quedan ${time}",

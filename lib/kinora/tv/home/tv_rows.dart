@@ -9,6 +9,7 @@ import '../../../utils/media_image_helper.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../../widgets/media_progress_bar.dart';
 import '../../../widgets/placeholder_container.dart';
+import '../../../widgets/rasterized_gradient.dart';
 import '../../home/card_overlays.dart';
 import '../../home/top10_row.dart';
 import '../../resume_progress.dart';
@@ -187,7 +188,9 @@ class KTvMediaCard extends StatelessWidget {
     this.height,
     this.label = false,
     this.onFocused,
+    this.titled = false,
     this.continueCaption = false,
+    this.newLabel = false,
   });
 
   final MediaItem item;
@@ -214,9 +217,15 @@ class KTvMediaCard extends StatelessWidget {
   /// The card gained focus: the Home follows it with its header and backdrop.
   final ValueChanged<MediaItem>? onFocused;
 
-  /// Wide Continue Watching card of the TV Home: the progress bar inside the
-  /// artwork's bottom and, under it, the title with "T1 · E3 · Quedan 21 min".
+  /// Wide card of the TV Home: the title's logo (its name when it has none) inside the artwork with the progress bar
+  /// under it, and one line below the card. The card says what it is on its own, without reading under it.
+  final bool titled;
+
+  /// The line below a [titled] card is Continue Watching's: "T1 · E3 · Quedan 21 min".
   final bool continueCaption;
+
+  /// Whether the card may carry its one label ("Episodio nuevo", [KTvHomeInfo.cardLabelFor]).
+  final bool newLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -260,9 +269,15 @@ class KTvMediaCard extends StatelessWidget {
                 placeholder: (_, _) => const PlaceholderContainer(),
                 errorWidget: (_, _, _) => const PlaceholderContainer(),
               ),
-              if (continueCaption)
-                Positioned.fill(child: _ContinueProgress(item: item))
-              else if (continueOverlay)
+              if (titled) ...[
+                Positioned.fill(
+                  child: _CardTitle(item: item, client: client),
+                ),
+                if (item.isWatched && !item.hasResumeProgress)
+                  Positioned.fill(
+                    child: KCardWatchOverlay(item: item, wide: wide, scale: scale),
+                  ),
+              ] else if (continueOverlay)
                 Positioned.fill(
                   child: KContinueCardOverlay(item: item, scale: scale),
                 )
@@ -270,6 +285,9 @@ class KTvMediaCard extends StatelessWidget {
                 Positioned.fill(
                   child: KCardWatchOverlay(item: item, wide: wide, scale: scale),
                 ),
+              if (newLabel)
+                if (KTvHomeInfo.cardLabelFor(item, short: !wide) case final text?)
+                  Positioned(left: 14, top: 14, right: 14, child: _CardLabel(text)),
               IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -283,7 +301,10 @@ class KTvMediaCard extends StatelessWidget {
         ),
       ),
     );
-    if (!label && !continueCaption) return card;
+    final caption = titled
+        ? (continueCaption ? KTvHomeInfo.continueCaption(item) : KTvHomeInfo.wideCaption(item))
+        : (label ? item.displayTitle : null);
+    if (caption == null) return card;
     return SizedBox(
       width: width,
       child: Column(
@@ -292,23 +313,19 @@ class KTvMediaCard extends StatelessWidget {
         children: [
           card,
           const SizedBox(height: KTv.captionGap),
-          if (continueCaption)
-            _ContinueCaption(item: item, node: focusNode, row: index)
-          else
-            _CardCaption(item: item, node: focusNode, row: index),
+          _CardCaption(caption, node: focusNode, row: index),
         ],
       ),
     );
   }
 }
 
-/// The title (and year) under a poster: dim at rest, bright once the card has
-/// focus, like the mockup's grid. Listens to the card's focus node, so only
-/// this text repaints when focus moves.
+/// The line under a card: dim at rest, bright once the card has focus, like the mockup's grid. Listens to the card's
+/// focus node, so only this text repaints when focus moves.
 class _CardCaption extends StatelessWidget {
-  const _CardCaption({required this.item, this.node, this.row});
+  const _CardCaption(this.text, {this.node, this.row});
 
-  final MediaItem item;
+  final String text;
   final FocusNode? node;
 
   /// Position in the enclosing row, when the card has no node of its own.
@@ -317,97 +334,129 @@ class _CardCaption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final focusNode = node ?? (row == null ? null : KTvRowScope.maybeOf(context)?.focus.nodeAt(row!));
-    Widget text(bool focused) => Text(
-      item.displayTitle,
+    Widget line(bool focused) => Text(
+      text,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: KText.callout.copyWith(
-        fontSize: 20,
+        fontSize: KTv.textSmall,
         fontWeight: FontWeight.w600,
         height: 1.2,
         color: focused ? KColors.text : KColors.textSecondary,
       ),
     );
-    if (focusNode == null) return text(false);
-    return ListenableBuilder(listenable: focusNode, builder: (context, _) => text(focusNode.hasFocus));
+    if (focusNode == null) return line(false);
+    return ListenableBuilder(listenable: focusNode, builder: (context, _) => line(focusNode.hasFocus));
   }
 }
 
-/// Inside a Continue Watching card (Inicio2.dc.html): a soft fade at the
-/// bottom and the progress bar over it, nothing else. An unstarted episode
-/// (the next one) has no bar.
-class _ContinueProgress extends StatelessWidget {
-  const _ContinueProgress({required this.item});
+/// The one label of a card ("Episodio nuevo"): a dark capsule in the corner of the artwork.
+class _CardLabel extends StatelessWidget {
+  const _CardLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: const BoxDecoration(color: Color(0xB3000000), borderRadius: BorderRadius.all(Radius.circular(20))),
+        child: Center(
+          widthFactor: 1,
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: KTv.textSmall,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.2,
+              height: 1,
+              color: KColors.text,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Inside a wide card: a soft fade at the bottom, the title's logo over it and, for something started, the progress
+/// bar. The fade is a strip stretched over the card: a live gradient would be shaded again on every frame of a scroll.
+class _CardTitle extends StatelessWidget {
+  const _CardTitle({required this.item, required this.client});
 
   final MediaItem item;
+  final MediaServerClient? client;
+
+  static const double _inset = 20;
+
+  /// The logo's box: also what is asked of the server and decoded, so a card costs one small picture more.
+  static const Size _logo = Size(270, 84);
+
+  static const LinearGradient _fade = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0x00000000), Color(0x00000000), Color(0x73000000), Color(0xCC000000)],
+    stops: [0, 0.35, 0.7, 1],
+  );
 
   @override
   Widget build(BuildContext context) {
     final duration = item.durationMs;
-    if (!item.hasResumeProgress || duration == null || duration <= 0) return const SizedBox.shrink();
-    final progress = ((item.viewOffsetMs ?? 0) / duration).clamp(0.03, 1.0);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00000000), Color(0x00000000), Color(0xA6000000)],
-              stops: [0, 0.62, 1],
+    final progress = item.hasResumeProgress && duration != null && duration > 0
+        ? ((item.viewOffsetMs ?? 0) / duration).clamp(0.03, 1.0)
+        : null;
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        fit: StackFit.expand,
+        children: [
+          const RasterizedGradient(gradient: _fade),
+          Positioned(
+            left: _inset,
+            bottom: progress == null ? _inset : 42,
+            child: ExcludeSemantics(
+              child: ClearLogoImage(
+                client: client,
+                logoPath: item.clearLogoPath,
+                width: _logo.width,
+                height: _logo.height,
+                fallbackWidth: constraints.maxWidth - 2 * _inset,
+                alignment: Alignment.bottomLeft,
+                fadeInDuration: const Duration(milliseconds: 120),
+                fallbackBuilder: (context) => Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Text(
+                    item.grandparentTitle ?? item.displayTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                      height: 1.1,
+                      color: KColors.text,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
-        Positioned(left: 20, right: 20, bottom: 18, child: KProgressBar(value: progress, height: 6)),
-      ],
-    );
-  }
-}
-
-/// The two lines under a Continue Watching card: the title and "T1 · E3 ·
-/// Quedan 21 min" / "Quedan 48 min". Bright once the card has focus, dim
-/// otherwise; listens to the card's node only.
-class _ContinueCaption extends StatelessWidget {
-  const _ContinueCaption({required this.item, this.node, this.row});
-
-  final MediaItem item;
-  final FocusNode? node;
-  final int? row;
-
-  @override
-  Widget build(BuildContext context) {
-    final focusNode = node ?? (row == null ? null : KTvRowScope.maybeOf(context)?.focus.nodeAt(row!));
-    final caption = KTvHomeInfo.continueCaption(item);
-    Widget lines(bool focused) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          caption.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: KText.callout.copyWith(
-            fontSize: 22,
-            fontWeight: FontWeight.w600,
-            height: 1.2,
-            color: focused ? KColors.text : const Color(0xB3FFFFFF),
-          ),
-        ),
-        if (caption.detail != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              caption.detail!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: KText.callout.copyWith(fontSize: 18, height: 1.2, color: const Color(0x99FFFFFF)),
+          if (progress != null)
+            Positioned(
+              left: _inset,
+              right: _inset,
+              bottom: 18,
+              child: KProgressBar(value: progress, height: 6),
             ),
-          ),
-      ],
+        ],
+      ),
     );
-    if (focusNode == null) return lines(false);
-    return ListenableBuilder(listenable: focusNode, builder: (context, _) => lines(focusNode.hasFocus));
   }
 }
 
@@ -422,10 +471,12 @@ class KTvTop10Item extends StatelessWidget {
     required this.index,
     required this.onSelect,
     this.onFocused,
+    this.newLabel = false,
   });
 
   final MediaItem item;
   final MediaServerClient? client;
+  final bool newLabel;
   final int rank;
   final int index;
   final VoidCallback onSelect;
@@ -469,6 +520,7 @@ class KTvTop10Item extends StatelessWidget {
                 index: index,
                 width: KTv.rowPosterW,
                 height: KTv.rowPosterH,
+                newLabel: newLabel,
                 onSelect: onSelect,
                 onFocused: onFocused,
               ),

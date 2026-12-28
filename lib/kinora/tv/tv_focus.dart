@@ -242,8 +242,12 @@ abstract final class KTvKeyRepeat {
 /// While the scale moves it is drawn as a bitmap ([KBitmapScale], the same
 /// trick as the presses); at rest it is a plain transform, so the focused
 /// card's text and ring stay sharp.
-class _FocusScale extends StatefulWidget {
-  const _FocusScale({required this.scale, required this.duration, required this.presses, required this.child});
+///
+/// [KTvFocusable] has it inside; use it directly only for something that is drawn focused without owning the focus
+/// (the hero's buttons).
+class KTvFocusScale extends StatefulWidget {
+  const KTvFocusScale({super.key, required this.scale, required this.duration, this.presses = 0, required this.child});
+
   final double scale;
   final Duration duration;
 
@@ -252,10 +256,10 @@ class _FocusScale extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_FocusScale> createState() => _FocusScaleState();
+  State<KTvFocusScale> createState() => _KTvFocusScaleState();
 }
 
-class _FocusScaleState extends State<_FocusScale> with TickerProviderStateMixin {
+class _KTvFocusScaleState extends State<KTvFocusScale> with TickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: widget.duration)
     ..addStatusListener(_onStatus);
 
@@ -274,9 +278,9 @@ class _FocusScaleState extends State<_FocusScale> with TickerProviderStateMixin 
   }
 
   @override
-  void didUpdateWidget(_FocusScale old) {
+  void didUpdateWidget(KTvFocusScale old) {
     super.didUpdateWidget(old);
-    if (old.presses != widget.presses && widget.duration > Duration.zero) {
+    if (widget.presses > old.presses && old.scale == widget.scale && widget.duration > Duration.zero) {
       (_press ??= AnimationController(
         vsync: this,
         duration: KTv.pressDuration,
@@ -680,7 +684,7 @@ class _KTvFocusableState extends State<KTvFocusable> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onSelect == null ? null : _select,
-          child: _FocusScale(
+          child: KTvFocusScale(
             scale: _focused ? widget.scale : 1,
             duration: KMotion.d(context, _focusDuration),
             presses: _presses,

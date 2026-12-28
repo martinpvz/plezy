@@ -3528,20 +3528,14 @@ class Translations$tvHome$en {
 	/// en: 'More info'
 	String get moreInfo => 'More info';
 
-	/// en: 'NEW ON YOUR SERVER'
-	String get eyebrowNew => 'NEW ON YOUR SERVER';
-
-	/// en: 'NEW EPISODE'
-	String get eyebrowNewEpisode => 'NEW EPISODE';
-
-	/// en: 'CONTINUE WATCHING'
-	String get eyebrowContinue => 'CONTINUE WATCHING';
-
 	/// en: 'Recently added'
 	String get tagNew => 'Recently added';
 
 	/// en: 'New episode'
 	String get tagNewEpisode => 'New episode';
+
+	/// en: 'New'
+	String get tagNewShort => 'New';
 
 	/// en: 'No. ${rank} on your server'
 	String tagRank({required Object rank}) => 'No. ${rank} on your server';
@@ -10410,11 +10404,9 @@ extension on Translations {
 			'kinoraMenu.version' => 'Version',
 			'kinoraMenu.manage' => 'Manage',
 			'tvHome.moreInfo' => 'More info',
-			'tvHome.eyebrowNew' => 'NEW ON YOUR SERVER',
-			'tvHome.eyebrowNewEpisode' => 'NEW EPISODE',
-			'tvHome.eyebrowContinue' => 'CONTINUE WATCHING',
 			'tvHome.tagNew' => 'Recently added',
 			'tvHome.tagNewEpisode' => 'New episode',
+			'tvHome.tagNewShort' => 'New',
 			'tvHome.tagRank' => ({required Object rank}) => 'No. ${rank} on your server',
 			'tvHome.episodeShort' => ({required Object season, required Object episode}) => 'S${season} · E${episode}',
 			'tvHome.timeLeft' => ({required Object time}) => '${time} left',
@@ -10696,10 +10688,10 @@ extension on Translations {
 			'startup.repairLostSignIns' => 'The key protecting your saved sign-ins could not be recovered. You will have to sign in to every server and profile again.',
 			'startup.repairLostSessions' => 'At least one tracker or Seerr connection was lost and has to be reconnected.',
 			'startup.backupTitle' => 'A copy of the damaged file was kept',
-			_ => null,
-		} ?? switch (path) {
 			'startup.backupWarning' => 'It contains your sign-in credentials. Do not upload or share it.',
 			'startup.deleteBackup' => 'Delete copy',
+			_ => null,
+		} ?? switch (path) {
 			'startup.backupDeleted' => 'Copy deleted.',
 			'startup.previousFailureTitle' => 'Kinora failed to start last time',
 			'licenses.relatedPackages' => 'Related Packages',
@@ -11210,10 +11202,10 @@ extension on Translations {
 			'downloads.downloadResumed' => 'Download resumed',
 			'downloads.serverErrorBitrate' => 'Server error: file may exceed the remote bitrate limit',
 			'downloads.storageFull' => 'Downloads stopped to protect available storage. Free some space or choose another download location, then retry.',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.storageUnavailable' => 'Downloads stopped because available storage could not be checked. Check the download location, then retry.',
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodes queued for download',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.downloadDeleted' => 'Download deleted',
 			'downloads.deleteConfirm' => ({required Object title}) => 'Delete "${title}" from this device?',
 			'downloads.deleteCollectionDownloads' => 'Delete downloads',
@@ -11724,10 +11716,10 @@ extension on Translations {
 			'addServer.quickConnectNotJson' => 'The Quick Connect response was not valid JSON',
 			'addServer.quickConnectMissingFields' => 'The Quick Connect response is missing a code or secret',
 			'addServer.quickConnectPollRejected' => 'Quick Connect polling was rejected by the server',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.serverTimedOut' => 'The server did not respond in time',
 			'addServer.responseNotJson' => 'The server response was not valid JSON',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.responseMissingIdentity' => ({required Object product}) => 'The response is missing an ID or server name — is this a ${product} server?',
 			'addServer.probeFailed' => ({required Object error}) => 'Could not reach the server: ${error}',
 			'addServer.enterAtLeastOneUrl' => ({required Object product}) => 'Enter at least one ${product} server URL',

@@ -160,7 +160,15 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
   final ValueNotifier<double> _heroProgress = ValueNotifier<double>(0);
   final ValueNotifier<bool> _heroFocused = ValueNotifier<bool>(false);
   final ValueNotifier<int> _heroAction = ValueNotifier<int>(0);
-  late final Listenable _heroListenables = Listenable.merge([_heroFocused, _heroAction, KTvChrome.barFocused]);
+
+  /// Counts the times OK was pressed on the hero: its button sinks, as any other.
+  final ValueNotifier<int> _heroPresses = ValueNotifier<int>(0);
+  late final Listenable _heroListenables = Listenable.merge([
+    _heroFocused,
+    _heroAction,
+    _heroPresses,
+    KTvChrome.barFocused,
+  ]);
   final FocusNode _heroNode = FocusNode(debugLabel: 'ktv-home-hero');
   final KTvNav _nav = KTvNav();
   final Map<String, KTvRowFocus> _rows = {};
@@ -256,6 +264,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
     _heroProgress.dispose();
     _heroFocused.dispose();
     _heroAction.dispose();
+    _heroPresses.dispose();
     _heroPages.dispose();
     _scroll.dispose();
     KTvPerf.evict([for (final slot in _heroSlots.values) slot.current]);
@@ -390,7 +399,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
     if (_heroFocused.value != focused) _heroFocused.value = focused;
     if (_heroAction.value != 0) _heroAction.value = 0;
     if (focused && _scroll.hasClients && _scroll.offset > 0) {
-      unawaited(KMotion.scrollTo(_scroll, 0, duration: KMotion.d(context, const Duration(milliseconds: 250))));
+      unawaited(KMotion.scrollTo(_scroll, 0, duration: KMotion.d(context, KTv.scrollDuration), curve: KTv.settle));
     }
   }
 
@@ -436,10 +445,10 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
     final items = widget.onDeck;
     if (items.isEmpty) return KeyEventResult.ignored;
     final current = items[_heroIndex.value.clamp(0, items.length - 1)];
-    final select = handleOneShotSelect(
-      event,
-      () => _heroAction.value == 1 ? widget.onOpen(current) : widget.onPlay(current),
-    );
+    final select = handleOneShotSelect(event, () {
+      _heroPresses.value++;
+      _heroAction.value == 1 ? widget.onOpen(current) : widget.onPlay(current);
+    });
     if (select != KeyEventResult.ignored) return select;
     if (!event.isActionable) return KeyEventResult.ignored;
     final key = event.logicalKey;
@@ -558,6 +567,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
                 client: widget.clientFor(item),
                 focused: _heroFocused.value,
                 focusedAction: _heroAction.value,
+                presses: _heroPresses.value,
                 barFocused: KTvChrome.barFocused.value,
                 rank: top10 != null && top10.visible ? KTvHomeInfo.rankIn(item, top10.items) : null,
                 onPlay: () => widget.onPlay(item),
@@ -571,9 +581,6 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
   }
 
   // ------------------------------------------------------------------ rows ---
-
-  /// Under a Continue Watching card: the gap, the title and the detail line.
-  static const double _continueCaptionHeight = 76;
 
   /// Row builders in page order, with the focus target of each.
   List<(String, KTvFocusTarget, WidgetBuilder)> _rowSpecs() {
@@ -596,7 +603,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
           itemCount: items.length,
           cardHeight: KTv.rowWideH,
           itemExtent: KTv.rowWideW,
-          captionHeight: _continueCaptionHeight,
+          captionHeight: KTv.captionHeight,
           scrollTop: rowTop,
           itemBuilder: (context, i) => KTvMediaCard(
             item: items[i],
@@ -605,7 +612,9 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
             width: KTv.rowWideW,
             height: KTv.rowWideH,
             wide: true,
+            titled: true,
             continueCaption: true,
+            newLabel: true,
             onFocused: _setFollow,
             onSelect: () => widget.onOpen(items[i]),
           ),
@@ -629,6 +638,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
             client: widget.clientFor(items[i]),
             rank: i + 1,
             index: i,
+            newLabel: true,
             onFocused: _setFollow,
             onSelect: () => widget.onOpen(items[i]),
           ),
@@ -686,6 +696,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
         continue;
       }
       final wide = hub.items.every((item) => item.isEpisode);
+      final newLabel = !KTvHomeInfo.isRecentHub(hub);
       add(id, (context) {
         final items = hub.items;
         return KTvCardRow(
@@ -695,7 +706,7 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
           itemCount: items.length,
           cardHeight: wide ? KTv.rowWideH : KTv.rowPosterH,
           itemExtent: wide ? KTv.rowWideW : KTv.rowPosterW,
-          captionHeight: wide ? 0 : KTv.captionHeight,
+          captionHeight: KTv.captionHeight,
           scrollTop: rowTop,
           itemBuilder: (context, i) => KTvMediaCard(
             item: items[i],
@@ -704,7 +715,9 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
             width: wide ? KTv.rowWideW : KTv.rowPosterW,
             height: wide ? KTv.rowWideH : KTv.rowPosterH,
             wide: wide,
+            titled: wide,
             label: !wide,
+            newLabel: newLabel,
             onFocused: _setFollow,
             onSelect: () => widget.onOpen(items[i]),
           ),

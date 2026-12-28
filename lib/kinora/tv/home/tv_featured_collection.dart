@@ -106,21 +106,29 @@ class KTvFeaturedCollection extends StatelessWidget {
                                   t.kinoraHome.featuredCollection.toUpperCase(),
                                   style: const TextStyle(
                                     fontFamily: 'Inter',
-                                    fontSize: 15,
+                                    fontSize: KTv.textSmall,
                                     fontWeight: FontWeight.w600,
-                                    letterSpacing: 3.2,
+                                    letterSpacing: 2.4,
                                     color: Color(0xC7FFFFFF),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 const Text(
                                   '•',
-                                  style: TextStyle(fontFamily: 'Inter', fontSize: 15, color: Color(0x80FFFFFF)),
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: KTv.textSmall,
+                                    color: Color(0x80FFFFFF),
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Text(
                                   t.kinoraHome.seasonalCount(n: count),
-                                  style: const TextStyle(fontFamily: 'Inter', fontSize: 17, color: Color(0xB3FFFFFF)),
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: KTv.textSmall,
+                                    color: Color(0xB3FFFFFF),
+                                  ),
                                 ),
                               ],
                             ),
@@ -193,7 +201,7 @@ class KTvFeaturedCollection extends StatelessWidget {
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: KText.callout.copyWith(
-                                                  fontSize: 22,
+                                                  fontSize: KTv.textSmall,
                                                   fontWeight: FontWeight.w600,
                                                   color: KColors.text,
                                                 ),

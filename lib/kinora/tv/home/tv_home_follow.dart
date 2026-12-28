@@ -513,7 +513,7 @@ class _HeaderBody extends StatelessWidget {
           fontSize: 76,
           letterSpacing: -2,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 22),
         KTvMetaLine(item: item),
         if (KTvSynopsis.textFor(item) != null) ...[const SizedBox(height: 16), KTvSynopsis(item: item)],
       ],

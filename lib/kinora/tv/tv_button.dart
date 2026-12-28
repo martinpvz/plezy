@@ -90,27 +90,82 @@ class _KTvButtonState extends State<KTvButton> {
 
   @override
   Widget build(BuildContext context) {
-    final size = widget.size;
-    final radius = BorderRadius.all(Radius.circular(size.height / 2));
-    final color = widget.destructive
-        ? (_focused ? KTv.dangerOnWhite : KTv.danger)
-        : (_focused ? KTv.onFocus : const Color(0xFFFFFFFF));
-    final leading = widget.leading;
-    final progress = widget.progress;
+    return KTvFocusable(
+      index: widget.index,
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
+      ring: false,
+      shadow: false,
+      scale: widget.expand ? KTv.wideButtonFocusScale : KTv.buttonFocusScale,
+      scrollIntoView: false,
+      borderRadius: BorderRadius.all(Radius.circular(widget.size.height / 2)),
+      semanticLabel: widget.semanticLabel ?? widget.label,
+      onSelect: widget.onSelect,
+      onFocusChange: _onFocus,
+      onKeyEvent: widget.onKeyEvent,
+      child: KTvButtonFace(
+        label: widget.label,
+        icon: widget.icon,
+        iconFill: widget.iconFill,
+        leading: widget.leading,
+        size: widget.size,
+        primary: widget.primary,
+        destructive: widget.destructive,
+        expand: widget.expand,
+        progress: widget.progress,
+        focused: _focused,
+      ),
+    );
+  }
+}
+
+/// How a [KTvButton] looks, [focused] or not. On its own only where one widget owns the focus of several buttons (the
+/// Home's hero).
+class KTvButtonFace extends StatelessWidget {
+  const KTvButtonFace({
+    super.key,
+    required this.label,
+    required this.focused,
+    this.icon,
+    this.iconFill = 1,
+    this.leading,
+    this.size = KTvButtonSize.regular,
+    this.primary = false,
+    this.destructive = false,
+    this.expand = false,
+    this.progress,
+  });
+
+  final String label;
+  final bool focused;
+  final IconData? icon;
+  final double iconFill;
+  final Widget? leading;
+  final KTvButtonSize size;
+  final bool primary;
+  final bool destructive;
+  final bool expand;
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = destructive
+        ? (focused ? KTv.dangerOnWhite : KTv.danger)
+        : (focused ? KTv.onFocus : const Color(0xFFFFFFFF));
     Widget content = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (widget.icon != null) ...[
-          AppIcon(widget.icon!, size: size.iconSize, fill: widget.iconFill, weight: 500, color: color),
+        if (icon case final icon?) ...[
+          AppIcon(icon, size: size.iconSize, fill: iconFill, weight: 500, color: color),
           const SizedBox(width: 12),
-        ] else if (leading != null) ...[
+        ] else if (leading case final leading?) ...[
           leading,
           const SizedBox(width: 14),
         ],
         Flexible(
           child: Text(
-            widget.label,
+            label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -124,7 +179,7 @@ class _KTvButtonState extends State<KTvButton> {
         ),
       ],
     );
-    if (progress != null) {
+    if (progress case final progress?) {
       content = Stack(
         alignment: Alignment.center,
         children: [
@@ -136,7 +191,7 @@ class _KTvButtonState extends State<KTvButton> {
             height: 4,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: _focused ? const Color(0x2E000000) : const Color(0x3DFFFFFF),
+                color: focused ? const Color(0x2E000000) : const Color(0x3DFFFFFF),
                 borderRadius: const BorderRadius.all(Radius.circular(2)),
               ),
               child: Align(
@@ -154,31 +209,17 @@ class _KTvButtonState extends State<KTvButton> {
         ],
       );
     }
-    return KTvFocusable(
-      index: widget.index,
-      focusNode: widget.focusNode,
-      autofocus: widget.autofocus,
-      ring: false,
-      shadow: false,
-      scale: widget.expand ? KTv.wideButtonFocusScale : KTv.buttonFocusScale,
-      scrollIntoView: false,
-      borderRadius: radius,
-      semanticLabel: widget.semanticLabel ?? widget.label,
-      onSelect: widget.onSelect,
-      onFocusChange: _onFocus,
-      onKeyEvent: widget.onKeyEvent,
-      child: Container(
-        height: size.height,
-        width: widget.expand ? double.infinity : null,
-        // Without [alignment] a button that is not stretched hugs its label.
-        alignment: widget.expand ? Alignment.center : null,
-        padding: EdgeInsets.symmetric(horizontal: size.padding),
-        decoration: BoxDecoration(
-          color: _focused ? KTv.focusFill : (widget.primary ? KTv.glassPrimary : KTv.glass),
-          borderRadius: radius,
-        ),
-        child: content,
+    return Container(
+      height: size.height,
+      width: expand ? double.infinity : null,
+      // Without an alignment a button that is not stretched hugs its label.
+      alignment: expand ? Alignment.center : null,
+      padding: EdgeInsets.symmetric(horizontal: size.padding),
+      decoration: BoxDecoration(
+        color: focused ? KTv.focusFill : (primary ? KTv.glassPrimary : KTv.glass),
+        borderRadius: BorderRadius.all(Radius.circular(size.height / 2)),
       ),
+      child: content,
     );
   }
 }

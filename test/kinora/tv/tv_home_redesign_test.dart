@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/home/top10.dart';
+import 'package:plezy/kinora/tv/home/tv_hero.dart';
 import 'package:plezy/kinora/tv/home/tv_home.dart';
 import 'package:plezy/kinora/tv/home/tv_home_follow.dart';
 import 'package:plezy/kinora/tv/home/tv_home_info.dart';
+import 'package:plezy/kinora/tv/home/tv_rows.dart';
 import 'package:plezy/kinora/tv/tv_chrome.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_tokens.dart';
@@ -82,8 +84,10 @@ void main() {
         t.tvHome.tagRank(rank: '2'),
       ]);
       expect(KTvHomeInfo.tagsFor(_item('b'), now: _now), isEmpty);
-      expect(KTvHomeInfo.eyebrowFor(fresh, now: _now), t.tvHome.eyebrowNew);
-      expect(KTvHomeInfo.eyebrowFor(_item('b'), now: _now), isNull);
+      expect(KTvHomeInfo.highlightFor(fresh, now: _now), t.tvHome.tagNew);
+      final started = fresh.copyWith(durationMs: 100 * 60000, viewOffsetMs: 55 * 60000);
+      expect(KTvHomeInfo.highlightFor(started, now: _now), t.tvHome.timeLeft(time: t.tvHome.minutes(minutes: '45')));
+      expect(KTvHomeInfo.highlightFor(_item('b'), now: _now), isNull);
     });
 
     test('continue caption: episode line with what is left, movie with what is left', () {
@@ -97,23 +101,57 @@ void main() {
         durationMs: 45 * 60000,
         viewOffsetMs: 24 * 60000,
       );
-      final caption = KTvHomeInfo.continueCaption(episode);
-      expect(caption.title, 'Marea Alta');
       expect(
-        caption.detail,
+        KTvHomeInfo.continueCaption(episode),
         '${t.tvHome.episodeShort(season: '1', episode: '3')} · ${t.tvHome.timeLeft(time: t.tvHome.minutes(minutes: '21'))}',
       );
 
       final movie = _item('m', durationMs: 108 * 60000).copyWith(viewOffsetMs: 60 * 60000);
-      expect(KTvHomeInfo.continueCaption(movie).detail, t.tvHome.timeLeft(time: t.tvHome.minutes(minutes: '48')));
+      expect(KTvHomeInfo.continueCaption(movie), t.tvHome.timeLeft(time: t.tvHome.minutes(minutes: '48')));
 
       final long = _item('l', durationMs: 200 * 60000).copyWith(viewOffsetMs: 135 * 60000);
       expect(
-        KTvHomeInfo.continueCaption(long).detail,
+        KTvHomeInfo.continueCaption(long),
         t.tvHome.timeLeft(
           time: t.tvHome.hoursMinutes(hours: '1', minutes: '5'),
         ),
       );
+    });
+  });
+
+  group('card labels and captions', () {
+    test('one label at most, and none on what already carries a bar, a check or a count', () {
+      final added = _secondsAgo(const Duration(days: 2));
+      final movie = _item('m', addedAt: added, durationMs: 100 * 60000);
+      final episode = testMediaItem(id: 'e', kind: MediaKind.episode, serverId: 's1').copyWith(addedAt: added);
+      final show = testMediaItem(id: 's', kind: MediaKind.show, serverId: 's1').copyWith(addedAt: added);
+      expect(KTvHomeInfo.cardLabelFor(movie, now: _now), t.tvHome.tagNew);
+      expect(KTvHomeInfo.cardLabelFor(movie, short: true, now: _now), t.tvHome.tagNewShort);
+      expect(KTvHomeInfo.cardLabelFor(episode, now: _now), t.tvHome.tagNewEpisode);
+      expect(KTvHomeInfo.cardLabelFor(show, now: _now), isNull);
+      expect(KTvHomeInfo.cardLabelFor(movie.copyWith(viewOffsetMs: 20 * 60000), now: _now), isNull);
+      expect(KTvHomeInfo.cardLabelFor(movie.copyWith(viewCount: 1), now: _now), isNull);
+      expect(KTvHomeInfo.cardLabelFor(_item('old'), now: _now), isNull);
+    });
+
+    test('a wide card of any other row says which episode it is', () {
+      final episode = testMediaItem(
+        id: 'e',
+        kind: MediaKind.episode,
+        title: 'El dique',
+        grandparentTitle: 'Marea Alta',
+        parentIndex: 2,
+        index: 5,
+      );
+      expect(KTvHomeInfo.wideCaption(episode), '${t.tvHome.episodeShort(season: '2', episode: '5')} · El dique');
+      expect(KTvHomeInfo.wideCaption(_item('m')), isNull);
+    });
+
+    test('a row of recent additions needs no "new" on its cards', () {
+      MediaHub hub(String id) => MediaHub(id: id, identifier: id, title: 'x', type: 'movie', items: const [], size: 0);
+      expect(KTvHomeInfo.isRecentHub(hub('movie.recentlyadded.1')), isTrue);
+      expect(KTvHomeInfo.isRecentHub(hub('home.movies.recent')), isTrue);
+      expect(KTvHomeInfo.isRecentHub(hub('movie.genre.4')), isFalse);
     });
   });
 
@@ -239,7 +277,7 @@ void main() {
     double opacityOf(WidgetTester tester, Finder child) =>
         tester.widget<AnimatedOpacity>(find.ancestor(of: child, matching: find.byType(AnimatedOpacity)).first).opacity;
 
-    testWidgets('the hero is left-aligned with a 2-line synopsis, eyebrow, meta and the Play and info buttons', (
+    testWidgets('the hero is left-aligned with a 2-line synopsis, what is new, meta and the Play and info buttons', (
       tester,
     ) async {
       final fresh = _item(
@@ -249,7 +287,8 @@ void main() {
         durationMs: 128 * 60000,
       );
       await pumpHome(tester, onDeck: [fresh, _item('Hero1')]);
-      expect(find.text(t.tvHome.eyebrowNew), findsOneWidget);
+      // Under the title, and on the card of the row below.
+      expect(find.descendant(of: find.byType(KTvHeroPage), matching: find.text(t.tvHome.tagNew)), findsOneWidget);
       expect(find.text('Top1'), findsWidgets);
       expect(find.text(t.common.play), findsOneWidget);
       expect(find.text(t.tvHome.moreInfo), findsOneWidget);
@@ -264,14 +303,16 @@ void main() {
     testWidgets('with the bar focused the buttons fade out and tags from real data come in', (tester) async {
       final fresh = _item('Top1', addedAt: DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400);
       await pumpHome(tester, onDeck: [fresh, _item('Hero1')]);
+      final rank = find.text(t.tvHome.tagRank(rank: '2'));
       expect(opacityOf(tester, find.text(t.common.play)), 1);
-      expect(opacityOf(tester, find.text(t.tvHome.tagNew)), 0);
+      expect(opacityOf(tester, rank), 0);
 
       KTvChrome.barFocused.value = true;
       await tester.pumpAndSettle();
       expect(opacityOf(tester, find.text(t.common.play)), 0);
-      expect(opacityOf(tester, find.text(t.tvHome.tagNew)), 1);
-      expect(opacityOf(tester, find.text(t.tvHome.tagRank(rank: '2'))), 1);
+      expect(opacityOf(tester, rank), 1);
+      // What the line under the title says is not repeated as a tag.
+      expect(find.descendant(of: find.byType(KTvHeroPage), matching: find.text(t.tvHome.tagNew)), findsOneWidget);
 
       KTvChrome.barFocused.value = false;
       await tester.pumpAndSettle();
@@ -284,7 +325,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(t.tvHome.tagNew), findsNothing);
       expect(find.textContaining('Hero0'), findsWidgets);
-      expect(find.text(t.tvHome.eyebrowNew), findsNothing);
+      expect(
+        opacityOf(tester, find.text(t.common.play)),
+        1,
+        reason: 'nothing to show in their place: the buttons stay',
+      );
     });
 
     testWidgets('rows state: the header follows the focused card (debounced), the bar slides away', (tester) async {
@@ -351,24 +396,29 @@ void main() {
       expect(home(tester).followed?.id, 'Hero4');
     });
 
-    testWidgets('Continue Watching cards: progress inside, title and what is left under, nothing drawn over the others', (tester) async {
-      final started = _item('Hero0', durationMs: 108 * 60000).copyWith(viewOffsetMs: 60 * 60000);
-      await pumpHome(tester, onDeck: [started, _item('Hero1')]);
-      expect(find.text('Hero0'), findsWidgets);
-      expect(find.text(t.tvHome.timeLeft(time: t.tvHome.minutes(minutes: '48'))), findsOneWidget);
+    testWidgets(
+      'Continue Watching cards: progress inside, title and what is left under, nothing drawn over the others',
+      (tester) async {
+        final started = _item('Hero0', durationMs: 108 * 60000).copyWith(viewOffsetMs: 60 * 60000);
+        await pumpHome(tester, onDeck: [started, _item('Hero1')]);
+        expect(find.text('Hero0'), findsWidgets);
+        final left = find.text(t.tvHome.timeLeft(time: t.tvHome.minutes(minutes: '48')));
+        expect(find.descendant(of: find.byType(KTvHeroPage), matching: left), findsOneWidget);
+        expect(find.descendant(of: find.byType(KTvCardRow), matching: left), findsOneWidget);
 
-      Finder dim() => find.byWidgetPredicate(
-        (w) =>
-            w is DecoratedBox &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).color == const Color(0x40000000),
-      );
-      home(tester).focusInitial();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pumpAndSettle();
-      expect(dim(), findsNothing, reason: 'the row titles tell the active row, no card is dimmed');
-    });
+        Finder dim() => find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == const Color(0x40000000),
+        );
+        home(tester).focusInitial();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(dim(), findsNothing, reason: 'the row titles tell the active row, no card is dimmed');
+      },
+    );
 
     testWidgets('follow backdrop is one baked bitmap: no masks, blurs or fades', (tester) async {
       await pumpHome(tester, onDeck: [_item('Hero0', summary: 'Resumen')]);

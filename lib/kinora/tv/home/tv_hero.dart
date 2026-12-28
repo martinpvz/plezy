@@ -14,6 +14,8 @@ import '../../motion.dart';
 import '../../resume_progress.dart';
 import '../../tokens.dart';
 import '../tv_baked_art.dart';
+import '../tv_button.dart';
+import '../tv_focus.dart';
 import '../tv_tokens.dart';
 import 'tv_home_info.dart';
 import 'tv_title_block.dart';
@@ -260,7 +262,7 @@ class KTvHeroBars extends StatelessWidget {
   }
 }
 
-/// One slide of the hero: eyebrow, title (logo or bold text), meta line with
+/// One slide of the hero: title (logo or bold text), what is new or left of it, meta line with
 /// badges, a two-line synopsis, then the buttons, which give way to the tags
 /// while the top bar has focus. Left-aligned, anchored to the hero's bottom
 /// left.
@@ -273,6 +275,7 @@ class KTvHeroPage extends StatelessWidget {
     required this.onOpen,
     this.focused = false,
     this.focusedAction = 0,
+    this.presses = 0,
     this.barFocused = false,
     this.rank,
     this.now,
@@ -289,6 +292,9 @@ class KTvHeroPage extends StatelessWidget {
   /// 0: Reproducir, 1: Más información.
   final int focusedAction;
 
+  /// Counts the presses of OK: the focused button sinks with each.
+  final int presses;
+
   /// The top bar has the D-pad: buttons out, tags in.
   final bool barFocused;
 
@@ -298,13 +304,17 @@ class KTvHeroPage extends StatelessWidget {
   /// The clock for "recently added" (tests).
   final DateTime? now;
 
-  /// Room for the focused button's scale and ring around the row of buttons.
+  /// Room for the focused button's scale around the row of buttons.
   static const double buttonsHeight = 84;
 
   @override
   Widget build(BuildContext context) {
-    final eyebrow = KTvHomeInfo.eyebrowFor(item, now: now);
-    final tags = KTvHomeInfo.tagsFor(item, rank: rank, now: now);
+    final highlight = KTvHomeInfo.highlightFor(item, now: now);
+    // What the line under the title already says is not repeated as a tag.
+    final tags = [
+      for (final tag in KTvHomeInfo.tagsFor(item, rank: rank, now: now))
+        if (tag.label != highlight) tag,
+    ];
     final label = item.isEpisode ? '${item.grandparentTitle}, ${item.title}' : item.title;
     return Semantics(
       label: label,
@@ -326,22 +336,6 @@ class KTvHeroPage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (eyebrow != null) ...[
-                    Text(
-                      eyebrow,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 3,
-                        height: 1.2,
-                        color: Color(0xB8FFFFFF),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                  ],
                   KTvTitle(
                     item: item,
                     client: client,
@@ -351,13 +345,29 @@ class KTvHeroPage extends StatelessWidget {
                     fontSize: 100,
                     letterSpacing: -3,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 26),
+                  if (highlight != null) ...[
+                    // Under the title, so it is next to it whatever the height of its logo.
+                    Text(
+                      highlight,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: KTv.textBody,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                        color: KColors.text,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   KTvMetaLine(item: item),
                   if (KTvSynopsis.textFor(item) != null) ...[
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
                     KTvSynopsis(item: item, fontSize: 25),
                   ],
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 24),
                   SizedBox(
                     height: buttonsHeight,
                     width: 940,
@@ -365,13 +375,14 @@ class KTvHeroPage extends StatelessWidget {
                       clipBehavior: Clip.none,
                       children: [
                         _Fade(
-                          visible: !barFocused,
+                          visible: !barFocused || tags.isEmpty,
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: _Buttons(
                               item: item,
                               focused: focused,
                               focusedAction: focusedAction,
+                              presses: presses,
                               onPlay: onPlay,
                               onOpen: onOpen,
                             ),
@@ -435,6 +446,7 @@ class _Buttons extends StatelessWidget {
     required this.item,
     required this.focused,
     required this.focusedAction,
+    required this.presses,
     required this.onPlay,
     required this.onOpen,
   });
@@ -442,139 +454,54 @@ class _Buttons extends StatelessWidget {
   final MediaItem item;
   final bool focused;
   final int focusedAction;
+  final int presses;
   final VoidCallback onPlay;
   final VoidCallback onOpen;
+
+  /// The hero owns the focus of both buttons, so they are drawn focused rather than focusable: the same look and the
+  /// same motion as a [KTvButton].
+  Widget _button(
+    BuildContext context,
+    int action, {
+    required IconData icon,
+    required String label,
+    VoidCallback? onTap,
+  }) {
+    final on = focused && focusedAction == action;
+    return Semantics(
+      button: true,
+      focused: on,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: KTvFocusScale(
+          scale: on ? KTv.buttonFocusScale : 1,
+          duration: KMotion.d(context, KTv.focusDuration),
+          presses: on ? presses : 0,
+          child: KTvButtonFace(icon: icon, iconFill: action == 0 ? 1 : 0, label: label, focused: on),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        _button(
+          context,
+          0,
+          icon: Symbols.play_arrow_rounded,
+          label: item.hasResumeProgress ? t.common.resume : t.common.play,
           onTap: onPlay,
-          child: _FocusFrame(
-            focused: focused && focusedAction == 0,
-            radius: 36,
-            child: _PlayPill(resume: item.hasResumeProgress),
-          ),
         ),
-        const SizedBox(width: 28),
-        Semantics(
-          button: true,
-          focused: focused && focusedAction == 1,
-          label: t.tvHome.moreInfo,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onOpen,
-            child: _FocusFrame(
-              focused: focused && focusedAction == 1,
-              radius: 34,
-              child: _GlassPill(label: t.tvHome.moreInfo, focused: focused && focusedAction == 1),
-            ),
-          ),
-        ),
+        const SizedBox(width: KTv.buttonGap),
+        _button(context, 1, icon: Symbols.info_rounded, label: t.tvHome.moreInfo, onTap: onOpen),
       ],
-    );
-  }
-}
-
-/// The focus of a hero button: scaled to [KTv.focusScale] (a transform, for
-/// [KTv.focusDuration]) with a white ring held off the button by a gap.
-class _FocusFrame extends StatelessWidget {
-  const _FocusFrame({required this.focused, required this.radius, required this.child});
-
-  final bool focused;
-  final double radius;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedScale(
-      scale: focused ? KTv.focusScale : 1,
-      duration: KMotion.d(context, KTv.focusDuration),
-      curve: Curves.easeOut,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          child,
-          if (focused)
-            Positioned(
-              left: -9,
-              top: -9,
-              right: -9,
-              bottom: -9,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.all(Radius.circular(radius + 9)),
-                    border: const Border.fromBorderSide(BorderSide(color: Color(0xFFFFFFFF), width: KTv.focusRing)),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PlayPill extends StatelessWidget {
-  const _PlayPill({required this.resume});
-
-  final bool resume;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 72,
-      padding: const EdgeInsetsDirectional.only(start: 32, end: 40),
-      decoration: const BoxDecoration(color: Color(0xF5FFFFFF), borderRadius: BorderRadius.all(Radius.circular(36))),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 34, color: Color(0xFF000000)),
-          const SizedBox(width: 12),
-          Text(
-            resume ? t.common.resume : t.common.play,
-            maxLines: 1,
-            style: KText.button.copyWith(fontSize: 26, fontWeight: FontWeight.w700, color: const Color(0xFF000000)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A glass-looking pill: a translucent white tint and a hairline rim, no blur.
-class _GlassPill extends StatelessWidget {
-  const _GlassPill({required this.label, required this.focused});
-
-  final String label;
-  final bool focused;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 68,
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      decoration: BoxDecoration(
-        color: focused ? const Color(0x47FFFFFF) : const Color(0x2EFFFFFF),
-        borderRadius: const BorderRadius.all(Radius.circular(34)),
-        border: const Border.fromBorderSide(BorderSide(color: Color(0x29FFFFFF))),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const AppIcon(Symbols.info_rounded, fill: 0, weight: 600, size: 28, color: KColors.text),
-          const SizedBox(width: 12),
-          Text(
-            label,
-            maxLines: 1,
-            style: KText.button.copyWith(fontSize: 24, fontWeight: FontWeight.w600, color: KColors.text),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -588,9 +515,9 @@ class _TagChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 46,
+      height: 48,
       padding: const EdgeInsets.symmetric(horizontal: 18),
-      decoration: const BoxDecoration(color: Color(0x73000000), borderRadius: BorderRadius.all(Radius.circular(23))),
+      decoration: const BoxDecoration(color: Color(0x73000000), borderRadius: BorderRadius.all(Radius.circular(24))),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -598,7 +525,7 @@ class _TagChip extends StatelessWidget {
             tag.rank ? Symbols.star_rounded : Symbols.add_rounded,
             fill: 0,
             weight: 600,
-            size: 22,
+            size: 24,
             color: KColors.text,
           ),
           const SizedBox(width: 10),
@@ -607,7 +534,7 @@ class _TagChip extends StatelessWidget {
             maxLines: 1,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 21,
+              fontSize: KTv.textSmall,
               fontWeight: FontWeight.w600,
               height: 1,
               color: KColors.text,

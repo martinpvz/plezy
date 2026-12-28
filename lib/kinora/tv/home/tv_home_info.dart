@@ -1,4 +1,5 @@
 import '../../../i18n/strings.g.dart';
+import '../../../media/media_hub.dart';
 import '../../../media/media_item.dart';
 import '../../../media/media_item_types.dart';
 import '../../../utils/formatters.dart';
@@ -48,18 +49,32 @@ abstract final class KTvHomeInfo {
 
   /// The tags of the hero, in order: new, then the Top 10 rank.
   static List<KTvHeroTag> tagsFor(MediaItem item, {int? rank, DateTime? now}) => [
-    if (isRecentlyAdded(item, now: now))
-      KTvHeroTag(item.isEpisode ? t.tvHome.tagNewEpisode : t.tvHome.tagNew, rank: false),
+    if (newLabelFor(item, now: now) case final label?) KTvHeroTag(label, rank: false),
     if (rank != null) KTvHeroTag(t.tvHome.tagRank(rank: rank.toString()), rank: true),
   ];
 
-  /// The small caps line over the title: only what is true. Null: none.
-  static String? eyebrowFor(MediaItem item, {DateTime? now}) {
-    if (isRecentlyAdded(item, now: now)) {
-      return item.isEpisode ? t.tvHome.eyebrowNewEpisode : t.tvHome.eyebrowNew;
+  /// The line under the hero's title: what is worth knowing first, and only when it is true. How much is left of
+  /// something started, else that it is new. Null: none.
+  static String? highlightFor(MediaItem item, {DateTime? now}) {
+    final duration = item.durationMs;
+    if (item.hasResumeProgress && duration != null) {
+      return formatTimeLeft(_wholeMinutes(duration - (item.viewOffsetMs ?? 0)));
     }
-    if (item.hasResumeProgress) return t.tvHome.eyebrowContinue;
-    return null;
+    return newLabelFor(item, now: now);
+  }
+
+  /// "Episodio nuevo" / "Recién agregada", or null once it is not new any more.
+  static String? newLabelFor(MediaItem item, {DateTime? now}) =>
+      !isRecentlyAdded(item, now: now) ? null : (item.isEpisode ? t.tvHome.tagNewEpisode : t.tvHome.tagNew);
+
+  /// The one label a Home card may carry, and only when nothing else on it already says something: started or seen
+  /// titles have their bar or their check, a show with episodes left its count.
+  /// On a poster ([short]) a film says just "Nueva": the long words would cover it from side to side.
+  static String? cardLabelFor(MediaItem item, {bool short = false, DateTime? now}) {
+    if (!item.isMovie && !item.isEpisode) return null;
+    if (item.hasResumeProgress || item.isWatched) return null;
+    final label = newLabelFor(item, now: now);
+    return label != null && short && item.isMovie ? t.tvHome.tagNewShort : label;
   }
 
   /// Type, genre, year and length: "Película · Misterio · 2024 · 2h 8m". The
@@ -103,24 +118,47 @@ abstract final class KTvHomeInfo {
   /// Whole minutes, rounded up: 20 min 10 s left reads "21 min".
   static Duration _wholeMinutes(int milliseconds) => Duration(minutes: (milliseconds / 60000).ceil().clamp(1, 1 << 30));
 
-  /// The two lines under a Continue Watching card: the show (or movie) title
-  /// and "T1 · E3 · Quedan 21 min" / "Quedan 48 min". The second is null when
-  /// there is nothing true to say.
-  static ({String title, String? detail}) continueCaption(MediaItem item) {
-    final parts = <String>[];
+  /// The line under a Continue Watching card: "T1 · E3 · Quedan 21 min" / "Quedan 48 min". The title itself is on the
+  /// card. Null when there is nothing true to say.
+  static String? continueCaption(MediaItem item) {
+    final duration = item.durationMs;
+    return _join([
+      _episode(item),
+      if (item.hasResumeProgress && duration != null)
+        formatTimeLeft(_wholeMinutes(duration - (item.viewOffsetMs ?? 0)))
+      else if (item.isEpisode)
+        t.kinoraHome.nextEpisode
+      else
+        _length(item),
+    ]);
+  }
+
+  /// The line under any other wide card: "T1 · E3 · El dique", or a film's length.
+  static String? wideCaption(MediaItem item) => _join(item.isEpisode ? [_episode(item), item.title] : [_length(item)]);
+
+  static String? _episode(MediaItem item) {
     final season = item.parentIndex;
     final episode = item.index;
-    if (item.isEpisode && season != null && episode != null) {
-      parts.add(t.tvHome.episodeShort(season: '$season', episode: '$episode'));
-    }
+    if (!item.isEpisode || season == null || episode == null) return null;
+    return t.tvHome.episodeShort(season: '$season', episode: '$episode');
+  }
+
+  static String? _length(MediaItem item) {
     final duration = item.durationMs;
-    if (item.hasResumeProgress && duration != null) {
-      parts.add(formatTimeLeft(_wholeMinutes(duration - (item.viewOffsetMs ?? 0))));
-    } else if (item.isEpisode) {
-      parts.add(t.kinoraHome.nextEpisode);
-    } else if (duration != null && duration > 0) {
-      parts.add(formatRuntime(_wholeMinutes(duration)));
-    }
-    return (title: item.displayTitle, detail: parts.isEmpty ? null : parts.join(' · '));
+    return duration == null || duration <= 0 ? null : formatRuntime(_wholeMinutes(duration));
+  }
+
+  static String? _join(List<String?> parts) {
+    final present = [
+      for (final part in parts)
+        if (part != null && part.isNotEmpty) part,
+    ];
+    return present.isEmpty ? null : present.join(' · ');
+  }
+
+  /// Whether a hub is itself the list of what was just added: "Recién agregada" on each of its cards says nothing.
+  static bool isRecentHub(MediaHub hub) {
+    final id = (hub.identifier ?? hub.id).toLowerCase();
+    return id.contains('recentlyadded') || id.contains('latest') || id.endsWith('.recent');
   }
 }

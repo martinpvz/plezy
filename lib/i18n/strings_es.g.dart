@@ -1436,11 +1436,9 @@ class _Translations$tvHome$es extends Translations$tvHome$en {
 
 	// Translations
 	@override String get moreInfo => 'Más información';
-	@override String get eyebrowNew => 'NUEVA EN TU SERVIDOR';
-	@override String get eyebrowNewEpisode => 'NUEVO EPISODIO';
-	@override String get eyebrowContinue => 'SEGUIR VIENDO';
 	@override String get tagNew => 'Recién agregada';
 	@override String get tagNewEpisode => 'Episodio nuevo';
+	@override String get tagNewShort => 'Nueva';
 	@override String tagRank({required Object rank}) => 'N.º ${rank} en tu servidor';
 	@override String episodeShort({required Object season, required Object episode}) => 'T${season} · E${episode}';
 	@override String timeLeft({required Object time}) => 'Quedan ${time}';
@@ -5154,11 +5152,9 @@ extension on TranslationsEs {
 			'kinoraMenu.version' => 'Versión',
 			'kinoraMenu.manage' => 'Administrar',
 			'tvHome.moreInfo' => 'Más información',
-			'tvHome.eyebrowNew' => 'NUEVA EN TU SERVIDOR',
-			'tvHome.eyebrowNewEpisode' => 'NUEVO EPISODIO',
-			'tvHome.eyebrowContinue' => 'SEGUIR VIENDO',
 			'tvHome.tagNew' => 'Recién agregada',
 			'tvHome.tagNewEpisode' => 'Episodio nuevo',
+			'tvHome.tagNewShort' => 'Nueva',
 			'tvHome.tagRank' => ({required Object rank}) => 'N.º ${rank} en tu servidor',
 			'tvHome.episodeShort' => ({required Object season, required Object episode}) => 'T${season} · E${episode}',
 			'tvHome.timeLeft' => ({required Object time}) => 'Quedan ${time}',
@@ -5440,10 +5436,10 @@ extension on TranslationsEs {
 			'startup.repairLostSignIns' => 'La clave que protege tus inicios de sesión guardados no se pudo recuperar. Tendrás que iniciar sesión de nuevo en cada servidor y perfil.',
 			'startup.repairLostSessions' => 'Se perdió al menos una conexión de rastreador o de Seerr y hay que volver a conectarla.',
 			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
-			_ => null,
-		} ?? switch (path) {
 			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
 			'startup.deleteBackup' => 'Eliminar copia',
+			_ => null,
+		} ?? switch (path) {
 			'startup.backupDeleted' => 'Copia eliminada.',
 			'startup.previousFailureTitle' => 'Kinora no se inició la última vez',
 			'licenses.relatedPackages' => 'Paquetes relacionados',
@@ -5954,10 +5950,10 @@ extension on TranslationsEs {
 			'downloads.downloadResumed' => 'Descarga reanudada',
 			'downloads.serverErrorBitrate' => 'Error del servidor: el archivo puede superar el límite remoto de tasa de bits',
 			'downloads.storageFull' => 'Las descargas se detuvieron para proteger el espacio disponible. Libera espacio o elige otra ubicación de descarga e inténtalo de nuevo.',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.storageUnavailable' => 'Las descargas se detuvieron porque no se pudo comprobar el almacenamiento disponible. Comprueba la ubicación de descarga y vuelve a intentarlo.',
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodios en cola para descargar',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.downloadDeleted' => 'Descarga eliminada',
 			'downloads.deleteConfirm' => ({required Object title}) => '¿Eliminar "${title}" de este dispositivo?',
 			'downloads.deleteCollectionDownloads' => 'Eliminar descargas',
@@ -6468,10 +6464,10 @@ extension on TranslationsEs {
 			'addServer.quickConnectNotJson' => 'La respuesta de Quick Connect no era un JSON válido',
 			'addServer.quickConnectMissingFields' => 'La respuesta de Quick Connect no incluye el código o el secreto',
 			'addServer.quickConnectPollRejected' => 'El servidor rechazó el sondeo de Quick Connect',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.serverTimedOut' => 'El servidor no respondió a tiempo',
 			'addServer.responseNotJson' => 'La respuesta del servidor no era un JSON válido',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.responseMissingIdentity' => ({required Object product}) => 'A la respuesta le falta un ID o el nombre del servidor. ¿Es este un servidor ${product}?',
 			'addServer.probeFailed' => ({required Object error}) => 'No se pudo conectar con el servidor: ${error}',
 			'addServer.enterAtLeastOneUrl' => ({required Object product}) => 'Introduce al menos una URL de servidor ${product}',

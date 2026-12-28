@@ -436,7 +436,7 @@ class _KTvChannelPageState extends State<KTvChannelPage> {
                   itemCount: count,
                   cardHeight: cardH,
                   itemExtent: cardW,
-                  captionHeight: wide ? 0 : KTv.captionHeight,
+                  captionHeight: KTv.captionHeight,
                   itemBuilder: (context, i) {
                     if (hasMore && i == shelf.items.length) {
                       return _TvMoreTile(
@@ -456,7 +456,9 @@ class _KTvChannelPageState extends State<KTvChannelPage> {
                       height: cardH,
                       wide: wide,
                       label: !wide,
-                      continueOverlay: wide,
+                      titled: wide,
+                      continueCaption: wide,
+                      newLabel: wide,
                       onSelect: () => widget.onOpen(item),
                     );
                   },
@@ -514,7 +516,11 @@ class _TvMoreTile extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: KText.callout.copyWith(fontSize: 22, fontWeight: FontWeight.w600, color: KColors.text),
+                  style: KText.callout.copyWith(
+                    fontSize: KTv.textSmall,
+                    fontWeight: FontWeight.w600,
+                    color: KColors.text,
+                  ),
                 ),
               ),
             ],
