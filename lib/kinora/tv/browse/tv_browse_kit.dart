@@ -511,14 +511,15 @@ class KTvFocusGridState extends State<KTvFocusGrid> with StagedReveal<KTvFocusGr
     if (position == null || !position.hasViewportDimension) return;
     final box = cellContext.findRenderObject();
     if (box == null) return;
-    unawaited(
-      position.ensureVisible(
-        box,
-        alignment: 0.3,
-        duration: KMotion.d(context, KTvKeyRepeat.pick(KTv.scrollDuration, KTvKeyRepeat.fastScroll)),
-        curve: KTvKeyRepeat.curve,
-      ),
-    );
+    final duration = KMotion.d(context, KTvKeyRepeat.pick(KTv.scrollDuration, KTvKeyRepeat.fastScroll));
+    // The first row goes with the top of the grid when both fit: what is over it is not cut in half.
+    if (index < widget.columns && _rowOffset(0) + widget.cellHeight <= position.viewportDimension) {
+      if (position.pixels > 0) {
+        unawaited(KMotion.scrollTo(_scroll, 0, duration: duration, curve: KTvKeyRepeat.curve));
+      }
+      return;
+    }
+    unawaited(position.ensureVisible(box, alignment: 0.3, duration: duration, curve: KTvKeyRepeat.curve));
   }
 
   int _shown = 0;

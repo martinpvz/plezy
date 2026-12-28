@@ -460,7 +460,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        KTvRowSkeleton(wide: true, topGap: KTv.focusBleed),
+        KTvRowSkeleton(wide: true, hasCaption: true, topGap: KTv.focusBleed),
         KTvRowSkeleton(hasCaption: true),
       ],
     ),
@@ -503,7 +503,7 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
           itemCount: hub.items.length,
           cardHeight: wide ? KTv.rowWideH : KTv.rowPosterH,
           itemExtent: wide ? KTv.rowWideW : KTv.rowPosterW,
-          captionHeight: wide ? 0 : KTv.captionHeight,
+          captionHeight: KTv.captionHeight,
           topGap: index == 0 ? 0 : KTv.sectionGap,
           itemBuilder: (context, i) {
             final item = hub.items[i];
@@ -515,7 +515,8 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
               height: wide ? KTv.rowWideH : KTv.rowPosterH,
               wide: wide,
               label: !wide,
-              continueOverlay: wide,
+              titled: wide,
+              continueCaption: wide,
               onSelect: () => widget.onOpen(item),
             );
           },

@@ -16,6 +16,7 @@ import '../../loader.dart';
 import '../../search/search_result_sections.dart';
 import '../../tokens.dart';
 import '../browse/tv_browse_kit.dart';
+import '../home/tv_home_info.dart';
 import '../home/tv_rows.dart';
 import '../tv_focus.dart';
 import '../tv_tokens.dart';
@@ -23,24 +24,6 @@ import '../tv_tokens.dart';
 /// The on-screen keys of the TV search, row by row after the Space / Delete
 /// row: a to z with the ñ, then the digits, six to a row.
 const String kTvKeyboardLetters = 'abcdefghijklmnñopqrstuvwxyz1234567890';
-
-/// How recent an item's `addedAt` must be to wear the "Recién agregado" chip.
-const Duration kTvSearchRecentWindow = Duration(days: 14);
-
-/// The label chip over a result's poster: "Recién agregada/o" when the item was
-/// added to the server within [kTvSearchRecentWindow], otherwise null (a chip
-/// only ever comes from real data).
-String? kTvSearchChip(MediaItem item, {DateTime? now}) {
-  final added = item.addedAt;
-  if (added == null || added <= 0) return null;
-  final ms = added < 100000000000 ? added * 1000 : added;
-  final age = (now ?? DateTime.now()).difference(DateTime.fromMillisecondsSinceEpoch(ms));
-  if (age.isNegative || age >= kTvSearchRecentWindow) return null;
-  return switch (item.kind) {
-    MediaKind.movie || MediaKind.show || MediaKind.season => t.tvSearch.addedFeminine,
-    _ => t.tvSearch.addedMasculine,
-  };
-}
 
 /// A genre shortcut of the empty search (the screen opens its titles on select).
 class KTvSearchGenre {
@@ -734,7 +717,7 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
             node: node,
             shape: _shapeOf(item.kind),
             client: widget.clientForServer(item.serverId),
-            chip: kTvSearchChip(item),
+            chip: KTvHomeInfo.cardLabelFor(item, short: true),
             onSelect: () => widget.onOpenItem(item),
           ),
         );
@@ -981,7 +964,7 @@ class _ResultCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (chip != null) Positioned(left: 8, right: 8, bottom: 10, child: Center(child: _Chip(chip!))),
+                    if (chip != null) Positioned(left: 14, top: 14, right: 14, child: KTvCardLabel(chip!)),
                     IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -1012,35 +995,6 @@ class _ResultCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The light label over the bottom of a poster.
-class _Chip extends StatelessWidget {
-  const _Chip(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: const Color(0xEBFFFFFF), borderRadius: BorderRadius.circular(9)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF000000),
-            height: 1.1,
-          ),
-        ),
       ),
     );
   }

@@ -3618,12 +3618,6 @@ class Translations$tvSearch$en {
 	/// en: 'Added recently'
 	String get recentlyAddedTitle => 'Added recently';
 
-	/// en: 'Recently added'
-	String get addedFeminine => 'Recently added';
-
-	/// en: 'Recently added'
-	String get addedMasculine => 'Recently added';
-
 	/// en: 'Space'
 	String get space => 'Space';
 }
@@ -10427,8 +10421,6 @@ extension on Translations {
 			'kinoraHome.featuredRowSubtitle' => 'Featured collection',
 			'tvSearch.resultsFor' => ({required Object query}) => 'Results for “${query}”',
 			'tvSearch.recentlyAddedTitle' => 'Added recently',
-			'tvSearch.addedFeminine' => 'Recently added',
-			'tvSearch.addedMasculine' => 'Recently added',
 			'tvSearch.space' => 'Space',
 			'tvSettings.switchProfile' => 'Switch profile',
 			'tvSettings.serverName' => ({required Object name}) => 'Server: ${name}',
@@ -10690,10 +10682,10 @@ extension on Translations {
 			'startup.backupTitle' => 'A copy of the damaged file was kept',
 			'startup.backupWarning' => 'It contains your sign-in credentials. Do not upload or share it.',
 			'startup.deleteBackup' => 'Delete copy',
-			_ => null,
-		} ?? switch (path) {
 			'startup.backupDeleted' => 'Copy deleted.',
 			'startup.previousFailureTitle' => 'Kinora failed to start last time',
+			_ => null,
+		} ?? switch (path) {
 			'licenses.relatedPackages' => 'Related Packages',
 			'licenses.license' => 'License',
 			'licenses.licenseNumber' => ({required Object number}) => 'License ${number}',
@@ -11204,10 +11196,10 @@ extension on Translations {
 			'downloads.storageFull' => 'Downloads stopped to protect available storage. Free some space or choose another download location, then retry.',
 			'downloads.storageUnavailable' => 'Downloads stopped because available storage could not be checked. Check the download location, then retry.',
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodes queued for download',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.downloadDeleted' => 'Download deleted',
 			'downloads.deleteConfirm' => ({required Object title}) => 'Delete "${title}" from this device?',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.deleteCollectionDownloads' => 'Delete downloads',
 			'downloads.deleteCollectionDownloadsConfirm' => ({required Object title}) => 'Delete every download in "${title}" from this device?',
 			'downloads.collectionDownloadsDeleted' => 'Downloads deleted',
@@ -11718,10 +11710,10 @@ extension on Translations {
 			'addServer.quickConnectPollRejected' => 'Quick Connect polling was rejected by the server',
 			'addServer.serverTimedOut' => 'The server did not respond in time',
 			'addServer.responseNotJson' => 'The server response was not valid JSON',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.responseMissingIdentity' => ({required Object product}) => 'The response is missing an ID or server name — is this a ${product} server?',
 			'addServer.probeFailed' => ({required Object error}) => 'Could not reach the server: ${error}',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.enterAtLeastOneUrl' => ({required Object product}) => 'Enter at least one ${product} server URL',
 			'addServer.noReachableServer' => ({required Object product}) => 'No reachable ${product} server was found',
 			'addServer.urlsPointToDifferentServers' => ({required Object product}) => 'These URLs point to different ${product} servers',

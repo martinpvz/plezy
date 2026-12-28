@@ -182,7 +182,6 @@ class KTvMediaCard extends StatelessWidget {
     this.wide = false,
     this.square = false,
     this.localFilePath,
-    this.continueOverlay = false,
     this.focusNode,
     this.width,
     this.height,
@@ -211,13 +210,10 @@ class KTvMediaCard extends StatelessWidget {
   final double? height;
   final bool label;
 
-  /// Wide card of Continue Watching: title, progress and "Siguiente episodio".
-  final bool continueOverlay;
-
   /// The card gained focus: the Home follows it with its header and backdrop.
   final ValueChanged<MediaItem>? onFocused;
 
-  /// Wide card of the TV Home: the title's logo (its name when it has none) inside the artwork with the progress bar
+  /// Wide card: the title's logo (its name when it has none) inside the artwork with the progress bar
   /// under it, and one line below the card. The card says what it is on its own, without reading under it.
   final bool titled;
 
@@ -277,17 +273,13 @@ class KTvMediaCard extends StatelessWidget {
                   Positioned.fill(
                     child: KCardWatchOverlay(item: item, wide: wide, scale: scale),
                   ),
-              ] else if (continueOverlay)
-                Positioned.fill(
-                  child: KContinueCardOverlay(item: item, scale: scale),
-                )
-              else
+              ] else
                 Positioned.fill(
                   child: KCardWatchOverlay(item: item, wide: wide, scale: scale),
                 ),
               if (newLabel)
                 if (KTvHomeInfo.cardLabelFor(item, short: !wide) case final text?)
-                  Positioned(left: 14, top: 14, right: 14, child: _CardLabel(text)),
+                  Positioned(left: 14, top: 14, right: 14, child: KTvCardLabel(text)),
               IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -351,8 +343,8 @@ class _CardCaption extends StatelessWidget {
 }
 
 /// The one label of a card ("Episodio nuevo"): a dark capsule in the corner of the artwork.
-class _CardLabel extends StatelessWidget {
-  const _CardLabel(this.text);
+class KTvCardLabel extends StatelessWidget {
+  const KTvCardLabel(this.text, {super.key});
 
   final String text;
 

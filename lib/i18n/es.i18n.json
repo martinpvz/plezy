@@ -1392,8 +1392,6 @@
   "tvSearch": {
     "resultsFor": "Resultados para “${query}”",
     "recentlyAddedTitle": "Agregado recientemente",
-    "addedFeminine": "Recién agregada",
-    "addedMasculine": "Recién agregado",
     "space": "Espacio"
   },
   "tvSettings": {

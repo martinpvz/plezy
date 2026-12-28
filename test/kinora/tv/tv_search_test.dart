@@ -280,28 +280,14 @@ void main() {
       await pumpSearch(tester);
       controller.text = 'mar';
       await tester.pumpAndSettle();
-      // Marea Alta (3 days, a movie) and Marea Viva (1 day, a show): both feminine.
-      expect(find.text(t.tvSearch.addedFeminine), findsNWidgets(2));
+      // Marea Alta (3 days, a movie); Marea Viva is a show, and its date says nothing about its episodes.
+      expect(find.text(t.tvHome.tagNewShort), findsOneWidget);
       controller.text = 'horizonte';
       await tester.pumpAndSettle();
-      expect(find.text(t.tvSearch.addedFeminine), findsNothing, reason: 'no addedAt, no chip');
+      expect(find.text(t.tvHome.tagNewShort), findsNothing, reason: 'no addedAt, no chip');
       controller.text = 'fondo';
       await tester.pumpAndSettle();
-      expect(find.text(t.tvSearch.addedFeminine), findsNothing, reason: 'added 60 days ago');
-    });
-
-    test('kTvSearchChip: window, gender and missing data', () {
-      final now = DateTime.now();
-      MediaItem item(int? added, MediaKind kind) => testMediaItem(id: 'x', kind: kind, addedAt: added);
-      expect(kTvSearchChip(item(null, MediaKind.movie), now: now), isNull);
-      expect(kTvSearchChip(item(_daysAgo(13), MediaKind.movie), now: now), t.tvSearch.addedFeminine);
-      expect(kTvSearchChip(item(_daysAgo(15), MediaKind.movie), now: now), isNull);
-      expect(kTvSearchChip(item(_daysAgo(2), MediaKind.episode), now: now), t.tvSearch.addedMasculine);
-      // Milliseconds are read as such.
-      expect(
-        kTvSearchChip(item(DateTime.now().millisecondsSinceEpoch - 1000, MediaKind.movie), now: now),
-        t.tvSearch.addedFeminine,
-      );
+      expect(find.text(t.tvHome.tagNewShort), findsNothing, reason: 'added 60 days ago');
     });
 
     testWidgets('D-pad: Right from the end of a row enters the results, Left from column 0 comes back', (tester) async {

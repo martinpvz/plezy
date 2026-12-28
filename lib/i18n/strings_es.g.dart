@@ -1480,8 +1480,6 @@ class _Translations$tvSearch$es extends Translations$tvSearch$en {
 	// Translations
 	@override String resultsFor({required Object query}) => 'Resultados para “${query}”';
 	@override String get recentlyAddedTitle => 'Agregado recientemente';
-	@override String get addedFeminine => 'Recién agregada';
-	@override String get addedMasculine => 'Recién agregado';
 	@override String get space => 'Espacio';
 }
 
@@ -5175,8 +5173,6 @@ extension on TranslationsEs {
 			'kinoraHome.featuredRowSubtitle' => 'Colección destacada',
 			'tvSearch.resultsFor' => ({required Object query}) => 'Resultados para “${query}”',
 			'tvSearch.recentlyAddedTitle' => 'Agregado recientemente',
-			'tvSearch.addedFeminine' => 'Recién agregada',
-			'tvSearch.addedMasculine' => 'Recién agregado',
 			'tvSearch.space' => 'Espacio',
 			'tvSettings.switchProfile' => 'Cambiar perfil',
 			'tvSettings.serverName' => ({required Object name}) => 'Servidor: ${name}',
@@ -5438,10 +5434,10 @@ extension on TranslationsEs {
 			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
 			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
 			'startup.deleteBackup' => 'Eliminar copia',
-			_ => null,
-		} ?? switch (path) {
 			'startup.backupDeleted' => 'Copia eliminada.',
 			'startup.previousFailureTitle' => 'Kinora no se inició la última vez',
+			_ => null,
+		} ?? switch (path) {
 			'licenses.relatedPackages' => 'Paquetes relacionados',
 			'licenses.license' => 'Licencia',
 			'licenses.licenseNumber' => ({required Object number}) => 'Licencia ${number}',
@@ -5952,10 +5948,10 @@ extension on TranslationsEs {
 			'downloads.storageFull' => 'Las descargas se detuvieron para proteger el espacio disponible. Libera espacio o elige otra ubicación de descarga e inténtalo de nuevo.',
 			'downloads.storageUnavailable' => 'Las descargas se detuvieron porque no se pudo comprobar el almacenamiento disponible. Comprueba la ubicación de descarga y vuelve a intentarlo.',
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodios en cola para descargar',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.downloadDeleted' => 'Descarga eliminada',
 			'downloads.deleteConfirm' => ({required Object title}) => '¿Eliminar "${title}" de este dispositivo?',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.deleteCollectionDownloads' => 'Eliminar descargas',
 			'downloads.deleteCollectionDownloadsConfirm' => ({required Object title}) => '¿Eliminar todas las descargas de "${title}" de este dispositivo?',
 			'downloads.collectionDownloadsDeleted' => 'Descargas eliminadas',
@@ -6466,10 +6462,10 @@ extension on TranslationsEs {
 			'addServer.quickConnectPollRejected' => 'El servidor rechazó el sondeo de Quick Connect',
 			'addServer.serverTimedOut' => 'El servidor no respondió a tiempo',
 			'addServer.responseNotJson' => 'La respuesta del servidor no era un JSON válido',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.responseMissingIdentity' => ({required Object product}) => 'A la respuesta le falta un ID o el nombre del servidor. ¿Es este un servidor ${product}?',
 			'addServer.probeFailed' => ({required Object error}) => 'No se pudo conectar con el servidor: ${error}',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.enterAtLeastOneUrl' => ({required Object product}) => 'Introduce al menos una URL de servidor ${product}',
 			'addServer.noReachableServer' => ({required Object product}) => 'No se encontró ningún servidor ${product} accesible',
 			'addServer.urlsPointToDifferentServers' => ({required Object product}) => 'Estas URL apuntan a servidores ${product} distintos',
