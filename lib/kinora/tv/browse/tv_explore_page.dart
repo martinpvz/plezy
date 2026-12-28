@@ -186,36 +186,23 @@ class KTvExplorePageState extends State<KTvExplorePage> {
     final activeLabel = widget.sources.where((s) => s.id == widget.activeSourceId).firstOrNull?.label ?? widget.title;
     final specs = <KTvChipSpec>[
       if (widget.sources.length > 1)
-        KTvChipSpec(
-          icon: Symbols.swap_horiz_rounded,
-          label: activeLabel,
-          selected: true,
-          onSelect: () => unawaited(_openSourceMenu()),
-        ),
+        KTvChipSpec(icon: Symbols.swap_horiz_rounded, label: activeLabel, onSelect: () => unawaited(_openSourceMenu())),
       if (widget.onSearch != null)
         KTvChipSpec(icon: Symbols.search_rounded, label: t.common.search, onSelect: widget.onSearch),
       if (widget.onRefresh != null)
         KTvChipSpec(icon: Symbols.refresh_rounded, label: t.common.refresh, onSelect: widget.onRefresh),
     ];
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(KTv.padH, 150, KTv.padH, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          KTvPageTitle(widget.title),
-          if (specs.isNotEmpty) ...[
-            const SizedBox(height: 22),
-            KTvChipRow(
+    return KTvPageHeader(
+      title: widget.title,
+      chips: specs.isEmpty
+          ? null
+          : KTvChipRow(
               chips: specs,
               nodes: [for (var i = 0; i < specs.length; i++) _chipNode(i)],
               onUp: widget.onFocusTopBar,
               onDown: _focusContent,
             ),
-          ],
-        ],
-      ),
     );
   }
 
@@ -230,49 +217,23 @@ class KTvExplorePageState extends State<KTvExplorePage> {
     ),
   );
 
-  Widget _message(String text, {bool retry = false}) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KTv.padH),
-            child: Text(text, style: KText.title.copyWith(fontSize: 30), textAlign: TextAlign.center),
-          ),
-          if (retry && widget.onRefresh != null) ...[
-            const SizedBox(height: 24),
-            KTvFocusable(
-              focusNode: _retryNode,
-              scrollIntoView: false,
-              borderRadius: BorderRadius.circular(28),
-              semanticLabel: t.common.retry,
-              onSelect: () {
-                _refocusAfterLoad = true;
-                widget.onRefresh?.call();
-              },
-              onKeyEvent: (_, event) {
-                if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowUp) {
-                  _focusChips();
-                  return KeyEventResult.handled;
-                }
-                return KeyEventResult.ignored;
-              },
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(28)),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 16),
-                  child: Text(
-                    t.common.retry,
-                    style: KText.button.copyWith(fontSize: 24, color: const Color(0xFF000000)),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget _message(String text, {bool retry = false}) => KTvPageMessage(
+    text,
+    retryNode: _retryNode,
+    onRetry: retry && widget.onRefresh != null
+        ? () {
+            _refocusAfterLoad = true;
+            widget.onRefresh?.call();
+          }
+        : null,
+    onRetryKey: (_, event) {
+      if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+        _focusChips();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },
+  );
 
   Widget _body(BuildContext context) {
     final hubs = widget.hubs;
@@ -324,7 +285,6 @@ class KTvExplorePageState extends State<KTvExplorePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _header(context),
-          const SizedBox(height: 22),
           Expanded(child: _body(context)),
         ],
       ),

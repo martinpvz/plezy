@@ -190,7 +190,7 @@ void main() {
   group('KinoraTvSearch panel', () {
     testWidgets('empty query with no recent titles: the empty state, genres on the left', (tester) async {
       await pumpSearch(tester);
-      expect(find.text(t.search.hint), findsOneWidget);
+      expect(find.text(t.common.search), findsOneWidget);
       expect(find.text(t.search.searchYourMedia), findsOneWidget);
       expect(find.text('Drama'), findsOneWidget);
       expect(find.text('Comedia'), findsOneWidget);

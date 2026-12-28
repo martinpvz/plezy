@@ -14,6 +14,7 @@ import '../../../widgets/optimized_media_image.dart';
 import '../../tokens.dart';
 import '../home/tv_rows.dart';
 import '../tv_baked_art.dart';
+import '../tv_button.dart';
 import '../tv_focus.dart';
 import '../tv_side_panel.dart';
 import '../tv_skeletons.dart';
@@ -340,203 +341,157 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
     return const SizedBox.shrink();
   }
 
+  bool get _hasSubtitle => widget.subtitle != null && widget.subtitle!.isNotEmpty;
+
+  bool get _hasLeading =>
+      widget.leadingIsAvatar ||
+      widget.leadingAvatarPath != null ||
+      widget.leadingPosterPath != null ||
+      widget.leadingLocalFilePath != null ||
+      widget.facts.isNotEmpty;
+
+  /// Only a name over the cards: they move up, so no empty band is left where the chips would be.
+  bool get _titleOnly =>
+      widget.actions.isEmpty &&
+      !_hasSubtitle &&
+      !_hasLeading &&
+      !_hasDescription &&
+      (widget.itemCount > 0 || (widget.loading && widget.errorMessage == null));
+
+  static const double _titleOnlyHeight = 246;
+
   Widget _buildHeader(BuildContext context) {
-    final hasLeading =
-        widget.leadingIsAvatar ||
-        widget.leadingAvatarPath != null ||
-        widget.leadingPosterPath != null ||
-        widget.leadingLocalFilePath != null ||
-        widget.facts.isNotEmpty;
     final chips = [
       for (final action in widget.actions)
         KTvChipSpec(icon: action.icon, label: action.label, selected: action.selected, onSelect: action.onSelect),
     ];
+    final factStyle = KText.callout.copyWith(fontSize: KTv.textSmall, color: KColors.textSecondary);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(KTv.padH, KTv.barTop, KTv.padH, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        KTvPageTitle(widget.title),
+        if (_hasSubtitle) ...[
+          const SizedBox(height: 6),
+          Text(
+            widget.subtitle!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: KText.callout.copyWith(fontSize: KTv.textBody, color: KColors.textSecondary),
+          ),
+        ],
+        if (widget.facts.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 32,
+            runSpacing: 4,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: KTvFocusable(
-                  focusNode: _backNode,
-                  scrollIntoView: false,
-                  borderRadius: const BorderRadius.all(Radius.circular(32)),
-                  semanticLabel: MaterialLocalizations.of(context).backButtonTooltip,
-                  onSelect: widget.onBack,
-                  onKeyEvent: _backKey,
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(color: Color(0xD928282C), shape: BoxShape.circle),
-                    child: SizedBox.square(
-                      dimension: 64,
-                      child: Center(
-                        child: AppIcon(Symbols.arrow_back_ios_new_rounded, size: 28, weight: 600, color: KColors.text),
+              for (final fact in widget.facts.take(3))
+                Text.rich(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${fact.label}: ',
+                        style: factStyle.copyWith(color: KColors.textTertiary),
                       ),
-                    ),
+                      TextSpan(text: fact.value, style: factStyle),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (_hasDescription) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1100),
+                  child: Text(
+                    widget.description!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: factStyle.copyWith(height: 1.35),
                   ),
                 ),
               ),
-              if (hasLeading) ...[const SizedBox(width: 28), _buildHeaderLeading()],
-              const SizedBox(width: 28),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    KTvPageTitle(widget.title, fontSize: 58, letterSpacing: -1.6),
-                    if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        widget.subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KText.callout.copyWith(fontSize: 22, color: KColors.textSecondary),
-                      ),
-                    ],
-                    if (widget.facts.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      for (final fact in widget.facts.take(3))
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text.rich(
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: '${fact.label}: ',
-                                  style: KText.callout.copyWith(fontSize: 19, color: KColors.textTertiary),
-                                ),
-                                TextSpan(
-                                  text: fact.value,
-                                  style: KText.callout.copyWith(fontSize: 19, color: KColors.textSecondary),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                    if (_hasDescription) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              widget.description!,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: KText.callout.copyWith(fontSize: 20, height: 1.35, color: KColors.textSecondary),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          KTvFocusable(
-                            focusNode: _moreNode,
-                            scrollIntoView: false,
-                            borderRadius: const BorderRadius.all(Radius.circular(18)),
-                            semanticLabel: t.kinoraDetail.more,
-                            onSelect: _openDescriptionPanel,
-                            onKeyEvent: _moreKey,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                              child: Text(
-                                t.kinoraDetail.more,
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: KColors.text,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
+              const SizedBox(width: KTv.buttonGap),
+              KTvButton(
+                label: t.kinoraDetail.more,
+                size: KTvButtonSize.compact,
+                focusNode: _moreNode,
+                onSelect: _openDescriptionPanel,
+                onKeyEvent: _moreKey,
               ),
             ],
           ),
-          if (chips.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            KTvChipRow(
-              chips: chips,
-              nodes: [for (var i = 0; i < chips.length; i++) _chipNode(i)],
-              onUp: () {
-                if (_hasDescription && _moreNode.context != null) {
-                  _moreNode.requestFocus();
-                } else {
-                  _backNode.requestFocus();
-                }
-              },
-              onDown: _focusFromChipsDown,
+        ],
+        if (chips.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          KTvChipRow(
+            chips: chips,
+            nodes: [for (var i = 0; i < chips.length; i++) _chipNode(i)],
+            onUp: () {
+              if (_hasDescription && _moreNode.context != null) {
+                _moreNode.requestFocus();
+              } else {
+                _backNode.requestFocus();
+              }
+            },
+            onDown: _focusFromChipsDown,
+          ),
+        ],
+      ],
+    );
+
+    // The way back sits above the name, so the name keeps the place it has on every page.
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: _titleOnly ? _titleOnlyHeight : kTvPageHeaderHeight),
+      child: Stack(
+        children: [
+          Positioned(
+            left: KTv.padH,
+            top: KTv.barTop,
+            child: _BackButton(node: _backNode, onSelect: widget.onBack, onKeyEvent: _backKey),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(KTv.padH, kTvPageTitleTop, KTv.padH, _titleOnly ? 0 : 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: text),
+                if (_hasLeading) ...[const SizedBox(width: 32), _buildHeaderLeading()],
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _message(String text, {bool retry = false}) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KTv.padH),
-            child: Text(text, style: KText.title.copyWith(fontSize: 28), textAlign: TextAlign.center),
-          ),
-          if (retry && widget.onRetry != null) ...[
-            const SizedBox(height: 24),
-            KTvFocusable(
-              focusNode: _retryNode,
-              scrollIntoView: false,
-              borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
-              semanticLabel: t.common.retry,
-              onSelect: () {
-                // The retry pill is replaced by the loading skeleton: let the
-                // page place focus again once content (or the error) returns.
-                _initialFocused = false;
-                widget.onRetry?.call();
-              },
-              onKeyEvent: (_, event) {
-                if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowUp) {
-                  _focusHeaderBottom();
-                  return KeyEventResult.handled;
-                }
-                return KeyEventResult.ignored;
-              },
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFFFFF),
-                  borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
-                ),
-                child: SizedBox(
-                  height: KTv.pillHeight,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 36),
-                    child: Center(
-                      widthFactor: 1,
-                      child: Text(
-                        t.common.retry,
-                        style: KText.button.copyWith(fontSize: 24, color: const Color(0xFF000000)),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget _message(String text, {bool retry = false}) => KTvPageMessage(
+    text,
+    retryNode: _retryNode,
+    onRetry: retry && widget.onRetry != null
+        ? () {
+            // The button gives way to the loading skeleton: let the page place
+            // focus again once content (or the error) returns.
+            _initialFocused = false;
+            widget.onRetry?.call();
+          }
+        : null,
+    onRetryKey: (_, event) {
+      if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+        _focusHeaderBottom();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },
+  );
 
   Widget _body(BuildContext context) {
     if (widget.errorMessage != null && widget.itemCount == 0) {
@@ -672,6 +627,54 @@ class KTvMediaGridPageState extends State<KTvMediaGridPage> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The round way back of a grid page: grey glass, solid white under the D-pad.
+class _BackButton extends StatefulWidget {
+  const _BackButton({required this.node, required this.onSelect, required this.onKeyEvent});
+
+  final FocusNode node;
+  final VoidCallback onSelect;
+  final FocusOnKeyEventCallback onKeyEvent;
+
+  @override
+  State<_BackButton> createState() => _BackButtonState();
+}
+
+class _BackButtonState extends State<_BackButton> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return KTvFocusable(
+      focusNode: widget.node,
+      ring: false,
+      shadow: false,
+      scale: 1.1,
+      scrollIntoView: false,
+      borderRadius: const BorderRadius.all(Radius.circular(KTv.buttonHeight / 2)),
+      semanticLabel: MaterialLocalizations.of(context).backButtonTooltip,
+      onSelect: widget.onSelect,
+      onKeyEvent: widget.onKeyEvent,
+      onFocusChange: (focused) {
+        if (_focused != focused) setState(() => _focused = focused);
+      },
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: _focused ? KTv.focusFill : KTv.glass, shape: BoxShape.circle),
+        child: SizedBox.square(
+          dimension: KTv.buttonHeight,
+          child: Center(
+            child: AppIcon(
+              Symbols.arrow_back_ios_new_rounded,
+              size: 28,
+              weight: 600,
+              color: _focused ? KTv.onFocus : KColors.text,
+            ),
+          ),
+        ),
       ),
     );
   }

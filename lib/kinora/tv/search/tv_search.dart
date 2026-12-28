@@ -261,7 +261,9 @@ class _KeyCapState extends State<_KeyCap> {
       focusNode: widget.node,
       scrollIntoView: false,
       ring: false,
-      scale: 1.1,
+      shadow: false,
+      // The wide keys grow less: at the letters' scale they would cover each other.
+      scale: def.kind == _KeyKind.char ? 1.1 : KTv.wideButtonFocusScale,
       borderRadius: BorderRadius.circular(12),
       semanticLabel: switch (def.kind) {
         _KeyKind.char => def.label,
@@ -275,10 +277,7 @@ class _KeyCapState extends State<_KeyCap> {
         setState(() => _focused = focused);
       },
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: _focused ? const Color(0xFFFFFFFF) : const Color(0x1AFFFFFF),
-          borderRadius: BorderRadius.circular(12),
-        ),
+        decoration: BoxDecoration(color: _focused ? KTv.focusFill : KTv.glass, borderRadius: BorderRadius.circular(12)),
         child: Center(
           child: switch (def.kind) {
             _KeyKind.delete => Icon(Symbols.backspace_rounded, size: 30, color: fg),
@@ -362,11 +361,14 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
   static const double _paneLeft = 588;
   static const double _cardW = 231;
   static const double _cardH = 347;
-  static const double _captionH = 50;
+  static const double _captionH = 56;
   static const double _gridGapX = 18;
   static const double _gridGapY = 26;
   static const double _peopleExtent = 232;
   static const double _fadeH = 96;
+
+  /// Room on each side of the shortcut list for the focused pill to grow into.
+  static const double _listBleed = 8;
 
   final GlobalKey<KTvKeyboardState> _keyboard = GlobalKey();
   final GlobalKey<KTvFocusGridState> _grid = GlobalKey();
@@ -525,7 +527,7 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
                       children: [
                         Flexible(
                           child: Text(
-                            text.isEmpty ? t.search.hint : text,
+                            text.isEmpty ? t.common.search : text,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: KText.body.copyWith(
@@ -579,7 +581,7 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
     final list = ListView.builder(
       controller: _listScroll,
       clipBehavior: Clip.hardEdge,
-      padding: const EdgeInsets.only(top: 8, bottom: _fadeH),
+      padding: const EdgeInsets.fromLTRB(_listBleed, 8, _listBleed, _fadeH),
       addAutomaticKeepAlives: false,
       itemCount: entries.length,
       itemBuilder: (context, i) => _ShortcutButton(
@@ -616,7 +618,7 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
       return false;
     }
 
-    return NotificationListener<ScrollMetricsNotification>(
+    final fading = NotificationListener<ScrollMetricsNotification>(
       onNotification: (n) => update(n.metrics),
       child: NotificationListener<ScrollNotification>(
         onNotification: (n) => update(n.metrics),
@@ -650,6 +652,8 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
         ),
       ),
     );
+    // Wider than the keyboard by the bleed, so the pills line up with the keys.
+    return OverflowBox(minWidth: _leftW + 2 * _listBleed, maxWidth: _leftW + 2 * _listBleed, child: fading);
   }
 
   Widget _heading(String text) => SizedBox(
@@ -665,26 +669,11 @@ class KinoraTvSearchState extends State<KinoraTvSearch> {
     ),
   );
 
-  Widget _message(String title, [String? subtitle]) => Padding(
-    padding: const EdgeInsets.only(top: 120),
-    child: Column(
-      children: [
-        Text(
-          title,
-          style: KText.title.copyWith(fontSize: 36, fontWeight: FontWeight.w700),
-          textAlign: TextAlign.center,
-        ),
-        if (subtitle != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              subtitle,
-              style: KText.callout.copyWith(fontSize: 24, color: KColors.textTertiary),
-              textAlign: TextAlign.center,
-            ),
-          ),
-      ],
-    ),
+  Widget _message(String title, [String? subtitle]) => KTvPageMessage(
+    title,
+    subtitle: subtitle,
+    // At the height of the browse pages' messages.
+    top: kTvPageHeaderHeight + KTvPageMessage.defaultTop - _top,
   );
 
   _CardShape _shapeOf(MediaKind kind) => switch (kind) {
@@ -869,14 +858,14 @@ class _ShortcutButtonState extends State<_ShortcutButton> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 4),
       child: KTvFocusable(
         focusNode: widget.node,
         ring: false,
         shadow: false,
         scrollIntoView: false,
-        scale: 1.03,
-        borderRadius: BorderRadius.circular(12),
+        scale: KTv.wideButtonFocusScale,
+        borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
         semanticLabel: widget.label,
         onSelect: widget.onSelect,
         onKeyEvent: (_, event) => widget.onKey(event),
@@ -886,23 +875,23 @@ class _ShortcutButtonState extends State<_ShortcutButton> {
             Scrollable.ensureVisible(
               context,
               alignment: 0.5,
-              duration: const Duration(milliseconds: 120),
-              curve: Curves.easeOut,
+              duration: KTvKeyRepeat.pick(KTv.scrollDuration, KTvKeyRepeat.fastScroll),
+              curve: KTvKeyRepeat.curve,
             );
           }
         },
         child: Container(
-          height: 50,
+          height: KTv.pillHeight,
           alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(
-            color: _focused ? const Color(0xFFFFFFFF) : const Color(0x00000000),
-            borderRadius: BorderRadius.circular(12),
+            color: _focused ? KTv.focusFill : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
           ),
           child: Row(
             children: [
               if (widget.icon != null) ...[
-                Icon(widget.icon, size: 26, color: _focused ? const Color(0xFF000000) : const Color(0x99FFFFFF)),
+                Icon(widget.icon, size: 26, color: _focused ? KTv.onFocus : const Color(0x99FFFFFF)),
                 const SizedBox(width: 12),
               ],
               Expanded(
@@ -912,9 +901,9 @@ class _ShortcutButtonState extends State<_ShortcutButton> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 24,
+                    fontSize: KTv.textBody,
                     fontWeight: FontWeight.w600,
-                    color: _focused ? const Color(0xFF000000) : const Color(0xCCFFFFFF),
+                    color: _focused ? KTv.onFocus : const Color(0xCCFFFFFF),
                   ),
                 ),
               ),
@@ -1015,7 +1004,7 @@ class _ResultCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: KText.callout.copyWith(
-                fontSize: 20,
+                fontSize: KTv.textSmall,
                 fontWeight: FontWeight.w600,
                 height: 1.2,
                 color: node.hasFocus ? KColors.text : KColors.textSecondary,
@@ -1127,7 +1116,7 @@ class _PeopleShelf extends StatelessWidget {
                 addAutomaticKeepAlives: false,
                 itemCount: people.length,
                 itemBuilder: (context, i) => Padding(
-                  padding: const EdgeInsets.only(right: 22),
+                  padding: const EdgeInsets.only(right: KTv.chipGap),
                   child: _PersonCard(
                     person: people[i],
                     node: nodes[i],
@@ -1165,7 +1154,7 @@ class _PersonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 128,
+      width: 176,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1212,7 +1201,7 @@ class _PersonCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: KText.callout.copyWith(fontSize: 20, fontWeight: FontWeight.w600, color: KColors.text),
+            style: KText.callout.copyWith(fontSize: KTv.textSmall, fontWeight: FontWeight.w600, color: KColors.text),
           ),
         ],
       ),

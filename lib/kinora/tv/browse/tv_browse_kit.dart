@@ -13,9 +13,106 @@ import '../tv_focus.dart';
 import '../tv_perf.dart';
 import '../tv_tokens.dart';
 
-/// Where the page content of a TV browse tab starts (the mockups' 348 px,
-/// under the title and the chips).
-const double kTvBrowseContentTop = 348;
+/// The top of a browse page's title, clear of the top bar.
+const double kTvPageTitleTop = 150;
+
+/// Where the content of a browse page starts, under the title and the chips: the same line on every page.
+const double kTvBrowseContentTop = 334;
+
+/// The height of [KTvPageHeader]: the content under it brings its own [KTv.focusBleed] down to
+/// [kTvBrowseContentTop].
+const double kTvPageHeaderHeight = kTvBrowseContentTop - KTv.focusBleed;
+
+/// The header of a browse tab: the page's name and, on its own line under it, [chips].
+class KTvPageHeader extends StatelessWidget {
+  const KTvPageHeader({super.key, required this.title, this.chips});
+
+  final String title;
+  final Widget? chips;
+
+  @override
+  Widget build(BuildContext context) {
+    final chips = this.chips;
+    return SizedBox(
+      height: kTvPageHeaderHeight,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(KTv.padH, kTvPageTitleTop, KTv.padH, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(alignment: Alignment.centerLeft, child: KTvPageTitle(title)),
+            if (chips != null) ...[const SizedBox(height: 22), chips],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The empty and error states of a browse page: the message, an optional second line and a Reintentar, at the same
+/// height on every page.
+class KTvPageMessage extends StatelessWidget {
+  const KTvPageMessage(
+    this.text, {
+    super.key,
+    this.subtitle,
+    this.onRetry,
+    this.retryNode,
+    this.onRetryKey,
+    this.top = defaultTop,
+  });
+
+  /// Under a [KTvPageHeader].
+  static const double defaultTop = 176;
+
+  final String text;
+  final String? subtitle;
+  final VoidCallback? onRetry;
+  final FocusNode? retryNode;
+  final FocusOnKeyEventCallback? onRetryKey;
+
+  /// Down from the top of the area it is given.
+  final double top;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(KTv.padH, top, KTv.padH, 0),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              text,
+              style: KText.title.copyWith(fontSize: 30, fontWeight: FontWeight.w700),
+              textAlign: TextAlign.center,
+            ),
+            if (subtitle != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  subtitle!,
+                  style: KText.callout.copyWith(fontSize: KTv.textBody, color: KColors.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            if (onRetry != null) ...[
+              const SizedBox(height: KTv.buttonGap),
+              KTvButton(
+                label: t.common.retry,
+                icon: Symbols.refresh_rounded,
+                focusNode: retryNode,
+                onSelect: onRetry!,
+                onKeyEvent: onRetryKey,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// One chip of a [KTvChipRow].
 class KTvChipSpec {
@@ -219,7 +316,7 @@ class KTvRetryFooter extends StatelessWidget {
             style: KText.callout.copyWith(fontSize: KTv.textBody),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: KTv.buttonGap),
           KTvButton(
             label: t.common.retry,
             icon: Symbols.refresh_rounded,
@@ -230,8 +327,8 @@ class KTvRetryFooter extends StatelessWidget {
                   Scrollable.ensureVisible(
                     node.context!,
                     alignment: 0.5,
-                    duration: KMotion.d(context, const Duration(milliseconds: 200)),
-                    curve: Curves.easeOutCubic,
+                    duration: KMotion.d(context, KTvKeyRepeat.pick(KTv.scrollDuration, KTvKeyRepeat.fastScroll)),
+                    curve: KTvKeyRepeat.curve,
                   ),
                 );
               }
@@ -418,8 +515,8 @@ class KTvFocusGridState extends State<KTvFocusGrid> with StagedReveal<KTvFocusGr
       position.ensureVisible(
         box,
         alignment: 0.3,
-        duration: KMotion.d(context, KTvKeyRepeat.pick(const Duration(milliseconds: 200), KTvKeyRepeat.fastScroll)),
-        curve: Curves.easeOutCubic,
+        duration: KMotion.d(context, KTvKeyRepeat.pick(KTv.scrollDuration, KTvKeyRepeat.fastScroll)),
+        curve: KTvKeyRepeat.curve,
       ),
     );
   }

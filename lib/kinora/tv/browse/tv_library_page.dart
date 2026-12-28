@@ -46,10 +46,9 @@ class KTvLibraryOption {
 /// loads from.
 typedef KTvLibrarySource = KLibrarySource;
 
-/// A Películas / Series / Biblioteca page of the Kinora TV design: a big
-/// title (or a compact one beside the chips on Biblioteca), the chips
-/// Recomendado · Explorar · Colecciones and under them the view: hub rows, a
-/// poster grid or collection cards.
+/// A Películas / Series / Biblioteca page of the Kinora TV design: the page's
+/// name, the chips Recomendado · Explorar · Colecciones and under them the
+/// view: hub rows, a poster grid or collection cards.
 ///
 /// D-pad: chips -> content with Down, content -> chips with Up, chips -> the
 /// top bar with Up ([onFocusTopBar]). Data-less: it draws what [sourceFor]
@@ -74,7 +73,7 @@ class KTvLibraryPage extends StatefulWidget {
     this.onLibraryChanged,
   });
 
-  /// "Películas", "Series" (the compact header: "Biblioteca").
+  /// "Películas", "Series", "Biblioteca".
   final String title;
 
   /// The libraries the page offers; several add a switch chip.
@@ -83,9 +82,7 @@ class KTvLibraryPage extends StatefulWidget {
   final void Function(MediaItem item) onOpen;
   final VoidCallback onFocusTopBar;
 
-  /// Biblioteca: the title shares the chips' row and the grid is
-  /// [KTv.gridColumns] columns
-  /// with titles under the posters.
+  /// Biblioteca: the sort chip is there in every view.
   final bool compact;
   final KTvLibraryView initialView;
   final String? initialLibraryKey;
@@ -426,64 +423,29 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
           onSelect: () => unawaited(_openSortMenu()),
         ),
       if (libraries.length > 1 && library != null)
-        KTvChipSpec(label: library.title, trailing: !showSort, onSelect: _nextLibrary),
+        KTvChipSpec(
+          label: library.title,
+          icon: Symbols.swap_horiz_rounded,
+          trailing: !showSort,
+          onSelect: _nextLibrary,
+        ),
     ];
-    final chips = KTvChipRow(
-      chips: specs,
-      nodes: [for (var i = 0; i < specs.length; i++) _chipNode(i)],
-      onUp: widget.onFocusTopBar,
-      onDown: _focusContent,
-      leading: widget.compact
-          ? Padding(
-              padding: const EdgeInsets.only(right: 22),
-              child: KTvPageTitle(widget.title, fontSize: 52, letterSpacing: -1.5),
-            )
-          : null,
-    );
-    return Padding(
-      padding: EdgeInsets.fromLTRB(KTv.padH, widget.compact ? 150 : 150, KTv.padH, 0),
-      child: widget.compact
-          ? chips
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [KTvPageTitle(widget.title), const SizedBox(height: 22), chips],
-            ),
+    return KTvPageHeader(
+      title: widget.title,
+      chips: KTvChipRow(
+        chips: specs,
+        nodes: [for (var i = 0; i < specs.length; i++) _chipNode(i)],
+        onUp: widget.onFocusTopBar,
+        onDown: _focusContent,
+      ),
     );
   }
 
   /// A centered message; with [onRetry] a Retry button under it. The libraries
   /// list failing retries through [KTvLibraryPage.onRetry] (the screen reloads
   /// the list); a page that failed to load retries itself ([_retry]).
-  Widget _message(String text, {VoidCallback? onRetry}) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(text, style: KText.title.copyWith(fontSize: 30), textAlign: TextAlign.center),
-          if (onRetry != null) ...[
-            const SizedBox(height: 24),
-            KTvFocusable(
-              focusNode: _retryNode,
-              scrollIntoView: false,
-              borderRadius: BorderRadius.circular(28),
-              onSelect: onRetry,
-              onKeyEvent: (_, event) => _retryKey(event),
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(28)),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 16),
-                  child: Text(
-                    t.common.retry,
-                    style: KText.button.copyWith(fontSize: 24, color: const Color(0xFF000000)),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget _message(String text, {VoidCallback? onRetry}) =>
+      KTvPageMessage(text, onRetry: onRetry, retryNode: _retryNode, onRetryKey: (_, event) => _retryKey(event));
 
   KeyEventResult _retryKey(KeyEvent event) {
     if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
@@ -590,9 +552,9 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
     if (paged.failed && paged.loadedItems.isEmpty) return _message(_failedText, onRetry: _retry);
     final source = _controller.source;
     final columns = KTv.gridColumns;
-    final gap = widget.compact ? 40.0 : KTv.cardGap;
+    const gap = KTv.cardGap;
     if (paged.loadedItems.isEmpty) {
-      return paged.hasLoaded ? _message(t.libraries.thisLibraryIsEmpty) : KTvGridSkeleton(crossSpacing: gap);
+      return paged.hasLoaded ? _message(t.libraries.thisLibraryIsEmpty) : const KTvGridSkeleton();
     }
     final cellW = (KTv.designWidth - 2 * KTv.padH - (columns - 1) * gap) / columns;
     final posterH = cellW * 1.5;
@@ -680,7 +642,6 @@ class KTvLibraryPageState extends State<KTvLibraryPage> with WatchStateAware<KTv
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _header(context),
-        SizedBox(height: widget.compact ? 58 - KTv.focusBleed : 36 - KTv.focusBleed),
         Expanded(child: _content(context)),
       ],
     );
@@ -767,7 +728,7 @@ class KTvCollectionCard extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           t.playlists.itemCount(count: count),
-                          style: KText.callout.copyWith(fontSize: 20, color: KColors.textSecondary),
+                          style: KText.callout.copyWith(fontSize: KTv.textSmall, color: KColors.textSecondary),
                         ),
                       ),
                   ],

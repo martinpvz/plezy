@@ -327,50 +327,22 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
       ),
     ];
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(KTv.padH, 150, KTv.padH, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          KTvPageTitle(t.downloads.title),
-          const SizedBox(height: 22),
-          KTvChipRow(
-            chips: specs,
-            nodes: [for (var i = 0; i < specs.length; i++) _chipNode(i)],
-            onUp: widget.onFocusTopBar,
-            onDown: _focusContent,
-          ),
-        ],
+    return KTvPageHeader(
+      title: t.downloads.title,
+      chips: KTvChipRow(
+        chips: specs,
+        nodes: [for (var i = 0; i < specs.length; i++) _chipNode(i)],
+        onUp: widget.onFocusTopBar,
+        onDown: _focusContent,
       ),
     );
   }
 
-  Widget _emptyState(IconData icon) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: KTv.padH),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(icon, size: 72, color: KColors.textTertiary),
-            const SizedBox(height: 20),
-            Text(t.downloads.noDownloads, style: KText.title.copyWith(fontSize: 30), textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            Text(
-              t.downloads.noDownloadsDescription,
-              style: KText.callout.copyWith(fontSize: 22, color: KColors.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _emptyState() => KTvPageMessage(t.downloads.noDownloads, subtitle: t.downloads.noDownloadsDescription);
 
   Widget _grid(BuildContext context, List<MediaItem> items, {required bool square}) {
     if (items.isEmpty) {
-      return _emptyState(square ? Symbols.music_note_rounded : Symbols.download_rounded);
+      return _emptyState();
     }
     const columns = KTv.gridColumns;
     const gap = KTv.cardGap;
@@ -408,10 +380,10 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
 
   Widget _manageList() {
     final groups = _sortedGroups();
-    if (groups.isEmpty) return _emptyState(Symbols.download_rounded);
+    if (groups.isEmpty) return _emptyState();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(KTv.padH, 16, KTv.padH, KTv.padV * 2),
+      padding: const EdgeInsets.fromLTRB(KTv.padH, KTv.focusBleed, KTv.padH, KTv.padV * 2),
       children: [
         KTvListGroup(
           color: KTvList.pageGroup,
@@ -484,7 +456,12 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
                   group.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 27, fontWeight: FontWeight.w600, height: 1.2),
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: KTv.textBody,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Builder(
@@ -494,7 +471,7 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 20,
+                      fontSize: KTv.textSmall,
                       height: 1.3,
                       color: DefaultTextStyle.of(context).style.color?.withValues(alpha: 0.6),
                     ),
@@ -527,7 +504,6 @@ class KTvDownloadsPageState extends State<KTvDownloadsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _header(context),
-          const SizedBox(height: 22),
           Expanded(child: _content(context)),
         ],
       ),
@@ -564,7 +540,7 @@ class _TvStateCellState extends State<_TvStateCell> {
   Widget build(BuildContext context) {
     return RepaintBoundary(
       child: SizedBox(
-        width: 260,
+        width: 300,
         child: ValueListenableBuilder<int>(
           valueListenable: widget.tick,
           builder: (context, _, _) {
@@ -609,14 +585,14 @@ class _TvStateCellState extends State<_TvStateCell> {
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    AppIcon(icon, size: 22, color: grey),
+                    AppIcon(icon, size: 24, color: grey),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         text,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: 'Inter', fontSize: 20, color: grey),
+                        style: TextStyle(fontFamily: 'Inter', fontSize: KTv.textSmall, color: grey),
                       ),
                     ),
                   ],

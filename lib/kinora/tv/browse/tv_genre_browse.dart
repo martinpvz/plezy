@@ -6,7 +6,6 @@ import '../../../media/media_server_client.dart';
 import '../../data/k_genre_browse_controller.dart';
 import '../../tokens.dart';
 import '../home/tv_rows.dart';
-import '../tv_focus.dart';
 import '../tv_skeletons.dart';
 import '../tv_tokens.dart';
 import 'tv_browse_kit.dart';
@@ -104,65 +103,35 @@ class _KTvGenreBrowseState extends State<KTvGenreBrowse> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: KTv.barTop),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KTv.padH),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: kTvPageHeaderHeight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(KTv.padH, kTvPageTitleTop, KTv.padH, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                KTvPageTitle(widget.title, fontSize: 64, letterSpacing: -1.5),
+                KTvPageTitle(widget.title),
+                const SizedBox(height: 6),
                 Text(
                   widget.subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: KText.callout.copyWith(fontSize: 24, color: KColors.textSecondary),
+                  style: KText.callout.copyWith(fontSize: KTv.textBody, color: KColors.textSecondary),
                 ),
               ],
             ),
           ),
-          Expanded(child: _content()),
-        ],
-      ),
+        ),
+        Expanded(child: _content()),
+      ],
     );
   }
 
-  Widget _message(String text, {bool retry = false}) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(text, style: KText.callout.copyWith(fontSize: 24), textAlign: TextAlign.center),
-          if (retry) ...[
-            const SizedBox(height: 20),
-            KTvFocusable(
-              focusNode: _retryNode,
-              scrollIntoView: false,
-              borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
-              semanticLabel: t.common.retry,
-              onSelect: _c.retry,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xBF3C3C42),
-                  borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
-                ),
-                child: SizedBox(
-                  height: KTv.pillHeight,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 30),
-                    child: Center(child: Text(t.common.retry, style: KText.button.copyWith(fontSize: 24, height: 1))),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget _message(String text, {bool retry = false}) =>
+      KTvPageMessage(text, retryNode: _retryNode, onRetry: retry ? _c.retry : null);
 
   Widget _content() {
     if (_failed && _items.isEmpty) {
