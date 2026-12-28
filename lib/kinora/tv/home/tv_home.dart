@@ -887,10 +887,9 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
   }
 }
 
-/// Tracks whether the D-pad is in one row of the Home: the cards read it to
-/// dim while their row is the active one ([KTvRowActive]), and the Home hears
-/// it for rows that follow nothing (the featured trailers, the channels).
-class _RowTrack extends StatefulWidget {
+/// Tells the Home when the D-pad enters or leaves one of its rows, for rows that follow nothing (the featured
+/// trailers, the channels).
+class _RowTrack extends StatelessWidget {
   const _RowTrack({required this.id, required this.onFocus, required this.child});
 
   final String id;
@@ -898,28 +897,12 @@ class _RowTrack extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_RowTrack> createState() => _RowTrackState();
-}
-
-class _RowTrackState extends State<_RowTrack> {
-  final ValueNotifier<bool> _active = ValueNotifier<bool>(false);
-
-  @override
-  void dispose() {
-    _active.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
-      onFocusChange: (focused) {
-        _active.value = focused;
-        widget.onFocus(widget.id, focused);
-      },
-      child: KTvRowActive(active: _active, child: widget.child),
+      onFocusChange: (focused) => onFocus(id, focused),
+      child: child,
     );
   }
 }

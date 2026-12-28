@@ -13,6 +13,7 @@ import '../detail/tv_detail.dart';
 import '../detail/tv_detail_info.dart';
 import '../detail/tv_detail_widgets.dart';
 import '../home/tv_rows.dart' show KTvCardRow, KTvMediaCard;
+import '../tv_button.dart';
 import '../tv_focus.dart';
 import '../tv_side_panel.dart';
 import '../tv_tokens.dart';
@@ -483,7 +484,7 @@ class _LinksPage extends StatelessWidget {
   Widget build(BuildContext context) {
     var index = 0;
     Widget pill(String label, IconData icon, VoidCallback onSelect, {Key? key}) {
-      return KTvLabelButton(key: key, index: index++, icon: icon, label: label, onSelect: onSelect);
+      return KTvButton(key: key, index: index++, icon: icon, label: label, onSelect: onSelect);
     }
 
     return Padding(

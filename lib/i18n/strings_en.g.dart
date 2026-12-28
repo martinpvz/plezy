@@ -4758,6 +4758,9 @@ class Translations$liveTv$en {
 	/// en: 'Couldn't switch channel: ${reason}'
 	String channelSwitchFailed({required Object reason}) => 'Couldn\'t switch channel: ${reason}';
 
+	/// en: 'Live'
+	String get airingLive => 'Live';
+
 	/// en: 'Live now'
 	String get liveNow => 'Live now';
 
@@ -6867,6 +6870,12 @@ class Translations$welcome$en {
 
 	/// en: 'Open plex.tv/link on your phone or computer and enter this code:'
 	String get plexCodeInstructions => 'Open plex.tv/link on your phone or computer and enter this code:';
+
+	/// en: 'Scan with your phone'
+	String get plexScanTitle => 'Scan with your phone';
+
+	/// en: 'or go to ${link}, and enter this code:'
+	String plexScanBody({required Object link}) => 'or go to ${link}, and enter this code:';
 
 	/// en: 'Waiting for confirmation…'
 	String get waitingConfirmation => 'Waiting for confirmation…';
@@ -10945,6 +10954,7 @@ extension on Translations {
 			'liveTv.failedToBuildStreamUrl' => 'Could not build the stream URL',
 			'liveTv.playbackStartFailed' => ({required Object reason}) => 'Couldn\'t start the channel: ${reason}',
 			'liveTv.channelSwitchFailed' => ({required Object reason}) => 'Couldn\'t switch channel: ${reason}',
+			'liveTv.airingLive' => 'Live',
 			'liveTv.liveNow' => 'Live now',
 			'liveTv.startsAt' => ({required Object time}) => 'Starts ${time}',
 			'collections.title' => 'Collections',
@@ -11200,9 +11210,9 @@ extension on Translations {
 			'downloads.downloadResumed' => 'Download resumed',
 			'downloads.serverErrorBitrate' => 'Server error: file may exceed the remote bitrate limit',
 			'downloads.storageFull' => 'Downloads stopped to protect available storage. Free some space or choose another download location, then retry.',
-			'downloads.storageUnavailable' => 'Downloads stopped because available storage could not be checked. Check the download location, then retry.',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.storageUnavailable' => 'Downloads stopped because available storage could not be checked. Check the download location, then retry.',
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodes queued for download',
 			'downloads.downloadDeleted' => 'Download deleted',
 			'downloads.deleteConfirm' => ({required Object title}) => 'Delete "${title}" from this device?',
@@ -11714,9 +11724,9 @@ extension on Translations {
 			'addServer.quickConnectNotJson' => 'The Quick Connect response was not valid JSON',
 			'addServer.quickConnectMissingFields' => 'The Quick Connect response is missing a code or secret',
 			'addServer.quickConnectPollRejected' => 'Quick Connect polling was rejected by the server',
-			'addServer.serverTimedOut' => 'The server did not respond in time',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.serverTimedOut' => 'The server did not respond in time',
 			'addServer.responseNotJson' => 'The server response was not valid JSON',
 			'addServer.responseMissingIdentity' => ({required Object product}) => 'The response is missing an ID or server name — is this a ${product} server?',
 			'addServer.probeFailed' => ({required Object error}) => 'Could not reach the server: ${error}',
@@ -11752,6 +11762,8 @@ extension on Translations {
 			'welcome.connectTitle' => 'Connect your server',
 			'welcome.connectSubtitle' => 'Choose where your movies and shows live.',
 			'welcome.plexCodeInstructions' => 'Open plex.tv/link on your phone or computer and enter this code:',
+			'welcome.plexScanTitle' => 'Scan with your phone',
+			'welcome.plexScanBody' => ({required Object link}) => 'or go to ${link}, and enter this code:',
 			'welcome.waitingConfirmation' => 'Waiting for confirmation…',
 			'welcome.openPlexLink' => 'Open plex.tv/link',
 			'welcome.copyCode' => 'Copy code',

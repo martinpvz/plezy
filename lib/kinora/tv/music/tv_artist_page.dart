@@ -13,6 +13,7 @@ import '../../../utils/media_image_helper.dart';
 import '../../../widgets/media_context_menu.dart';
 import '../../../widgets/optimized_media_image.dart';
 import '../../loader.dart';
+import '../tv_button.dart';
 import '../tv_focus.dart';
 import 'tv_music_art.dart';
 import 'tv_music_widgets.dart';
@@ -335,11 +336,9 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
 
     return Row(
       children: [
-        KTvMusicPill(
+        KTvButton(
           label: t.common.play,
           icon: Symbols.play_arrow_rounded,
-          height: 68,
-          fontSize: 26,
           autofocus: true,
           focusNode: _play,
           onFocusChange: remember(_play),
@@ -347,11 +346,9 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
           onKeyEvent: keys(_play),
         ),
         const SizedBox(width: 20),
-        KTvMusicPill(
+        KTvButton(
           label: t.music.shuffleShort,
           icon: Symbols.shuffle_rounded,
-          height: 68,
-          fontSize: 26,
           focusNode: _shuffle,
           onFocusChange: remember(_shuffle),
           onSelect: widget.onShuffle,
@@ -359,11 +356,9 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
         ),
         if (mix != null) ...[
           const SizedBox(width: 20),
-          KTvMusicPill(
+          KTvButton(
             label: t.music.instantMix,
             icon: Symbols.auto_awesome_rounded,
-            height: 68,
-            fontSize: 26,
             focusNode: _mix,
             onFocusChange: remember(_mix),
             onSelect: mix,
@@ -409,11 +404,9 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
                   style: KTvMusic.text(28, weight: FontWeight.w500, color: KTvMusic.grey),
                 ),
                 const SizedBox(height: 24),
-                KTvMusicPill(
+                KTvButton(
                   label: t.common.retry,
                   icon: Symbols.refresh_rounded,
-                  height: 68,
-                  fontSize: 26,
                   focusNode: _retry,
                   onSelect: () {
                     // The button goes away with the error: focus waits on "Reproducir".

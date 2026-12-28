@@ -10,6 +10,7 @@ import '../../../widgets/optimized_media_image.dart';
 import '../../home/image_slot.dart';
 import '../../motion.dart';
 import '../tv_baked_art.dart';
+import '../tv_button.dart';
 import '../tv_focus.dart';
 import '../tv_page_route.dart';
 import '../../tokens.dart';
@@ -202,8 +203,8 @@ class KTvDetailScrim extends StatelessWidget {
 
 // ----------------------------------------------------------------- buttons ---
 
-/// The white pill: "Reproducir" / "Continuar" / "Continuar T1: E3", with a thin
-/// progress bar inside it when the item is in progress.
+/// "Reproducir" / "Continuar" / "Continuar T1: E3", with a thin progress bar inside it when the item is in progress:
+/// a [KTvButton], so it is grey glass until the D-pad is on it.
 class KTvPrimaryPill extends StatelessWidget {
   const KTvPrimaryPill({
     super.key,
@@ -223,135 +224,15 @@ class KTvPrimaryPill extends StatelessWidget {
   final ValueChanged<bool>? onFocusChange;
 
   @override
-  Widget build(BuildContext context) {
-    const black = Color(0xFF000000);
-    return KTvFocusable(
-      index: index,
-      autofocus: autofocus,
-      scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(34)),
-      semanticLabel: label,
-      onSelect: onSelect,
-      onFocusChange: onFocusChange,
-      child: Container(
-        height: 68,
-        padding: const EdgeInsets.fromLTRB(28, 0, 38, 0),
-        decoration: const BoxDecoration(color: Color(0xFFFFFFFF), borderRadius: BorderRadius.all(Radius.circular(34))),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const AppIcon(Symbols.play_arrow_rounded, size: 36, fill: 1, color: black),
-                const SizedBox(width: 12),
-                Text(
-                  label,
-                  maxLines: 1,
-                  style: _inter.copyWith(fontSize: 26, fontWeight: FontWeight.w700, height: 1.1, color: black),
-                ),
-              ],
-            ),
-            if (progress != null)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 8,
-                height: 4,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    color: Color(0x2E000000),
-                    borderRadius: BorderRadius.all(Radius.circular(2)),
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: progress!.clamp(0.04, 1.0),
-                      child: const DecoratedBox(
-                        decoration: BoxDecoration(color: black, borderRadius: BorderRadius.all(Radius.circular(2))),
-                        child: SizedBox(height: 4),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A pill with an icon and a label ("Ver tráiler", "Pedir"). Only the focus is solid white: at rest it is a 20 %
-/// white fill with white text, focused it is white with dark text, a little larger.
-class KTvLabelButton extends StatefulWidget {
-  const KTvLabelButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onSelect,
-    this.index,
-    this.autofocus = false,
-    this.fill = 1,
-    this.onFocusChange,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onSelect;
-  final int? index;
-  final bool autofocus;
-  final double fill;
-  final ValueChanged<bool>? onFocusChange;
-
-  @override
-  State<KTvLabelButton> createState() => _KTvLabelButtonState();
-}
-
-class _KTvLabelButtonState extends State<KTvLabelButton> {
-  bool _focused = false;
-
-  void _onFocus(bool focused) {
-    if (_focused != focused) setState(() => _focused = focused);
-    widget.onFocusChange?.call(focused);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _focused ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
-    return KTvFocusable(
-      index: widget.index,
-      autofocus: widget.autofocus,
-      ring: false,
-      shadow: false,
-      scale: 1.05,
-      scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(34)),
-      semanticLabel: widget.label,
-      onSelect: widget.onSelect,
-      onFocusChange: _onFocus,
-      child: Container(
-        height: KTvIconButton.size,
-        padding: const EdgeInsets.fromLTRB(26, 0, 34, 0),
-        decoration: BoxDecoration(
-          color: _focused ? const Color(0xFFFFFFFF) : const Color(0x33FFFFFF),
-          borderRadius: const BorderRadius.all(Radius.circular(34)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(widget.icon, size: 34, fill: widget.fill, weight: 500, color: color),
-            const SizedBox(width: 12),
-            Text(
-              widget.label,
-              maxLines: 1,
-              style: _inter.copyWith(fontSize: 26, fontWeight: FontWeight.w700, height: 1.1, color: color),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KTvButton(
+    label: label,
+    icon: Symbols.play_arrow_rounded,
+    progress: progress,
+    index: index,
+    autofocus: autofocus,
+    onSelect: onSelect,
+    onFocusChange: onFocusChange,
+  );
 }
 
 /// A round icon-only button. Unfocused it is the bare glyph; focused it is a

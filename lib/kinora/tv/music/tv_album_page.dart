@@ -11,6 +11,7 @@ import '../../../services/music/music_playback_service.dart';
 import '../../../utils/formatters.dart';
 import '../../../widgets/media_context_menu.dart';
 import '../../loader.dart';
+import '../tv_button.dart';
 import 'tv_music_art.dart';
 import 'tv_music_widgets.dart';
 import 'tv_track_row.dart';
@@ -280,11 +281,9 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
     return Row(
       children: [
         Flexible(
-          child: KTvMusicPill(
+          child: KTvButton(
             label: t.common.play,
             icon: Symbols.play_arrow_rounded,
-            height: 68,
-            fontSize: 26,
             autofocus: true,
             focusNode: _play,
             onFocusChange: remember(_play),
@@ -298,11 +297,9 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
         ),
         const SizedBox(width: 20),
         Flexible(
-          child: KTvMusicPill(
+          child: KTvButton(
             label: t.music.shuffleShort,
             icon: Symbols.shuffle_rounded,
-            height: 68,
-            fontSize: 26,
             focusNode: _shuffle,
             onFocusChange: remember(_shuffle),
             onSelect: widget.onShuffle,
@@ -355,11 +352,9 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
               style: KTvMusic.text(28, weight: FontWeight.w500, color: KTvMusic.grey),
             ),
             const SizedBox(height: 28),
-            KTvMusicPill(
+            KTvButton(
               label: t.common.retry,
               icon: Symbols.refresh_rounded,
-              height: 68,
-              fontSize: 26,
               focusNode: _retry,
               onSelect: _retryLoad,
               onKeyEvent: kTvMusicKeys(left: _play.requestFocus),

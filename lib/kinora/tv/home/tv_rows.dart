@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
@@ -19,7 +18,8 @@ import '../tv_tokens.dart';
 import 'tv_home_info.dart';
 
 /// The title (and quiet subtitle) over a row, as in the TV design: 32 / 700
-/// white, 20 at 55 % under it, on the page's side padding.
+/// white, a small line at 55 % under it, on the page's side padding. It steps back while another row has the D-pad
+/// ([KTvRowTitleDim]).
 class KTvSectionTitle extends StatelessWidget {
   const KTvSectionTitle({super.key, required this.title, this.subtitle});
 
@@ -32,47 +32,33 @@ class KTvSectionTitle extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: KTv.padH),
       child: Semantics(
         header: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: KText.section.copyWith(fontSize: 32, letterSpacing: -0.4, height: 1.2),
-            ),
-            if (subtitle != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: KText.callout.copyWith(fontSize: 20, color: KColors.textTertiary),
-                ),
+        child: KTvRowTitleDim(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: KText.section.copyWith(fontSize: 32, letterSpacing: -0.4, height: 1.2),
               ),
-          ],
+              if (subtitle != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: KText.callout.copyWith(fontSize: KTv.textSmall, color: KColors.textTertiary),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
-}
-
-/// Tells the cards of a row whether the row holds the D-pad: the Home puts one
-/// above each of its rows, and a card with no focus of its own dims a little
-/// while its row is the active one. A page without it (the detail page) draws
-/// no dimming.
-class KTvRowActive extends InheritedWidget {
-  const KTvRowActive({super.key, required this.active, required super.child});
-
-  final ValueListenable<bool> active;
-
-  static ValueListenable<bool>? maybeOf(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<KTvRowActive>()?.active;
-
-  @override
-  bool updateShouldNotify(KTvRowActive oldWidget) => active != oldWidget.active;
 }
 
 /// One horizontal row of the TV Home: a [KTvSectionTitle] over a lazily built
@@ -284,15 +270,6 @@ class KTvMediaCard extends StatelessWidget {
                 Positioned.fill(
                   child: KCardWatchOverlay(item: item, wide: wide, scale: scale),
                 ),
-              // The other cards of the active row step back a little: a dark
-              // tint over the card, so no layer is blended.
-              if (index != null || focusNode != null)
-                Positioned.fill(
-                  child: _CardDim(
-                    node: focusNode ?? KTvRowScope.maybeOf(context)?.focus.nodeAt(index!),
-                    radius: radius,
-                  ),
-                ),
               IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -353,36 +330,6 @@ class _CardCaption extends StatelessWidget {
     );
     if (focusNode == null) return text(false);
     return ListenableBuilder(listenable: focusNode, builder: (context, _) => text(focusNode.hasFocus));
-  }
-}
-
-/// The dark tint over a card of the active row that does not have focus
-/// (about the mockup's 75 % opacity over the dark page). Listens to the card's
-/// node and the row's flag only, so a focus move rebuilds two small boxes.
-class _CardDim extends StatelessWidget {
-  const _CardDim({required this.node, required this.radius});
-
-  final FocusNode? node;
-  final BorderRadius radius;
-
-  static const Color tint = Color(0x40000000);
-
-  @override
-  Widget build(BuildContext context) {
-    final active = KTvRowActive.maybeOf(context);
-    final node = this.node;
-    if (active == null || node == null) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: ListenableBuilder(
-        listenable: Listenable.merge([active, node]),
-        builder: (context, _) => DecoratedBox(
-          decoration: BoxDecoration(
-            color: active.value && !node.hasFocus ? tint : const Color(0x00000000),
-            borderRadius: radius,
-          ),
-        ),
-      ),
-    );
   }
 }
 

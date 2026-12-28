@@ -351,7 +351,7 @@ void main() {
       expect(home(tester).followed?.id, 'Hero4');
     });
 
-    testWidgets('Continue Watching cards: progress inside, title and what is left under, others dim', (tester) async {
+    testWidgets('Continue Watching cards: progress inside, title and what is left under, nothing drawn over the others', (tester) async {
       final started = _item('Hero0', durationMs: 108 * 60000).copyWith(viewOffsetMs: 60 * 60000);
       await pumpHome(tester, onDeck: [started, _item('Hero1')]);
       expect(find.text('Hero0'), findsWidgets);
@@ -363,12 +363,11 @@ void main() {
             w.decoration is BoxDecoration &&
             (w.decoration as BoxDecoration).color == const Color(0x40000000),
       );
-      expect(dim(), findsNothing, reason: 'hero state: no card is dimmed');
       home(tester).focusInitial();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
-      expect(dim(), findsOneWidget, reason: 'the unfocused card of the active row dims, the focused one does not');
+      expect(dim(), findsNothing, reason: 'the row titles tell the active row, no card is dimmed');
     });
 
     testWidgets('follow backdrop is one baked bitmap: no masks, blurs or fades', (tester) async {

@@ -1440,7 +1440,7 @@ class _Translations$tvHome$es extends Translations$tvHome$en {
 	@override String get eyebrowNewEpisode => 'NUEVO EPISODIO';
 	@override String get eyebrowContinue => 'SEGUIR VIENDO';
 	@override String get tagNew => 'Recién agregada';
-	@override String get tagNewEpisode => 'Nuevo episodio';
+	@override String get tagNewEpisode => 'Episodio nuevo';
 	@override String tagRank({required Object rank}) => 'N.º ${rank} en tu servidor';
 	@override String episodeShort({required Object season, required Object episode}) => 'T${season} · E${episode}';
 	@override String timeLeft({required Object time}) => 'Quedan ${time}';
@@ -1981,6 +1981,7 @@ class _Translations$liveTv$es extends Translations$liveTv$en {
 	@override String get failedToBuildStreamUrl => 'No se pudo generar la URL de transmisión';
 	@override String playbackStartFailed({required Object reason}) => 'No se pudo iniciar el canal: ${reason}';
 	@override String channelSwitchFailed({required Object reason}) => 'No se pudo cambiar de canal: ${reason}';
+	@override String get airingLive => 'En vivo';
 	@override String get liveNow => 'En vivo ahora';
 	@override String startsAt({required Object time}) => 'Empieza ${time}';
 }
@@ -2813,6 +2814,8 @@ class _Translations$welcome$es extends Translations$welcome$en {
 	@override String get connectTitle => 'Conecta tu servidor';
 	@override String get connectSubtitle => 'Elige dónde tienes tus películas y series.';
 	@override String get plexCodeInstructions => 'Abre plex.tv/link en tu celular o computadora y escribe este código:';
+	@override String get plexScanTitle => 'Escanea con tu celular';
+	@override String plexScanBody({required Object link}) => 'o entra a ${link}, y escribe este código:';
 	@override String get waitingConfirmation => 'Esperando confirmación…';
 	@override String get openPlexLink => 'Abrir plex.tv/link';
 	@override String get copyCode => 'Copiar código';
@@ -5155,7 +5158,7 @@ extension on TranslationsEs {
 			'tvHome.eyebrowNewEpisode' => 'NUEVO EPISODIO',
 			'tvHome.eyebrowContinue' => 'SEGUIR VIENDO',
 			'tvHome.tagNew' => 'Recién agregada',
-			'tvHome.tagNewEpisode' => 'Nuevo episodio',
+			'tvHome.tagNewEpisode' => 'Episodio nuevo',
 			'tvHome.tagRank' => ({required Object rank}) => 'N.º ${rank} en tu servidor',
 			'tvHome.episodeShort' => ({required Object season, required Object episode}) => 'T${season} · E${episode}',
 			'tvHome.timeLeft' => ({required Object time}) => 'Quedan ${time}',
@@ -5695,6 +5698,7 @@ extension on TranslationsEs {
 			'liveTv.failedToBuildStreamUrl' => 'No se pudo generar la URL de transmisión',
 			'liveTv.playbackStartFailed' => ({required Object reason}) => 'No se pudo iniciar el canal: ${reason}',
 			'liveTv.channelSwitchFailed' => ({required Object reason}) => 'No se pudo cambiar de canal: ${reason}',
+			'liveTv.airingLive' => 'En vivo',
 			'liveTv.liveNow' => 'En vivo ahora',
 			'liveTv.startsAt' => ({required Object time}) => 'Empieza ${time}',
 			'collections.title' => 'Colecciones',
@@ -5950,9 +5954,9 @@ extension on TranslationsEs {
 			'downloads.downloadResumed' => 'Descarga reanudada',
 			'downloads.serverErrorBitrate' => 'Error del servidor: el archivo puede superar el límite remoto de tasa de bits',
 			'downloads.storageFull' => 'Las descargas se detuvieron para proteger el espacio disponible. Libera espacio o elige otra ubicación de descarga e inténtalo de nuevo.',
-			'downloads.storageUnavailable' => 'Las descargas se detuvieron porque no se pudo comprobar el almacenamiento disponible. Comprueba la ubicación de descarga y vuelve a intentarlo.',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.storageUnavailable' => 'Las descargas se detuvieron porque no se pudo comprobar el almacenamiento disponible. Comprueba la ubicación de descarga y vuelve a intentarlo.',
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodios en cola para descargar',
 			'downloads.downloadDeleted' => 'Descarga eliminada',
 			'downloads.deleteConfirm' => ({required Object title}) => '¿Eliminar "${title}" de este dispositivo?',
@@ -6464,9 +6468,9 @@ extension on TranslationsEs {
 			'addServer.quickConnectNotJson' => 'La respuesta de Quick Connect no era un JSON válido',
 			'addServer.quickConnectMissingFields' => 'La respuesta de Quick Connect no incluye el código o el secreto',
 			'addServer.quickConnectPollRejected' => 'El servidor rechazó el sondeo de Quick Connect',
-			'addServer.serverTimedOut' => 'El servidor no respondió a tiempo',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.serverTimedOut' => 'El servidor no respondió a tiempo',
 			'addServer.responseNotJson' => 'La respuesta del servidor no era un JSON válido',
 			'addServer.responseMissingIdentity' => ({required Object product}) => 'A la respuesta le falta un ID o el nombre del servidor. ¿Es este un servidor ${product}?',
 			'addServer.probeFailed' => ({required Object error}) => 'No se pudo conectar con el servidor: ${error}',
@@ -6502,6 +6506,8 @@ extension on TranslationsEs {
 			'welcome.connectTitle' => 'Conecta tu servidor',
 			'welcome.connectSubtitle' => 'Elige dónde tienes tus películas y series.',
 			'welcome.plexCodeInstructions' => 'Abre plex.tv/link en tu celular o computadora y escribe este código:',
+			'welcome.plexScanTitle' => 'Escanea con tu celular',
+			'welcome.plexScanBody' => ({required Object link}) => 'o entra a ${link}, y escribe este código:',
 			'welcome.waitingConfirmation' => 'Esperando confirmación…',
 			'welcome.openPlexLink' => 'Abrir plex.tv/link',
 			'welcome.copyCode' => 'Copiar código',

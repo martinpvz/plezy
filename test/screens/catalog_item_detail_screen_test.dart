@@ -13,6 +13,7 @@ import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/tv/catalog/tv_catalog_detail.dart';
 import 'package:plezy/kinora/tv/catalog/tv_catalog_info.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail_widgets.dart';
+import 'package:plezy/kinora/tv/tv_button.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_kind.dart';
@@ -1856,7 +1857,7 @@ void main() {
     String? focusedKey() {
       final context = FocusManager.instance.primaryFocus?.context;
       final key =
-          (context?.findAncestorWidgetOfExactType<KTvLabelButton>()?.key ??
+          (context?.findAncestorWidgetOfExactType<KTvButton>()?.key ??
           context?.findAncestorWidgetOfExactType<KTvIconButton>()?.key);
       return key is ValueKey<String> ? key.value : null;
     }

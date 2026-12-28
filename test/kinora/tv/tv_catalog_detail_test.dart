@@ -9,6 +9,7 @@ import 'package:plezy/kinora/tv/catalog/tv_catalog_detail.dart';
 import 'package:plezy/kinora/tv/catalog/tv_catalog_info.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail_parts.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail_widgets.dart';
+import 'package:plezy/kinora/tv/tv_button.dart';
 import 'package:plezy/kinora/tv/tv_focus.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_tokens.dart' show KTvCanvas;
@@ -134,7 +135,7 @@ Future<void> _key(WidgetTester tester, LogicalKeyboardKey key, [int times = 1]) 
 Key? _focusedButton() {
   final context = FocusManager.instance.primaryFocus?.context;
   if (context == null) return null;
-  final label = context.findAncestorWidgetOfExactType<KTvLabelButton>();
+  final label = context.findAncestorWidgetOfExactType<KTvButton>();
   if (label != null) return label.key;
   return context.findAncestorWidgetOfExactType<KTvIconButton>()?.key;
 }

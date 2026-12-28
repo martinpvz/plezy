@@ -26,7 +26,32 @@ abstract final class KTv {
   /// The Kinora mark in the bar's top left: tall enough to read from the sofa.
   static const double logoSize = 56;
 
+  /// The two button heights ([KTvButton]): actions, and chips / filters.
+  static const double buttonHeight = 68;
   static const double pillHeight = 56;
+
+  /// Air between two neighbouring buttons / chips: the focused one grows and must not touch the next.
+  static const double buttonGap = 24;
+  static const double chipGap = 16;
+
+  /// Solid white is where the D-pad is, and nothing else; everything at rest is grey glass.
+  static const Color focusFill = Color(0xFFFFFFFF);
+  static const Color onFocus = Color(0xFF000000);
+  static const Color glass = Color(0xBF3C3C42);
+  static const Color glassPrimary = Color(0x3DFFFFFF);
+
+  /// The chosen option of a group (the open tab, the applied filter) while focus is elsewhere.
+  static const Color selectedFill = Color(0x3DFFFFFF);
+  static const Color danger = Color(0xFFFF6961);
+  static const Color dangerOnWhite = Color(0xFFD70015);
+
+  /// The type scale of the TV pages. Nothing readable is smaller than [textSmall]: Apple's floor for a TV is 23 pt on
+  /// this same canvas. The only smaller text is inside a badge (4K, HDR, PG-13).
+  static const double textSmall = 23;
+  static const double textBody = 26;
+
+  /// A page's name (Películas, Biblioteca, Ajustes): one size, on [padH], with its chips under it.
+  static const double pageTitle = 64;
   static const double avatarSize = 56;
 
   /// Home hero: 820 of the 1080 tall canvas.
@@ -57,9 +82,9 @@ abstract final class KTv {
   static const double rowWideH = 270;
 
   /// Room under a poster for its title (a row's card with a caption): the gap
-  /// clears the focused card's scale and ring, then one line of 20 px text.
+  /// clears the focused card's scale and ring, then one line of [textSmall] text.
   static const double captionGap = 20;
-  static const double captionHeight = captionGap + 28;
+  static const double captionHeight = captionGap + 32;
 
   /// Columns of the Explore grids (Películas / Series: 6; Biblioteca: 6 with
   /// titles) and the Top 10 digits at the larger poster.
@@ -75,10 +100,23 @@ abstract final class KTv {
   static const double rankFontSize = 210;
 
   /// The pitch of the focus: scale 1.06, a 4 px white ring and one fixed
-  /// shadow, animated for at most [focusDuration] with a transform only.
+  /// shadow, animated with a transform only.
+  ///
+  /// It answers at once and settles softly: with [settle] most of the way is done in the first 100 ms, and the rest
+  /// is a long, quiet tail. A held key uses the short durations of `KTvKeyRepeat` instead.
   static const double focusScale = 1.06;
   static const double focusRing = 4;
-  static const Duration focusDuration = Duration(milliseconds: 150);
+  static const Duration focusDuration = Duration(milliseconds: 340);
+  static const Duration scrollDuration = Duration(milliseconds: 420);
+  static const Curve settle = Cubic(0.16, 1, 0.3, 1);
+
+  /// Buttons grow less than cards; a button as wide as its panel less still, so it stays inside it.
+  static const double buttonFocusScale = 1.05;
+  static const double wideButtonFocusScale = 1.03;
+
+  /// OK pressed: the focused element sinks by this much and comes back.
+  static const double pressDepth = 0.035;
+  static const Duration pressDuration = Duration(milliseconds: 240);
   static const List<BoxShadow> focusShadow = [
     BoxShadow(color: Color(0x99000000), blurRadius: 40, offset: Offset(0, 18)),
   ];

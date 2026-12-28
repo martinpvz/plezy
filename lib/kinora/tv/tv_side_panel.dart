@@ -7,6 +7,7 @@ import '../../focus/key_event_utils.dart';
 import '../../utils/owned_routes.dart';
 import '../../widgets/rasterized_gradient.dart';
 import '../motion.dart';
+import 'tv_button.dart';
 import 'tv_focus.dart';
 import 'tv_tokens.dart';
 
@@ -357,9 +358,9 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
   }
 }
 
-/// A panel's bottom button ("Cerrar", "Guardar"), 76 px tall. White only while focused; at rest [primary] is a
-/// brighter grey than the others.
-class KTvPanelButton extends StatefulWidget {
+/// A panel's bottom button ("Cerrar", "Guardar"): the [KTvButton] as wide as the panel. White only while focused; at
+/// rest [primary] is a brighter grey than the others.
+class KTvPanelButton extends StatelessWidget {
   const KTvPanelButton({
     super.key,
     required this.label,
@@ -376,46 +377,12 @@ class KTvPanelButton extends StatefulWidget {
   final FocusNode? focusNode;
 
   @override
-  State<KTvPanelButton> createState() => _KTvPanelButtonState();
-}
-
-class _KTvPanelButtonState extends State<KTvPanelButton> {
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return KTvFocusable(
-      autofocus: widget.autofocus,
-      focusNode: widget.focusNode,
-      scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(16)),
-      semanticLabel: widget.label,
-      onSelect: widget.onSelect,
-      onFocusChange: (f) {
-        if (_focused != f) setState(() => _focused = f);
-      },
-      child: Container(
-        height: 76,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          // Solid white is the focus and nothing else: at rest the main action is only a brighter grey.
-          color: _focused
-              ? const Color(0xFFFFFFFF)
-              : (widget.primary ? const Color(0x3DFFFFFF) : const Color(0x1FFFFFFF)),
-          borderRadius: const BorderRadius.all(Radius.circular(16)),
-        ),
-        child: Text(
-          widget.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-            color: _focused ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KTvButton(
+    label: label,
+    primary: primary,
+    expand: true,
+    autofocus: autofocus,
+    focusNode: focusNode,
+    onSelect: onSelect,
+  );
 }

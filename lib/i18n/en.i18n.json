@@ -2005,6 +2005,7 @@
     "failedToBuildStreamUrl": "Could not build the stream URL",
     "playbackStartFailed": "Couldn't start the channel: ${reason}",
     "channelSwitchFailed": "Couldn't switch channel: ${reason}",
+    "airingLive": "Live",
     "liveNow": "Live now",
     "startsAt": "Starts ${time}"
   },
@@ -2887,6 +2888,8 @@
     "connectTitle": "Connect your server",
     "connectSubtitle": "Choose where your movies and shows live.",
     "plexCodeInstructions": "Open plex.tv/link on your phone or computer and enter this code:",
+    "plexScanTitle": "Scan with your phone",
+    "plexScanBody": "or go to ${link}, and enter this code:",
     "waitingConfirmation": "Waiting for confirmation…",
     "openPlexLink": "Open plex.tv/link",
     "copyCode": "Copy code",

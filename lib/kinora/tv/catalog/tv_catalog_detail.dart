@@ -9,6 +9,7 @@ import '../../../widgets/optimized_media_image.dart';
 import '../../tokens.dart';
 import '../detail/tv_detail_parts.dart';
 import '../detail/tv_detail_widgets.dart';
+import '../tv_button.dart';
 import '../tv_focus.dart';
 import '../tv_list.dart';
 import '../tv_side_panel.dart';
@@ -135,7 +136,7 @@ class _KTvCatalogDetailState extends State<KTvCatalogDetail> {
   Widget _actionRow(KTvCatalogData d) {
     final buttons = <Widget Function(int index, bool first)>[
       if (d.copies.isNotEmpty)
-        (i, first) => KTvLabelButton(
+        (i, first) => KTvButton(
           key: const ValueKey('ktv-catalog-library-button'),
           index: i,
           autofocus: first,
@@ -144,7 +145,7 @@ class _KTvCatalogDetailState extends State<KTvCatalogDetail> {
           onSelect: () => unawaited(_openCopies()),
         ),
       if (d.onTrailer case final onTrailer?)
-        (i, first) => KTvLabelButton(
+        (i, first) => KTvButton(
           key: const ValueKey('ktv-catalog-trailer-button'),
           index: i,
           autofocus: first,
@@ -153,7 +154,7 @@ class _KTvCatalogDetailState extends State<KTvCatalogDetail> {
           onSelect: onTrailer,
         ),
       if (d.onRequest case final onRequest?)
-        (i, first) => KTvLabelButton(
+        (i, first) => KTvButton(
           key: const ValueKey('ktv-catalog-request-button'),
           index: i,
           autofocus: first,

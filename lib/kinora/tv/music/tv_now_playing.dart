@@ -12,6 +12,7 @@ import '../../../media/media_server_client.dart';
 import '../../../services/music/music_playback_service.dart';
 import '../../../widgets/media_context_menu.dart';
 import '../../../widgets/music/repeat_mode.dart';
+import '../tv_button.dart';
 import 'tv_lyrics_view.dart';
 import 'tv_music_art.dart';
 import 'tv_music_widgets.dart';
@@ -414,7 +415,7 @@ class KTvNowPlayingPageState extends State<KTvNowPlayingPage> with SingleTickerP
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            KTvMusicPill(
+            KTvButton(
               label: t.music.lyrics,
               icon: Symbols.lyrics_rounded,
               focusNode: _lyricsPill,
@@ -426,7 +427,7 @@ class KTvNowPlayingPageState extends State<KTvNowPlayingPage> with SingleTickerP
               ),
             ),
             const SizedBox(width: 20),
-            KTvMusicPill(
+            KTvButton(
               label: t.music.upNext,
               icon: Symbols.queue_music_rounded,
               focusNode: _queuePill,

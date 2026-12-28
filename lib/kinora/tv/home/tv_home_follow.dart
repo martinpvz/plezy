@@ -13,6 +13,7 @@ import '../../motion.dart';
 import '../../tokens.dart';
 import '../tv_baked_art.dart';
 import '../tv_perf.dart';
+import '../tv_text_swap.dart';
 import '../tv_tokens.dart';
 import 'tv_ambient_palette.dart';
 import 'tv_title_block.dart';
@@ -459,8 +460,8 @@ class _KTvFollowBackdropState extends State<KTvFollowBackdrop> with SingleTicker
 }
 
 /// The info header of the followed title (top left): logo or bold title, the
-/// meta line with its badges and a two-line synopsis. A change of title
-/// cross-fades the text (opacity only).
+/// meta line with its badges and a two-line synopsis. A change of title fades
+/// the old text out and then the new one in ([KTvTextSwap]).
 class KTvFollowHeader extends StatelessWidget {
   const KTvFollowHeader({super.key, required this.item, required this.visible, required this.clientFor});
 
@@ -479,10 +480,7 @@ class KTvFollowHeader extends StatelessWidget {
           opacity: visible,
           child: ValueListenableBuilder<MediaItem?>(
             valueListenable: item,
-            builder: (context, item, _) => AnimatedSwitcher(
-              duration: KMotion.d(context, const Duration(milliseconds: 200)),
-              layoutBuilder: (current, previous) =>
-                  Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+            builder: (context, item, _) => KTvTextSwap(
               child: item == null
                   ? const SizedBox.shrink(key: ValueKey('none'))
                   : _HeaderBody(key: ValueKey(item.globalKey), item: item, client: clientFor(item)),
@@ -516,11 +514,8 @@ class _HeaderBody extends StatelessWidget {
           letterSpacing: -2,
         ),
         const SizedBox(height: 16),
-        KTvMetaLine(item: item, fontSize: 22),
-        if (KTvSynopsis.textFor(item) != null) ...[
-          const SizedBox(height: 16),
-          KTvSynopsis(item: item, width: 820, fontSize: 23),
-        ],
+        KTvMetaLine(item: item),
+        if (KTvSynopsis.textFor(item) != null) ...[const SizedBox(height: 16), KTvSynopsis(item: item)],
       ],
     );
   }

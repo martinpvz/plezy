@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../focus/dpad_navigator.dart';
 import '../../../i18n/strings.g.dart';
 import '../../motion.dart';
 import '../../tokens.dart';
+import '../tv_button.dart';
 import '../tv_focus.dart';
 import '../tv_perf.dart';
 import '../tv_tokens.dart';
@@ -23,6 +25,9 @@ class KTvChipSpec {
 
   /// The chip of the open view: a translucent white fill with white text (only focus is solid white).
   final bool selected;
+
+  /// A chip with an icon is a button (Buscar, Ordenar) and always has its grey glass; one without is an option of the
+  /// group, bare text until it is chosen.
   final IconData? icon;
 
   /// From the first trailing chip on, the chips sit at the row's right edge.
@@ -88,7 +93,7 @@ class KTvChipRow extends StatelessWidget {
         spaced = true;
         children.add(const Spacer());
       } else if (i > 0) {
-        children.add(const SizedBox(width: 12));
+        children.add(const SizedBox(width: KTv.chipGap));
       }
       children.add(_Chip(spec: chip, node: nodes[i], height: height, onKey: (event) => _onKey(i, event)));
     }
@@ -118,13 +123,18 @@ class _ChipState extends State<_Chip> {
   Widget build(BuildContext context) {
     final spec = widget.spec;
     final height = widget.height;
-    // One rule: only focus is solid white. The open view's chip is a translucent white fill, the others grey glass.
-    final fg = _focused ? const Color(0xFF000000) : KColors.text;
+    // One rule: only focus is solid white. The open view's chip is a translucent white fill, a button grey glass, the
+    // other options of the group bare text.
+    final button = spec.icon != null || spec.trailing;
+    final fg = _focused ? KTv.onFocus : (spec.selected || button ? KColors.text : const Color(0xCCFFFFFF));
     final fill = _focused
-        ? const Color(0xFFFFFFFF)
-        : (spec.selected ? const Color(0x3DFFFFFF) : const Color(0xBF3C3C42));
+        ? KTv.focusFill
+        : (spec.selected ? KTv.selectedFill : (button ? KTv.glass : const Color(0x00000000)));
     return KTvFocusable(
       focusNode: widget.node,
+      ring: false,
+      shadow: false,
+      scale: KTv.buttonFocusScale,
       scrollIntoView: false,
       borderRadius: BorderRadius.circular(height / 2),
       semanticLabel: spec.label,
@@ -138,7 +148,7 @@ class _ChipState extends State<_Chip> {
         child: SizedBox(
           height: height,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: spec.icon == null ? 30 : 26),
+            padding: const EdgeInsets.symmetric(horizontal: 28),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -157,9 +167,9 @@ class _ChipState extends State<_Chip> {
   }
 }
 
-/// The big title of a browse page (Películas, Series) at the mockups' size.
+/// The name of a page (Películas, Biblioteca, Ajustes): one size on every page.
 class KTvPageTitle extends StatelessWidget {
-  const KTvPageTitle(this.text, {super.key, this.fontSize = 76, this.letterSpacing = -2});
+  const KTvPageTitle(this.text, {super.key, this.fontSize = KTv.pageTitle, this.letterSpacing = -1.6});
 
   final String text;
   final double fontSize;
@@ -199,19 +209,21 @@ class KTvRetryFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(KTv.pillHeight / 2);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(message, style: KText.callout.copyWith(fontSize: 24), textAlign: TextAlign.center),
+          Text(
+            message,
+            style: KText.callout.copyWith(fontSize: KTv.textBody),
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 20),
-          KTvFocusable(
+          KTvButton(
+            label: t.common.retry,
+            icon: Symbols.refresh_rounded,
             focusNode: node,
-            scrollIntoView: false,
-            borderRadius: radius,
-            semanticLabel: t.common.retry,
             onFocusChange: (focused) {
               if (focused) {
                 unawaited(
@@ -242,16 +254,6 @@ class KTvRetryFooter extends StatelessWidget {
               }
               return KeyEventResult.ignored;
             },
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: const Color(0xBF3C3C42), borderRadius: radius),
-              child: SizedBox(
-                height: KTv.pillHeight,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 30),
-                  child: Center(child: Text(t.common.retry, style: KText.button.copyWith(fontSize: 24, height: 1))),
-                ),
-              ),
-            ),
           ),
         ],
       ),
