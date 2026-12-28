@@ -18,6 +18,7 @@ import '../../home/image_slot.dart';
 import '../../home/top10.dart';
 import '../../motion.dart';
 import '../../tokens.dart';
+import '../browse/tv_browse_kit.dart';
 import '../tv_chrome.dart';
 import '../tv_focus.dart';
 import '../tv_perf.dart';
@@ -843,61 +844,25 @@ class KinoraTvHomeState extends State<KinoraTvHome> with SingleTickerProviderSta
     );
   }
 
-  Widget _buildEmpty(BuildContext context) {
-    return SizedBox(
-      height: 360,
-      child: Center(
-        child: Text(
-          widget.emptyMessage ?? t.discover.noContentAvailable,
-          style: KText.title.copyWith(color: KColors.textSecondary),
-        ),
-      ),
-    );
-  }
+  /// Down to where every page's message sits, from under the bar.
+  static const double _messageTop = kTvPageHeaderHeight + KTvPageMessage.defaultTop - KTv.barReserve;
 
-  Widget _buildError(BuildContext context) {
-    return SizedBox(
-      height: 420,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(widget.errorMessage!, style: KText.title.copyWith(color: KColors.textSecondary)),
-          if (widget.onRetry != null) ...[
-            const SizedBox(height: 28),
-            KTvFocusable(
-              focusNode: _retryNode,
-              scrollIntoView: false,
-              borderRadius: BorderRadius.circular(32),
-              onSelect: widget.onRetry,
-              onKeyEvent: (_, event) {
-                if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowUp) {
-                  widget.onFocusTopBar();
-                  return KeyEventResult.handled;
-                }
-                return KeyEventResult.ignored;
-              },
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(32)),
-                child: SizedBox(
-                  height: 64,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 48),
-                    child: Center(
-                      widthFactor: 1,
-                      child: Text(
-                        t.common.retry,
-                        style: KText.button.copyWith(fontSize: 24, color: const Color(0xFF000000)),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget _buildEmpty(BuildContext context) =>
+      KTvPageMessage(widget.emptyMessage ?? t.discover.noContentAvailable, top: _messageTop);
+
+  Widget _buildError(BuildContext context) => KTvPageMessage(
+    widget.errorMessage!,
+    top: _messageTop,
+    retryNode: _retryNode,
+    onRetry: widget.onRetry,
+    onRetryKey: (_, event) {
+      if (event.isActionable && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+        widget.onFocusTopBar();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },
+  );
 }
 
 /// Tells the Home when the D-pad enters or leaves one of its rows, for rows that follow nothing (the featured
