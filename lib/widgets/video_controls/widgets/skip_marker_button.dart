@@ -10,7 +10,7 @@ import '../../../kinora/kinora.dart';
 import '../../../kinora/phone_layout.dart';
 import '../../../kinora/player/player_glass.dart';
 import '../../../kinora/player/player_metrics.dart';
-import '../../../kinora/tv/tv_focus.dart';
+import '../../../kinora/tv/tv_button.dart';
 import '../../../theme/mono_tokens.dart';
 import '../../app_icon.dart';
 
@@ -77,7 +77,7 @@ class SkipMarkerButton extends StatelessWidget {
     final buttonIcon = showNextEpisode ? Symbols.skip_next_rounded : Symbols.fast_forward_rounded;
 
     if (tvStyle) {
-      return _buildTvCapsule(buttonText, buttonIcon, showAutoSkipCountdown);
+      return _buildTvButton(baseButtonText, buttonText, buttonIcon, showAutoSkipCountdown);
     }
 
     if (touchStyle) {
@@ -160,12 +160,15 @@ class SkipMarkerButton extends StatelessWidget {
 
   void _activate() => onActivate();
 
-  Widget _buildTvCapsule(String text, IconData icon, bool showCountdown) {
-    return KTvFocusable(
+  /// The TV's one button: white while it has the D-pad, with the countdown as its fill, like on touch.
+  Widget _buildTvButton(String text, String semanticLabel, IconData icon, bool showCountdown) {
+    return KTvButton(
       focusNode: focusNode,
-      scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(36)),
-      semanticLabel: text,
+      label: text,
+      semanticLabel: semanticLabel,
+      icon: icon,
+      iconFill: 1,
+      progress: showCountdown ? autoSkipProgress : null,
       onSelect: _activate,
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowDown) {
@@ -174,44 +177,6 @@ class SkipMarkerButton extends StatelessWidget {
         }
         return KeyEventResult.ignored;
       },
-      child: Container(
-        height: 72,
-        clipBehavior: Clip.antiAlias,
-        padding: const EdgeInsets.symmetric(horizontal: 36),
-        decoration: const BoxDecoration(color: Color(0xD93C3C42), borderRadius: BorderRadius.all(Radius.circular(36))),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (showCountdown)
-              Positioned.fill(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(
-                    widthFactor: autoSkipProgress.clamp(0.0, 1.0),
-                    child: const ColoredBox(color: Color(0x33FFFFFF)),
-                  ),
-                ),
-              ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  text,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 27,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(width: 14),
-                AppIcon(icon, fill: 1, color: Colors.white, size: 26),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 
