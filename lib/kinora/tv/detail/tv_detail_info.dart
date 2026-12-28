@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../../i18n/strings.g.dart';
+import '../browse/tv_browse_kit.dart' show KTvPageTitle;
 import '../home/tv_rows.dart' show KTvCardRow;
 import '../tv_focus.dart';
 import '../tv_side_panel.dart';
@@ -94,17 +95,7 @@ class _KTvInfoScreenState extends State<KTvInfoScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      d.item.displayTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _inter.copyWith(
-                        fontSize: 76,
-                        fontWeight: FontWeight.w800,
-                        height: 1.05,
-                        letterSpacing: -2,
-                      ),
-                    ),
+                    KTvPageTitle(d.item.displayTitle),
                     const SizedBox(height: 22),
                     KTvRowHost(
                       focus: _tabsRow,

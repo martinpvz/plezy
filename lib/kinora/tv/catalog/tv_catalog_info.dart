@@ -9,6 +9,7 @@ import '../../../i18n/strings.g.dart';
 import '../../../models/catalog/catalog_item.dart';
 import '../../../widgets/app_icon.dart';
 import '../../tokens.dart';
+import '../browse/tv_browse_kit.dart' show KTvPageTitle;
 import '../detail/tv_detail.dart';
 import '../detail/tv_detail_info.dart';
 import '../detail/tv_detail_widgets.dart';
@@ -132,17 +133,7 @@ class _KTvCatalogInfoScreenState extends State<KTvCatalogInfoScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      d.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _inter.copyWith(
-                        fontSize: 76,
-                        fontWeight: FontWeight.w800,
-                        height: 1.05,
-                        letterSpacing: -2,
-                      ),
-                    ),
+                    KTvPageTitle(d.title),
                     const SizedBox(height: 22),
                     KTvRowHost(
                       focus: _tabsRow,

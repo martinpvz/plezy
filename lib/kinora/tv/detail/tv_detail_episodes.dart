@@ -19,6 +19,7 @@ import '../../../widgets/placeholder_container.dart';
 import '../../detail/season_progress.dart';
 import '../../motion.dart';
 import '../../resume_progress.dart';
+import '../browse/tv_browse_kit.dart' show KTvPageTitle;
 import '../home/tv_rows.dart' show KTvCardRow;
 import '../tv_button.dart';
 import '../tv_focus.dart';
@@ -304,7 +305,7 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 84),
+                    const SizedBox(height: 90),
                     Padding(
                       padding: const EdgeInsets.only(left: KTv.padH),
                       child: _Header(d: d),
@@ -433,12 +434,7 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          d.item.displayTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: _inter.copyWith(fontSize: 72, fontWeight: FontWeight.w800, height: 1.05, letterSpacing: -2),
-        ),
+        KTvPageTitle(d.item.displayTitle),
         if (parts.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
