@@ -276,6 +276,7 @@ extension _MediaDetailKinoraTvLayout on _MediaDetailScreenState {
                       )
                     : null,
                 onAutoPlay: contentAutoplay ? (intro) => _playPrimary(context, metadata, intro: intro) : null,
+                onLeave: _popMediaDetail,
                 autoPlayReady: contentAutoplay && _tvDetailRouteSettled && _canUseDetail,
               );
             }

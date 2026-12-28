@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,7 +72,7 @@ void main() {
     expect(find.byType(KTvConnectView), findsOneWidget);
 
     // The code is approved on the phone.
-    tester.widget<KPlexLinkCode>(find.byType(KPlexLinkCode)).onTokenReceived('token');
+    unawaited(tester.widget<KPlexLinkCode>(find.byType(KPlexLinkCode)).onTokenReceived('token'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
 

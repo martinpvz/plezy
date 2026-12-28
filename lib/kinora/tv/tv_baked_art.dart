@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../../services/device_performance.dart';
 import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
+import '../motion.dart';
 import 'tv_page_route.dart';
 import 'tv_perf.dart';
 import '../../utils/route_lookup.dart';
@@ -99,6 +100,61 @@ abstract final class KTvBake {
     List<KTvScrim> scrims = const [],
     double imageScale = 1,
   }) async {
+    final (picture, width, height) = _record(
+      source: source,
+      logical: logical,
+      ratio: ratio,
+      fit: fit,
+      alignment: alignment,
+      quality: quality,
+      scrims: scrims,
+      imageScale: imageScale,
+    );
+    try {
+      final image = await picture.toImage(width, height);
+      debugBakes++;
+      return image;
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  /// [render] without waiting for the raster thread: for a small, short-lived
+  /// bitmap that must be on screen in the very next frame ([KTvArtHint]).
+  static ui.Image renderNow({
+    required ui.Image source,
+    required Size logical,
+    required double ratio,
+    BoxFit fit = BoxFit.cover,
+    Alignment alignment = Alignment.center,
+    List<KTvScrim> scrims = const [],
+  }) {
+    final (picture, width, height) = _record(
+      source: source,
+      logical: logical,
+      ratio: ratio,
+      fit: fit,
+      alignment: alignment,
+      quality: FilterQuality.low,
+      scrims: scrims,
+    );
+    try {
+      return picture.toImageSync(width, height);
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  static (ui.Picture, int, int) _record({
+    required ui.Image source,
+    required Size logical,
+    required double ratio,
+    required BoxFit fit,
+    required Alignment alignment,
+    required FilterQuality quality,
+    required List<KTvScrim> scrims,
+    double imageScale = 1,
+  }) {
     final width = math.max(1, (logical.width * ratio).round());
     final height = math.max(1, (logical.height * ratio).round());
     final recorder = ui.PictureRecorder();
@@ -117,14 +173,7 @@ abstract final class KTvBake {
       final rect = Rect.fromLTWH(0, 0, logical.width, logical.height + scrim.bleedBottom);
       canvas.drawRect(rect, Paint()..shader = scrim.gradient.createShader(rect, textDirection: TextDirection.ltr));
     }
-    final picture = recorder.endRecording();
-    try {
-      final image = await picture.toImage(width, height);
-      debugBakes++;
-      return image;
-    } finally {
-      picture.dispose();
-    }
+    return (recorder.endRecording(), width, height);
   }
 }
 
@@ -143,7 +192,10 @@ abstract final class KTvBake {
 ///
 /// Inside a route that reveals itself ([KTvRouteRevealScope]) the baked image
 /// fades in and out with the route by paint alpha, no layer: the artwork that
-/// is not baked yet waits for the route to land instead of animating live.
+/// is not baked yet waits for the route to land instead of animating live. When
+/// the route brought a picture to open on ([KTvArtHint]) that one is drawn, with
+/// the same scrims, from the first frame, and the artwork dissolves in over it
+/// once it is baked: the page never shows black or a grey placeholder.
 class KTvBakedArt extends StatefulWidget {
   const KTvBakedArt({
     super.key,
@@ -189,7 +241,46 @@ abstract final class KTvBakeRegistry {
   static final Set<KTvBakedArtState> states = {};
 }
 
-class KTvBakedArtState extends State<KTvBakedArt> {
+class KTvBakedArtState extends State<KTvBakedArt> with SingleTickerProviderStateMixin {
+  /// How long the artwork takes to dissolve in over the opening picture.
+  static const Duration hintDissolve = Duration(milliseconds: 280);
+
+  /// The opening picture with the scrims on it; null without one, and once the
+  /// artwork has replaced it.
+  ui.Image? _opening;
+  bool _openingTaken = false;
+  late final AnimationController _arrival = AnimationController(vsync: this)..addStatusListener(_onArrival);
+
+  /// Whether the opening picture (or the artwork dissolving in over it) shows.
+  @visibleForTesting
+  bool get opening => _opening != null;
+
+  void _takeOpening() {
+    if (_openingTaken) return;
+    _openingTaken = true;
+    if (!widget.enabled || widget.size.isEmpty || _baked != null) return;
+    final hint = KTvRouteRevealScope.maybeOf(context)?.artHint;
+    if (hint == null || !hint.usable) return;
+    final bound = _derive();
+    _opening = KTvBake.renderNow(
+      source: hint.image,
+      logical: widget.size,
+      ratio: KTvBake.ratioFor(context, widget.size, capWidth: hint.soft ? 320 : 960),
+      alignment: hint.soft ? Alignment.center : bound?.alignment ?? Alignment.center,
+      scrims: widget.scrims,
+    );
+  }
+
+  void _dropOpening() {
+    _arrival.stop();
+    _opening?.dispose();
+    _opening = null;
+  }
+
+  void _onArrival(AnimationStatus status) {
+    if (status == AnimationStatus.completed && _opening != null) setState(_dropOpening);
+  }
+
   ui.Image? _baked;
   bool _released = false;
   KTvArtSource? _bound;
@@ -232,6 +323,7 @@ class KTvBakedArtState extends State<KTvBakedArt> {
     if (_released) return;
     _released = true;
     _drop();
+    _dropOpening();
     final old = _baked;
     _baked = null;
     old?.dispose();
@@ -254,7 +346,9 @@ class KTvBakedArtState extends State<KTvBakedArt> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_released) _sync();
+    if (_released) return;
+    _takeOpening();
+    _sync();
   }
 
   @override
@@ -276,6 +370,8 @@ class KTvBakedArtState extends State<KTvBakedArt> {
   void dispose() {
     KTvBakeRegistry.states.remove(this);
     _drop();
+    _dropOpening();
+    _arrival.dispose();
     _baked?.dispose();
     _baked = null;
     super.dispose();
@@ -316,6 +412,8 @@ class KTvBakedArtState extends State<KTvBakedArt> {
   }
 
   Duration get _settle {
+    // The live image is not on screen: nothing to wait for.
+    if (_opening != null) return Duration.zero;
     final art = widget.art;
     if (art is OptimizedMediaImage && !DevicePerformance.isReduced) {
       // The live image fades in over this long: swap once it has finished.
@@ -358,7 +456,14 @@ class KTvBakedArtState extends State<KTvBakedArt> {
     final old = _baked;
     if (old != null) {
       _baked = null;
-      old.dispose();
+      if (next != null && widget.size == _boundSize && KTvRouteRevealScope.maybeOf(context) != null) {
+        // The page's artwork changed (the full record names another picture):
+        // the new one dissolves in over the old one, never over a placeholder.
+        _dropOpening();
+        _opening = old;
+      } else {
+        old.dispose();
+      }
     }
     _bound = next;
     _boundSize = widget.size;
@@ -432,12 +537,31 @@ class KTvBakedArtState extends State<KTvBakedArt> {
         return;
       }
       final old = _baked;
-      setState(() => _baked = image);
+      setState(() {
+        _baked = image;
+        if (_opening == null) return;
+        _arrival.duration = KMotion.d(context, hintDissolve);
+        if (_arrival.duration == Duration.zero) {
+          _dropOpening();
+        } else {
+          unawaited(_arrival.forward(from: 0));
+        }
+      });
       old?.dispose();
     } catch (_) {
       // The live layers stay up.
     }
   }
+
+  Widget _bitmap(ui.Image image, double opacity) => RawImage(
+    image: image,
+    width: widget.size.width,
+    height: widget.size.height,
+    fit: BoxFit.fill,
+    filterQuality: FilterQuality.low,
+    isAntiAlias: false,
+    opacity: opacity >= 1 ? null : AlwaysStoppedAnimation<double>(opacity),
+  );
 
   Widget _live(double opacity) {
     Widget layers = Stack(
@@ -470,7 +594,7 @@ class KTvBakedArtState extends State<KTvBakedArt> {
       return const SizedBox.shrink();
     }
     final reveal = KTvRouteRevealScope.maybeOf(context)?.reveal;
-    final merged = Listenable.merge(<Listenable?>[widget.fadeOn, reveal]);
+    final merged = Listenable.merge(<Listenable?>[widget.fadeOn, reveal, if (_opening != null) _arrival]);
     return ListenableBuilder(
       listenable: merged,
       builder: (context, _) {
@@ -479,20 +603,19 @@ class KTvBakedArtState extends State<KTvBakedArt> {
         if (revealing) opacity *= reveal.value;
         if (opacity <= 0) return const SizedBox.shrink();
         final baked = _baked;
+        final openingImage = _opening;
+        if (openingImage != null) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [_bitmap(openingImage, opacity), if (baked != null) _bitmap(baked, opacity * _arrival.value)],
+          );
+        }
         if (baked == null) {
           // Not baked yet: live art, but not animated live inside a route that is still landing.
           if (revealing) return const SizedBox.shrink();
           return _live(opacity);
         }
-        return RawImage(
-          image: baked,
-          width: widget.size.width,
-          height: widget.size.height,
-          fit: BoxFit.fill,
-          filterQuality: FilterQuality.low,
-          isAntiAlias: false,
-          opacity: opacity >= 1 ? null : AlwaysStoppedAnimation<double>(opacity),
-        );
+        return _bitmap(baked, opacity);
       },
     );
   }

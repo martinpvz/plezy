@@ -240,7 +240,7 @@ Widget _autoDetail({
   required List<Object?> calls,
   bool ready = true,
   bool enabled = true,
-  void Function(PlayerIntro? intro)? onLaunch,
+  FutureOr<void> Function(PlayerIntro? intro)? onLaunch,
 }) {
   return KinoraTvDetail(
     item: testMediaItem(id: 'm', title: 'Fjord', serverId: 's1'),
@@ -254,7 +254,7 @@ Widget _autoDetail({
     onAutoPlay: enabled
         ? (intro) async {
             calls.add(intro);
-            onLaunch?.call(intro);
+            await onLaunch?.call(intro);
             intro?.dispose();
           }
         : null,
@@ -1253,6 +1253,37 @@ void main() {
       await _settleAutoPlay(tester);
       expect(calls, hasLength(1), reason: 'cancelled for the rest of the visit');
     });
+
+    for (final (key, name, cancels) in [
+      (LogicalKeyboardKey.escape, 'Back', true),
+      (LogicalKeyboardKey.arrowRight, 'the D-pad', true),
+      (LogicalKeyboardKey.select, 'OK on Play', false),
+    ]) {
+      testWidgets('$name while the player is being opened ${cancels ? 'calls it off' : 'lets it open'}', (
+        tester,
+      ) async {
+        final calls = <Object?>[];
+        final opening = Completer<void>();
+        var cancelled = false;
+        await _pump(
+          tester,
+          _autoDetail(
+            calls: calls,
+            onLaunch: (intro) async {
+              await opening.future;
+              cancelled = intro!.cancelled;
+            },
+          ),
+        );
+        await _settleAutoPlay(tester);
+        expect(calls, hasLength(1));
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+        opening.complete();
+        await tester.pump();
+        expect(cancelled, cancels);
+      });
+    }
   });
 
   group('quality button', () {

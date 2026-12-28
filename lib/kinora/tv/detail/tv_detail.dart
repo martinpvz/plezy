@@ -15,6 +15,7 @@ import '../../detail/detail_traits.dart';
 import '../../detail/playback_choice.dart';
 import '../../home/image_slot.dart';
 import '../tv_baked_art.dart';
+import '../../../focus/dpad_navigator.dart';
 import '../tv_focus.dart';
 import '../tv_page_route.dart';
 import '../tv_list.dart';
@@ -93,6 +94,7 @@ class KinoraTvDetail extends StatefulWidget {
     this.backdropPath,
     this.heroTrailerBuilder,
     this.onAutoPlay,
+    this.onLeave,
     this.playbackChoice,
     this.autoPlayReady = false,
     this.artworkWait = const Duration(milliseconds: 1500),
@@ -190,6 +192,10 @@ class KinoraTvDetail extends StatefulWidget {
   /// Null: no autoplay (setting off, nothing playable, phone).
   final Future<void> Function(PlayerIntro? intro)? onAutoPlay;
 
+  /// Closes the page: Back pressed while the player that [onAutoPlay] opened
+  /// still shows nothing but this page's stills.
+  final VoidCallback? onLeave;
+
   /// The page has settled: route transition done, data loaded, item playable.
   final bool autoPlayReady;
 
@@ -235,6 +241,9 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
   /// The launch is under way (waiting for the artwork / capturing): a press,
   /// a choice or a scroll in this window still cancels it.
   bool _autoPlayFiring = false;
+
+  /// The stills handed to [KinoraTvDetail.onAutoPlay] while it opens the player.
+  PlayerIntro? _launching;
   Timer? _autoPlayTimer;
   final GlobalKey _backdropKey = GlobalKey(debugLabel: 'ktv-detail-backdrop');
   final GlobalKey _foregroundKey = GlobalKey(debugLabel: 'ktv-detail-foreground');
@@ -279,7 +288,14 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
     // Any press while the launch is pending is the viewer taking the page:
     // leave it alone (a global handler, since the focused button consumes the
     // key before any ancestor sees it).
-    if (event is KeyDownEvent && _autoPlayPending && _autoPlayArmed) _cancelAutoPlay();
+    if (event is! KeyDownEvent || !_autoPlayPending) return false;
+    if (_autoPlayArmed) {
+      _cancelAutoPlay();
+    } else if (!event.logicalKey.isSelectKey && routeOf(context)?.isCurrent != false) {
+      // The player is being opened but has not covered the page yet: it must not
+      // open over a page the viewer is leaving, nor swallow the key's release.
+      _launching?.cancelled = true;
+    }
     return false;
   }
 
@@ -387,9 +403,11 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
       }
       // One attempt per visit: never again after coming back from the player.
       _cancelAutoPlay();
+      _launching = intro?..onLeavePage = widget.onLeave;
       await play(intro);
     } finally {
       _autoPlayFiring = false;
+      _launching = null;
       if (mounted) _guard.removeListener(_onGuardFocus);
       // The player disposes its stills; this covers a launch that never opened one.
       final leftEarly = intro?.leftEarly ?? false;

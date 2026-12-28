@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:drift/native.dart';
 import 'package:plezy/kinora/loader.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail_episodes.dart';
+import 'package:plezy/kinora/tv/detail/tv_detail_widgets.dart' show kTvDetailDebugArtProvider;
+import 'package:plezy/kinora/tv/tv_baked_art.dart';
+import 'package:plezy/kinora/tv/tv_focus.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/phone_layout.dart';
 import 'package:plezy/kinora/settings/choice_sheets.dart';
@@ -985,6 +989,152 @@ void main() {
 
     expect(find.text('Season 1'), findsOneWidget);
     expect(find.text('Season 2'), findsOneWidget);
+  });
+
+  group('Kinora TV: opening a title', () {
+    setUp(() async {
+      debugKinoraTvLookOverride = true;
+      resetSharedPreferencesForTest(initialAsync: {'tv_detail_autoplay_content': false});
+      SettingsService.resetForTesting();
+      await SettingsService.getInstance();
+    });
+    tearDown(() {
+      debugKinoraTvLookOverride = null;
+      kTvDetailDebugArtProvider = null;
+    });
+
+    final movie = testMediaItem(
+      id: 'movie_1',
+      backend: MediaBackend.jellyfin,
+      kind: MediaKind.movie,
+      title: 'The Movie',
+      serverId: 'server_1',
+      serverName: 'Server',
+      artPath: '/art',
+    );
+
+    Future<ui.Image> solid(WidgetTester tester, Color color) async => (await tester.runAsync(() {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 64, 36), Paint()..color = color);
+      return recorder.endRecording().toImage(64, 36);
+    }))!;
+
+    /// Presses a blue card on a grey page; the title's artwork (green) and its
+    /// record are held back until the returned gates open.
+    Future<({Completer<ImageInfo> art, Completer<void> record, Future<Color> Function() pixel, ui.Image artwork})>
+    press(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final card = await solid(tester, const Color(0xFF2040FF));
+      final artwork = await solid(tester, const Color(0xFF20C040));
+      addTearDown(card.dispose);
+      addTearDown(artwork.dispose);
+      final gate = _GatedImage();
+      kTvDetailDebugArtProvider = (_) => gate;
+      final client = _FakeMediaServerClient(show: movie, childrenByParent: const {})..metadataGate = Completer<void>();
+      final screen = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: screen,
+          child: TranslationProvider(
+            child: ChangeNotifierProvider<MultiServerProvider>.value(
+              value: testMultiServer(clients: [client]).provider,
+              child: MaterialApp(
+                theme: monoTheme(MonoPalette.dark),
+                builder: (_, navigator) => withProfileNavigationScope(child: navigator!),
+                home: Builder(
+                  builder: (context) => Scaffold(
+                    backgroundColor: const Color(0xFF808080),
+                    body: Center(
+                      child: KTvFocusable(
+                        autofocus: true,
+                        onSelect: () => Navigator.of(context).push(mediaDetailRoute(metadata: movie)),
+                        child: SizedBox(
+                          width: 160,
+                          height: 90,
+                          child: RawImage(image: card, fit: BoxFit.cover),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+
+      Future<Color> pixel() async {
+        final boundary = screen.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final bytes = await tester.runAsync(() async {
+          final image = await boundary.toImage();
+          final data = await image.toByteData();
+          // Up and right: the scrims are at the left and the bottom.
+          final at = (100 * image.width + 820) * 4;
+          image.dispose();
+          return data!.buffer.asUint8List(at, 4);
+        });
+        return Color.fromARGB(255, bytes![0], bytes[1], bytes[2]);
+      }
+
+      return (art: gate.gate, record: client.metadataGate!, pixel: pixel, artwork: artwork);
+    }
+
+    testWidgets('never shows black while the artwork is on its way: the pressed card lends its colours', (
+      tester,
+    ) async {
+      final page = await press(tester);
+      for (var ms = 0; ms <= 1500; ms += 100) {
+        final color = await page.pixel();
+        expect(color.computeLuminance(), greaterThan(0.03), reason: 'black at $ms ms');
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      // The page rests on the card's blue.
+      final waiting = await page.pixel();
+      expect(waiting.b, greaterThan(waiting.g + 0.3));
+
+      // The artwork arrives: it dissolves in over the colours.
+      page.art.complete(ImageInfo(image: page.artwork.clone()));
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect((await page.pixel()).computeLuminance(), greaterThan(0.03));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      final settled = await page.pixel();
+      expect(settled.g, greaterThan(settled.b + 0.3));
+      // One bitmap again, nothing left of the opening.
+      expect(tester.state<KTvBakedArtState>(find.byType(KTvBakedArt)).opening, isFalse);
+      page.record.complete();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    for (final (name, settle) in [
+      ('while the page is still landing', Duration(milliseconds: 80)),
+      ('while its record is still loading', Duration(milliseconds: 600)),
+    ]) {
+      testWidgets('Back works $name', (tester) async {
+        final page = await press(tester);
+        await tester.pump(settle);
+        expect(find.byType(MediaDetailScreen), findsOneWidget);
+        // As Android delivers it: a key nobody handles comes back as the system's Back.
+        final down = await tester.sendKeyDownEvent(LogicalKeyboardKey.goBack, physicalKey: PhysicalKeyboardKey.escape);
+        await tester.pump(const Duration(milliseconds: 90));
+        final up = await tester.sendKeyUpEvent(LogicalKeyboardKey.goBack, physicalKey: PhysicalKeyboardKey.escape);
+        if (!down && !up) await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(MediaDetailScreen), findsNothing);
+        page.record.complete();
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
   });
 
   group('Kinora TV episodes screen', () {
@@ -4632,6 +4782,18 @@ Map<String, dynamic> _previewItem(
     },
     'Media': reverseVersions ? versions.reversed.toList() : versions,
   };
+}
+
+/// An image that arrives when [gate] completes.
+class _GatedImage extends ImageProvider<_GatedImage> {
+  final gate = Completer<ImageInfo>();
+
+  @override
+  Future<_GatedImage> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_GatedImage key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(gate.future);
 }
 
 class _FakeMediaServerClient implements MediaServerClient {

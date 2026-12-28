@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../media/ids.dart';
 
 import 'package:flutter/material.dart';
+import '../kinora/tv/tv_art_hint.dart';
 import '../kinora/tv/tv_page_route.dart';
 
 import '../navigation/profile_navigation_scope.dart';
@@ -380,7 +381,13 @@ PageRoute<bool> mediaDetailRoute({
   // own background and backdrop by paint alpha instead (an opacity + scale
   // layer over the whole page is what a stick GPU cannot afford while the page
   // is being built).
-  return KTvPageRoute<bool>(builder: (_) => page, selfRevealing: isKinoraTvLook, legacyFade: !isKinoraTvLook);
+  // It opens on a picture already in memory, never on black.
+  return KTvPageRoute<bool>(
+    builder: (_) => page,
+    selfRevealing: isKinoraTvLook,
+    legacyFade: !isKinoraTvLook,
+    artHint: isKinoraTvLook ? KTvArtHint.forItem(metadata) : null,
+  );
 }
 
 class _MediaDetailScreenState extends State<MediaDetailScreen>
@@ -3648,6 +3655,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         }
         return;
       }
+
+      // Back closed the spinner on a TV: the viewer called the launch off.
+      if (isKinoraTvLook && !widget.isOffline && !loadingDialog.isVisible) return;
 
       // Hide the spinner before pushing the player so the pop cannot land on
       // the player route.

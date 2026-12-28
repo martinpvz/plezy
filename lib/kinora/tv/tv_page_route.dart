@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../utils/platform_detector.dart';
 import '../motion.dart';
+import 'tv_art_hint.dart';
 import 'tv_layout.dart';
 
 /// The route of a secondary page on the Kinora TV: [KTvPageRoute] there, the
@@ -41,6 +42,7 @@ class KTvPageRoute<T> extends PageRoute<T> {
     this.opaqueRoute = true,
     this.selfRevealing = false,
     this.legacyFade = false,
+    this.artHint,
   });
 
   final WidgetBuilder builder;
@@ -51,6 +53,10 @@ class KTvPageRoute<T> extends PageRoute<T> {
 
   /// The old fade + scale over the whole page (see the class comment).
   final bool legacyFade;
+
+  /// The picture a [selfRevealing] page opens on until its own artwork is here
+  /// (see [KTvArtHint]). The route owns it.
+  final KTvArtHint? artHint;
 
   static const Duration forward = Duration(milliseconds: 300);
   static const Duration back = Duration(milliseconds: 220);
@@ -100,13 +106,19 @@ class KTvPageRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (selfRevealing) return KTvRouteReveal(animation: animation, child: child);
+    if (selfRevealing) return KTvRouteReveal(animation: animation, artHint: artHint, child: child);
     if (!legacyFade) return child;
     return KTvFadeScale(
       animation: animation,
       from: 0.96,
       child: RepaintBoundary(child: child),
     );
+  }
+
+  @override
+  void dispose() {
+    artHint?.dispose();
+    super.dispose();
   }
 }
 
@@ -178,12 +190,14 @@ class _KTvRouteCoverState extends State<KTvRouteCover> with SingleTickerProvider
 
 /// The progress of the route a page is in, for pages that reveal themselves
 /// (see [KTvPageRoute.selfRevealing]): [reveal] is the eased 0..1 (back to 0 on
-/// pop), [route] the raw animation (status, completion).
+/// pop), [route] the raw animation (status, completion), [artHint] the picture
+/// the page opens on.
 class KTvRouteRevealScope extends InheritedWidget {
-  const KTvRouteRevealScope({super.key, required this.reveal, required this.route, required super.child});
+  const KTvRouteRevealScope({super.key, required this.reveal, required this.route, this.artHint, required super.child});
 
   final Animation<double> reveal;
   final Animation<double> route;
+  final KTvArtHint? artHint;
 
   static KTvRouteRevealScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<KTvRouteRevealScope>();
@@ -195,9 +209,10 @@ class KTvRouteRevealScope extends InheritedWidget {
 /// Hosts a [KTvRouteRevealScope] for [animation]. Owns the eased animation so a
 /// rebuild of the transition never stacks listeners on the route's.
 class KTvRouteReveal extends StatefulWidget {
-  const KTvRouteReveal({super.key, required this.animation, required this.child});
+  const KTvRouteReveal({super.key, required this.animation, this.artHint, required this.child});
 
   final Animation<double> animation;
+  final KTvArtHint? artHint;
   final Widget child;
 
   @override
@@ -227,7 +242,7 @@ class _KTvRouteRevealState extends State<KTvRouteReveal> {
 
   @override
   Widget build(BuildContext context) =>
-      KTvRouteRevealScope(reveal: _curved, route: widget.animation, child: widget.child);
+      KTvRouteRevealScope(reveal: _curved, route: widget.animation, artHint: widget.artHint, child: widget.child);
 }
 
 /// A flat colour that fades in and out with the route by paint alpha (no

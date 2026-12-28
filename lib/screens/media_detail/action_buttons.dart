@@ -406,19 +406,21 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
   /// TV, otherwise on-deck) or the first episode; for a season, its first
   /// episode; otherwise the item itself.
   Future<void> _playPrimary(BuildContext context, MediaItem metadata, {PlayerIntro? intro}) async {
-    if (!_canUseDetail) return;
+    // The player re-checks this after it opens: [intro] only calls off the way there.
+    bool canLaunch() => _canUseDetail && intro?.cancelled != true;
+    if (!canLaunch()) return;
     if (metadata.isShow) {
       final episode = _showPlayEpisode();
       if (episode != null) {
         appLogger.d('Playing episode: ${episode.title}');
         final pick = await _consumePlaybackChoice(episode);
-        if (!context.mounted || !_canUseDetail) return;
+        if (!context.mounted || !canLaunch()) return;
         await navigateToVideoPlayerWithRefresh(
           context,
           metadata: episode,
           isOffline: widget.isOffline,
           onRefresh: _refreshWatchState,
-          isLaunchCurrent: () => _canUseDetail,
+          isLaunchCurrent: canLaunch,
           intro: intro,
           selectedMediaIndex: pick.index,
           selectedMediaSourceId: pick.sourceId,
@@ -431,13 +433,13 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       // For seasons, play the first episode
       if (_episodes.isNotEmpty) {
         final pick = await _consumePlaybackChoice(_episodes.first);
-        if (!context.mounted || !_canUseDetail) return;
+        if (!context.mounted || !canLaunch()) return;
         await navigateToVideoPlayerWithRefresh(
           context,
           metadata: _episodes.first,
           isOffline: widget.isOffline,
           onRefresh: _refreshWatchState,
-          isLaunchCurrent: () => _canUseDetail,
+          isLaunchCurrent: canLaunch,
           intro: intro,
           selectedMediaIndex: pick.index,
           selectedMediaSourceId: pick.sourceId,
@@ -450,13 +452,13 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       appLogger.d('Playing: ${metadata.title}');
       // For movies or episodes, play directly
       final pick = await _consumePlaybackChoice(metadata);
-      if (!context.mounted || !_canUseDetail) return;
+      if (!context.mounted || !canLaunch()) return;
       await navigateToVideoPlayerWithRefresh(
         context,
         metadata: metadata,
         isOffline: widget.isOffline,
         onRefresh: _refreshWatchState,
-        isLaunchCurrent: () => _canUseDetail,
+        isLaunchCurrent: canLaunch,
         intro: intro,
         selectedMediaIndex: pick.index,
         selectedMediaSourceId: pick.sourceId,

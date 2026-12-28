@@ -23,6 +23,15 @@ class PlayerIntro {
   /// screen (Back or a D-pad press): the page that launched it takes focus back.
   bool leftEarly = false;
 
+  /// Set by the page when the viewer pressed a key while the launch was still on
+  /// its way to the player: the player must not open any more.
+  bool cancelled = false;
+
+  /// Closes the page that launched the player. Back while nothing of the film
+  /// shows yet is Back on that page, as far as the viewer can see (its stills
+  /// are the page): the player leaves and takes the page with it.
+  VoidCallback? onLeavePage;
+
   bool get isDisposed => _disposed;
 
   void dispose() {

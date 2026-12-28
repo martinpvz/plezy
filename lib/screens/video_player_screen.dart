@@ -1337,8 +1337,14 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   final ValueNotifier<int> _introSkip = ValueNotifier<int>(0);
   bool _introOnScreen = false;
 
-  /// While the stills are up, Back or a D-pad press closes the player and
-  /// hands the viewer back to the page; OK / play-pause ask for the film now.
+  /// The viewer pressed Back before the film showed ([_onIntroKey]): the page
+  /// the stills come from closes along with the player.
+  bool _leavesIntroPage = false;
+
+  /// While the stills are up, a D-pad press closes the player and hands the
+  /// viewer back to the page, and so does Back once the film shows through;
+  /// before that the stills still ARE the page, so Back leaves it too. OK /
+  /// play-pause ask for the film now.
   bool _onIntroKey(KeyEvent event) {
     if (!_introOnScreen || event is! KeyDownEvent || !mounted) return false;
     if (ModalRoute.of(context)?.isCurrent == false) return false;
@@ -1346,7 +1352,10 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     final exits = key.isBackKey || key == LogicalKeyboardKey.escape || key.isDpadDirection;
     if (exits) {
       widget.intro?.leftEarly = true;
-      if (key.isBackKey || key == LogicalKeyboardKey.escape) BackKeyCoordinator.markHandled();
+      if (!key.isDpadDirection) {
+        BackKeyCoordinator.markHandled();
+        _leavesIntroPage = !_introReady.value;
+      }
       unawaited(_handleBackButton());
       return true;
     }
@@ -2497,7 +2506,10 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     _routeExitOperation = completer.future;
     final onHome = _companionRemote.savedOnHome;
     final navigationReady = Completer<void>();
-    final deadline = Timer(_routeExitNavigationBudget, navigationReady.complete);
+    // Leaving the stills shows the very same page: any wait reads as a key that
+    // did nothing. Cleanup goes on behind, as it does past the budget.
+    final leavesIntro = widget.intro?.leftEarly ?? false;
+    final deadline = Timer(leavesIntro ? Duration.zero : _routeExitNavigationBudget, navigationReady.complete);
     final cleanup = Future<void>.sync(() => _shutdownVideo(pauseForRouteExit: !stop));
     final restore = Future<void>.sync(_restoreSystemUiAndOrientation);
     unawaited(() async {
@@ -2513,8 +2525,10 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
       try {
         await navigationReady.future;
         deadline.cancel();
-        await _awaitRouteExitDisplayRestore();
+        if (!leavesIntro) await _awaitRouteExitDisplayRestore();
+        final leavePage = _leavesIntroPage && !navigateHome && route.isCurrent ? widget.intro?.onLeavePage : null;
         _removePlayerRoute(navigator, route, navigateHome: navigateHome, onHome: onHome);
+        leavePage?.call();
         completer.complete();
       } catch (error, stackTrace) {
         completer.completeError(error, stackTrace);
@@ -2541,7 +2555,12 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     _isHandlingBack = true;
     try {
       if (!mounted) return;
-      if (_introOnScreen) widget.intro?.leftEarly = true;
+      final intro = widget.intro;
+      if (_introOnScreen && intro != null && !intro.leftEarly) {
+        // Back that did not come through [_onIntroKey]: the system's own.
+        intro.leftEarly = true;
+        _leavesIntroPage = !_introReady.value;
+      }
       await _exitPlayerRoute(navigateHome: navigateHome);
     } finally {
       if (mounted && _routeExitOperation == null) _isHandlingBack = false;
