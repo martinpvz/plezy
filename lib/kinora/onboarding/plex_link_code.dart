@@ -251,14 +251,20 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SvgPicture.asset(
-                      'assets/kinora/brands/plex.svg',
-                      // The word fills only the middle of the file's square: cut to it, so it starts at the text's edge.
+                    // The word fills only the middle of the file's square: cut to it, so it starts at the text's edge.
+                    SizedBox(
                       width: 96,
                       height: 42,
-                      fit: BoxFit.cover,
-                      colorFilter: const ColorFilter.mode(white, BlendMode.srcIn),
-                      semanticsLabel: 'Plex',
+                      child: FittedBox(
+                        fit: BoxFit.cover,
+                        clipBehavior: Clip.hardEdge,
+                        child: SvgPicture.asset(
+                          'assets/kinora/brands/plex.svg',
+                          height: 96,
+                          colorFilter: const ColorFilter.mode(white, BlendMode.srcIn),
+                          semanticsLabel: 'Plex',
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 26),
                     Text(
