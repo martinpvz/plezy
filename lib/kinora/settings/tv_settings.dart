@@ -7,6 +7,7 @@ import '../../focus/key_event_utils.dart';
 import '../../widgets/app_icon.dart';
 import '../motion.dart';
 import '../tokens.dart';
+import '../tv/browse/tv_browse_kit.dart';
 import '../tv/tv_focus.dart';
 import '../tv/tv_tokens.dart';
 import '../../utils/route_lookup.dart';
@@ -295,16 +296,7 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
           backgroundColor: KColors.bg,
           body: Padding(
             padding: const EdgeInsets.fromLTRB(KTv.padH, 52, KTv.padH, 0),
-            child: Text(
-              widget.title,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 52,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1.5,
-                color: KColors.text,
-              ),
-            ),
+            child: KTvPageTitle(widget.title),
           ),
         ),
       );
@@ -318,24 +310,7 @@ class _KinoraTvSettingsState extends State<KinoraTvSettings> {
           backgroundColor: KColors.bg,
           body: Stack(
             children: [
-              Positioned(
-                left: KTv.padH,
-                top: 52,
-                width: _navWidth,
-                height: 70,
-                child: DefaultTextStyle.merge(
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 52,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1.5,
-                    color: KColors.text,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  child: Semantics(header: true, child: Text(widget.title)),
-                ),
-              ),
+              Positioned(left: KTv.padH, top: 52, width: _navWidth, child: KTvPageTitle(widget.title)),
               Positioned(
                 left: KTv.padH,
                 top: 150,
@@ -575,7 +550,7 @@ class _NavItemState extends State<_NavItem> {
                   widget.section.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 24, fontWeight: FontWeight.w600, color: fg),
+                  style: TextStyle(fontFamily: 'Inter', fontSize: KTv.textBody, fontWeight: FontWeight.w600, color: fg),
                 ),
               ),
             ],

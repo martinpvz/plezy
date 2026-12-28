@@ -510,7 +510,7 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
                         children: [
                           Padding(
                             padding: const EdgeInsets.fromLTRB(KTv.focusBleed, 0, KTv.padH, 16),
-                            child: KTvPageTitle(t.profiles.avatarPicker.title, fontSize: 56, letterSpacing: -1.4),
+                            child: KTvPageTitle(t.profiles.avatarPicker.title),
                           ),
                           Expanded(
                             child: ListView.builder(

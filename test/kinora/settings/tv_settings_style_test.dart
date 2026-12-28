@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/widgets/app_icon.dart';
@@ -65,7 +66,7 @@ void main() {
     final text = tester.widget<DefaultTextStyle>(
       find.ancestor(of: find.text('Uno'), matching: find.byType(DefaultTextStyle)).first,
     );
-    expect(text.style.fontSize, 25);
+    expect(text.style.fontSize, 26);
     expect(tester.getSize(find.ancestor(of: find.text('Uno'), matching: find.byType(Container)).first).height, 84);
     final clip = tester.widget<ClipRRect>(find.byType(ClipRRect).first);
     expect(clip.borderRadius, BorderRadius.circular(24));
@@ -99,5 +100,40 @@ void main() {
       await pumpMark(tester, selected: false);
       expect(tester.widget<AppIcon>(find.byType(AppIcon)).icon, Symbols.radio_button_unchecked_rounded);
     });
+  });
+
+  testWidgets('the TV slider row steps with Left and Right and stays within its ends', (tester) async {
+    var value = 1;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => KTvSettingsSliderRow(
+              icon: Icons.tune,
+              title: 'Density',
+              value: value,
+              min: 1,
+              max: 3,
+              minLabel: 'Less',
+              maxLabel: 'More',
+              onChanged: (v) => setState(() => value = v),
+            ),
+          ),
+        ),
+      ),
+    );
+    Focus.of(tester.element(find.text('Density'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(value, 1);
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+    }
+    expect(value, 3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(value, 2);
   });
 }

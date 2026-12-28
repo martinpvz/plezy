@@ -16,10 +16,11 @@ import '../pressable.dart';
 import '../sheet.dart';
 import '../sheet_menu.dart';
 import '../tokens.dart';
-import '../tv/tv_focus.dart';
 import '../tv/tv_list.dart';
+import '../tv/tv_button.dart';
 import '../tv/tv_layout.dart';
 import '../tv/tv_side_panel.dart';
+import '../tv/tv_tokens.dart';
 import 'settings_style.dart';
 
 /// Whether settings pickers, confirmations and text inputs go through the
@@ -306,7 +307,7 @@ class KSheetTitle extends StatelessWidget {
                 message!,
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 22,
+                  fontSize: KTv.textSmall,
                   height: 1.35,
                   fontWeight: FontWeight.w500,
                   color: KColors.textTertiary,
@@ -397,47 +398,20 @@ class _KSheetCapsuleState extends State<KSheetCapsule> {
   KCapsuleStyle get style => widget.style;
   bool get enabled => widget.enabled;
 
-  /// TV: a 76 px button, focusable; focused it is white with black text.
+  /// TV: the app's one button, as wide as the sheet.
   Widget _buildTv(BuildContext context) {
-    final (fill, fg) = switch (style) {
-      KCapsuleStyle.primary => (const Color(0xFFFFFFFF), const Color(0xFF000000)),
-      KCapsuleStyle.destructive => (KSettings.destructive, const Color(0xFFFFFFFF)),
-      KCapsuleStyle.plain => (const Color(0x1FFFFFFF), KColors.text),
-    };
-    final lit = _focused && style != KCapsuleStyle.destructive;
-    return KTvFocusable(
+    final button = KTvButton(
+      label: label,
+      expand: true,
+      primary: style == KCapsuleStyle.primary,
+      destructive: style == KCapsuleStyle.destructive,
       autofocus: widget.autofocus,
       focusNode: widget.focusNode,
-      scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(16)),
-      semanticLabel: label,
-      onSelect: enabled ? onTap : null,
-      onFocusChange: (f) {
-        if (_focused != f) setState(() => _focused = f);
+      onSelect: () {
+        if (enabled) onTap?.call();
       },
-      child: Opacity(
-        opacity: enabled ? 1 : 0.4,
-        child: Container(
-          height: 76,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: lit ? const Color(0xFFFFFFFF) : fill,
-            borderRadius: const BorderRadius.all(Radius.circular(16)),
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              color: lit ? const Color(0xFF000000) : fg,
-            ),
-          ),
-        ),
-      ),
     );
+    return enabled ? button : Opacity(opacity: 0.4, child: button);
   }
 
   /// Desktop dialog: a 40 px capsule that takes its label's width, focusable
@@ -1046,7 +1020,12 @@ class _KConfirmSheetBodyState extends State<KConfirmSheetBody> {
               ),
               child: Text(
                 widget.warning!,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.35, color: KSettings.destructive),
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: kinoraTvLayout(context) ? KTv.textSmall : 13,
+                  height: 1.35,
+                  color: KSettings.destructive,
+                ),
               ),
             ),
           ],
@@ -1107,7 +1086,7 @@ class _KConfirmSheetBodyState extends State<KConfirmSheetBody> {
               onTap: () => widget.onConfirm(_switch),
             ),
             if (widget.showCancel) ...[
-              const SizedBox(height: 10),
+              SizedBox(height: kinoraTvLayout(context) ? KTv.chipGap : 10),
               KSheetCapsule(
                 key: const ValueKey('kconfirm-cancel'),
                 label: widget.cancelText ?? t.common.cancel,
@@ -1156,7 +1135,7 @@ ThemeData _formTheme(ThemeData base, {bool tv = false}) {
       focusedErrorBorder: border(KSettings.destructive),
       labelStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 28 : null, color: KColors.textSecondary),
       hintStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 28 : null, color: KColors.textTertiary),
-      errorStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 22 : 13, color: KSettings.destructive),
+      errorStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? KTv.textSmall : 13, color: KSettings.destructive),
       suffixStyle: TextStyle(fontFamily: 'Inter', fontSize: tv ? 28 : null, color: KColors.textSecondary),
     ),
   );
@@ -1277,7 +1256,7 @@ class _KFormSheetBodyState extends State<KFormSheetBody> {
             else ...[
               const SizedBox(height: 20),
               save,
-              for (final a in actions) ...[const SizedBox(height: 10), a],
+              for (final a in actions) ...[SizedBox(height: kinoraTvLayout(context) ? KTv.chipGap : 10), a],
             ],
           ],
         ),

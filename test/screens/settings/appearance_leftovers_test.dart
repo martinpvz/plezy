@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/kinora/settings/settings_style.dart';
 import 'package:plezy/focus/focusable_slider.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/phone_layout.dart';
@@ -46,16 +47,20 @@ void main() {
     expect(find.text('Póster de la temporada'), findsNothing);
   });
 
-  testWidgets('TV: labels over the choices are as large as the row titles, the slider ends 19 px', (tester) async {
-    debugKinoraPhoneLayoutOverride = false;
-    debugKinoraTvLookOverride = true;
-    TvDetectionService.debugSetAppleTVOverride(true);
-    await pump(tester, const Size(1920, 4000), MonoPalette.kinora);
-    double size(String text) => tester.widget<Text>(find.text(text)).style!.fontSize!;
-    expect(size(t.settings.libraryDensity), 25);
-    expect(size(t.settings.viewMode), 25);
-    expect(size(t.settings.compact), 19);
-    expect(size(t.settings.comfortable), 19);
-    expect(find.byType(FocusableSlider), findsOneWidget);
-  });
+  testWidgets(
+    'TV: labels over the choices are as large as the row titles, the density row is the TV slider row with 23 px ends',
+    (tester) async {
+      debugKinoraPhoneLayoutOverride = false;
+      debugKinoraTvLookOverride = true;
+      TvDetectionService.debugSetAppleTVOverride(true);
+      await pump(tester, const Size(1920, 4000), MonoPalette.kinora);
+      double size(String text) => tester.widget<Text>(find.text(text)).style!.fontSize!;
+      expect(size(t.settings.libraryDensity), 26);
+      expect(size(t.settings.viewMode), 26);
+      expect(size(t.settings.compact), 23);
+      expect(size(t.settings.comfortable), 23);
+      expect(find.byType(KTvSettingsSliderRow), findsOneWidget);
+      expect(find.byType(FocusableSlider), findsNothing);
+    },
+  );
 }

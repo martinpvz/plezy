@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../widgets/app_icon.dart';
 import '../motion.dart';
 import 'tv_focus.dart';
+import 'tv_tokens.dart';
 
 /// Colours and measures of the TV list language (side panels, actions,
 /// settings).
@@ -105,7 +106,7 @@ class KTvListRow extends StatefulWidget {
     this.autofocus = false,
     this.focusNode,
     this.height = KTvList.rowHeight,
-    this.fontSize = 27,
+    this.fontSize = KTv.textBody,
     this.fontWeight = FontWeight.w600,
     this.horizontalPadding = 28,
     this.destructive = false,
@@ -214,7 +215,7 @@ class _KTvListRowState extends State<KTvListRow> {
                           widget.subtitle!,
                           maxLines: 4,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontFamily: 'Inter', fontSize: 20, height: 1.3, color: secondary),
+                          style: TextStyle(fontFamily: 'Inter', fontSize: KTv.textSmall, height: 1.3, color: secondary),
                         ),
                       ),
                   ],
@@ -231,7 +232,7 @@ class _KTvListRowState extends State<KTvListRow> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
-                    style: TextStyle(fontFamily: 'Inter', fontSize: widget.fontSize - 2, color: secondary),
+                    style: TextStyle(fontFamily: 'Inter', fontSize: KTv.textSmall, color: secondary),
                   ),
                 ),
               ],

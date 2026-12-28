@@ -13,6 +13,7 @@ import '../../../widgets/app_icon.dart';
 import '../../splash/kinora_logo.dart';
 import '../../tokens.dart';
 import '../tv_baked_gradient.dart';
+import '../tv_button.dart';
 import '../tv_focus.dart';
 import '../tv_menu.dart';
 import '../tv_tokens.dart';
@@ -241,14 +242,13 @@ class _KTvProfilePickerState extends State<KTvProfilePicker> {
                 child: Center(
                   child: switching
                       ? const SizedBox(
-                          height: 72,
+                          height: KTv.buttonHeight,
                           child: Center(child: KLoader(size: 32, color: KColors.textSecondary)),
                         )
-                      : KTvFocusable(
+                      : KTvButton(
                           focusNode: _manageNode,
-                          scrollIntoView: false,
-                          borderRadius: const BorderRadius.all(Radius.circular(36)),
-                          semanticLabel: _editing ? t.profiles.doneEditing : t.profiles.editProfiles,
+                          icon: Symbols.edit_rounded,
+                          label: _editing ? t.profiles.doneEditing : t.profiles.editProfiles,
                           onSelect: () => setState(() => _editing = !_editing),
                           onKeyEvent: (_, event) {
                             if (!event.isActionable) return KeyEventResult.ignored;
@@ -266,30 +266,6 @@ class _KTvProfilePickerState extends State<KTvProfilePicker> {
                             if (key.isDpadDirection) return KeyEventResult.handled;
                             return KeyEventResult.ignored;
                           },
-                          child: Container(
-                            height: 72,
-                            padding: const EdgeInsets.symmetric(horizontal: 56),
-                            decoration: const BoxDecoration(
-                              color: Color(0xD93C3C42),
-                              borderRadius: BorderRadius.all(Radius.circular(36)),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const AppIcon(Symbols.edit_rounded, size: 28, weight: 500, color: Colors.white),
-                                const SizedBox(width: 14),
-                                Text(
-                                  _editing ? t.profiles.doneEditing : t.profiles.editProfiles,
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                         ),
                 ),
               ),
@@ -348,6 +324,8 @@ class _TileState extends State<_Tile> {
         autofocus: widget.autofocus,
         scale: 1.1,
         ring: false,
+        // The tile is taller than round: its shadow would be a dark pill behind the name.
+        shadow: false,
         scrollIntoView: true,
         borderRadius: const BorderRadius.all(Radius.circular(116)),
         semanticLabel: widget.label,

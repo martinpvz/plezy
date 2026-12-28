@@ -78,7 +78,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(KPlexLinkCode), findsOneWidget);
-    expect(find.text('plex.tv/link'), findsWidgets);
+    expect(find.textContaining('plex.tv/link', findRichText: true), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

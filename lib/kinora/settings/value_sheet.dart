@@ -7,6 +7,7 @@ import '../../i18n/strings.g.dart';
 import '../sheet.dart';
 import '../tokens.dart';
 import '../tv/tv_focus.dart';
+import '../tv/tv_tokens.dart';
 import '../tv/tv_layout.dart';
 import 'choice_sheets.dart' show KSheetCapsule, KSheetTitle;
 
@@ -254,9 +255,9 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(_label(widget.min), style: _tickStyle),
-                  Text(_label(widget.min + ((widget.max - widget.min) ~/ 2)), style: _tickStyle),
-                  Text(_label(widget.max), style: _tickStyle),
+                  Text(_label(widget.min), style: tv ? _tvTickStyle : _tickStyle),
+                  Text(_label(widget.min + ((widget.max - widget.min) ~/ 2)), style: tv ? _tvTickStyle : _tickStyle),
+                  Text(_label(widget.max), style: tv ? _tvTickStyle : _tickStyle),
                 ],
               ),
             ],
@@ -312,6 +313,12 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
     height: 1.1,
     color: KColors.text,
     fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  static const TextStyle _tvTickStyle = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: KTv.textSmall,
+    color: KColors.textTertiary,
   );
 
   static const TextStyle _tickStyle = TextStyle(fontFamily: 'Inter', fontSize: 12, color: KColors.textTertiary);
@@ -389,10 +396,11 @@ class KPillChips<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gap = kinoraTvLayout(context) ? KTv.chipGap : 8.0;
     return Row(
       children: [
         for (var i = 0; i < values.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
+          if (i > 0) SizedBox(width: gap),
           Expanded(
             child: _Chip(
               label: builder != null ? builder!(values[i]) : Text(labelOf!(values[i])),
@@ -514,7 +522,7 @@ class _StepButtonState extends State<_StepButton> {
   }
 }
 
-/// TV chip: 72 px tall, focusable; focused it is solid white with black text, chosen a translucent white.
+/// TV chip: a compact capsule, focusable; focused it is solid white with black text, chosen a translucent white.
 class _TvChip extends StatefulWidget {
   const _TvChip({required this.label, required this.selected, this.onTap});
   final Widget label;
@@ -533,26 +541,28 @@ class _TvChipState extends State<_TvChip> {
     // Only focus is solid white; the chosen chip is a translucent white fill.
     final fg = _focused ? const Color(0xFF000000) : KColors.text;
     return KTvFocusable(
+      ring: false,
+      shadow: false,
+      // Wide chips side by side: the smaller growth stays inside the gap.
+      scale: KTv.wideButtonFocusScale,
       scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      borderRadius: const BorderRadius.all(Radius.circular(KTv.pillHeight / 2)),
       onSelect: widget.onTap,
       onFocusChange: (f) {
         if (_focused != f) setState(() => _focused = f);
       },
       child: Container(
-        height: 72,
+        height: KTv.pillHeight,
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: _focused
-              ? const Color(0xFFFFFFFF)
-              : (widget.selected ? const Color(0x3DFFFFFF) : const Color(0x1FFFFFFF)),
-          borderRadius: const BorderRadius.all(Radius.circular(16)),
+          color: _focused ? KTv.focusFill : (widget.selected ? KTv.selectedFill : KTv.glass),
+          borderRadius: const BorderRadius.all(Radius.circular(KTv.pillHeight / 2)),
         ),
         child: DefaultTextStyle.merge(
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontFamily: 'Inter', fontSize: 25, fontWeight: FontWeight.w700, color: fg),
+          style: TextStyle(fontFamily: 'Inter', fontSize: 24, fontWeight: FontWeight.w700, color: fg),
           child: IconTheme.merge(
             data: IconThemeData(size: 26, color: fg),
             child: widget.label,

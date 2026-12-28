@@ -14,7 +14,7 @@ void main() {
     PlatformDetector.debugSetIsDesktopOSOverride(null);
   });
 
-  testWidgets('on TV the form field is 76 px high with 28 px text; Save is a 76 px button', (tester) async {
+  testWidgets('on TV the form field is 76 px high with 28 px text; Save is the 68 px TV button', (tester) async {
     LocaleSettings.setLocaleSync(AppLocale.en);
     debugKinoraTvLookOverride = true;
     TvDetectionService.debugSetAppleTVOverride(true);
@@ -48,6 +48,6 @@ void main() {
     expect(field.height, closeTo(76, 4));
     final text = tester.widget<EditableText>(find.byType(EditableText));
     expect(text.style.fontSize, 28);
-    expect(tester.getSize(find.byKey(const ValueKey('kform-save'))).height, 76);
+    expect(tester.getSize(find.byKey(const ValueKey('kform-save'))).height, 68);
   });
 }

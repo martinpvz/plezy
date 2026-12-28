@@ -16,7 +16,9 @@ import '../glass.dart';
 import '../motion.dart';
 import '../pressable.dart';
 import '../tokens.dart';
-import '../tv/tv_focus.dart';
+import '../tv/tv_button.dart';
+import '../tv/tv_text_swap.dart';
+import '../tv/tv_tokens.dart';
 import 'welcome_view.dart';
 import '../loader.dart';
 
@@ -48,11 +50,12 @@ class KPlexLinkCode extends StatefulWidget {
   /// False in tests that must not open an HTTP client; the boxes stay empty.
   final bool initializeService;
 
-  /// The TV look (Conectar TV mockup): a 860 px card on the 1920 canvas with
-  /// 140 x 176 code boxes and D-pad buttons. The sign-in logic is the same.
+  /// The TV look: a 900 px card on the 1920 canvas with the QR beside its
+  /// instructions, the code under them and one D-pad button. The sign-in logic
+  /// is the same.
   final bool tv;
 
-  /// TV: the focus node of the card's first button, and what Up from it does.
+  /// TV: the focus node of the card's button, and what Up from it does.
   final FocusNode? tvFocusNode;
   final VoidCallback? onTvUp;
 
@@ -67,11 +70,10 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
   String? _code;
   String? _error;
   int _attempt = 0;
-  bool _showQr = false;
-  final _tvNewNode = FocusNode(debugLabel: 'KPlexLinkCode.new');
-  FocusNode? _ownQrNode;
+  bool _initializing = false;
+  FocusNode? _ownNode;
 
-  FocusNode get _tvQrNode => widget.tvFocusNode ?? (_ownQrNode ??= FocusNode(debugLabel: 'KPlexLinkCode.qr'));
+  FocusNode get _tvNode => widget.tvFocusNode ?? (_ownNode ??= FocusNode(debugLabel: 'KPlexLinkCode.new'));
 
   @override
   void initState() {
@@ -80,6 +82,7 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
   }
 
   Future<void> _init() async {
+    _initializing = true;
     try {
       final svc = await (widget.serviceFactory?.call() ?? PlexAuthService.create());
       if (!mounted) {
@@ -87,8 +90,10 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
         return;
       }
       _service = svc;
+      _initializing = false;
       await _run();
     } catch (e) {
+      _initializing = false;
       appLogger.w('Plex link code: service init failed', error: e);
       if (mounted) setState(() => _error = e.toString());
     }
@@ -130,7 +135,7 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
             _expired = true;
           });
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _expired && widget.tv) _tvNewNode.requestFocus();
+            if (mounted && _expired && widget.tv) _tvNode.requestFocus();
           });
           return;
         }
@@ -163,8 +168,7 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
   void dispose() {
     _attempt++;
     _service?.dispose();
-    _tvNewNode.dispose();
-    _ownQrNode?.dispose();
+    _ownNode?.dispose();
     super.dispose();
   }
 
@@ -183,178 +187,201 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
     }
   }
 
-  KeyEventResult _tvKey(KeyEvent event, {required bool first}) {
+  /// TV: the card's one button. A service that failed to start is started
+  /// again, so the button is never a dead end.
+  void _newCode() {
+    if (_service != null) {
+      unawaited(_run());
+    } else if (widget.initializeService && !_initializing) {
+      setState(() => _error = null);
+      unawaited(_init());
+    }
+  }
+
+  KeyEventResult _tvKey(FocusNode _, KeyEvent event) {
     if (!event.isActionable) return KeyEventResult.ignored;
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.arrowDown && first) {
-      _tvNewNode.requestFocus();
-      return KeyEventResult.handled;
-    }
     if (key == LogicalKeyboardKey.arrowUp) {
-      if (first) {
-        widget.onTvUp?.call();
-      } else {
-        _tvQrNode.requestFocus();
-      }
+      widget.onTvUp?.call();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowRight ||
-        key == LogicalKeyboardKey.arrowDown) {
-      return KeyEventResult.handled;
-    }
+    // The card's only control: the other directions have nowhere to go.
+    if (key.isDpadDirection) return KeyEventResult.handled;
     return KeyEventResult.ignored;
   }
 
   Widget _buildTv(BuildContext context) {
     final code = _code;
     final error = _error;
+    final failed = error != null || _expired;
     final chars = (code ?? '').split('');
     final count = chars.isEmpty ? 4 : chars.length;
     const white = Color(0xFFFFFFFF);
+    const link = 'plex.tv/link';
+    final body = t.welcome.plexScanBody(link: link);
+    final linkAt = body.indexOf(link);
     return Container(
-      width: 860,
-      padding: const EdgeInsets.fromLTRB(52, 48, 52, 44),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1C1C1E),
-        borderRadius: BorderRadius.all(Radius.circular(42)),
-        border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
+      width: 900,
+      padding: const EdgeInsets.all(64),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1C1C1E),
+        borderRadius: const BorderRadius.all(Radius.circular(42)),
+        border: Border.all(color: const Color(0x12FFFFFF), width: 2),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SvgPicture.asset(
-            'assets/kinora/brands/plex.svg',
-            height: 48,
-            colorFilter: const ColorFilter.mode(white, BlendMode.srcIn),
-            semanticsLabel: 'Plex',
-          ),
-          const SizedBox(height: 20),
-          Text(
-            t.welcome.plexCodeInstructions,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 28, height: 1.35, color: Color(0xB3FFFFFF)),
-          ),
-          const SizedBox(height: 32),
-          if (error != null || _expired)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 40),
-              child: Text(
-                error ?? t.addServer.pinExpired,
-                key: _expired && error == null ? const ValueKey('ktv-plex-expired') : null,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 26, color: Color(0xFFFF6961)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                label: t.auth.scanQRToSignIn,
+                image: true,
+                child: Container(
+                  width: 300,
+                  height: 300,
+                  padding: const EdgeInsets.all(24),
+                  decoration: const BoxDecoration(color: white, borderRadius: BorderRadius.all(Radius.circular(28))),
+                  child: QrImageView(data: _linkUri.toString(), padding: EdgeInsets.zero),
+                ),
               ),
-            )
-          else if (_showQr)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(color: white, borderRadius: BorderRadius.all(Radius.circular(20))),
-              child: QrImageView(data: _linkUri.toString(), size: 168, padding: EdgeInsets.zero),
-            )
-          else
-            Semantics(
-              label: code,
-              liveRegion: true,
-              child: ExcludeSemantics(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+              const SizedBox(width: 56),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (var i = 0; i < count; i++) ...[
-                      if (i > 0) const SizedBox(width: 20),
-                      Container(
-                        width: 140,
-                        height: 176,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: const Color(0x1AFFFFFF),
-                          borderRadius: const BorderRadius.all(Radius.circular(26)),
-                          border: Border.all(color: const Color(0x24FFFFFF)),
-                        ),
-                        child: Text(
-                          i < chars.length ? chars[i] : '',
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 104,
-                            fontWeight: FontWeight.w800,
-                            color: white,
-                            height: 1,
-                          ),
-                        ),
+                    SvgPicture.asset(
+                      'assets/kinora/brands/plex.svg',
+                      height: 44,
+                      colorFilter: const ColorFilter.mode(white, BlendMode.srcIn),
+                      semanticsLabel: 'Plex',
+                    ),
+                    const SizedBox(height: 26),
+                    Text(
+                      t.welcome.plexScanTitle,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                        height: 1.3,
+                        color: white,
                       ),
-                    ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text.rich(
+                      TextSpan(
+                        children: linkAt < 0
+                            ? [TextSpan(text: body)]
+                            : [
+                                TextSpan(text: body.substring(0, linkAt)),
+                                const TextSpan(
+                                  text: link,
+                                  style: TextStyle(fontWeight: FontWeight.w700, color: white),
+                                ),
+                                TextSpan(text: body.substring(linkAt + link.length)),
+                              ],
+                      ),
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: KTv.textBody,
+                        height: 1.45,
+                        color: Color(0xB8FFFFFF),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
-          const SizedBox(height: 28),
-          const Text(
-            'plex.tv/link',
-            style: TextStyle(fontFamily: 'Inter', fontSize: 36, fontWeight: FontWeight.w700, color: white),
+            ],
           ),
-          const SizedBox(height: 22),
-          if (error == null && !_expired)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const KLoader(size: 24, color: Color(0xB3FFFFFF)),
-                const SizedBox(width: 14),
-                Text(
-                  t.welcome.waitingConfirmation,
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 22, color: Color(0x8CFFFFFF)),
-                ),
-              ],
-            ),
-          const SizedBox(height: 36),
+          const SizedBox(height: 44),
+          // One height for the code and for what replaces it, so nothing on the card moves.
           SizedBox(
-            width: 560,
-            child: KTvFocusable(
-              focusNode: _tvQrNode,
-              scrollIntoView: false,
-              borderRadius: const BorderRadius.all(Radius.circular(40)),
-              semanticLabel: t.auth.showQRCode,
-              onSelect: () => setState(() => _showQr = !_showQr),
-              onKeyEvent: (_, event) => _tvKey(event, first: true),
-              child: Container(
-                height: 80,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(color: white, borderRadius: BorderRadius.all(Radius.circular(40))),
-                child: Text(
-                  t.auth.showQRCode,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF000000),
-                  ),
-                ),
-              ),
+            height: 116,
+            child: KTvTextSwap(
+              child: failed
+                  ? Center(
+                      key: const ValueKey('failed'),
+                      child: Text(
+                        error ?? t.addServer.pinExpired,
+                        key: _expired && error == null ? const ValueKey('ktv-plex-expired') : null,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: KTv.textBody,
+                          height: 1.35,
+                          color: KTv.danger,
+                        ),
+                      ),
+                    )
+                  : Semantics(
+                      key: const ValueKey('code'),
+                      label: code,
+                      liveRegion: true,
+                      child: ExcludeSemantics(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < count; i++) ...[
+                              if (i > 0) const SizedBox(width: 20),
+                              Expanded(
+                                child: DecoratedBox(
+                                  decoration: const BoxDecoration(
+                                    color: Color(0x1AFFFFFF),
+                                    borderRadius: BorderRadius.all(Radius.circular(24)),
+                                  ),
+                                  child: Center(
+                                    child: KTvTextSwap(
+                                      child: Text(
+                                        i < chars.length ? chars[i] : '',
+                                        key: ValueKey(i < chars.length ? chars[i] : ''),
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 64,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.1,
+                                          color: white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
             ),
           ),
-          const SizedBox(height: 16),
-          KTvFocusable(
-            focusNode: _tvNewNode,
-            scrollIntoView: false,
-            borderRadius: const BorderRadius.all(Radius.circular(32)),
-            semanticLabel: t.welcome.newCode,
-            onSelect: () {
-              setState(() => _showQr = false);
-              unawaited(_run());
-            },
-            onKeyEvent: (_, event) => _tvKey(event, first: false),
-            child: Container(
-              height: 64,
-              padding: const EdgeInsets.symmetric(horizontal: 40),
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: Color(0x24FFFFFF),
-                borderRadius: BorderRadius.all(Radius.circular(32)),
+          const SizedBox(height: 44),
+          Row(
+            children: [
+              Expanded(
+                child: failed
+                    ? const SizedBox.shrink()
+                    : Row(
+                        children: [
+                          // The spinner turns forever: its own layer, so the card (and the QR) is not repainted.
+                          const RepaintBoundary(child: KLoader(size: 30, color: Color(0x99FFFFFF))),
+                          const SizedBox(width: 14),
+                          Flexible(
+                            child: Text(
+                              t.welcome.waitingConfirmation,
+                              style: const TextStyle(fontFamily: 'Inter', fontSize: 24, color: Color(0x99FFFFFF)),
+                            ),
+                          ),
+                        ],
+                      ),
               ),
-              child: Text(
-                t.welcome.newCode,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 22, fontWeight: FontWeight.w700, color: white),
+              const SizedBox(width: KTv.buttonGap),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 260),
+                child: KTvButton(label: t.welcome.newCode, focusNode: _tvNode, onSelect: _newCode, onKeyEvent: _tvKey),
               ),
-            ),
+            ],
           ),
         ],
       ),

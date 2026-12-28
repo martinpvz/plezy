@@ -18,8 +18,8 @@ import 'expressive_button_group.dart';
 /// draws a dense [ListTile] title at 13. Match that so a settings page reads
 /// as one family instead of one size per row type.
 TextStyle? settingsOptionTitleStyle(BuildContext context) {
-  // TV: the same 25 px as the row titles beside it (KSettingsRow), not the phone's 16.
-  if (kinoraTvLayout(context)) return KSettings.title.copyWith(fontSize: 25, fontWeight: FontWeight.w600, height: 1.2);
+  // TV: the same 26 px as the row titles beside it (KSettingsRow), not the phone's 16.
+  if (kinoraTvLayout(context)) return KSettings.title.copyWith(fontSize: 26, fontWeight: FontWeight.w600, height: 1.2);
   return useKinoraSettingsLook(context)
       ? KSettings.title
       : Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 13);
@@ -257,6 +257,18 @@ class SegmentedSetting<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      return KTvSettingsControlRow(
+        icon: icon,
+        title: title,
+        child: KPillChips<ButtonSegment<T>>(
+          values: segments,
+          selected: segments.where((s) => s.value == selected).firstOrNull,
+          builder: (s) => s.label ?? (s.icon ?? const SizedBox.shrink()),
+          onSelected: (s) => onChanged(s.value),
+        ),
+      );
+    }
     if (useKinoraSettingsLook(context)) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(KSettings.rowPaddingH, 12, KSettings.rowPaddingH, 14),

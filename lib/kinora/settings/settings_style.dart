@@ -3,6 +3,7 @@ import '../desktop/geometry.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../focus/dpad_navigator.dart';
 import '../../focus/input_mode_tracker.dart';
 import '../../focus/key_event_utils.dart';
 import '../../utils/platform_detector.dart';
@@ -278,7 +279,7 @@ class KSettingsRow extends StatelessWidget {
                     DefaultTextStyle.merge(
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 25,
+                        fontSize: KTv.textBody,
                         fontWeight: FontWeight.w600,
                         height: 1.2,
                         color: fg,
@@ -289,7 +290,7 @@ class KSettingsRow extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: DefaultTextStyle.merge(
-                          style: TextStyle(fontFamily: 'Inter', fontSize: 22, height: 1.3, color: secondary),
+                          style: TextStyle(fontFamily: 'Inter', fontSize: KTv.textSmall, height: 1.3, color: secondary),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           child: subtitle!,
@@ -305,7 +306,12 @@ class KSettingsRow extends StatelessWidget {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: DefaultTextStyle.merge(
-                    style: TextStyle(fontFamily: 'Inter', fontSize: 22, fontWeight: FontWeight.w500, color: secondary),
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: KTv.textSmall,
+                      fontWeight: FontWeight.w500,
+                      color: secondary,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
@@ -389,6 +395,153 @@ class KSettingsRow extends StatelessWidget {
       child: content,
     );
     return keyboardRing ? KFocusRing(child: row) : row;
+  }
+}
+
+/// TV: a settings row whose control sits under its title (a group of chips): the padding, the title and the
+/// spacing of [KSettingsRow], so it lines up with the rows around it.
+class KTvSettingsControlRow extends StatelessWidget {
+  const KTvSettingsControlRow({super.key, required this.icon, required this.title, required this.child});
+
+  final IconData icon;
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _TvControlTitle(icon: icon, title: title, color: KColors.text),
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// The title line of a TV control row; like [KSettingsRow] it carries no icon inside the settings pane.
+class _TvControlTitle extends StatelessWidget {
+  const _TvControlTitle({required this.icon, required this.title, required this.color});
+
+  final IconData icon;
+  final String title;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        if (!KTvSettingsPaneScope.isHosted(context)) ...[
+          AppIcon(icon, size: 30, fill: 0, weight: 500, color: color.withValues(alpha: 0.85)),
+          const SizedBox(width: 22),
+        ],
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: KTv.textBody,
+              fontWeight: FontWeight.w600,
+              height: 1.2,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// TV: a stepped value as one list row (white while focused, like the rest). Left / Right move it one step; Up and
+/// Down leave it.
+class KTvSettingsSliderRow extends StatelessWidget {
+  const KTvSettingsSliderRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.minLabel,
+    required this.maxLabel,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final int value;
+  final int min;
+  final int max;
+  final String minLabel;
+  final String maxLabel;
+  final ValueChanged<int> onChanged;
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    final key = event.logicalKey;
+    if (!key.isLeftKey && !key.isRightKey) return KeyEventResult.ignored;
+    if (event.isActionable) {
+      final next = (value + (key.isRightKey ? 1 : -1)).clamp(min, max);
+      if (next != value) onChanged(next);
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = max > min ? ((value - min) / (max - min)).clamp(0.0, 1.0) : 0.0;
+    return Semantics(
+      slider: true,
+      value: '$value',
+      child: KTvListRow(
+        horizontalPadding: 28,
+        semanticLabel: title,
+        onKeyEvent: _onKey,
+        child: Builder(
+          builder: (context) {
+            final fg = DefaultTextStyle.of(context).style.color ?? KColors.text;
+            final ends = TextStyle(fontFamily: 'Inter', fontSize: KTv.textSmall, color: fg.withValues(alpha: 0.6));
+            const radius = BorderRadius.all(Radius.circular(4));
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _TvControlTitle(icon: icon, title: title, color: fg),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    height: 8,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: fg.withValues(alpha: 0.2), borderRadius: radius),
+                      child: FractionallySizedBox(
+                        alignment: AlignmentDirectional.centerStart,
+                        widthFactor: fraction,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(color: fg, borderRadius: radius),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(minLabel, style: ends),
+                      Text(maxLabel, style: ends),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 
@@ -697,7 +850,7 @@ class KSettingsHeader extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontFamily: 'Inter',
-            fontSize: 19,
+            fontSize: KTv.textSmall,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.5,
             color: Color(0x80FFFFFF),
@@ -724,7 +877,7 @@ class KSettingsFooter extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(30, 14, 30, 0),
         child: Text(
           text,
-          style: const TextStyle(fontFamily: 'Inter', fontSize: 19, height: 1.3, color: KSettings.footer),
+          style: const TextStyle(fontFamily: 'Inter', fontSize: KTv.textSmall, height: 1.3, color: KSettings.footer),
         ),
       );
     }
@@ -908,14 +1061,13 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
                 left: KTv.padH,
                 top: 52,
                 right: KTv.padH,
-                height: 70,
+                height: 72,
                 child: DefaultTextStyle.merge(
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 52,
+                  style: KText.largeTitle.copyWith(
+                    fontSize: KTv.pageTitle,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: -1.5,
-                    color: KColors.text,
+                    letterSpacing: -1.6,
+                    height: 1.1,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -925,7 +1077,7 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
               Positioned(
                 left: 0,
                 right: 0,
-                top: 140,
+                top: 148,
                 bottom: 0,
                 child: Align(
                   alignment: Alignment.topCenter,

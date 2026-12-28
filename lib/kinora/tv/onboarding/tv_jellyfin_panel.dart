@@ -26,7 +26,9 @@ import '../../../utils/app_logger.dart';
 import '../../../utils/app_version.dart';
 import '../../../utils/device_identity.dart';
 import '../../tokens.dart';
+import '../tv_button.dart';
 import '../tv_focus.dart';
+import '../tv_tokens.dart';
 import '../../loader.dart';
 
 /// Saves a freshly authenticated Jellyfin / Emby connection and binds it to a
@@ -279,12 +281,12 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
   Widget build(BuildContext context) {
     final code = _quickCode;
     return Container(
-      width: 860,
-      padding: const EdgeInsets.fromLTRB(52, 40, 52, 40),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1C1C1E),
-        borderRadius: BorderRadius.all(Radius.circular(42)),
-        border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
+      width: 900,
+      padding: const EdgeInsets.symmetric(horizontal: 64, vertical: 40),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1C1C1E),
+        borderRadius: const BorderRadius.all(Radius.circular(42)),
+        border: Border.all(color: const Color(0x12FFFFFF), width: 2),
       ),
       child: Material(type: MaterialType.transparency, child: code != null ? _quickConnectView(code) : _form()),
     );
@@ -380,7 +382,7 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
           ),
           child: Text(
             t.welcome.keyboardHint,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 20, color: Color(0xB3FFFFFF)),
+            style: const TextStyle(fontFamily: 'Inter', fontSize: KTv.textSmall, color: Color(0xB3FFFFFF)),
           ),
         ),
         if (_error != null) ...[
@@ -388,38 +390,39 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
           Text(
             _error!,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 22, color: Color(0xFFFF6961)),
+            style: const TextStyle(fontFamily: 'Inter', fontSize: KTv.textSmall, color: KTv.danger),
           ),
         ],
         const SizedBox(height: 26),
-        _Button(
+        _ConnectButton(
           node: _goNode,
-          primary: true,
           busy: _busy,
           label: t.auth.connectToMediaBrowser(product: jellyfin.productName),
           onSelect: () => unawaited(_signIn(jellyfin)),
           onKey: (e) => _buttonKey(e, up: _passwordNode, down: _embyNode),
         ),
-        const SizedBox(height: 14),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 14,
-          runSpacing: 14,
+        const SizedBox(height: KTv.buttonGap),
+        Row(
           children: [
-            _Button(
-              node: _embyNode,
-              primary: false,
-              label: t.auth.connectToMediaBrowser(product: emby.productName),
-              onSelect: () => unawaited(_signIn(emby)),
-              onKey: (e) => _buttonKey(e, up: _goNode, right: _quickNode),
+            Expanded(
+              child: KTvButton(
+                focusNode: _embyNode,
+                expand: true,
+                label: t.auth.connectToMediaBrowser(product: emby.productName),
+                onSelect: () => unawaited(_signIn(emby)),
+                onKeyEvent: (_, e) => _buttonKey(e, up: _goNode, right: _quickNode),
+              ),
             ),
             if (jellyfin.supportsQuickConnect) ...[
-              _Button(
-                node: _quickNode,
-                primary: false,
-                label: t.auth.useQuickConnect,
-                onSelect: () => unawaited(_quickConnect()),
-                onKey: (e) => _buttonKey(e, up: _goNode, left: _embyNode),
+              const SizedBox(width: KTv.buttonGap),
+              Expanded(
+                child: KTvButton(
+                  focusNode: _quickNode,
+                  expand: true,
+                  label: t.auth.useQuickConnect,
+                  onSelect: () => unawaited(_quickConnect()),
+                  onKeyEvent: (_, e) => _buttonKey(e, up: _goNode, left: _embyNode),
+                ),
               ),
             ],
           ],
@@ -481,17 +484,15 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
         Text(
           t.auth.quickConnectWaiting,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontFamily: 'Inter', fontSize: 22, color: Color(0x8CFFFFFF)),
+          style: const TextStyle(fontFamily: 'Inter', fontSize: KTv.textSmall, color: Color(0x8CFFFFFF)),
         ),
         const SizedBox(height: 32),
-        Center(
-          child: _Button(
-            node: _cancelNode,
-            primary: false,
-            label: t.auth.quickConnectCancel,
-            onSelect: _cancelQuickConnect,
-            onKey: _cancelKey,
-          ),
+        KTvButton(
+          focusNode: _cancelNode,
+          expand: true,
+          label: t.auth.quickConnectCancel,
+          onSelect: _cancelQuickConnect,
+          onKeyEvent: (_, event) => _cancelKey(event),
         ),
       ],
     );
@@ -535,7 +536,8 @@ class _Field extends StatelessWidget {
         final focused = node.hasFocus;
         return AnimatedScale(
           scale: focused ? 1.03 : 1,
-          duration: const Duration(milliseconds: 150),
+          duration: KTvKeyRepeat.pick(KTv.focusDuration, KTvKeyRepeat.fastFocus),
+          curve: KTvKeyRepeat.curve,
           child: Container(
             height: 84,
             decoration: BoxDecoration(
@@ -588,56 +590,43 @@ class _Field extends StatelessWidget {
   }
 }
 
-class _Button extends StatelessWidget {
-  const _Button({
+/// "Conectar", as wide as the card; the spinner of a running sign-in sits
+/// before its label, in the colour the button's text has.
+class _ConnectButton extends StatefulWidget {
+  const _ConnectButton({
     required this.node,
-    required this.primary,
     required this.label,
     required this.onSelect,
     required this.onKey,
-    this.busy = false,
+    required this.busy,
   });
 
   final FocusNode node;
-  final bool primary;
   final bool busy;
   final String label;
   final VoidCallback onSelect;
   final KeyEventResult Function(KeyEvent event) onKey;
 
   @override
+  State<_ConnectButton> createState() => _ConnectButtonState();
+}
+
+class _ConnectButtonState extends State<_ConnectButton> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
-    final height = primary ? 80.0 : 60.0;
-    return KTvFocusable(
-      focusNode: node,
-      scrollIntoView: false,
-      borderRadius: BorderRadius.all(Radius.circular(height / 2)),
-      semanticLabel: label,
-      onSelect: onSelect,
-      onKeyEvent: (_, event) => onKey(event),
-      child: Container(
-        width: primary ? double.infinity : null,
-        height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        decoration: BoxDecoration(
-          color: primary ? Colors.white : const Color(0x24FFFFFF),
-          borderRadius: BorderRadius.all(Radius.circular(height / 2)),
-        ),
-        child: Center(
-          widthFactor: primary ? null : 1,
-          child: busy
-              ? const KLoader(size: 32, color: Colors.black)
-              : Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: primary ? 26 : 21,
-                    fontWeight: FontWeight.w700,
-                    color: primary ? Colors.black : Colors.white,
-                  ),
-                ),
-        ),
-      ),
+    return KTvButton(
+      focusNode: widget.node,
+      primary: true,
+      expand: true,
+      label: widget.label,
+      leading: widget.busy
+          ? RepaintBoundary(child: KLoader(size: 30, color: _focused ? KTv.onFocus : KColors.text))
+          : null,
+      onSelect: widget.onSelect,
+      onFocusChange: (focused) => setState(() => _focused = focused),
+      onKeyEvent: (_, event) => widget.onKey(event),
     );
   }
 }

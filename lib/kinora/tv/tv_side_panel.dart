@@ -276,39 +276,45 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    // The sides are padded inside the scroll view, not around it: a button as wide as the panel grows a little when
+    // focused and must not be cut by the list's clip.
+    final sides = EdgeInsets.only(left: widget.padding.left, right: widget.padding.right);
+    Widget inset(Widget child) => Padding(padding: sides, child: child);
     return Padding(
-      padding: widget.padding,
+      padding: EdgeInsets.only(top: widget.padding.top, bottom: widget.padding.bottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.header != null)
-            widget.header!
+            inset(widget.header!)
           else if (widget.title != null) ...[
-            Semantics(
-              header: true,
-              child: Text(
-                widget.title!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 36,
-                  fontWeight: FontWeight.w800,
-                  height: 1.15,
-                  color: Color(0xFFFFFFFF),
+            inset(
+              Semantics(
+                header: true,
+                child: Text(
+                  widget.title!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 36,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    color: Color(0xFFFFFFFF),
+                  ),
                 ),
               ),
             ),
             if (widget.subtitle != null)
               Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: sides + const EdgeInsets.only(top: 8),
                 child: Text(
                   widget.subtitle!,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 22,
+                    fontSize: KTv.textSmall,
                     fontWeight: FontWeight.w500,
                     height: 1.3,
                     color: Color(0x8CFFFFFF),
@@ -326,7 +332,7 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
                     onNotification: (n) => _onMetrics(n.metrics),
                     child: SingleChildScrollView(
                       controller: _scroll,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: sides + const EdgeInsets.symmetric(vertical: 8),
                       clipBehavior: Clip.hardEdge,
                       child: Focus(focusNode: _body, includeSemantics: false, child: widget.body),
                     ),
@@ -350,7 +356,7 @@ class _KTvPanelScaffoldState extends State<KTvPanelScaffold> {
           ),
           if (widget.footer != null) ...[
             const SizedBox(height: 24),
-            Focus(canRequestFocus: false, onKeyEvent: _footerKey, child: widget.footer!),
+            inset(Focus(canRequestFocus: false, onKeyEvent: _footerKey, child: widget.footer!)),
           ],
         ],
       ),

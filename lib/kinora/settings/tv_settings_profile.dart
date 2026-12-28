@@ -10,6 +10,7 @@ import '../../providers/multi_server_provider.dart';
 import '../../screens/profile/profile_switch_screen.dart';
 import '../tokens.dart';
 import '../tv/tv_focus.dart';
+import '../tv/tv_tokens.dart';
 
 /// The names of the servers online now, in order (empty when none).
 List<String> kTvOnlineServerNames(MultiServerProvider servers) => [
@@ -85,14 +86,19 @@ class _KTvSettingsProfileCardState extends State<KTvSettingsProfileCard> {
                     profile.displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: 'Inter', fontSize: 24, fontWeight: FontWeight.w700, color: fg),
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: KTv.textBody,
+                      fontWeight: FontWeight.w700,
+                      color: fg,
+                    ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     line.join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: 'Inter', fontSize: 19, color: sub),
+                    style: TextStyle(fontFamily: 'Inter', fontSize: KTv.textSmall, color: sub),
                   ),
                 ],
               ),

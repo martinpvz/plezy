@@ -10,6 +10,7 @@ import '../../onboarding/connect_view.dart' show KConnectBackend;
 import '../../onboarding/poster_wall.dart';
 import '../../splash/kinora_logo.dart';
 import '../../tokens.dart';
+import '../tv_button.dart';
 import '../tv_focus.dart';
 import '../tv_tokens.dart';
 
@@ -132,7 +133,7 @@ class _KTvConnectViewState extends State<KTvConnectView> {
               ),
             ),
             Positioned(
-              left: 100,
+              left: KTv.padH,
               top: 120,
               width: 700,
               child: Column(
@@ -159,7 +160,7 @@ class _KTvConnectViewState extends State<KTvConnectView> {
                   const SizedBox(height: 44),
                   DecoratedBox(
                     decoration: const BoxDecoration(
-                      color: Color(0xB33C3C42),
+                      color: Color(0x1AFFFFFF),
                       borderRadius: BorderRadius.all(Radius.circular(40)),
                     ),
                     child: Padding(
@@ -193,38 +194,41 @@ class _KTvConnectViewState extends State<KTvConnectView> {
                       style: const TextStyle(fontFamily: 'Inter', fontSize: 24, color: Color(0xFFFF6961)),
                     ),
                   ],
-                  const SizedBox(height: 90),
+                  const SizedBox(height: 48),
                   SizedBox(
-                    width: 560,
+                    width: 620,
                     child: Text(
                       t.welcome.privacyNote,
-                      style: const TextStyle(fontFamily: 'Inter', fontSize: 21, height: 1.4, color: Color(0x8CFFFFFF)),
+                      style: const TextStyle(fontFamily: 'Inter', fontSize: 24, height: 1.4, color: Color(0x99FFFFFF)),
                     ),
                   ),
                 ],
               ),
             ),
             Positioned(
-              left: 960,
-              top: 110,
-              child: AnimatedSwitcher(
-                duration: KMotion.d(context, KMotion.normal),
-                child: _backend == KConnectBackend.plex
-                    ? KeyedSubtree(
-                        key: const ValueKey('plex'),
-                        child: widget.plexBuilder(context, _plexFirst, () => _plexSeg.requestFocus()),
-                      )
-                    : KeyedSubtree(
-                        key: const ValueKey('jellyfin'),
-                        child:
-                            widget.jellyfinBuilder?.call(
-                              context,
-                              _jellyFirst,
-                              () => _jellySeg.requestFocus(),
-                              () => _jellySeg.requestFocus(),
-                            ) ??
-                            _jellyCard(),
-                      ),
+              right: KTv.padH,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: KMotion.d(context, KMotion.normal),
+                  child: _backend == KConnectBackend.plex
+                      ? KeyedSubtree(
+                          key: const ValueKey('plex'),
+                          child: widget.plexBuilder(context, _plexFirst, () => _plexSeg.requestFocus()),
+                        )
+                      : KeyedSubtree(
+                          key: const ValueKey('jellyfin'),
+                          child:
+                              widget.jellyfinBuilder?.call(
+                                context,
+                                _jellyFirst,
+                                () => _jellySeg.requestFocus(),
+                                () => _jellySeg.requestFocus(),
+                              ) ??
+                              _jellyCard(),
+                        ),
+                ),
               ),
             ),
           ],
@@ -235,15 +239,16 @@ class _KTvConnectViewState extends State<KTvConnectView> {
 
   Widget _jellyCard() {
     return Container(
-      width: 860,
-      padding: const EdgeInsets.fromLTRB(52, 48, 52, 44),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1C1C1E),
-        borderRadius: BorderRadius.all(Radius.circular(42)),
-        border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
+      width: 900,
+      padding: const EdgeInsets.all(64),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1C1C1E),
+        borderRadius: const BorderRadius.all(Radius.circular(42)),
+        border: Border.all(color: const Color(0x12FFFFFF), width: 2),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -273,20 +278,21 @@ class _KTvConnectViewState extends State<KTvConnectView> {
             style: const TextStyle(fontFamily: 'Inter', fontSize: 26, height: 1.4, color: Color(0xB3FFFFFF)),
           ),
           const SizedBox(height: 56),
-          _CardButton(
-            node: _jellyFirst,
+          KTvButton(
+            focusNode: _jellyFirst,
             primary: true,
+            expand: true,
             label: t.auth.connectToMediaBrowser(product: MediaBrowserDialect.jellyfin.productName),
             onSelect: widget.onJellyfin,
-            onKey: (event) => _cardKey(event, up: _jellySeg, down: _embyNode),
+            onKeyEvent: (_, event) => _cardKey(event, up: _jellySeg, down: _embyNode),
           ),
-          const SizedBox(height: 16),
-          _CardButton(
-            node: _embyNode,
-            primary: false,
+          const SizedBox(height: KTv.buttonGap),
+          KTvButton(
+            focusNode: _embyNode,
+            expand: true,
             label: t.auth.connectToMediaBrowser(product: MediaBrowserDialect.emby.productName),
             onSelect: widget.onEmby,
-            onKey: (event) => _cardKey(event, up: _jellyFirst, down: null),
+            onKeyEvent: (_, event) => _cardKey(event, up: _jellyFirst, down: null),
           ),
         ],
       ),
@@ -313,7 +319,9 @@ class _KTvConnectViewState extends State<KTvConnectView> {
   }
 }
 
-class _Segment extends StatelessWidget {
+/// One side of the Plex / Jellyfin switch: white while focused, grey while it
+/// is the chosen one and the D-pad is elsewhere.
+class _Segment extends StatefulWidget {
   const _Segment({
     required this.label,
     required this.node,
@@ -331,82 +339,42 @@ class _Segment extends StatelessWidget {
   final KeyEventResult Function(KeyEvent event) onKey;
 
   @override
-  Widget build(BuildContext context) {
-    return KTvFocusable(
-      focusNode: node,
-      autofocus: autofocus,
-      scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(34)),
-      semanticLabel: label,
-      onSelect: onFocus,
-      onFocusChange: (focused) {
-        if (focused) onFocus();
-      },
-      onKeyEvent: (_, event) => onKey(event),
-      child: Container(
-        height: 68,
-        padding: const EdgeInsets.symmetric(horizontal: 56),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: const BorderRadius.all(Radius.circular(34)),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-            color: selected ? Colors.black : const Color(0xCCFFFFFF),
-          ),
-        ),
-      ),
-    );
-  }
+  State<_Segment> createState() => _SegmentState();
 }
 
-class _CardButton extends StatelessWidget {
-  const _CardButton({
-    required this.node,
-    required this.primary,
-    required this.label,
-    required this.onSelect,
-    required this.onKey,
-  });
-
-  final FocusNode node;
-  final bool primary;
-  final String label;
-  final VoidCallback onSelect;
-  final KeyEventResult Function(KeyEvent event) onKey;
+class _SegmentState extends State<_Segment> {
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
-    final height = primary ? 80.0 : 64.0;
+    const radius = BorderRadius.all(Radius.circular(KTv.buttonHeight / 2));
+    final fg = _focused ? KTv.onFocus : (widget.selected ? KColors.text : const Color(0xBFFFFFFF));
     return KTvFocusable(
-      focusNode: node,
+      focusNode: widget.node,
+      autofocus: widget.autofocus,
+      ring: false,
+      shadow: false,
+      scale: KTv.buttonFocusScale,
       scrollIntoView: false,
-      borderRadius: BorderRadius.all(Radius.circular(height / 2)),
-      semanticLabel: label,
-      onSelect: onSelect,
-      onKeyEvent: (_, event) => onKey(event),
+      borderRadius: radius,
+      semanticLabel: widget.label,
+      onSelect: widget.onFocus,
+      onFocusChange: (focused) {
+        setState(() => _focused = focused);
+        if (focused) widget.onFocus();
+      },
+      onKeyEvent: (_, event) => widget.onKey(event),
       child: Container(
-        width: primary ? double.infinity : null,
-        height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 40),
+        height: KTv.buttonHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 52),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: primary ? Colors.white : const Color(0x24FFFFFF),
-          borderRadius: BorderRadius.all(Radius.circular(height / 2)),
+          color: _focused ? KTv.focusFill : (widget.selected ? KTv.selectedFill : Colors.transparent),
+          borderRadius: radius,
         ),
         child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: primary ? 26 : 22,
-            fontWeight: FontWeight.w700,
-            color: primary ? Colors.black : Colors.white,
-          ),
+          widget.label,
+          style: TextStyle(fontFamily: 'Inter', fontSize: KTv.textBody, fontWeight: FontWeight.w700, color: fg),
         ),
       ),
     );

@@ -239,13 +239,23 @@ class AppearanceSettingsScreen extends StatelessWidget {
       builder: (context, density, _) {
         final theme = Theme.of(context);
         final tv = kinoraTvLayout(context);
-        // Phone and tablet: the sheet's pill slider and the sibling rows' 20 px badge and gap. TV and desktop keep
-        // the focusable slider (D-pad and keyboard) at TV text sizes.
-        final touch = kinoraPhoneLayout(context) && !kinoraDesktop(context);
-        final endStyle = tv
-            ? const TextStyle(fontFamily: 'Inter', fontSize: 19, color: KSettings.value)
-            : (useKinoraSettingsLook(context) ? KSettings.subtitle : theme.textTheme.bodySmall);
         void write(double v) => SettingsService.instance.write(SettingsService.libraryDensity, v.round());
+        if (tv) {
+          return KTvSettingsSliderRow(
+            icon: Symbols.grid_view_rounded,
+            title: t.settings.libraryDensity,
+            value: density,
+            min: 1,
+            max: 5,
+            minLabel: t.settings.compact,
+            maxLabel: t.settings.comfortable,
+            onChanged: (v) => write(v.toDouble()),
+          );
+        }
+        // Phone and tablet: the sheet's pill slider and the sibling rows' 20 px badge and gap. Desktop and other TVs
+        // keep the focusable slider (D-pad and keyboard).
+        final touch = kinoraPhoneLayout(context) && !kinoraDesktop(context);
+        final endStyle = useKinoraSettingsLook(context) ? KSettings.subtitle : theme.textTheme.bodySmall;
         return Padding(
           padding: useKinoraSettingsLook(context)
               ? const EdgeInsets.fromLTRB(KSettings.rowPaddingH, 12, KSettings.rowPaddingH, 14)

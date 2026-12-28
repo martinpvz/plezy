@@ -12,7 +12,6 @@ import '../../../i18n/strings.g.dart';
 import '../../../profiles/profile.dart';
 import '../../../profiles/profile_avatar.dart';
 import '../../../profiles/profile_connection.dart';
-import '../../../widgets/app_icon.dart';
 import '../../glass.dart';
 import '../../profile/profile_edit_view.dart';
 import '../../profile/profile_style.dart';
@@ -20,7 +19,7 @@ import '../../settings/avatar_ring.dart';
 import '../../settings/settings_style.dart';
 import '../../tokens.dart';
 import '../detail/tv_detail_parts.dart';
-import '../tv_focus.dart';
+import '../tv_button.dart';
 import '../tv_side_panel.dart';
 import '../tv_tokens.dart';
 
@@ -88,6 +87,21 @@ class _KTvProfileEditState extends State<KTvProfileEdit> {
     }
     final first = _rightScopeNode.traversalDescendants.firstOrNull;
     (first ?? _rightScopeNode).requestFocus();
+  }
+
+  KeyEventResult _avatarKey(KeyEvent event) {
+    if (!event.isActionable) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowUp) {
+      _backNode.requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      _focusRightPane();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowDown) return KeyEventResult.handled;
+    return KeyEventResult.ignored;
   }
 
   Future<void> _openRenamePanel() async {
@@ -177,17 +191,20 @@ class _KTvProfileEditState extends State<KTvProfileEdit> {
                                   Text(
                                     isLocal ? t.profiles.edit.title : t.profiles.plexHomeAccount,
                                     textAlign: TextAlign.center,
-                                    style: KText.callout.copyWith(fontSize: 22, color: KColors.textSecondary),
+                                    style: KText.callout.copyWith(
+                                      fontSize: KTv.textSmall,
+                                      color: KColors.textSecondary,
+                                    ),
                                   ),
                                   const SizedBox(height: 36),
-                                  _ChangeAvatarButton(
+                                  KTvButton(
                                     key: const ValueKey('profile-edit-avatar'),
                                     focusNode: _avatarNode,
                                     autofocus: true,
+                                    icon: Symbols.edit_rounded,
                                     label: t.profiles.edit.changeAvatar,
                                     onSelect: widget.onChangeAvatar,
-                                    onUp: () => _backNode.requestFocus(),
-                                    onRight: _focusRightPane,
+                                    onKeyEvent: (_, event) => _avatarKey(event),
                                   ),
                                 ],
                               ),
@@ -309,90 +326,6 @@ class _KTvProfileEditState extends State<KTvProfileEdit> {
   }
 }
 
-class _ChangeAvatarButton extends StatefulWidget {
-  const _ChangeAvatarButton({
-    super.key,
-    required this.focusNode,
-    required this.autofocus,
-    required this.label,
-    required this.onSelect,
-    required this.onUp,
-    required this.onRight,
-  });
-
-  final FocusNode focusNode;
-  final bool autofocus;
-  final String label;
-  final VoidCallback onSelect;
-  final VoidCallback onUp;
-  final VoidCallback onRight;
-
-  @override
-  State<_ChangeAvatarButton> createState() => _ChangeAvatarButtonState();
-}
-
-class _ChangeAvatarButtonState extends State<_ChangeAvatarButton> {
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return KTvFocusable(
-      focusNode: widget.focusNode,
-      autofocus: widget.autofocus,
-      scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(32)),
-      semanticLabel: widget.label,
-      onSelect: widget.onSelect,
-      onFocusChange: (f) {
-        if (_focused != f) setState(() => _focused = f);
-      },
-      onKeyEvent: (_, event) {
-        if (!event.isActionable) return KeyEventResult.ignored;
-        if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-          widget.onUp();
-          return KeyEventResult.handled;
-        }
-        if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
-          widget.onRight();
-          return KeyEventResult.handled;
-        }
-        if (event.logicalKey == LogicalKeyboardKey.arrowLeft || event.logicalKey == LogicalKeyboardKey.arrowDown) {
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: _focused ? const Color(0xFFFFFFFF) : const Color(0x26FFFFFF),
-          borderRadius: const BorderRadius.all(Radius.circular(32)),
-        ),
-        child: SizedBox(
-          height: 64,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppIcon(
-                  Symbols.edit_rounded,
-                  size: 24,
-                  fill: 1,
-                  color: _focused ? const Color(0xFF000000) : KColors.text,
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  widget.label,
-                  style: KText.button.copyWith(fontSize: 24, color: _focused ? const Color(0xFF000000) : KColors.text),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _RenameSidePanel extends StatefulWidget {
   const _RenameSidePanel({required this.initialName, required this.onCancel, required this.onSave});
 
@@ -485,7 +418,7 @@ class _RenameSidePanelState extends State<_RenameSidePanel> {
               child: KTvPanelButton(focusNode: cancelNode, primary: false, label: t.common.cancel, onSelect: onCancel),
             ),
           ),
-          const SizedBox(width: 18),
+          const SizedBox(width: KTv.buttonGap),
           Expanded(
             child: Focus(
               canRequestFocus: false,
