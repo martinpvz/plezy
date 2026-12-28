@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../kinora/settings/settings_style.dart' show kTvReadable;
 import '../../media/media_library.dart';
 import '../../providers/libraries_provider.dart';
 import '../../services/settings_service.dart';
@@ -81,7 +82,10 @@ class TrackerLibraryFilterScreen extends StatelessWidget {
                   mode == TrackerLibraryFilterMode.blacklist
                       ? t.services.libraryFilter.modeHintBlacklist
                       : t.services.libraryFilter.modeHintWhitelist,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: kTvReadable(
+                    context,
+                    theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
                 ),
               ),
               SettingsGroup(

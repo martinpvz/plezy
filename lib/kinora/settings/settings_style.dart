@@ -398,6 +398,11 @@ class KSettingsRow extends StatelessWidget {
   }
 }
 
+/// A Material text style of a settings page Plezy wrote for a phone: on the TV canvas its 12 to 16 px would not be
+/// read from the sofa.
+TextStyle? kTvReadable(BuildContext context, TextStyle? style) =>
+    kinoraTvLayout(context) ? style?.copyWith(fontSize: KTv.textSmall, height: 1.35) : style;
+
 /// TV: a settings row whose control sits under its title (a group of chips): the padding, the title and the
 /// spacing of [KSettingsRow], so it lines up with the rows around it.
 class KTvSettingsControlRow extends StatelessWidget {

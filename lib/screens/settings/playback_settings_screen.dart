@@ -103,7 +103,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
                 if (Platform.isAndroid && !exoActive) _hdrSdrConversionTile(),
                 // mpv-only (#2149): ExoPlayer has no filter chain, so the
                 // tile disappears while the ExoPlayer backend is active.
-                if (!exoActive) _deinterlaceTile(),
+                if (!exoActive) _deinterlaceTile(context),
                 // TODO: "Extend video into display cutout" toggle (#1769)
                 // goes here, Android-only.
               ],
@@ -546,11 +546,14 @@ class PlaybackSettingsScreen extends StatelessWidget {
     subtitle: t.settings.matchDynamicRangeDescription,
   );
 
-  Widget _deinterlaceTile() => SettingSelectionTile<DeinterlaceMode>(
+  Widget _deinterlaceTile(BuildContext context) => SettingSelectionTile<DeinterlaceMode>(
     pref: SettingsService.deinterlaceMode,
     icon: Symbols.deblur_rounded,
     title: t.settings.deinterlace,
-    subtitleBuilder: (mode) => '${_deinterlaceModeLabel(mode)} · ${t.settings.deinterlaceDescription}',
+    // TV: the row has one line for its value; the panel explains each mode.
+    subtitleBuilder: (mode) => kinoraTvLayout(context)
+        ? _deinterlaceModeLabel(mode)
+        : '${_deinterlaceModeLabel(mode)} · ${t.settings.deinterlaceDescription}',
     options: [
       DialogOption(
         value: DeinterlaceMode.off,

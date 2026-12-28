@@ -253,7 +253,10 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
                   children: [
                     SvgPicture.asset(
                       'assets/kinora/brands/plex.svg',
-                      height: 44,
+                      // The word fills only the middle of the file's square: cut to it, so it starts at the text's edge.
+                      width: 96,
+                      height: 42,
+                      fit: BoxFit.cover,
                       colorFilter: const ColorFilter.mode(white, BlendMode.srcIn),
                       semanticsLabel: 'Plex',
                     ),
@@ -303,7 +306,7 @@ class _KPlexLinkCodeState extends State<KPlexLinkCode> {
                   ? Center(
                       key: const ValueKey('failed'),
                       child: Text(
-                        error ?? t.addServer.pinExpired,
+                        error ?? t.welcome.plexCodeExpired,
                         key: _expired && error == null ? const ValueKey('ktv-plex-expired') : null,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,

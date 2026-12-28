@@ -147,7 +147,7 @@ void main() {
     }
     expect(service.strongFlags.length, 4);
     expect(find.byKey(const ValueKey('ktv-plex-expired')), findsOneWidget);
-    expect(find.text(t.addServer.pinExpired), findsOneWidget);
+    expect(find.text(t.welcome.plexCodeExpired), findsOneWidget);
     expect(find.byType(KLoader), findsNothing);
     expect(find.text(t.welcome.waitingConfirmation), findsNothing);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'KPlexLinkCode.new');

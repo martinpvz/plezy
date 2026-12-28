@@ -77,6 +77,9 @@ class KValueSheetBody extends StatefulWidget {
 
 class _KValueSheetBodyState extends State<KValueSheetBody> {
   late int _value = _clamp(widget.value);
+
+  /// TV: the D-pad starts on "+", or on "-" when there is nothing left to add.
+  late final bool _opensAtMax = _value >= widget.max;
   bool _editing = false;
   bool _saving = false;
   final TextEditingController _text = TextEditingController();
@@ -199,6 +202,7 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
                   icon: Icons.remove_rounded,
                   label: t.accessibility.decrease,
                   enabled: _value > widget.min,
+                  autofocus: _opensAtMax,
                   onStep: () => _set(_value - _step),
                 ),
                 Flexible(
@@ -235,6 +239,7 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
                   icon: Icons.add_rounded,
                   label: t.accessibility.increase,
                   enabled: _value < widget.max,
+                  autofocus: !_opensAtMax,
                   onStep: () => _set(_value + _step),
                 ),
               ],
@@ -243,13 +248,18 @@ class _KValueSheetBodyState extends State<KValueSheetBody> {
               const SizedBox(height: 20),
               SliderTheme(
                 data: _sliderTheme,
-                child: Slider(
-                  key: const ValueKey('value-sheet-slider'),
-                  min: widget.min.toDouble(),
-                  max: widget.max.toDouble(),
-                  divisions: divisions,
-                  value: _value.toDouble(),
-                  onChanged: (v) => _set(widget.min + (((v - widget.min) / _step).round() * _step)),
+                // TV: it only shows where the value is. Focused it would take all four directions, and the presets
+                // and "Guardar" under it could not be reached.
+                child: ExcludeFocus(
+                  excluding: tv,
+                  child: Slider(
+                    key: const ValueKey('value-sheet-slider'),
+                    min: widget.min.toDouble(),
+                    max: widget.max.toDouble(),
+                    divisions: divisions,
+                    value: _value.toDouble(),
+                    onChanged: (v) => _set(widget.min + (((v - widget.min) / _step).round() * _step)),
+                  ),
                 ),
               ),
               Row(
@@ -464,10 +474,20 @@ class _Chip extends StatelessWidget {
 
 /// 44 px round -/+ button; holding it repeats.
 class _StepButton extends StatefulWidget {
-  const _StepButton({super.key, required this.icon, required this.label, required this.enabled, required this.onStep});
+  const _StepButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.enabled,
+    required this.autofocus,
+    required this.onStep,
+  });
   final IconData icon;
   final String label;
   final bool enabled;
+
+  /// TV only.
+  final bool autofocus;
   final VoidCallback onStep;
 
   @override
@@ -496,7 +516,13 @@ class _StepButtonState extends State<_StepButton> {
   @override
   Widget build(BuildContext context) {
     if (kinoraTvLayout(context)) {
-      return _TvStepButton(icon: widget.icon, label: widget.label, enabled: widget.enabled, onStep: widget.onStep);
+      return _TvStepButton(
+        icon: widget.icon,
+        label: widget.label,
+        enabled: widget.enabled,
+        autofocus: widget.autofocus,
+        onStep: widget.onStep,
+      );
     }
     return Semantics(
       button: true,
@@ -575,10 +601,17 @@ class _TvChipState extends State<_TvChip> {
 
 /// TV -/+ button: 96 px circle, focusable; holding Select repeats.
 class _TvStepButton extends StatefulWidget {
-  const _TvStepButton({required this.icon, required this.label, required this.enabled, required this.onStep});
+  const _TvStepButton({
+    required this.icon,
+    required this.label,
+    required this.enabled,
+    required this.autofocus,
+    required this.onStep,
+  });
   final IconData icon;
   final String label;
   final bool enabled;
+  final bool autofocus;
   final VoidCallback onStep;
 
   @override
@@ -592,6 +625,10 @@ class _TvStepButtonState extends State<_TvStepButton> {
   Widget build(BuildContext context) {
     final fg = _focused ? const Color(0xFF000000) : KColors.text;
     return KTvFocusable(
+      autofocus: widget.autofocus,
+      ring: false,
+      shadow: false,
+      scale: KTv.buttonFocusScale,
       scrollIntoView: false,
       borderRadius: const BorderRadius.all(Radius.circular(48)),
       semanticLabel: widget.label,
@@ -604,10 +641,7 @@ class _TvStepButtonState extends State<_TvStepButton> {
         child: Container(
           width: 96,
           height: 96,
-          decoration: BoxDecoration(
-            color: _focused ? const Color(0xFFFFFFFF) : const Color(0x1FFFFFFF),
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: _focused ? KTv.focusFill : KTv.glass, shape: BoxShape.circle),
           child: Icon(widget.icon, size: 40, color: fg),
         ),
       ),

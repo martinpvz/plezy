@@ -68,13 +68,16 @@ class AboutScreen extends StatelessWidget {
                         child: Text(
                           // Blank while loading or when the platform can't report it; the line keeps its height.
                           appVersion == null ? '' : t.about.versionLabel(version: appVersion),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens(context).textMuted),
+                          style: kTvReadable(
+                            context,
+                            Theme.of(context).textTheme.bodyMedium?.copyWith(color: tokens(context).textMuted),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 24),
                       Text(
                         t.about.appDescription,
-                        style: Theme.of(context).textTheme.bodyLarge,
+                        style: kTvReadable(context, Theme.of(context).textTheme.bodyLarge),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -114,14 +117,20 @@ class AboutScreen extends StatelessWidget {
                 Text(
                   t.about.basedOn,
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens(context).textMuted),
+                  style: kTvReadable(
+                    context,
+                    Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens(context).textMuted),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 // TMDB attribution (the welcome poster wall uses TMDB artwork).
                 Text(
                   t.about.tmdbNotice,
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens(context).textMuted),
+                  style: kTvReadable(
+                    context,
+                    Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens(context).textMuted),
+                  ),
                 ),
                 const SizedBox(height: 24),
               ]),

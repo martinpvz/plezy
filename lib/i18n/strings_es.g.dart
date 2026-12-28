@@ -2812,6 +2812,7 @@ class _Translations$welcome$es extends Translations$welcome$en {
 	@override String get plexCodeInstructions => 'Abre plex.tv/link en tu celular o computadora y escribe este código:';
 	@override String get plexScanTitle => 'Escanea con tu celular';
 	@override String plexScanBody({required Object link}) => 'o entra a ${link}, y escribe este código:';
+	@override String get plexCodeExpired => 'El código caducó. Pide uno nuevo.';
 	@override String get waitingConfirmation => 'Esperando confirmación…';
 	@override String get openPlexLink => 'Abrir plex.tv/link';
 	@override String get copyCode => 'Copiar código';
@@ -6500,6 +6501,7 @@ extension on TranslationsEs {
 			'welcome.plexCodeInstructions' => 'Abre plex.tv/link en tu celular o computadora y escribe este código:',
 			'welcome.plexScanTitle' => 'Escanea con tu celular',
 			'welcome.plexScanBody' => ({required Object link}) => 'o entra a ${link}, y escribe este código:',
+			'welcome.plexCodeExpired' => 'El código caducó. Pide uno nuevo.',
 			'welcome.waitingConfirmation' => 'Esperando confirmación…',
 			'welcome.openPlexLink' => 'Abrir plex.tv/link',
 			'welcome.copyCode' => 'Copiar código',

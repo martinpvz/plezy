@@ -2886,6 +2886,7 @@
     "plexCodeInstructions": "Open plex.tv/link on your phone or computer and enter this code:",
     "plexScanTitle": "Scan with your phone",
     "plexScanBody": "or go to ${link}, and enter this code:",
+    "plexCodeExpired": "This code expired. Get a new one.",
     "waitingConfirmation": "Waiting for confirmation…",
     "openPlexLink": "Open plex.tv/link",
     "copyCode": "Copy code",

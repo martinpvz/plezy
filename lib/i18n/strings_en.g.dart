@@ -6865,6 +6865,9 @@ class Translations$welcome$en {
 	/// en: 'or go to ${link}, and enter this code:'
 	String plexScanBody({required Object link}) => 'or go to ${link}, and enter this code:';
 
+	/// en: 'This code expired. Get a new one.'
+	String get plexCodeExpired => 'This code expired. Get a new one.';
+
 	/// en: 'Waiting for confirmation…'
 	String get waitingConfirmation => 'Waiting for confirmation…';
 
@@ -11748,6 +11751,7 @@ extension on Translations {
 			'welcome.plexCodeInstructions' => 'Open plex.tv/link on your phone or computer and enter this code:',
 			'welcome.plexScanTitle' => 'Scan with your phone',
 			'welcome.plexScanBody' => ({required Object link}) => 'or go to ${link}, and enter this code:',
+			'welcome.plexCodeExpired' => 'This code expired. Get a new one.',
 			'welcome.waitingConfirmation' => 'Waiting for confirmation…',
 			'welcome.openPlexLink' => 'Open plex.tv/link',
 			'welcome.copyCode' => 'Copy code',
