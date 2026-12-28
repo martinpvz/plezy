@@ -33,7 +33,7 @@ import '../../../utils/route_lookup.dart';
 /// Netflix-style and minimal, ONE screen with no scrolling. The artwork is
 /// full bleed with a scrim only on the left and the bottom; bottom left, the
 /// logo (or the title in big type), the meta line, the quality badges, the
-/// synopsis (three lines) and the action row: the white play pill, then round
+/// synopsis (three lines) and the action row: the play pill, then round
 /// icon-only buttons (Temporadas y episodios, Mi lista, visto, Tráiler y
 /// extras, Calidad, Más información, ⋯). The focused icon becomes a white
 /// circle with its name in a tooltip above it.
@@ -640,10 +640,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
           return Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final (i, build) in buttons.indexed) ...[
-                if (i == 1) const SizedBox(width: 16) else if (i > 1) const SizedBox(width: 14),
-                build(i),
-              ],
+              for (final (i, build) in buttons.indexed) ...[if (i > 0) const SizedBox(width: KTv.buttonGap), build(i)],
             ],
           );
         },
@@ -666,7 +663,8 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
     if (widget.loading) return const KTvDetailHeroSkeleton();
     final synopsis = widget.synopsis;
     return SizedBox(
-      width: 960,
+      // Wider than the title and the synopsis, so the badges stay beside the meta line.
+      width: 1200,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -681,20 +679,15 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
               children: [
                 KTvDetailTitle(title: widget.item.displayTitle, logo: widget.logo),
                 const SizedBox(height: 26),
-                KTvDetailMetaLine(
-                  parts: [...widget.metaParts, if (widget.contentRating != null) widget.contentRating!],
+                KTvDetailMetaRow(
+                  parts: widget.metaParts,
+                  badges: [
+                    if (widget.contentRating case final rating? when rating.isNotEmpty) KTvOutlineBadge(rating),
+                    ...widget.badges,
+                  ],
                 ),
-                if (widget.badges.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: widget.badges,
-                  ),
-                ],
                 if (synopsis != null && synopsis.isNotEmpty) ...[
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 22),
                   KTvDetailSynopsis(synopsis),
                 ],
               ],
@@ -702,7 +695,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
           ),
           // Room for the focused icon's tooltip (64 high, 12 above the button) plus a breath: it floats in this
           // gap, never over the synopsis.
-          const SizedBox(height: 100),
+          const SizedBox(height: 112),
           _actionRow(),
         ],
       ),
@@ -757,7 +750,7 @@ class KinoraTvDetailState extends State<KinoraTvDetail> with SingleTickerProvide
                   child: Stack(
                     clipBehavior: Clip.none,
                     fit: StackFit.expand,
-                    children: [if (widget.revealContent) Positioned(left: 96, bottom: 100, child: _content())],
+                    children: [if (widget.revealContent) Positioned(left: KTv.padH, bottom: 100, child: _content())],
                   ),
                 ),
               ),

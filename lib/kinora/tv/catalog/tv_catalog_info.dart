@@ -126,9 +126,9 @@ class _KTvCatalogInfoScreenState extends State<KTvCatalogInfoScreen> {
                 scrims: kTvInfoScrims,
               ),
               Positioned(
-                left: 96,
+                left: KTv.padH,
                 top: 90,
-                right: 96,
+                right: KTv.padH,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -155,7 +155,7 @@ class _KTvCatalogInfoScreenState extends State<KTvCatalogInfoScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             for (final (i, tab) in tabs.indexed) ...[
-                              if (i > 0) const SizedBox(width: 10),
+                              if (i > 0) const SizedBox(width: KTv.chipGap),
                               KTvInfoTabPill<_Tab>(
                                 key: ValueKey('ktv-info-tab-${tab.name}'),
                                 index: i,
@@ -306,9 +306,9 @@ class _Chip extends StatelessWidget {
       label: chip.semanticLabel ?? chip.label,
       excludeSemantics: true,
       child: Container(
-        height: 44,
+        height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 18),
-        decoration: const BoxDecoration(color: Color(0x33FFFFFF), borderRadius: BorderRadius.all(Radius.circular(22))),
+        decoration: const BoxDecoration(color: Color(0x33FFFFFF), borderRadius: BorderRadius.all(Radius.circular(24))),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -322,7 +322,11 @@ class _Chip extends StatelessWidget {
             Text(
               chip.label,
               maxLines: 1,
-              style: _inter.copyWith(fontSize: 22, fontWeight: FontWeight.w600, color: const Color(0xD9FFFFFF)),
+              style: _inter.copyWith(
+                fontSize: KTv.textSmall,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xD9FFFFFF),
+              ),
             ),
           ],
         ),
@@ -341,7 +345,7 @@ class _SectionLabel extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 12),
     child: Text(
       text,
-      style: _inter.copyWith(fontSize: 22, fontWeight: FontWeight.w700, color: const Color(0x99FFFFFF)),
+      style: _inter.copyWith(fontSize: KTv.textSmall, fontWeight: FontWeight.w700, color: const Color(0x99FFFFFF)),
     ),
   );
 }
@@ -400,7 +404,7 @@ class _DetailsPage extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.only(left: 96, right: 96),
+      padding: const EdgeInsets.symmetric(horizontal: KTv.padH),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -413,7 +417,7 @@ class _DetailsPage extends StatelessWidget {
                   kTvInfoField(
                     fact.label,
                     kTvInfoValue(fact.value, maxLines: 2),
-                    width: (KTv.designWidth - 192 - 2 * 56) / 3,
+                    width: (KTv.designWidth - 2 * KTv.padH - 2 * 56) / 3,
                   ),
               ],
             ),
@@ -436,21 +440,25 @@ class _RatingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 96, right: 96),
+      padding: const EdgeInsets.symmetric(horizontal: KTv.padH),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (d.ratings.isNotEmpty) ...[
             _SectionLabel(t.explore.detail.ratings),
-            Wrap(spacing: 12, runSpacing: 12, children: [for (final r in d.ratings) _Chip(r)]),
+            Wrap(spacing: KTv.chipGap, runSpacing: KTv.chipGap, children: [for (final r in d.ratings) _Chip(r)]),
             const SizedBox(height: 28),
           ],
-          if (d.chips.isNotEmpty) Wrap(spacing: 12, runSpacing: 12, children: [for (final c in d.chips) _Chip(c)]),
+          if (d.chips.isNotEmpty)
+            Wrap(spacing: KTv.chipGap, runSpacing: KTv.chipGap, children: [for (final c in d.chips) _Chip(c)]),
           if (d.recommenders.isNotEmpty) ...[
             const SizedBox(height: 28),
             for (final (i, r) in d.recommenders.indexed) ...[
               if (i > 0) const SizedBox(height: 12),
-              Text(r.title, style: _inter.copyWith(fontSize: 24, fontWeight: FontWeight.w700)),
+              Text(
+                r.title,
+                style: _inter.copyWith(fontSize: KTv.textBody, fontWeight: FontWeight.w700),
+              ),
               if (r.note != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -460,7 +468,7 @@ class _RatingsPage extends StatelessWidget {
                       r.note!,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: _inter.copyWith(fontSize: 22, color: const Color(0xD9FFFFFF)),
+                      style: _inter.copyWith(fontSize: KTv.textSmall, color: const Color(0xD9FFFFFF)),
                     ),
                   ),
                 ),
@@ -488,7 +496,7 @@ class _LinksPage extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.only(left: 96, right: 96),
+      padding: const EdgeInsets.symmetric(horizontal: KTv.padH),
       child: KTvRowHost(
         focus: row,
         nav: nav,
@@ -497,12 +505,12 @@ class _LinksPage extends StatelessWidget {
           children: [
             if (d.tags.isNotEmpty) ...[
               _SectionLabel(t.explore.detail.tags),
-              Wrap(spacing: 12, runSpacing: 12, children: [for (final tag in d.tags) _Chip(tag)]),
+              Wrap(spacing: KTv.chipGap, runSpacing: KTv.chipGap, children: [for (final tag in d.tags) _Chip(tag)]),
               const SizedBox(height: 28),
             ],
             Wrap(
-              spacing: 16,
-              runSpacing: 16,
+              spacing: KTv.buttonGap,
+              runSpacing: KTv.buttonGap,
               children: [
                 if (d.onRevealSpoilers case final reveal?)
                   pill(t.explore.detail.revealSpoilerTags, Symbols.visibility_rounded, () {
@@ -529,54 +537,54 @@ class _PosterRow extends StatelessWidget {
   final List<({CatalogItem item, String? caption})> entries;
   final void Function(CatalogItem item)? onOpen;
 
-  static const double _caption = 62;
+  static const double _caption = 108;
 
   @override
   Widget build(BuildContext context) {
-    // The row pads its first card by the page margin (80); the title column starts at 96.
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: KTvCardRow(
-        focus: row,
-        nav: nav,
-        topGap: 0,
-        itemCount: entries.length,
-        cardHeight: KTv.posterH,
-        captionHeight: _caption,
-        itemExtent: KTv.posterW,
-        itemBuilder: (context, i) {
-          final entry = entries[i];
-          return SizedBox(
-            width: KTv.posterW,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                KTvMediaCard(
-                  item: entry.item.toMediaItem(),
-                  client: null,
-                  index: i,
-                  onSelect: () => onOpen?.call(entry.item),
-                ),
-                const SizedBox(height: 12),
-                if (entry.caption != null)
-                  Text(
-                    entry.caption!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _inter.copyWith(fontSize: 18, fontWeight: FontWeight.w600, color: const Color(0x99FFFFFF)),
-                  ),
+    return KTvCardRow(
+      focus: row,
+      nav: nav,
+      topGap: 0,
+      itemCount: entries.length,
+      cardHeight: KTv.posterH,
+      captionHeight: _caption,
+      itemExtent: KTv.posterW,
+      itemBuilder: (context, i) {
+        final entry = entries[i];
+        return SizedBox(
+          width: KTv.posterW,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              KTvMediaCard(
+                item: entry.item.toMediaItem(),
+                client: null,
+                index: i,
+                onSelect: () => onOpen?.call(entry.item),
+              ),
+              const SizedBox(height: 12),
+              if (entry.caption != null)
                 Text(
-                  entry.item.year == null ? entry.item.title : '${entry.item.title} • ${entry.item.year}',
-                  maxLines: entry.caption == null ? 2 : 1,
+                  entry.caption!,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: _inter.copyWith(fontSize: 20, fontWeight: FontWeight.w600, height: 1.2),
+                  style: _inter.copyWith(
+                    fontSize: KTv.textSmall,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0x99FFFFFF),
+                  ),
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              Text(
+                entry.item.year == null ? entry.item.title : '${entry.item.title} • ${entry.item.year}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _inter.copyWith(fontSize: KTv.textSmall, fontWeight: FontWeight.w600, height: 1.2),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

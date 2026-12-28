@@ -13,6 +13,7 @@ import '../tv_button.dart';
 import '../tv_focus.dart';
 import '../tv_list.dart';
 import '../tv_side_panel.dart';
+import '../tv_text_swap.dart';
 import '../tv_tokens.dart';
 import 'tv_catalog_data.dart';
 import 'tv_catalog_info.dart';
@@ -191,7 +192,7 @@ class _KTvCatalogDetailState extends State<KTvCatalogDetail> {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final (i, build) in buttons.indexed) ...[
-            if (i > 0) SizedBox(width: _isPill(d, i) ? 16 : 14),
+            if (i > 0) const SizedBox(width: KTv.buttonGap),
             build(i, i == 0),
           ],
         ],
@@ -199,19 +200,14 @@ class _KTvCatalogDetailState extends State<KTvCatalogDetail> {
     );
   }
 
-  /// Pills are the first buttons (library copy, trailer, request); the round icons follow.
-  static bool _isPill(KTvCatalogData d, int index) {
-    final pills = (d.copies.isNotEmpty ? 1 : 0) + (d.onTrailer != null ? 1 : 0) + (d.onRequest != null ? 1 : 0);
-    return index < pills;
-  }
-
-  Widget _note(String text) {
+  Widget _note(String text, {Key? key}) {
     return Padding(
+      key: key,
       padding: const EdgeInsets.only(top: 14),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const AppIcon(Symbols.info_rounded, size: 22, fill: 1, color: Color(0x8CFFFFFF)),
+          const AppIcon(Symbols.info_rounded, size: 24, fill: 1, color: Color(0x99FFFFFF)),
           const SizedBox(width: 10),
           Flexible(
             child: Text(
@@ -221,9 +217,9 @@ class _KTvCatalogDetailState extends State<KTvCatalogDetail> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 22,
+                fontSize: KTv.textSmall,
                 fontWeight: FontWeight.w500,
-                color: Color(0x8CFFFFFF),
+                color: Color(0x99FFFFFF),
               ),
             ),
           ),
@@ -257,10 +253,10 @@ class _KTvCatalogDetailState extends State<KTvCatalogDetail> {
               ),
             ),
             Positioned(
-              left: 96,
+              left: KTv.padH,
               bottom: 100,
               child: SizedBox(
-                width: 1728,
+                width: KTv.designWidth - 2 * KTv.padH,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -268,28 +264,36 @@ class _KTvCatalogDetailState extends State<KTvCatalogDetail> {
                     RepaintBoundary(
                       key: const ValueKey('ktv-catalog-static'),
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 960),
+                        constraints: const BoxConstraints(maxWidth: 1200),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             _title(d),
                             const SizedBox(height: 26),
-                            KTvDetailMetaLine(
-                              parts: [...d.metaParts, if (d.contentRating != null) d.contentRating!],
-                              score: d.score,
+                            // The full record arrives after the page opens: the old words leave before the new ones.
+                            KTvTextSwap(
+                              child: KTvDetailMetaRow(
+                                key: ValueKey('${d.metaParts.join('|')}|${d.contentRating}|${d.score}'),
+                                parts: d.metaParts,
+                                score: d.score,
+                                badges: [
+                                  if (d.contentRating case final rating? when rating.isNotEmpty)
+                                    KTvOutlineBadge(rating),
+                                ],
+                              ),
                             ),
                             if (synopsis != null && synopsis.isNotEmpty) ...[
-                              const SizedBox(height: 20),
-                              KTvDetailSynopsis(synopsis, maxLines: 2),
+                              const SizedBox(height: 22),
+                              KTvTextSwap(child: KTvDetailSynopsis(synopsis, key: ValueKey(synopsis), maxLines: 2)),
                             ],
-                            if (d.note != null) _note(d.note!),
+                            if (d.note case final note?) KTvTextSwap(child: _note(note, key: ValueKey(note))),
                           ],
                         ),
                       ),
                     ),
                     // Room for the focused icon's tooltip, as on the title page.
-                    const SizedBox(height: 100),
+                    const SizedBox(height: 112),
                     _actionRow(d),
                   ],
                 ),

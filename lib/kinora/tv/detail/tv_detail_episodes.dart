@@ -20,7 +20,9 @@ import '../../detail/season_progress.dart';
 import '../../motion.dart';
 import '../../resume_progress.dart';
 import '../home/tv_rows.dart' show KTvCardRow;
+import '../tv_button.dart';
 import '../tv_focus.dart';
+import '../tv_text_swap.dart';
 import '../../tokens.dart';
 import '../tv_tokens.dart';
 import 'tv_detail.dart';
@@ -304,13 +306,13 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
                   children: [
                     const SizedBox(height: 84),
                     Padding(
-                      padding: const EdgeInsets.only(left: 96),
+                      padding: const EdgeInsets.only(left: KTv.padH),
                       child: _Header(d: d),
                     ),
                     const SizedBox(height: 34),
                     if (d.seasons.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(left: 80),
+                        padding: const EdgeInsets.only(left: KTv.padH),
                         child: KTvRowHost(
                           focus: _tabsRow,
                           nav: _nav,
@@ -323,7 +325,7 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
                             child: Row(
                               children: [
                                 for (final (i, s) in d.seasons.indexed) ...[
-                                  if (i > 0) const SizedBox(width: 12),
+                                  if (i > 0) const SizedBox(width: KTv.chipGap),
                                   _SeasonTab(
                                     key: ValueKey('ktv-season-tab-$i'),
                                     index: i,
@@ -380,14 +382,20 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
                     const SizedBox(height: 18),
                     if (ready)
                       Padding(
-                        padding: const EdgeInsets.only(left: 96),
+                        padding: const EdgeInsets.only(left: KTv.padH),
                         child: ValueListenableBuilder<int>(
                           valueListenable: _focusedEp,
-                          builder: (context, i, _) => _EpisodeDetails(
-                            episode: episodes[i.clamp(0, episodes.length - 1)],
-                            hideSpoilers: d.hideSpoilers,
-                            fallbackRating: d.contentRating,
-                          ),
+                          builder: (context, i, _) {
+                            final episode = episodes[i.clamp(0, episodes.length - 1)];
+                            return KTvTextSwap(
+                              child: _EpisodeDetails(
+                                key: ValueKey(episode.id),
+                                episode: episode,
+                                hideSpoilers: d.hideSpoilers,
+                                fallbackRating: d.contentRating,
+                              ),
+                            );
+                          },
                         ),
                       ),
                   ],
@@ -436,7 +444,11 @@ class _Header extends StatelessWidget {
           Text(
             parts.join('   •   '),
             maxLines: 1,
-            style: _inter.copyWith(fontSize: 23, fontWeight: FontWeight.w600, color: const Color(0xD9FFFFFF)),
+            style: _inter.copyWith(
+              fontSize: KTv.textSmall,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xD9FFFFFF),
+            ),
           ),
         ],
       ],
@@ -479,13 +491,14 @@ class _SeasonTabState extends State<_SeasonTab> {
   Widget build(BuildContext context) {
     final onLight = _focused;
     final progress = widget.progress;
+    final count = widget.count;
     return KTvFocusable(
       index: widget.index,
       ring: false,
       shadow: false,
-      scale: 1,
+      scale: KTv.buttonFocusScale,
       scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(14)),
+      borderRadius: const BorderRadius.all(Radius.circular(KTv.pillHeight / 2)),
       semanticLabel: progress == null ? widget.label : '${widget.label}, ${progress.semanticLabel}',
       onSelect: widget.onSelect,
       onFocusChange: (focused) {
@@ -493,39 +506,36 @@ class _SeasonTabState extends State<_SeasonTab> {
         if (focused) widget.onFocus();
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        height: KTv.pillHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 28),
         decoration: BoxDecoration(
-          color: _focused ? const Color(0xFFFFFFFF) : (widget.selected ? const Color(0x33FFFFFF) : null),
-          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          color: _focused ? KTv.focusFill : (widget.selected ? KTv.selectedFill : null),
+          borderRadius: const BorderRadius.all(Radius.circular(KTv.pillHeight / 2)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  widget.label,
-                  maxLines: 1,
-                  style: _inter.copyWith(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: onLight ? const Color(0xFF000000) : const Color(0xD9FFFFFF),
-                  ),
-                ),
-                if (widget.count != null)
-                  Text(
-                    widget.count!,
-                    maxLines: 1,
-                    style: _inter.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w500,
-                      color: onLight ? const Color(0xB3000000) : const Color(0xBFFFFFFF),
-                    ),
-                  ),
-              ],
+            Text(
+              widget.label,
+              maxLines: 1,
+              style: _inter.copyWith(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: onLight ? KTv.onFocus : (widget.selected ? KColors.text : const Color(0xCCFFFFFF)),
+              ),
             ),
+            if (count != null) ...[
+              const SizedBox(width: 14),
+              Text(
+                count,
+                maxLines: 1,
+                style: _inter.copyWith(
+                  fontSize: KTv.textSmall,
+                  fontWeight: FontWeight.w500,
+                  color: onLight ? const Color(0xB3000000) : const Color(0xBFFFFFFF),
+                ),
+              ),
+            ],
             if (progress != null) ...[
               const SizedBox(width: 14),
               KSeasonProgressMark(progress: progress, size: 28, onLight: onLight),
@@ -701,7 +711,7 @@ class _RowPlaceholder extends StatelessWidget {
       height: kTvEpisodeThumbH + 2 * KTv.focusBleed,
       child: loading
           ? Padding(
-              padding: const EdgeInsets.fromLTRB(96, KTv.focusBleed, 0, KTv.focusBleed),
+              padding: const EdgeInsets.fromLTRB(KTv.padH, KTv.focusBleed, 0, KTv.focusBleed),
               child: Row(
                 children: [
                   for (var i = 0; i < 4; i++)
@@ -722,12 +732,12 @@ class _RowPlaceholder extends StatelessWidget {
               ),
             )
           : Padding(
-              padding: const EdgeInsets.only(left: 96),
+              padding: const EdgeInsets.only(left: KTv.padH),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
                   t.tvDetail.noEpisodes,
-                  style: _inter.copyWith(fontSize: 24, color: const Color(0x99FFFFFF)),
+                  style: _inter.copyWith(fontSize: KTv.textBody, color: const Color(0x99FFFFFF)),
                 ),
               ),
             ),
@@ -749,41 +759,22 @@ class _RowError extends StatelessWidget {
     return SizedBox(
       height: kTvEpisodeThumbH + 2 * KTv.focusBleed,
       child: Padding(
-        padding: const EdgeInsets.only(left: 96),
+        padding: const EdgeInsets.only(left: KTv.padH),
         child: Align(
           alignment: Alignment.centerLeft,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(message, style: _inter.copyWith(fontSize: 24, color: const Color(0x99FFFFFF))),
+              Text(
+                message,
+                style: _inter.copyWith(fontSize: KTv.textBody, color: const Color(0x99FFFFFF)),
+              ),
               const SizedBox(height: 20),
               KTvRowHost(
                 focus: row,
                 nav: nav,
-                child: KTvFocusable(
-                  index: 0,
-                  scrollIntoView: false,
-                  borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
-                  semanticLabel: t.common.retry,
-                  onSelect: onRetry,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: const Color(0xBF3C3C42),
-                      borderRadius: BorderRadius.circular(KTv.pillHeight / 2),
-                    ),
-                    child: SizedBox(
-                      height: KTv.pillHeight,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 30),
-                        child: Center(
-                          widthFactor: 1,
-                          child: Text(t.common.retry, style: KText.button.copyWith(fontSize: 24, height: 1)),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                child: KTvButton(label: t.common.retry, icon: Symbols.refresh_rounded, index: 0, onSelect: onRetry),
               ),
             ],
           ),
@@ -796,7 +787,7 @@ class _RowError extends StatelessWidget {
 // ---------------------------------------------------------------- details ---
 
 class _EpisodeDetails extends StatelessWidget {
-  const _EpisodeDetails({required this.episode, required this.hideSpoilers, this.fallbackRating});
+  const _EpisodeDetails({super.key, required this.episode, required this.hideSpoilers, this.fallbackRating});
 
   final MediaItem episode;
   final bool hideSpoilers;
@@ -810,14 +801,17 @@ class _EpisodeDetails extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(
           label,
-          style: _inter.copyWith(fontSize: 19, fontWeight: FontWeight.w600, color: const Color(0x99FFFFFF)),
+          style: _inter.copyWith(fontSize: KTv.textSmall, fontWeight: FontWeight.w600, color: const Color(0x99FFFFFF)),
         ),
       ),
       value,
     ],
   );
 
-  static Widget _text(String text) => Text(text, style: _inter.copyWith(fontSize: 23, fontWeight: FontWeight.w700));
+  static Widget _text(String text) => Text(
+    text,
+    style: _inter.copyWith(fontSize: KTv.textBody, fontWeight: FontWeight.w700),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -850,7 +844,7 @@ class _EpisodeDetails extends StatelessWidget {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: _inter.copyWith(
-                fontSize: 25,
+                fontSize: KTv.textBody,
                 height: 1.45,
                 fontWeight: FontWeight.w500,
                 color: const Color(0xE6FFFFFF),

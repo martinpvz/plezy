@@ -15,6 +15,7 @@ import '../../../widgets/optimized_media_image.dart';
 import '../../loader.dart';
 import '../tv_button.dart';
 import '../tv_focus.dart';
+import '../tv_tokens.dart';
 import 'tv_music_art.dart';
 import 'tv_music_widgets.dart';
 
@@ -69,7 +70,7 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
   static const double _card = 220;
   static const double _gap = 24;
   static const double _slot = _card + _gap;
-  static const double _side = 120;
+  static const double _side = KTv.padH;
   static const double _headerH = 470;
   static const double _groupH = 380;
 
@@ -270,7 +271,7 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
     final genres = artist.genres ?? const <String>[];
     final summary = artist.summary;
     return Padding(
-      padding: const EdgeInsets.only(left: _side, right: 160, top: 90),
+      padding: const EdgeInsets.only(left: _side, right: _side, top: 90),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -304,7 +305,7 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
                       summary,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: KTvMusic.text(22, weight: FontWeight.w400, color: KTvMusic.quiet, height: 1.35),
+                      style: KTvMusic.text(KTv.textSmall, weight: FontWeight.w400, color: KTvMusic.quiet, height: 1.35),
                     ),
                   ),
                 const Spacer(),
@@ -345,7 +346,7 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
           onSelect: widget.onPlay,
           onKeyEvent: keys(_play),
         ),
-        const SizedBox(width: 20),
+        const SizedBox(width: KTv.buttonGap),
         KTvButton(
           label: t.music.shuffleShort,
           icon: Symbols.shuffle_rounded,
@@ -355,7 +356,7 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
           onKeyEvent: keys(_shuffle),
         ),
         if (mix != null) ...[
-          const SizedBox(width: 20),
+          const SizedBox(width: KTv.buttonGap),
           KTvButton(
             label: t.music.instantMix,
             icon: Symbols.auto_awesome_rounded,
@@ -365,7 +366,7 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
             onKeyEvent: keys(_mix),
           ),
         ],
-        const SizedBox(width: 20),
+        const SizedBox(width: KTv.buttonGap),
         MediaContextMenu(
           key: _artistMenu,
           item: widget.artist,
@@ -537,7 +538,7 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
                 if (year != null)
                   Text(
                     '$year',
-                    style: KTvMusic.text(21, weight: FontWeight.w500, color: KTvMusic.quiet),
+                    style: KTvMusic.text(KTv.textSmall, weight: FontWeight.w500, color: KTvMusic.quiet),
                   ),
               ],
             ),

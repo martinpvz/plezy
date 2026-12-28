@@ -22,6 +22,7 @@ import 'package:plezy/kinora/tv/detail/tv_detail_info.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail_parts.dart';
 import 'package:plezy/kinora/tv/detail/tv_detail_widgets.dart';
 import 'package:plezy/kinora/tv/tv_focus.dart';
+import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/kinora/tv/tv_side_panel.dart';
 import 'package:plezy/media/media_kind.dart';
@@ -111,13 +112,14 @@ Widget _movie({
   double? progress,
   String title = 'Fjord',
   String synopsis = _long,
+  List<String> metaParts = const ['Película', 'Drama', '2025', '2 h 8 min'],
 }) {
   return KinoraTvDetail(
     item: testMediaItem(id: 'm', title: title, serverId: 's1'),
     client: null,
     playLabel: 'Reproducir',
     onPlay: () => opened?.add('play'),
-    metaParts: const ['Película', 'Drama', '2025', '2 h 8 min'],
+    metaParts: metaParts,
     contentRating: 'PG-13',
     badges: kTvQualityBadges(traits: traits),
     traits: traits,
@@ -215,14 +217,16 @@ Widget _failedShow({int seasons = 0, VoidCallback? retry}) {
   );
 }
 
-/// Every season tab sits whole inside the safe area (80 px of margin, on both sides).
+/// Every season tab sits whole inside the safe area (80 px of margin, on both sides), give or take the little the
+/// focused one grows.
 void _expectFocusedTabInSafeArea(WidgetTester tester) {
   final focused = FocusManager.instance.primaryFocus!.context!;
   final rect = tester.getRect(
     find.descendant(of: find.byWidget(focused.widget), matching: find.byType(Container)).first,
   );
-  expect(rect.left, greaterThanOrEqualTo(80 - 0.5), reason: 'tab ${_focusLabel()} left');
-  expect(rect.right, lessThanOrEqualTo(1920 - 80 + 0.5), reason: 'tab ${_focusLabel()} right');
+  final grown = rect.width * (KTv.buttonFocusScale - 1) / 2 + 0.5;
+  expect(rect.left, greaterThanOrEqualTo(80 - grown), reason: 'tab ${_focusLabel()} left');
+  expect(rect.right, lessThanOrEqualTo(1920 - 80 + grown), reason: 'tab ${_focusLabel()} right');
 }
 
 String? _focusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
@@ -362,6 +366,21 @@ void main() {
       final bottom = tester.getRect(find.byType(KTvPrimaryPill)).bottom;
       expect(bottom, lessThanOrEqualTo(1080));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('one left edge, the badges beside the meta line and 24 between the buttons', (tester) async {
+      // Short parts: the test font is far wider than Inter.
+      await _pump(tester, _movie(metaParts: const ['Drama', '2025']));
+      await tester.pumpAndSettle();
+      final title = tester.getRect(find.text('Fjord'));
+      expect(title.left, KTv.padH);
+      final meta = tester.getRect(find.textContaining('Drama'));
+      expect(meta.left, KTv.padH);
+      final badge = tester.getRect(find.widgetWithText(KTvOutlineBadge, 'PG-13'));
+      expect(badge.center.dy, closeTo(meta.center.dy, 1));
+      expect(badge.left, greaterThan(meta.right));
+      final buttons = find.byType(KTvIconButton);
+      expect(tester.getRect(buttons.at(1)).left - tester.getRect(buttons.at(0)).right, KTv.buttonGap);
     });
 
     testWidgets('moving between the buttons repaints neither the title nor the synopsis', (tester) async {
@@ -736,6 +755,8 @@ void main() {
       expect(find.text('6 episodios'), findsOneWidget);
       expect(find.text('10 episodios'), findsNothing);
       await _key(tester, LogicalKeyboardKey.arrowRight);
+      // The old words leave before the new ones come in.
+      await tester.pumpAndSettle();
       expect(_focusLabel(), 'episodes[3]');
       expect(find.text('Ep 3'), findsOneWidget);
       expect(find.text('Resumen secreto 3'), findsOneWidget);

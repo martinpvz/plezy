@@ -12,7 +12,7 @@ import 'package:plezy/kinora/tv/detail/tv_detail_widgets.dart';
 import 'package:plezy/kinora/tv/tv_button.dart';
 import 'package:plezy/kinora/tv/tv_focus.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
-import 'package:plezy/kinora/tv/tv_tokens.dart' show KTvCanvas;
+import 'package:plezy/kinora/tv/tv_tokens.dart' show KTv, KTvCanvas;
 import 'package:plezy/kinora/tv/tv_side_panel.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/models/catalog/catalog_item.dart';
@@ -177,7 +177,7 @@ void main() {
       // The meta line: type, genre, year, duration and the certificate, bullets between.
       final meta = tester.widget<Text>(find.textContaining('Película'));
       expect(meta.textSpan!.toPlainText(), contains('Película'));
-      expect(meta.textSpan!.toPlainText(), contains('PG-13'));
+      expect(find.widgetWithText(KTvOutlineBadge, 'PG-13'), findsOneWidget);
       expect(meta.textSpan!.toPlainText(), endsWith('7,8'), reason: 'decimal comma in Spanish');
       expect(tester.takeException(), isNull);
     });
@@ -244,9 +244,9 @@ void main() {
       }
 
       expect(fillOf(_trailerKey), const Color(0xFFFFFFFF), reason: 'focused');
-      expect(fillOf(_requestKey), const Color(0x33FFFFFF), reason: '20 % white at rest');
+      expect(fillOf(_requestKey), KTv.glass, reason: 'grey glass at rest');
       await _key(tester, LogicalKeyboardKey.arrowRight);
-      expect(fillOf(_trailerKey), const Color(0x33FFFFFF));
+      expect(fillOf(_trailerKey), KTv.glass);
       expect(fillOf(_requestKey), const Color(0xFFFFFFFF));
     });
 

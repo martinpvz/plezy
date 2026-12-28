@@ -17,7 +17,7 @@ import '../../tokens.dart';
 import '../tv_tokens.dart';
 
 /// The pieces of the minimal TV detail page (Detalle / Serie / MasInfo /
-/// Episodios mockups): the white play pill, the round icon buttons with their
+/// Episodios mockups): the play pill, the round icon buttons with their
 /// tooltip, the backdrop and the route the secondary screens open in.
 
 const TextStyle _inter = TextStyle(fontFamily: 'Inter', color: Color(0xFFFFFFFF));
@@ -162,7 +162,8 @@ const List<KTvScrim> kTvDetailScrims = [
   ),
 ];
 
-/// Más información: a heavier left scrim under the tabs and the text.
+/// Más información: a heavier left scrim under the tabs and the text, and an even shade below so the names of a row
+/// that crosses the whole screen read over a bright picture too.
 const List<KTvScrim> kTvInfoScrims = [
   KTvScrim(
     LinearGradient(
@@ -170,6 +171,14 @@ const List<KTvScrim> kTvInfoScrims = [
       end: Alignment.centerRight,
       colors: [Color(0xE0000000), Color(0xB3000000), Color(0x40000000), Color(0x26000000)],
       stops: [0, 0.4, 0.75, 1],
+    ),
+  ),
+  KTvScrim(
+    LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0x00000000), Color(0x66000000), Color(0x99000000)],
+      stops: [0.15, 0.45, 1],
     ),
   ),
 ];

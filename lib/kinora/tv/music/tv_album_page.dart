@@ -12,6 +12,8 @@ import '../../../utils/formatters.dart';
 import '../../../widgets/media_context_menu.dart';
 import '../../loader.dart';
 import '../tv_button.dart';
+import '../tv_text_swap.dart';
+import '../tv_tokens.dart';
 import 'tv_music_art.dart';
 import 'tv_music_widgets.dart';
 import 'tv_track_row.dart';
@@ -227,7 +229,7 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
         children: [
           Positioned.fill(child: KTvMusicBackdrop(art: _art)),
           Positioned(
-            left: 120,
+            left: KTv.padH,
             top: 0,
             bottom: 0,
             width: 680,
@@ -256,11 +258,15 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
                 if (meta.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      toBulletedString(meta),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KTvMusic.text(24, weight: FontWeight.w500, color: KTvMusic.quiet),
+                    // The count and the length arrive with the tracks.
+                    child: KTvTextSwap(
+                      child: Text(
+                        toBulletedString(meta),
+                        key: ValueKey(toBulletedString(meta)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: KTvMusic.text(24, weight: FontWeight.w500, color: KTvMusic.quiet),
+                      ),
                     ),
                   ),
                 const SizedBox(height: 32),
@@ -268,7 +274,7 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
               ],
             ),
           ),
-          Positioned(left: 880, right: 100, top: 40, bottom: 40, child: _right(context)),
+          Positioned(left: 800, right: KTv.padH, top: 40, bottom: 40, child: _right(context)),
         ],
       ),
     );
@@ -295,7 +301,7 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
             ),
           ),
         ),
-        const SizedBox(width: 20),
+        const SizedBox(width: KTv.buttonGap),
         Flexible(
           child: KTvButton(
             label: t.music.shuffleShort,
@@ -311,7 +317,7 @@ class KTvAlbumPageState extends State<KTvAlbumPage> with SingleTickerProviderSta
             ),
           ),
         ),
-        const SizedBox(width: 20),
+        const SizedBox(width: KTv.buttonGap),
         MediaContextMenu(
           key: _albumMenu,
           item: widget.album,

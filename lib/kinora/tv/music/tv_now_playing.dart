@@ -13,6 +13,8 @@ import '../../../services/music/music_playback_service.dart';
 import '../../../widgets/media_context_menu.dart';
 import '../../../widgets/music/repeat_mode.dart';
 import '../tv_button.dart';
+import '../tv_text_swap.dart';
+import '../tv_tokens.dart';
 import 'tv_lyrics_view.dart';
 import 'tv_music_art.dart';
 import 'tv_music_widgets.dart';
@@ -63,8 +65,9 @@ class KTvNowPlayingPage extends StatefulWidget {
 }
 
 class KTvNowPlayingPageState extends State<KTvNowPlayingPage> with SingleTickerProviderStateMixin {
-  static const double _coverSide = 600;
-  static const double _textLeft = 860;
+  /// Both halves keep the page margin: the cover on the left one, the text column on the right one.
+  static const double _coverSide = 640;
+  static const double _textLeft = KTv.padH + _coverSide + 120;
 
   late final KTvMusicArt _art = KTvMusicArt(vsync: this);
 
@@ -233,7 +236,7 @@ class KTvNowPlayingPageState extends State<KTvNowPlayingPage> with SingleTickerP
           children: [
             Positioned.fill(child: KTvMusicBackdrop(art: _art)),
             Positioned(
-              left: 160,
+              left: KTv.padH,
               top: 0,
               bottom: 0,
               width: _coverSide,
@@ -243,7 +246,7 @@ class KTvNowPlayingPageState extends State<KTvNowPlayingPage> with SingleTickerP
             ),
             Positioned(
               left: _textLeft,
-              right: 120,
+              right: KTv.padH,
               top: 0,
               bottom: 0,
               child: _showLyrics ? _lyricsColumn(track, artist) : _controlsColumn(track, artist, source, loading),
@@ -259,22 +262,30 @@ class KTvNowPlayingPageState extends State<KTvNowPlayingPage> with SingleTickerP
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 96),
-        Text(
-          track.title ?? '',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: KTvMusic.text(40, weight: FontWeight.w800, height: 1.15),
-        ),
-        if (artist != null && artist.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              artist,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: KTvMusic.text(26, weight: FontWeight.w500, color: KTvMusic.grey),
-            ),
+        KTvTextSwap(
+          child: Column(
+            key: ValueKey(track.globalKey),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                track.title ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: KTvMusic.text(40, weight: FontWeight.w800, height: 1.15),
+              ),
+              if (artist != null && artist.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: KTvMusic.text(26, weight: FontWeight.w500, color: KTvMusic.grey),
+                  ),
+                ),
+            ],
           ),
+        ),
         const SizedBox(height: 12),
         Expanded(
           child: KTvLyricsView(lyricsFuture: widget.lyricsFor(track), focusNode: _lyricsPane),
@@ -297,11 +308,14 @@ class KTvNowPlayingPageState extends State<KTvNowPlayingPage> with SingleTickerP
                   : Semantics(
                       label: widget.sourceLabel,
                       excludeSemantics: widget.sourceLabel != null,
-                      child: Text(
-                        source,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KTvMusic.text(26, weight: FontWeight.w600, color: KTvMusic.quiet),
+                      child: KTvTextSwap(
+                        child: Text(
+                          source,
+                          key: ValueKey(source),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: KTvMusic.text(26, weight: FontWeight.w600, color: KTvMusic.quiet),
+                        ),
                       ),
                     ),
             ),
@@ -325,26 +339,35 @@ class KTvNowPlayingPageState extends State<KTvNowPlayingPage> with SingleTickerP
           ],
         ),
         const SizedBox(height: 4),
-        Text(
-          track.title ?? '',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: KTvMusic.text(64, weight: FontWeight.w800, height: 1.1),
-        ),
-        if (artist != null && artist.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(
-              artist,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: KTvMusic.text(34, weight: FontWeight.w500, color: KTvMusic.grey),
-            ),
+        KTvTextSwap(
+          child: Column(
+            key: ValueKey(track.globalKey),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                track.title ?? '',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: KTvMusic.text(64, weight: FontWeight.w800, height: 1.1),
+              ),
+              if (artist != null && artist.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: KTvMusic.text(34, weight: FontWeight.w500, color: KTvMusic.grey),
+                  ),
+                ),
+            ],
           ),
+        ),
         const SizedBox(height: 40),
         Align(
           alignment: Alignment.centerLeft,
           child: KTvSeekBar(
+            width: double.infinity,
             trackKey: track.globalKey,
             focusNode: _seek,
             onUp: _overflow.requestFocus,
@@ -426,7 +449,7 @@ class KTvNowPlayingPageState extends State<KTvNowPlayingPage> with SingleTickerP
                 trap: {LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowDown},
               ),
             ),
-            const SizedBox(width: 20),
+            const SizedBox(width: KTv.buttonGap),
             KTvButton(
               label: t.music.upNext,
               icon: Symbols.queue_music_rounded,

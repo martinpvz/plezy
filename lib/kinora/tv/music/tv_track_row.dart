@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../focus/dpad_navigator.dart';
 import '../../../widgets/app_icon.dart';
 import '../tv_list.dart';
+import '../tv_tokens.dart';
 import 'tv_music_widgets.dart';
 
 /// One row of a TV music list (an album's tracks, the queue), built on
@@ -210,7 +211,7 @@ class _Body extends StatelessWidget {
                   subtitle!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: KTvMusic.text(20, weight: FontWeight.w500, color: soft, height: 1.25),
+                  style: KTvMusic.text(KTv.textSmall, weight: FontWeight.w500, color: soft, height: 1.25),
                 ),
             ],
           ),

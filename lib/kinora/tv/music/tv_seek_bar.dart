@@ -8,6 +8,7 @@ import '../../../focus/dpad_navigator.dart';
 import '../../../focus/key_event_utils.dart';
 import '../../../media/stepped_seek.dart';
 import '../../../services/music/music_playback_service.dart';
+import '../tv_tokens.dart';
 import 'tv_music_widgets.dart';
 
 /// The progress line of the TV player: a white line over a grey track, the
@@ -165,7 +166,7 @@ class _KTvSeekBarState extends State<KTvSeekBar> {
                 final (played, length) = view;
                 final fraction = length > Duration.zero ? (played.inSeconds / length.inSeconds).clamp(0.0, 1.0) : 0.0;
                 final timeStyle = KTvMusic.text(
-                  22,
+                  KTv.textSmall,
                   weight: FontWeight.w600,
                   color: _focused ? KTvMusic.white : KTvMusic.quiet,
                 );

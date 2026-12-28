@@ -5,6 +5,7 @@ import '../../../i18n/strings.g.dart';
 import '../home/tv_rows.dart' show KTvCardRow;
 import '../tv_focus.dart';
 import '../tv_side_panel.dart';
+import '../tv_tokens.dart';
 import '../../tokens.dart';
 import 'tv_detail.dart';
 import 'tv_detail_parts.dart';
@@ -87,9 +88,9 @@ class _KTvInfoScreenState extends State<KTvInfoScreen> {
                 scrims: kTvInfoScrims,
               ),
               Positioned(
-                left: 96,
+                left: KTv.padH,
                 top: 90,
-                right: 96,
+                right: KTv.padH,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -112,7 +113,7 @@ class _KTvInfoScreenState extends State<KTvInfoScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           for (final (i, tab) in tabs.indexed) ...[
-                            if (i > 0) const SizedBox(width: 10),
+                            if (i > 0) const SizedBox(width: KTv.chipGap),
                             KTvInfoTabPill<_InfoTab>(
                               key: ValueKey('ktv-info-tab-${tab.name}'),
                               index: i,
@@ -192,9 +193,9 @@ class _KTvInfoTabPillState<T> extends State<KTvInfoTabPill<T>> {
       autofocus: widget.autofocus,
       ring: false,
       shadow: false,
-      scale: 1,
+      scale: KTv.buttonFocusScale,
       scrollIntoView: false,
-      borderRadius: const BorderRadius.all(Radius.circular(28)),
+      borderRadius: const BorderRadius.all(Radius.circular(KTv.pillHeight / 2)),
       semanticLabel: widget.label,
       onFocusChange: (focused) {
         setState(() => _focused = focused);
@@ -205,11 +206,11 @@ class _KTvInfoTabPillState<T> extends State<KTvInfoTabPill<T>> {
         builder: (context, tab, _) {
           final shown = tab == widget.tab;
           return Container(
-            height: 56,
+            height: KTv.pillHeight,
             padding: const EdgeInsets.symmetric(horizontal: 28),
             decoration: BoxDecoration(
-              color: _focused ? const Color(0xFFFFFFFF) : (shown ? const Color(0x33FFFFFF) : null),
-              borderRadius: const BorderRadius.all(Radius.circular(28)),
+              color: _focused ? KTv.focusFill : (shown ? KTv.selectedFill : null),
+              borderRadius: const BorderRadius.all(Radius.circular(KTv.pillHeight / 2)),
             ),
             child: Center(
               widthFactor: 1,
@@ -217,9 +218,9 @@ class _KTvInfoTabPillState<T> extends State<KTvInfoTabPill<T>> {
                 widget.label,
                 maxLines: 1,
                 style: _inter.copyWith(
-                  fontSize: 22,
+                  fontSize: 24,
                   fontWeight: _focused ? FontWeight.w700 : FontWeight.w600,
-                  color: _focused ? const Color(0xFF000000) : const Color(0xD9FFFFFF),
+                  color: _focused ? KTv.onFocus : (shown ? KColors.text : const Color(0xCCFFFFFF)),
                 ),
               ),
             ),
@@ -236,7 +237,7 @@ Widget kTvInfoLabel(String text) => Padding(
   padding: const EdgeInsets.only(bottom: 6),
   child: Text(
     text,
-    style: _inter.copyWith(fontSize: 19, fontWeight: FontWeight.w600, color: const Color(0x99FFFFFF)),
+    style: _inter.copyWith(fontSize: KTv.textSmall, fontWeight: FontWeight.w600, color: const Color(0x99FFFFFF)),
   ),
 );
 
@@ -244,7 +245,7 @@ Widget kTvInfoValue(String text, {int maxLines = 2}) => Text(
   text,
   maxLines: maxLines,
   overflow: TextOverflow.ellipsis,
-  style: _inter.copyWith(fontSize: 23, fontWeight: FontWeight.w600, height: 1.4),
+  style: _inter.copyWith(fontSize: KTv.textBody, fontWeight: FontWeight.w600, height: 1.4),
 );
 
 Widget kTvInfoField(String label, Widget value, {double? width}) {
@@ -317,7 +318,7 @@ class KTvInfoPage extends StatelessWidget {
     final castNames = [for (final c in d.cast.take(4)) c.name];
     final rating = d.contentRating;
     return Padding(
-      padding: const EdgeInsets.only(left: 96),
+      padding: const EdgeInsets.only(left: KTv.padH),
       child: SizedBox(
         width: 1000,
         child: Column(
@@ -387,23 +388,19 @@ class KTvCastPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The row pads its first card by the page margin (80); the title column starts at 96.
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: KTvCardRow(
-        key: const ValueKey('ktv-info-cast'),
-        focus: row,
-        nav: nav,
-        topGap: 0,
-        itemCount: d.cast.length,
-        cardHeight: KTvCastCard.height,
-        itemExtent: KTvCastCard.photo,
-        itemBuilder: (context, i) => KTvCastCard(
-          entry: d.cast[i],
-          client: d.clientFor?.call(d.item) ?? d.client,
-          index: i,
-          onSelect: () => d.onCast?.call(i),
-        ),
+    return KTvCardRow(
+      key: const ValueKey('ktv-info-cast'),
+      focus: row,
+      nav: nav,
+      topGap: 0,
+      itemCount: d.cast.length,
+      cardHeight: KTvCastCard.height,
+      itemExtent: KTvCastCard.photo,
+      itemBuilder: (context, i) => KTvCastCard(
+        entry: d.cast[i],
+        client: d.clientFor?.call(d.item) ?? d.client,
+        index: i,
+        onSelect: () => d.onCast?.call(i),
       ),
     );
   }
@@ -448,7 +445,7 @@ class _FilePage extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.only(left: 96),
+      padding: const EdgeInsets.only(left: KTv.padH),
       child: Wrap(
         spacing: 56,
         runSpacing: 30,

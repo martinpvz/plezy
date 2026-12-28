@@ -72,6 +72,8 @@ void main() {
     tester,
   ) async {
     await open(tester, tracks(20));
+    // The count arrives with the tracks and swaps in.
+    await tester.pumpAndSettle();
     expect(find.byType(KTvAlbumPage), findsOneWidget);
     expect(find.text(t.common.play), findsOneWidget);
     expect(focusLabel(), 'tv_album_play');

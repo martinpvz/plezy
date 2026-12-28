@@ -14,6 +14,7 @@ import '../../tokens.dart';
 import '../../detail/detail_traits.dart';
 import '../../detail/season_progress.dart';
 import '../tv_focus.dart';
+import '../tv_tokens.dart';
 
 /// The pieces of the TV detail page (Pelicula.dc.html / Detalle.dc.html):
 /// badges, the back button, the cast card and the spoiler-safe stills.
@@ -171,6 +172,30 @@ class KTvDetailMetaLine extends StatelessWidget {
   }
 }
 
+/// The meta line and the badges beside it: one line when they fit, the badges under it when they do not.
+class KTvDetailMetaRow extends StatelessWidget {
+  const KTvDetailMetaRow({super.key, required this.parts, this.score, this.badges = const []});
+
+  final List<String> parts;
+  final String? score;
+  final List<Widget> badges;
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = KTvDetailMetaLine(parts: parts, score: score);
+    if (badges.isEmpty) return meta;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (parts.isNotEmpty || score != null) Padding(padding: const EdgeInsets.only(right: 8), child: meta),
+        ...badges,
+      ],
+    );
+  }
+}
+
 /// The page's synopsis: [maxLines] (three) lines, 860 wide.
 class KTvDetailSynopsis extends StatelessWidget {
   const KTvDetailSynopsis(this.text, {super.key, this.maxLines = 3});
@@ -307,7 +332,11 @@ List<Widget> kTvQualityBadges({
         spacing: 8,
         entrySpacing: 18,
         foregroundColor: const Color(0xD9FFFFFF),
-        textStyle: _inter.copyWith(fontSize: 22, fontWeight: FontWeight.w700, color: const Color(0xD9FFFFFF)),
+        textStyle: _inter.copyWith(
+          fontSize: KTv.textSmall,
+          fontWeight: FontWeight.w700,
+          color: const Color(0xD9FFFFFF),
+        ),
       ),
     if (contentRating != null && contentRating.isNotEmpty) KTvOutlineBadge(contentRating),
   ];
@@ -430,9 +459,9 @@ class KTvCastCard extends StatelessWidget {
   final VoidCallback onSelect;
 
   static const double photo = 196;
-  // Name 22 × 1.2 (26.4) + role 19 × 1.25 (23.75) is already past 50, plus
-  // slack so a larger system font does not overflow the fixed-height card.
-  static const double height = photo + 14 + 26 + 24 + 10;
+  // Name 24 × 1.2 (29) + role 23 × 1.25 (29), plus slack so a larger system
+  // font does not overflow the fixed-height card.
+  static const double height = photo + 14 + 29 + 29 + 12;
 
   @override
   Widget build(BuildContext context) {
@@ -477,7 +506,7 @@ class KTvCastCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: _inter.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.2),
+                  style: _inter.copyWith(fontSize: 24, fontWeight: FontWeight.w600, height: 1.2),
                 ),
                 if (entry.role != null)
                   Text(
@@ -486,10 +515,10 @@ class KTvCastCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: _inter.copyWith(
-                      fontSize: 19,
+                      fontSize: KTv.textSmall,
                       fontWeight: FontWeight.w500,
                       height: 1.25,
-                      color: const Color(0x8CFFFFFF),
+                      color: const Color(0xB3FFFFFF),
                     ),
                   ),
               ],

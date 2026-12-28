@@ -11,6 +11,7 @@ import '../../../media/media_item.dart';
 import '../../../services/music/music_playback_service.dart';
 import '../../../utils/formatters.dart';
 import '../tv_side_panel.dart';
+import '../tv_tokens.dart';
 import 'tv_music_widgets.dart';
 import 'tv_track_row.dart';
 
@@ -110,7 +111,7 @@ class _KTvQueuePanelState extends State<KTvQueuePanel> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
             child: Text(
               t.music.trackCount(n: queue.length),
-              style: KTvMusic.text(22, weight: FontWeight.w500, color: KTvMusic.quiet),
+              style: KTvMusic.text(KTv.textSmall, weight: FontWeight.w500, color: KTvMusic.quiet),
             ),
           ),
           Expanded(

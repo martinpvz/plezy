@@ -159,7 +159,8 @@ void main() {
 
     service.index = 2;
     service.notifyListeners();
-    await tester.pump();
+    // The old title leaves before the new one comes in.
+    await tester.pumpAndSettle();
     expect(find.text('Song 2'), findsWidgets);
     expect(focusLabel(), 'tv_np_repeat');
 
