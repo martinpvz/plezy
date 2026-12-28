@@ -74,6 +74,7 @@ import '../theme/kinora_look.dart';
 import '../kinora/shell/kinora_shell.dart';
 import '../kinora/tv/tv_layout.dart';
 import '../kinora/tv/tv_page_route.dart';
+import '../kinora/tv/tv_auth_notice.dart';
 import '../kinora/tv/tv_menu.dart';
 import '../kinora/tv/tv_tokens.dart';
 import '../kinora/tv/tv_top_bar.dart';
@@ -1302,7 +1303,8 @@ class _MainScreenState extends State<MainScreen>
         : _screens[i];
     return Column(
       children: [
-        const AuthErrorBanner(),
+        // The TV says it in a toast and in the avatar's menu ([KTvAuthNotice]).
+        if (tvTopInset == 0) const AuthErrorBanner(),
         Expanded(
           child: crossFade
               ? KinoraFadeIndexedStack(index: _currentIndex, children: _screens)
@@ -2526,6 +2528,8 @@ class _MainScreenState extends State<MainScreen>
                   clipBehavior: Clip.hardEdge,
                   children: [
                     const Positioned.fill(child: ColoredBox(color: KColors.bg)),
+                    // Positioned: a loose child would size the Stack to itself.
+                    const Positioned(left: 0, top: 0, child: KTvAuthNotice()),
                     Positioned.fill(
                       child: FocusScope(
                         node: _contentFocusScope,
@@ -2575,7 +2579,7 @@ class _MainScreenState extends State<MainScreen>
                                 _selectTab(tab);
                                 _focusContent(restorePreviousFocus: restorePreviousFocus);
                               },
-                              avatar: const _KinoraTvAvatar(),
+                              avatar: const KTvAuthBadge(child: _KinoraTvAvatar()),
                               onAvatarSelect: () => unawaited(_showKinoraTvMenu(barTabs)),
                               // Down from the bar lands on the page's own first
                               // target (Home: the hero's Play; Películas /
@@ -2606,9 +2610,10 @@ class _MainScreenState extends State<MainScreen>
     ];
     final value = await showKTvMenu<String>(
       context,
-      entries: kinoraTvAvatarMenuEntries(extraTabs: extra, isOffline: _isOffline),
+      entries: kinoraTvAvatarMenuEntries(extraTabs: extra, isOffline: _isOffline, alerts: kTvAuthMenuEntries(context)),
     );
     if (!mounted || value == null) return;
+    if (kTvHandleAuthMenu(context, value)) return;
     if (value == 'switchProfile') {
       unawaited(_pushProfileSelection());
       return;

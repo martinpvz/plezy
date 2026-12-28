@@ -11,10 +11,11 @@ import 'tv_tokens.dart';
 
 /// One line of a [showKTvMenu] list.
 class KTvMenuEntry<T> {
-  const KTvMenuEntry({required this.value, required this.label, this.icon});
+  const KTvMenuEntry({required this.value, required this.label, this.subtitle, this.icon});
 
   final T value;
   final String label;
+  final String? subtitle;
   final IconData? icon;
 }
 
@@ -25,7 +26,9 @@ class KTvMenuEntry<T> {
 List<KTvMenuEntry<String>> kinoraTvAvatarMenuEntries({
   required List<NavigationTab> extraTabs,
   required bool isOffline,
+  List<KTvMenuEntry<String>> alerts = const [],
 }) => [
+  ...alerts,
   if (isOffline) KTvMenuEntry(value: 'reconnect', label: t.common.reconnect, icon: Symbols.wifi_rounded),
   for (final tab in extraTabs) KTvMenuEntry(value: tab.id.name, label: tab.getLabel(), icon: tab.icon),
   KTvMenuEntry(value: 'switchProfile', label: t.profiles.sectionTitle, icon: Symbols.switch_account_rounded),
@@ -95,6 +98,7 @@ class _KTvMenu<T> extends StatelessWidget {
                     child: KTvListRow(
                       autofocus: i == 0,
                       label: entries[i].label,
+                      subtitle: entries[i].subtitle,
                       icon: entries[i].icon,
                       height: 72,
                       radius: 20,
