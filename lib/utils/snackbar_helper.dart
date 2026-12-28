@@ -3,6 +3,8 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../kinora/phone_layout.dart';
 import '../kinora/tokens.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_toast.dart';
 import '../navigation/profile_navigation_scope.dart';
 import 'layout_constants.dart';
 import 'platform_detector.dart';
@@ -29,6 +31,9 @@ SnackBar _buildSnackBar(
   required Duration duration,
   bool? dismissible,
 }) {
+  if (kinoraTvLayout(context)) {
+    return buildKTvToast(context, content: content, icon: kTvToastIcon(backgroundColor), duration: duration);
+  }
   if (kinoraPhoneLayout(context)) {
     return _buildKinoraSnackBar(
       context,
@@ -61,6 +66,10 @@ SnackBar _buildSnackBar(
     padding: tapToDismiss ? EdgeInsets.zero : null,
   );
 }
+
+/// The TV toast spans most of the screen's height to sit at the top, so it
+/// appears without the bar's slide and fade.
+AnimationStyle? _snackBarAnimation(BuildContext context) => kinoraTvLayout(context) ? AnimationStyle.noAnimation : null;
 
 /// Phone, tablet and desktop toast: a dark pill with a hairline border, white
 /// Inter 14/500 and a 20 px status icon (green and red blocks become check and
@@ -156,6 +165,7 @@ void showSnackBarOn(
       backgroundColor: backgroundColor,
       duration: duration ?? defaultDuration,
     ),
+    snackBarAnimationStyle: _snackBarAnimation(messenger.context),
   );
 }
 
@@ -179,6 +189,7 @@ void showSnackBar(
       duration: duration ?? defaultDuration,
       dismissible: dismissible,
     ),
+    snackBarAnimationStyle: _snackBarAnimation(context),
   );
 }
 
@@ -202,6 +213,7 @@ void showGlobalErrorSnackBar(String message) {
       backgroundColor: Colors.red,
       duration: AppDurations.snackBarLong,
     ),
+    snackBarAnimationStyle: _snackBarAnimation(messenger.context),
   );
 }
 
@@ -215,6 +227,7 @@ void showMainSnackBar(String message, {Duration duration = AppDurations.snackBar
     ..removeCurrentSnackBar()
     ..showSnackBar(
       _buildSnackBar(messenger.context, messenger, content: Text(message), backgroundColor: null, duration: duration),
+      snackBarAnimationStyle: _snackBarAnimation(messenger.context),
     );
 }
 
