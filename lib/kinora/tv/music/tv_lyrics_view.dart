@@ -12,6 +12,8 @@ import '../../../media/lyrics.dart';
 import '../../../services/music/music_playback_service.dart';
 import '../../../widgets/app_icon.dart';
 import '../../loader.dart';
+import '../tv_focus.dart';
+import '../tv_tokens.dart';
 import 'tv_music_widgets.dart';
 
 /// The lyrics of the TV now-playing page: large lines in the right half, the
@@ -166,8 +168,8 @@ class _KTvLyricsViewState extends State<KTvLyricsView> {
         Scrollable.ensureVisible(
           lineContext,
           alignment: 0.33,
-          duration: animate ? const Duration(milliseconds: 350) : Duration.zero,
-          curve: Curves.easeOutCubic,
+          duration: animate ? KTv.scrollDuration : Duration.zero,
+          curve: KTvKeyRepeat.curve,
         ),
       );
     });
@@ -182,7 +184,13 @@ class _KTvLyricsViewState extends State<KTvLyricsView> {
         _scroll.position.minScrollExtent,
         _scroll.position.maxScrollExtent,
       );
-      unawaited(_scroll.animateTo(target, duration: const Duration(milliseconds: 160), curve: Curves.easeOutCubic));
+      unawaited(
+        _scroll.animateTo(
+          target,
+          duration: KTvKeyRepeat.pick(KTv.scrollDuration, KTvKeyRepeat.fastScroll),
+          curve: KTvKeyRepeat.curve,
+        ),
+      );
       return;
     }
     _browse();

@@ -235,7 +235,7 @@ void main() {
     await open(tester, service);
     await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.select);
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 440));
     final view = find.byType(KTvLyricsView);
     double offset() =>
         tester.state<ScrollableState>(find.descendant(of: view, matching: find.byType(Scrollable))).position.pixels;
@@ -243,7 +243,7 @@ void main() {
       service.positions.add(Duration(seconds: second));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16)); // the scroll starts here
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 440));
     }
 
     String highlighted() => tester
@@ -263,7 +263,7 @@ void main() {
     // Reading ahead: new lines are sung and nothing is taken away.
     await press(tester, LogicalKeyboardKey.arrowDown, 10);
     await tester.pump(const Duration(milliseconds: 16));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 440));
     expect(highlighted(), 'Line 16');
     final reading = offset();
     await sing(7);
@@ -273,7 +273,7 @@ void main() {
 
     // A while without a key: the next line sung brings it back, the wait alone does not.
     await tester.pump(KTvLyricsView.resumeAfter);
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 440));
     expect(offset(), reading);
     await sing(14);
     expect(highlighted(), 'Line 14');

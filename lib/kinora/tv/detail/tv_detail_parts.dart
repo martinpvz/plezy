@@ -20,7 +20,6 @@ import '../tv_tokens.dart';
 /// badges, the back button, the cast card and the spoiler-safe stills.
 /// All are [KTvFocusable]s where they take the D-pad; drawn on the 1920 canvas.
 
-const Color _pillFill = Color(0xD928282C); // rgba(40,40,44,.85)
 const TextStyle _inter = TextStyle(fontFamily: 'Inter', color: Color(0xFFFFFFFF));
 
 /// One circle button of the hero (Tráiler, visto, descargar, ⋯).
@@ -383,7 +382,7 @@ class KTvBackButton extends StatelessWidget {
       child: Container(
         width: 64,
         height: 64,
-        decoration: const BoxDecoration(color: _pillFill, shape: BoxShape.circle),
+        decoration: const BoxDecoration(color: KTv.glass, shape: BoxShape.circle),
         child: const Center(
           child: AppIcon(Symbols.arrow_back_ios_new_rounded, size: 28, weight: 600, color: Color(0xFFFFFFFF)),
         ),

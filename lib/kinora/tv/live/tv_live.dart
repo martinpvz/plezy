@@ -1145,19 +1145,19 @@ class _Preview extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(color: KColors.live, borderRadius: BorderRadius.circular(8)),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const DecoratedBox(
                                   decoration: BoxDecoration(color: Color(0xFFFFFFFF), shape: BoxShape.circle),
-                                  child: SizedBox.square(dimension: 9),
+                                  child: SizedBox.square(dimension: 11),
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
                                   t.liveTv.live,
                                   style: KText.button.copyWith(
-                                    fontSize: 17,
+                                    fontSize: KTv.textSmall,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 0.5,
                                   ),

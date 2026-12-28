@@ -12,6 +12,7 @@ import '../../../providers/multi_server_provider.dart';
 import '../../../utils/formatters.dart';
 import '../../../utils/live_tv_matching.dart';
 import '../tv_button.dart';
+import '../tv_tokens.dart';
 
 /// What the TV OSD needs to present live TV (Kinora style): the channel, what
 /// is on now, and the channel zap callbacks. Passing one to `KTvVideoControls`
@@ -125,7 +126,7 @@ class KTvLiveBadge extends StatelessWidget {
             t.liveTv.live,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 22,
+              fontSize: KTv.textSmall,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.5,
               color: Colors.white,
