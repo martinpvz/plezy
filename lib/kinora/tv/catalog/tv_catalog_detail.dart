@@ -13,7 +13,6 @@ import '../tv_button.dart';
 import '../tv_focus.dart';
 import '../tv_list.dart';
 import '../tv_side_panel.dart';
-import '../tv_text_swap.dart';
 import '../tv_tokens.dart';
 import 'tv_catalog_data.dart';
 import 'tv_catalog_info.dart';
@@ -200,9 +199,8 @@ class _KTvCatalogDetailState extends State<KTvCatalogDetail> {
     );
   }
 
-  Widget _note(String text, {Key? key}) {
+  Widget _note(String text) {
     return Padding(
-      key: key,
       padding: const EdgeInsets.only(top: 14),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -271,23 +269,20 @@ class _KTvCatalogDetailState extends State<KTvCatalogDetail> {
                           children: [
                             _title(d),
                             const SizedBox(height: 26),
-                            // The full record arrives after the page opens: the old words leave before the new ones.
-                            KTvTextSwap(
-                              child: KTvDetailMetaRow(
-                                key: ValueKey('${d.metaParts.join('|')}|${d.contentRating}|${d.score}'),
-                                parts: d.metaParts,
-                                score: d.score,
-                                badges: [
-                                  if (d.contentRating case final rating? when rating.isNotEmpty)
-                                    KTvOutlineBadge(rating),
-                                ],
-                              ),
+                            // The full record arrives after the page opens and only adds to these: no swap, so
+                            // what was already there does not blink.
+                            KTvDetailMetaRow(
+                              parts: d.metaParts,
+                              score: d.score,
+                              badges: [
+                                if (d.contentRating case final rating? when rating.isNotEmpty) KTvOutlineBadge(rating),
+                              ],
                             ),
                             if (synopsis != null && synopsis.isNotEmpty) ...[
                               const SizedBox(height: 22),
-                              KTvTextSwap(child: KTvDetailSynopsis(synopsis, key: ValueKey(synopsis), maxLines: 2)),
+                              KTvDetailSynopsis(synopsis, maxLines: 2),
                             ],
-                            if (d.note case final note?) KTvTextSwap(child: _note(note, key: ValueKey(note))),
+                            if (d.note case final note?) _note(note),
                           ],
                         ),
                       ),

@@ -125,7 +125,8 @@ medidas y tiempos de `lib/kinora/tv/tv_tokens.dart`; no pongas números sueltos.
   Reproducir incluido, es vidrio gris; lo elegido (chip, pestaña) es blanco al 24 %. Las tarjetas llevan aro blanco.
 - **Un solo botón:** `KTvButton`. Dos alturas (68 y 56), un tamaño de letra para cada una, siempre cápsula, y aire
   entre ellos (`buttonGap` 24, `chipGap` 16). El peligro es texto rojo, no fondo rojo. No dibujes píldoras a mano.
-- **Orilla y tamaños:** todo empieza a 80 del borde izquierdo. Título de página 64. Ningún texto bajo 23.
+- **Orilla y tamaños:** todo empieza a 80 del borde izquierdo. Título de página 64. Ningún texto bajo 23 (los
+  sellos 4K, CC o PG-13 son marcas, no texto).
 - **Movimiento:** arranca rápido y se asienta suave (`KTv.settle`): foco 340 ms, desplazamiento 420 ms. OK hunde la
   tarjeta (`KTvFocusable` lo hace solo). El título de la fila activa va encendido y los demás al 45 %. Un texto que
   cambia sale primero y luego entra el nuevo (`KTvTextSwap`), nunca los dos encima.

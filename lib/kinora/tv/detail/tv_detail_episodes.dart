@@ -178,11 +178,11 @@ class _KTvEpisodesScreenState extends State<KTvEpisodesScreen> {
       position.maxScrollExtent,
     );
     if ((target - position.pixels).abs() < 0.5) return;
-    final duration = animate ? KMotion.d(context, const Duration(milliseconds: 200)) : Duration.zero;
+    final duration = animate ? KMotion.d(context, KTv.scrollDuration) : Duration.zero;
     if (duration <= Duration.zero) {
       position.jumpTo(target);
     } else {
-      KMotion.scrollTo(_tabsScroll, target, duration: duration, curve: Curves.easeOutCubic);
+      KMotion.scrollTo(_tabsScroll, target, duration: duration, curve: KTv.settle);
     }
   }
 

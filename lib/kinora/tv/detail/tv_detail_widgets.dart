@@ -392,7 +392,7 @@ class KTvTooltip extends StatelessWidget {
             crossAxisAlignment: fromStart ? CrossAxisAlignment.start : CrossAxisAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                 decoration: const BoxDecoration(
                   color: Color(0xFFFFFFFF),
                   borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -402,7 +402,11 @@ class KTvTooltip extends StatelessWidget {
                   label,
                   maxLines: 1,
                   softWrap: false,
-                  style: _inter.copyWith(fontSize: 21, fontWeight: FontWeight.w600, color: const Color(0xFF000000)),
+                  style: _inter.copyWith(
+                    fontSize: KTv.textSmall,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF000000),
+                  ),
                 ),
               ),
               Transform.translate(

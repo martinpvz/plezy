@@ -72,7 +72,7 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
   static const double _slot = _card + _gap;
   static const double _side = KTv.padH;
   static const double _headerH = 470;
-  static const double _groupH = 380;
+  static const double _groupH = 408;
 
   late final KTvMusicArt _art = KTvMusicArt(vsync: this);
   final ScrollController _page = ScrollController();
@@ -180,7 +180,7 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
     final position = _page.position;
     final to = offset.clamp(position.minScrollExtent, position.maxScrollExtent);
     if ((to - position.pixels).abs() < 1) return;
-    _page.animateTo(to, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+    _page.animateTo(to, duration: KTv.scrollDuration, curve: KTvKeyRepeat.curve);
   }
 
   /// Keeps the row of [group] whole on the screen (the first one stays under the header).
@@ -232,8 +232,8 @@ class KTvArtistPageState extends State<KTvArtistPage> with SingleTickerProviderS
     if (to == null) return;
     scroll.animateTo(
       to.clamp(position.minScrollExtent, position.maxScrollExtent),
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
+      duration: KTvKeyRepeat.pick(KTv.scrollDuration, KTvKeyRepeat.fastScroll),
+      curve: KTvKeyRepeat.curve,
     );
   }
 
