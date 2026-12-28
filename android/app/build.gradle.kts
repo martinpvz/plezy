@@ -409,7 +409,16 @@ android {
       // sourceSets rule below makes the runtime the mpv-android AAR carries
       // (the one libmpv was linked against) win for std::from_chars<float>,
       // while older native consumers remain ABI-compatible.
-      pickFirsts.add("lib/*/libc++_shared.so")
+      //
+      // Flutter packs its own libraries only for --target-platform; those of the AARs (mpv, FFmpeg, Cronet) would
+      // still come for every ABI: dead weight, and a crash on a device that picked an ABI without Flutter in it.
+      // A pickFirst wins over an exclude, so it names only the ABIs that are packed.
+      val abiOf = mapOf("android-arm" to "armeabi-v7a", "android-arm64" to "arm64-v8a", "android-x64" to "x86_64")
+      val allAbis = abiOf.values.toSet() + "x86"
+      val targetAbis = (project.findProperty("target-platform") as String?)?.split(',')?.mapNotNull { abiOf[it.trim()] }
+      val packedAbis = if (targetAbis.isNullOrEmpty()) allAbis else targetAbis.toSet()
+      packedAbis.forEach { pickFirsts.add("lib/$it/libc++_shared.so") }
+      (allAbis - packedAbis).forEach { excludes.add("lib/$it/**") }
     }
   }
 
