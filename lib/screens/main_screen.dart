@@ -1279,6 +1279,8 @@ class _MainScreenState extends State<MainScreen>
     NavigationTabId.libraries,
     NavigationTabId.liveTv,
     NavigationTabId.search,
+    NavigationTabId.explore,
+    NavigationTabId.downloads,
   };
 
   /// IndexedStack that disables tickers for offscreen children to prevent
