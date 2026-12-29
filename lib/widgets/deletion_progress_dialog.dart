@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../models/download_models.dart';
 import '../i18n/strings.g.dart';
 import '../kinora/loader.dart';
+import '../kinora/tv/tv_deletion_progress.dart';
+import '../kinora/tv/tv_layout.dart';
 
 class DeletionProgressDialog extends StatelessWidget {
   final DeletionProgress progress;
@@ -11,6 +13,8 @@ class DeletionProgressDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
+
+    if (kinoraTvLayout(context)) return PopScope(canPop: false, child: KTvDeletionProgress(progress: progress));
 
     return PopScope(
       canPop: false, // Prevent back button dismissal

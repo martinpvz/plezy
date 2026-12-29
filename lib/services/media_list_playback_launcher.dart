@@ -24,6 +24,8 @@ import 'settings_service.dart';
 import '../widgets/dialog_action_button.dart';
 import '../utils/error_message_utils.dart';
 import '../kinora/loader.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_loading.dart';
 
 /// Result type for play queue launches. Same shape as the previous
 /// [PlexPlayQueueLauncher] result so existing call sites can keep their
@@ -389,11 +391,13 @@ class _CancellableLoadingDialogState extends State<_CancellableLoadingDialog> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _cancelAndDismiss();
       },
-      child: AlertDialog(
-        title: Text(widget.actionLabel),
-        content: const Center(widthFactor: 1, heightFactor: 1, child: KLoader()),
-        actions: [DialogActionButton(onPressed: _cancelAndDismiss, label: t.common.cancel)],
-      ),
+      child: kinoraTvLayout(context)
+          ? KTvLoadingDialog(label: widget.actionLabel, onCancel: _cancelAndDismiss)
+          : AlertDialog(
+              title: Text(widget.actionLabel),
+              content: const Center(widthFactor: 1, heightFactor: 1, child: KLoader()),
+              actions: [DialogActionButton(onPressed: _cancelAndDismiss, label: t.common.cancel)],
+            ),
     );
   }
 }
