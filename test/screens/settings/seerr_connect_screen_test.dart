@@ -5,12 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:plezy/models/seerr/seerr_session.dart';
+import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/providers/seerr_account_provider.dart';
 import 'package:plezy/screens/settings/seerr_connect_screen.dart';
 import 'package:plezy/services/seerr/seerr_auth_service.dart';
 import 'package:plezy/services/seerr/seerr_constants.dart';
 import 'package:plezy/theme/mono_theme.dart';
 import 'package:provider/provider.dart';
+
+import '../../kinora/tv/tv_old_look_harness.dart' show expectReadable, tvApp, useTv;
 
 /// Records what the connect flow produced instead of persisting it: the real
 /// store writes through the credential vault.
@@ -80,8 +83,14 @@ void main() {
 
   tearDown(() => account.dispose());
 
-  Widget app(SeerrAuthService auth, {ValueChanged<Future<bool?>>? onRoute}) {
+  Widget app(SeerrAuthService auth, {ValueChanged<Future<bool?>>? onRoute, bool kinoraTv = false}) {
     account = _RecordingAccount(auth);
+    if (kinoraTv) {
+      return ChangeNotifierProvider<SeerrAccountProvider>.value(
+        value: account,
+        child: tvApp(const SeerrConnectScreen()),
+      );
+    }
     return ChangeNotifierProvider<SeerrAccountProvider>.value(
       value: account,
       child: MaterialApp(
@@ -113,6 +122,29 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
   }
+
+  testWidgets('Kinora TV: every step is on the TV canvas, at a size read from the sofa', (tester) async {
+    await useTv(tester);
+    await tester.pumpWidget(app(_quickConnectInstance(approved: false), kinoraTv: true));
+    await tester.pumpAndSettle();
+    expect(find.byType(KTvCanvas), findsOneWidget);
+    expectReadable(tester);
+
+    tester.widget<TextField>(find.byType(TextField).first).controller!.text = '10.0.0.2';
+    await tester.tap(find.byType(FilledButton).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Requests'), findsOneWidget);
+    expectReadable(tester);
+
+    await tester.tap(find.textContaining('Quick Connect'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('ABC123'), findsOneWidget);
+    expectReadable(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 10));
+  });
 
   testWidgets('a schemeless address reaches a plain-HTTP instance on the default port', (tester) async {
     await tester.pumpWidget(app(_plainHttpLanInstance()));

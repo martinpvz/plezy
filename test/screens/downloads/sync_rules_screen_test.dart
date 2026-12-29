@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/connection/connection.dart';
 import 'package:plezy/connection/connection_registry.dart';
 import 'package:plezy/database/app_database.dart';
@@ -26,6 +27,7 @@ import 'package:plezy/services/plex_api_cache.dart';
 import 'package:plezy/services/plex_auth_service.dart';
 import 'package:provider/provider.dart';
 
+import '../../kinora/tv/tv_old_look_harness.dart' show expectReadable, tvApp, useTv;
 import '../../test_helpers/prefs.dart';
 import '../../test_helpers/media_items.dart';
 import '../../test_helpers/multi_server_fixtures.dart';
@@ -162,7 +164,7 @@ void main() {
     );
   }
 
-  Future<void> pumpScreen(WidgetTester tester, {bool keyboardMode = false}) async {
+  Future<void> pumpScreen(WidgetTester tester, {bool keyboardMode = false, bool kinoraTv = false}) async {
     downloadProvider.debugSeedState(
       metadata: {
         'plex-srv:show-1': _show(ServerId('plex-srv'), 'show-1', 'Plex Show'),
@@ -179,10 +181,12 @@ void main() {
         ChangeNotifierProvider<DownloadProvider>.value(value: downloadProvider),
         ChangeNotifierProvider<MultiServerProvider>.value(value: multiServerProvider!),
       ],
-      child: MaterialApp(
-        theme: ThemeData(platform: TargetPlatform.linux),
-        home: const SyncRulesScreen(),
-      ),
+      child: kinoraTv
+          ? tvApp(const SyncRulesScreen())
+          : MaterialApp(
+              theme: ThemeData(platform: TargetPlatform.linux),
+              home: const SyncRulesScreen(),
+            ),
     );
 
     if (!keyboardMode) {
@@ -209,6 +213,24 @@ void main() {
   }
 
   String? primaryFocusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
+
+  testWidgets('Kinora TV: the page is on the TV canvas and the remote reaches the switch and the bin', (tester) async {
+    await useTv(tester);
+    multiServerProvider = testMultiServerProvider(serverManager);
+    await insertRule(ServerId('plex-srv'), 'show-1');
+    await insertPlaylistRule(ServerId('playlist-srv'), 'playlist-1');
+    await pumpScreen(tester, keyboardMode: true, kinoraTv: true);
+
+    expect(find.byType(KTvCanvas), findsOneWidget);
+    expectReadable(tester);
+    expect(primaryFocusLabel(), 'sync_rule_row');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(primaryFocusLabel(), 'sync_rule_switch');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(primaryFocusLabel(), 'sync_rule_remove');
+  });
 
   testWidgets('shows server context and active-profile availability for device sync rules', (tester) async {
     connections.add(

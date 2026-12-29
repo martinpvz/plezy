@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plezy/connection/connection_registry.dart';
@@ -9,6 +10,7 @@ import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
+import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/main.dart' as app;
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/navigation/profile_navigation_scope.dart';
@@ -68,6 +70,24 @@ Widget tvApp(Widget home, {GlobalKey<NavigatorState>? navigatorKey}) => RepaintB
     ),
   ),
 );
+
+/// Every text on the screen can be read from the sofa: at least [KTv.textSmall] on the 1920 canvas, however the page
+/// is scaled.
+void expectReadable(WidgetTester tester) {
+  final small = <String>[];
+  for (final element in find.byType(RichText).evaluate()) {
+    final box = element.renderObject! as RenderParagraph;
+    final text = box.text.toPlainText();
+    final style = box.text.style;
+    if (text.trim().isEmpty || box.size.isEmpty || (style?.fontFamily ?? '').contains('Symbols')) continue;
+    // How many canvas pixels one of its own pixels takes (the canvas and any enlargement are in the transform).
+    final shown = tester.getRect(find.byElementPredicate((e) => e == element)).width / box.size.width;
+    final scale = shown * KTv.designWidth / (tester.view.physicalSize.width / tester.view.devicePixelRatio);
+    final size = (style?.fontSize ?? 14) * scale;
+    if (size < KTv.textSmall - 0.01) small.add('"$text": $size');
+  }
+  expect(small, isEmpty);
+}
 
 /// Servers that refused this account.
 class RefusingMultiServer extends MultiServerProvider {

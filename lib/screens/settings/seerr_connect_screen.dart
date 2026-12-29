@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../focus/focusable_button.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../i18n/strings.g.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_material_theme.dart';
 import '../../mixins/controller_disposer_mixin.dart';
 import '../../models/seerr/seerr_public_settings.dart';
 import '../../models/seerr/seerr_session.dart';
@@ -220,8 +222,10 @@ class _SeerrConnectScreenState extends State<SeerrConnectScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    // TV: the page's own theme, whose text is sized for the 1920 canvas.
+    final theme = kinoraTvLayout(context) ? kTvMaterialTheme(context) : Theme.of(context);
     return FocusedScrollScaffold(
+      tvPage: true,
       title: Text(t.seerr.connectTitle),
       slivers: [
         if (quickConnectCode != null)

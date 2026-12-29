@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../kinora/tv/tv_layout.dart';
 import '../focus/focusable_button.dart';
 import '../i18n/strings.g.dart';
 import 'app_icon.dart';
@@ -39,7 +40,8 @@ class QuickConnectCodePanel extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.7);
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
+      // TV: the page is on the 1920 canvas.
+      constraints: BoxConstraints(maxWidth: kinoraTvLayout(context) ? 760 : 420),
       child: Column(
         mainAxisSize: .min,
         children: [

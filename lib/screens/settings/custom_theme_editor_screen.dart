@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../kinora/settings/settings_style.dart' show KSettingsChoiceMark, kTvReadable;
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_tokens.dart';
 import '../../focus/dpad_navigator.dart';
 import '../../focus/focus_theme.dart';
 import '../../focus/focusable_button.dart';
@@ -307,9 +309,11 @@ class _CustomThemeEditorScreenState extends State<CustomThemeEditorScreen>
                         ),
                       ),
                       SizedBox(
-                        width: (MediaQuery.sizeOf(context).width * 0.4).clamp(300.0, 440.0),
+                        width: kinoraTvLayout(context)
+                            ? 660
+                            : (MediaQuery.sizeOf(context).width * 0.4).clamp(300.0, 440.0),
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(0, 8, 16, 16),
+                          padding: EdgeInsets.fromLTRB(0, 8, kinoraTvLayout(context) ? 8 : 16, 16),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -317,13 +321,23 @@ class _CustomThemeEditorScreenState extends State<CustomThemeEditorScreen>
                                 padding: const EdgeInsets.fromLTRB(4, 16, 0, 8),
                                 child: Text(
                                   t.themeEditor.preview,
-                                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                    color: tokens(context).textMuted,
-                                    fontWeight: FontWeight.w600,
+                                  style: kTvReadable(
+                                    context,
+                                    Theme.of(context).textTheme.labelLarge?.copyWith(
+                                      color: tokens(context).textMuted,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ),
-                              _ThemePreview(theme: _previewThemeData),
+                              if (kinoraTvLayout(context))
+                                // A small copy of the app, enlarged to be read from the sofa.
+                                FittedBox(
+                                  fit: BoxFit.fitWidth,
+                                  child: SizedBox(width: 335, child: _ThemePreview(theme: _previewThemeData)),
+                                )
+                              else
+                                _ThemePreview(theme: _previewThemeData),
                             ],
                           ),
                         ),
@@ -440,7 +454,7 @@ class _CustomThemeEditorScreenState extends State<CustomThemeEditorScreen>
           ),
           if (warnings.isNotEmpty) ...[const SizedBox(height: 8), _ContrastWarnings(checks: warnings, palette: _draft)],
           const SizedBox(height: 12),
-          Text(t.themeEditor.fromOtherThemes, style: Theme.of(context).textTheme.bodySmall),
+          Text(t.themeEditor.fromOtherThemes, style: kTvReadable(context, Theme.of(context).textTheme.bodySmall)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: _quickSwatches(color)),
         ],
@@ -478,7 +492,9 @@ class _CustomThemeEditorScreenState extends State<CustomThemeEditorScreen>
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          padding: kinoraTvLayout(context)
+              ? const EdgeInsets.fromLTRB(KTv.padH, 20, KTv.padH, KTv.padV)
+              : const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: Row(
             children: [
               // Reset takes what Cancel and Save leave, so a narrow phone or a

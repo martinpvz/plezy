@@ -9,6 +9,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
 import 'package:logger/logger.dart';
 import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tokens.dart';
 import '../../kinora/tv/tv_tokens.dart';
 import '../../focus/focusable_action_bar.dart';
 import '../../kinora/plezy_services.dart';
@@ -490,7 +491,7 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Focus(
+    final page = Focus(
       canRequestFocus: false,
       onKeyEvent: (node, event) {
         final backResult = handleBackKeyNavigation(context, event);
@@ -619,6 +620,15 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
           ),
         ),
       ),
+    );
+    if (!kinoraTvLayout(context)) return page;
+    // TV: black behind the list and its bar, like every other page.
+    return Theme(
+      data: theme.copyWith(
+        scaffoldBackgroundColor: KColors.bg,
+        appBarTheme: theme.appBarTheme.copyWith(backgroundColor: KColors.bg),
+      ),
+      child: page,
     );
   }
 }

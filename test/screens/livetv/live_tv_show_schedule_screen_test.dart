@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:plezy/focus/focusable_action_bar.dart';
+import 'package:plezy/kinora/tv/tv_tokens.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
@@ -19,6 +20,7 @@ import 'package:plezy/theme/mono_theme.dart';
 import 'package:plezy/utils/platform_detector.dart';
 import 'package:provider/provider.dart';
 
+import '../../kinora/tv/tv_old_look_harness.dart' show expectReadable, tvApp, useTv;
 import '../../test_helpers/multi_server_fixtures.dart';
 
 void main() {
@@ -59,6 +61,33 @@ void main() {
 
     expect(dvr.subscriptionTemplateCalls, 1);
     expect(dvr.requestedGuids, ['plex://episode/recordable']);
+  });
+
+  testWidgets('Kinora TV: the page is on the TV canvas and Record is one Up away', (tester) async {
+    await useTv(tester);
+    final client = _FakeMediaServerClient(
+      liveTv: _FakeLiveTvSupport(
+        dvr: _FakeLiveTvDvr(),
+        programs: [_program(guid: 'plex://episode/recordable')],
+      ),
+      supportsDvr: true,
+    );
+    final provider = _providerFor(client);
+    addTearDown(provider.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<MultiServerProvider>.value(
+        value: provider,
+        child: tvApp(const LiveTvShowScheduleScreen(showTitle: 'Example Show', serverId: 'server-a', channels: [])),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(KTvCanvas), findsOneWidget);
+    expectReadable(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'ActionBar[0]');
   });
 
   testWidgets('non-recordable schedules do not add a dead app-bar focus target', (tester) async {

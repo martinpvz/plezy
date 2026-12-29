@@ -3,6 +3,7 @@ import '../../media/ids.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
+import '../../kinora/settings/settings_style.dart' show kTvReadable;
 import '../../focus/focusable_action_bar.dart';
 import '../../focus/focusable_wrapper.dart';
 import '../../i18n/strings.g.dart';
@@ -129,6 +130,7 @@ class _LiveTvShowScheduleScreenState extends State<LiveTvShowScheduleScreen>
       canPop: true,
       child: Builder(
         builder: (hostContext) => FocusedScrollScaffold(
+          tvPage: true,
           title: Text(widget.showTitle),
           focusableAppBarActions: true,
           actions: showRecord
@@ -279,14 +281,17 @@ class _ScheduleListTile extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(color: tokens(context).textMuted),
+                style: kTvReadable(context, theme.textTheme.bodySmall?.copyWith(color: tokens(context).textMuted)),
                 maxLines: 2,
                 overflow: .ellipsis,
               ),
             ],
             if (channel != null) ...[
               const SizedBox(height: 2),
-              Text(channel!.displayName, style: theme.textTheme.labelSmall?.copyWith(color: tokens(context).textMuted)),
+              Text(
+                channel!.displayName,
+                style: kTvReadable(context, theme.textTheme.labelSmall?.copyWith(color: tokens(context).textMuted)),
+              ),
             ],
           ],
         ),

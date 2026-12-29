@@ -1,3 +1,4 @@
+import '../../kinora/tv/tv_layout.dart';
 import '../../kinora/phone_layout.dart';
 import '../../kinora/tokens.dart';
 import 'package:flutter/material.dart';
@@ -50,6 +51,7 @@ class _SyncRulesScreenState extends State<SyncRulesScreen> {
             final connections = snapshot.data ?? const <Connection>[];
             final autofocusFirstRule = InputModeTracker.isKeyboardMode(context);
             return FocusedScrollScaffold(
+              tvPage: true,
               title: Text(t.downloads.activeSyncRules),
               slivers: [
                 if (syncRules.isEmpty)
@@ -230,6 +232,8 @@ class _SyncRuleTileState extends State<_SyncRuleTile> {
   Widget build(BuildContext context) {
     final title = _title();
     final serverInfo = _serverLabelForRule();
+    // TV: the page is on the 1920 canvas.
+    final tv = kinoraTvLayout(context);
     final serverLine = t.downloads.syncRuleServerContext(
       server: serverInfo.label,
       status: _serverStatusForRule(serverInfo),
@@ -250,13 +254,13 @@ class _SyncRuleTileState extends State<_SyncRuleTile> {
           child: Material(
             type: MaterialType.transparency,
             child: ListTile(
-              dense: true,
-              visualDensity: const VisualDensity(vertical: -3),
+              dense: !tv,
+              visualDensity: tv ? VisualDensity.standard : const VisualDensity(vertical: -3),
               shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
               leading: AppIcon(
                 _leadingIcon(),
-                color: rule.enabled ? (kinoraPhoneLayout(context) ? KColors.text : Colors.teal) : null,
-                size: 20,
+                color: rule.enabled ? (tv || kinoraPhoneLayout(context) ? KColors.text : Colors.teal) : null,
+                size: tv ? 34 : 20,
               ),
               title: Text(title, maxLines: 1, overflow: .ellipsis),
               subtitle: Column(
@@ -269,19 +273,24 @@ class _SyncRuleTileState extends State<_SyncRuleTile> {
               ),
               trailing: Row(
                 mainAxisSize: .min,
+                spacing: tv ? 24 : 0,
                 children: [
                   FocusableWrapper(
                     focusNode: _switchFocusNode,
                     disableScale: true,
-                    useBackgroundFocus: true,
+                    // TV: a ring, the row behind it is already lit.
+                    useBackgroundFocus: !tv,
                     descendantsAreFocusable: false,
                     borderRadius: 20,
                     onSelect: () => downloadProvider.updateSyncRuleOptions(rule.globalKey, enabled: !rule.enabled),
                     onNavigateLeft: () => _rowFocusNode.requestFocus(),
                     onNavigateRight: () => _removeFocusNode.requestFocus(),
-                    child: Switch(
-                      value: rule.enabled,
-                      onChanged: (value) => downloadProvider.updateSyncRuleOptions(rule.globalKey, enabled: value),
+                    child: Transform.scale(
+                      scale: tv ? 1.3 : 1,
+                      child: Switch(
+                        value: rule.enabled,
+                        onChanged: (value) => downloadProvider.updateSyncRuleOptions(rule.globalKey, enabled: value),
+                      ),
                     ),
                   ),
                   // The swipe action is touch-only; this is the remove path for
@@ -290,7 +299,8 @@ class _SyncRuleTileState extends State<_SyncRuleTile> {
                   FocusableWrapper(
                     focusNode: _removeFocusNode,
                     disableScale: true,
-                    useBackgroundFocus: true,
+                    // TV: a ring, the row behind it is already lit.
+                    useBackgroundFocus: !tv,
                     descendantsAreFocusable: false,
                     borderRadius: 20,
                     semanticLabel: t.downloads.removeSyncRule,
@@ -299,7 +309,7 @@ class _SyncRuleTileState extends State<_SyncRuleTile> {
                     child: IconButton(
                       key: const ValueKey('sync_rule_remove'),
                       tooltip: t.downloads.removeSyncRule,
-                      icon: const AppIcon(Symbols.delete_rounded, fill: 1, size: 20),
+                      icon: AppIcon(Symbols.delete_rounded, fill: 1, size: tv ? 34 : 20),
                       onPressed: () => _removeRule(context),
                     ),
                   ),

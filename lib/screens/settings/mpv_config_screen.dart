@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import '../../kinora/settings/settings_style.dart' show kTvReadable;
 import '../../kinora/tv/tv_layout.dart';
 import '../../kinora/tv/tv_tokens.dart';
 import '../../focus/dpad_navigator.dart';
@@ -405,12 +406,17 @@ class _MpvConfigScreenState extends State<MpvConfigScreen> with ListenableBindin
             )
           else
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: kinoraTvLayout(context)
+                  ? const EdgeInsets.symmetric(horizontal: 32, vertical: 24)
+                  : const EdgeInsets.all(16),
               child: Text(
                 t.mpvConfig.noPresets,
-                style: Theme.of(
+                style: kTvReadable(
                   context,
-                ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
               ),
             ),
         ],
