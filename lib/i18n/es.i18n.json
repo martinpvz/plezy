@@ -937,7 +937,10 @@
     "viewCredits": "Ver créditos",
     "channelUp": "Canal siguiente",
     "channelDown": "Canal anterior",
-    "channelHint": "Cambiar de canal"
+    "channelHint": "Cambiar de canal",
+    "moreTracks": "Más…",
+    "withSubtitles": "${audio} con subtítulos",
+    "withSubtitlesIn": "${audio} con subtítulos en ${subtitles}"
   },
   "userStatus": {},
   "messages": {

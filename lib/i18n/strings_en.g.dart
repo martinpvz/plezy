@@ -2633,6 +2633,15 @@ class Translations$kinoraPlayer$en {
 
 	/// en: 'Zap channels'
 	String get channelHint => 'Zap channels';
+
+	/// en: 'More…'
+	String get moreTracks => 'More…';
+
+	/// en: '${audio} with subtitles'
+	String withSubtitles({required Object audio}) => '${audio} with subtitles';
+
+	/// en: '${audio} with ${subtitles} subtitles'
+	String withSubtitlesIn({required Object audio, required Object subtitles}) => '${audio} with ${subtitles} subtitles';
 }
 
 // Path: messages
@@ -10032,6 +10041,9 @@ extension on Translations {
 			'kinoraPlayer.channelUp' => 'Channel up',
 			'kinoraPlayer.channelDown' => 'Channel down',
 			'kinoraPlayer.channelHint' => 'Zap channels',
+			'kinoraPlayer.moreTracks' => 'More…',
+			'kinoraPlayer.withSubtitles' => ({required Object audio}) => '${audio} with subtitles',
+			'kinoraPlayer.withSubtitlesIn' => ({required Object audio, required Object subtitles}) => '${audio} with ${subtitles} subtitles',
 			'messages.markedAsWatched' => 'Marked as watched',
 			'messages.markedAsUnwatched' => 'Marked as unwatched',
 			'messages.markedAsWatchedOffline' => 'Marked as watched (will sync when online)',
@@ -10176,11 +10188,11 @@ extension on Translations {
 			'profiles.setPinTitle' => 'Set PIN',
 			'profiles.confirmPinTitle' => 'Confirm PIN',
 			'profiles.pinSet' => 'PIN set',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.changePin' => 'Change',
 			'profiles.removePin' => 'Remove',
 			'profiles.connectionsLabel' => 'Connections',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.add' => 'Add',
 			'profiles.deleteProfileButton' => 'Delete profile',
 			'profiles.noConnectionsHint' => 'No connections — add one to use this profile.',
@@ -10690,11 +10702,11 @@ extension on Translations {
 			'startup.repairKeptSignIns' => 'Your servers and profiles are still signed in.',
 			'startup.repairLostSignIns' => 'The key protecting your saved sign-ins could not be recovered. You will have to sign in to every server and profile again.',
 			'startup.repairLostSessions' => 'At least one tracker or Seerr connection was lost and has to be reconnected.',
+			_ => null,
+		} ?? switch (path) {
 			'startup.backupTitle' => 'A copy of the damaged file was kept',
 			'startup.backupWarning' => 'It contains your sign-in credentials. Do not upload or share it.',
 			'startup.deleteBackup' => 'Delete copy',
-			_ => null,
-		} ?? switch (path) {
 			'startup.backupDeleted' => 'Copy deleted.',
 			'startup.previousFailureTitle' => 'Kinora failed to start last time',
 			'licenses.relatedPackages' => 'Related Packages',
@@ -11204,11 +11216,11 @@ extension on Translations {
 			'downloads.downloadQueued' => 'Download queued',
 			'downloads.downloadResumed' => 'Download resumed',
 			'downloads.serverErrorBitrate' => 'Server error: file may exceed the remote bitrate limit',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.storageFull' => 'Downloads stopped to protect available storage. Free some space or choose another download location, then retry.',
 			'downloads.storageUnavailable' => 'Downloads stopped because available storage could not be checked. Check the download location, then retry.',
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodes queued for download',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.downloadDeleted' => 'Download deleted',
 			'downloads.deleteConfirm' => ({required Object title}) => 'Delete "${title}" from this device?',
 			'downloads.deleteCollectionDownloads' => 'Delete downloads',
@@ -11718,11 +11730,11 @@ extension on Translations {
 			'addServer.quickConnectRejected' => 'Quick Connect was rejected by the server',
 			'addServer.quickConnectNotJson' => 'The Quick Connect response was not valid JSON',
 			'addServer.quickConnectMissingFields' => 'The Quick Connect response is missing a code or secret',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.quickConnectPollRejected' => 'Quick Connect polling was rejected by the server',
 			'addServer.serverTimedOut' => 'The server did not respond in time',
 			'addServer.responseNotJson' => 'The server response was not valid JSON',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.responseMissingIdentity' => ({required Object product}) => 'The response is missing an ID or server name — is this a ${product} server?',
 			'addServer.probeFailed' => ({required Object error}) => 'Could not reach the server: ${error}',
 			'addServer.enterAtLeastOneUrl' => ({required Object product}) => 'Enter at least one ${product} server URL',

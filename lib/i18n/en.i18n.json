@@ -937,7 +937,10 @@
     "viewCredits": "View credits",
     "channelUp": "Channel up",
     "channelDown": "Channel down",
-    "channelHint": "Zap channels"
+    "channelHint": "Zap channels",
+    "moreTracks": "More…",
+    "withSubtitles": "${audio} with subtitles",
+    "withSubtitlesIn": "${audio} with ${subtitles} subtitles"
   },
   "userStatus": {},
   "messages": {

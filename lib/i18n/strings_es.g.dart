@@ -1070,6 +1070,9 @@ class _Translations$kinoraPlayer$es extends Translations$kinoraPlayer$en {
 	@override String get channelUp => 'Canal siguiente';
 	@override String get channelDown => 'Canal anterior';
 	@override String get channelHint => 'Cambiar de canal';
+	@override String get moreTracks => 'Más…';
+	@override String withSubtitles({required Object audio}) => '${audio} con subtítulos';
+	@override String withSubtitlesIn({required Object audio, required Object subtitles}) => '${audio} con subtítulos en ${subtitles}';
 }
 
 // Path: messages
@@ -4778,6 +4781,9 @@ extension on TranslationsEs {
 			'kinoraPlayer.channelUp' => 'Canal siguiente',
 			'kinoraPlayer.channelDown' => 'Canal anterior',
 			'kinoraPlayer.channelHint' => 'Cambiar de canal',
+			'kinoraPlayer.moreTracks' => 'Más…',
+			'kinoraPlayer.withSubtitles' => ({required Object audio}) => '${audio} con subtítulos',
+			'kinoraPlayer.withSubtitlesIn' => ({required Object audio, required Object subtitles}) => '${audio} con subtítulos en ${subtitles}',
 			'messages.markedAsWatched' => 'Marcado como visto',
 			'messages.markedAsUnwatched' => 'Marcado como no visto',
 			'messages.markedAsWatchedOffline' => 'Marcado como visto (se sincronizará al estar en línea)',
@@ -4922,11 +4928,11 @@ extension on TranslationsEs {
 			'profiles.setPinTitle' => 'Establecer PIN',
 			'profiles.confirmPinTitle' => 'Confirmar PIN',
 			'profiles.pinSet' => 'PIN establecido',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.changePin' => 'Cambiar',
 			'profiles.removePin' => 'Eliminar',
 			'profiles.connectionsLabel' => 'Conexiones',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.add' => 'Agregar',
 			'profiles.deleteProfileButton' => 'Eliminar perfil',
 			'profiles.noConnectionsHint' => 'Sin conexiones — agrega una para usar este perfil.',
@@ -5436,11 +5442,11 @@ extension on TranslationsEs {
 			'startup.repairKeptSignIns' => 'Tus servidores y perfiles siguen con la sesión iniciada.',
 			'startup.repairLostSignIns' => 'La clave que protege tus inicios de sesión guardados no se pudo recuperar. Tendrás que iniciar sesión de nuevo en cada servidor y perfil.',
 			'startup.repairLostSessions' => 'Se perdió al menos una conexión de rastreador o de Seerr y hay que volver a conectarla.',
+			_ => null,
+		} ?? switch (path) {
 			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
 			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
 			'startup.deleteBackup' => 'Eliminar copia',
-			_ => null,
-		} ?? switch (path) {
 			'startup.backupDeleted' => 'Copia eliminada.',
 			'startup.previousFailureTitle' => 'Kinora no se inició la última vez',
 			'licenses.relatedPackages' => 'Paquetes relacionados',
@@ -5950,11 +5956,11 @@ extension on TranslationsEs {
 			'downloads.downloadQueued' => 'Descarga en cola',
 			'downloads.downloadResumed' => 'Descarga reanudada',
 			'downloads.serverErrorBitrate' => 'Error del servidor: el archivo puede superar el límite remoto de tasa de bits',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.storageFull' => 'Las descargas se detuvieron para proteger el espacio disponible. Libera espacio o elige otra ubicación de descarga e inténtalo de nuevo.',
 			'downloads.storageUnavailable' => 'Las descargas se detuvieron porque no se pudo comprobar el almacenamiento disponible. Comprueba la ubicación de descarga y vuelve a intentarlo.',
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodios en cola para descargar',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.downloadDeleted' => 'Descarga eliminada',
 			'downloads.deleteConfirm' => ({required Object title}) => '¿Eliminar "${title}" de este dispositivo?',
 			'downloads.deleteCollectionDownloads' => 'Eliminar descargas',
@@ -6464,11 +6470,11 @@ extension on TranslationsEs {
 			'addServer.quickConnectRejected' => 'Quick Connect fue rechazado por el servidor',
 			'addServer.quickConnectNotJson' => 'La respuesta de Quick Connect no era un JSON válido',
 			'addServer.quickConnectMissingFields' => 'La respuesta de Quick Connect no incluye el código o el secreto',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.quickConnectPollRejected' => 'El servidor rechazó el sondeo de Quick Connect',
 			'addServer.serverTimedOut' => 'El servidor no respondió a tiempo',
 			'addServer.responseNotJson' => 'La respuesta del servidor no era un JSON válido',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.responseMissingIdentity' => ({required Object product}) => 'A la respuesta le falta un ID o el nombre del servidor. ¿Es este un servidor ${product}?',
 			'addServer.probeFailed' => ({required Object error}) => 'No se pudo conectar con el servidor: ${error}',
 			'addServer.enterAtLeastOneUrl' => ({required Object product}) => 'Introduce al menos una URL de servidor ${product}',

@@ -30,13 +30,15 @@ import '../tv_button.dart';
 import '../tv_focus.dart';
 import '../tv_tokens.dart';
 import 'tv_live_osd.dart';
+import 'tv_quick_row.dart';
 import 'tv_scrubber.dart';
 import 'tv_track_panel.dart';
 
 /// The Kinora TV player OSD (Reproductor mockup), drawn on the 1920 x 1080
 /// canvas: back + title + clock on top, a scrubber with a thumbnail/chapter
 /// bubble while seeking, elapsed / remaining, then `[quality] [-10 play +10]
-/// [audio & subtitles] [next]`, and a right side panel for tracks.
+/// [audio & subtitles] [next]`, an optional row of quick audio / subtitle
+/// choices under them, and a right side panel for tracks.
 ///
 /// A twin of [DesktopVideoControls] for [kinoraTvLayout]: it takes the same
 /// callbacks from [PlexVideoControls], so playback, seeking, tracks and the
@@ -132,6 +134,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   final _next = FocusNode(debugLabel: 'KTvOsd.next');
   final _chDown = FocusNode(debugLabel: 'KTvOsd.channelDown');
   final _chUp = FocusNode(debugLabel: 'KTvOsd.channelUp');
+  final _quickNodes = List.generate(4, (i) => FocusNode(debugLabel: 'KTvOsd.quick$i'));
 
   final _barFocused = ValueNotifier<bool>(false);
   final _preview = ValueNotifier<Duration?>(null);
@@ -149,6 +152,14 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   int _programLoad = 0;
   bool _stripVisible = false;
   FocusNode? _lastRowNode;
+  List<KTvQuickChoice> _quick = const [];
+  bool _applyingQuick = false;
+
+  /// The pill to give focus back to once a server switch has reopened the file.
+  FocusNode? _refocusAfterOpen;
+
+  /// Where closing the panel returns to: the button that opened it.
+  FocusNode? _panelReturn;
 
   bool get _canControl => widget.trackControlsState.canControl;
   bool get _hasStripContent =>
@@ -174,6 +185,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
       if (status == AnimationStatus.dismissed && mounted && !_panelOpen) setState(() {});
     });
     _bar.addListener(_onBarFocus);
+    widget.hasFirstFrame?.addListener(_onFirstFrame);
     widget.chromeController?.addListener(_onChromeChanged);
     if (_isLive) _startProgramUpdates();
   }
@@ -212,6 +224,10 @@ class KTvVideoControlsState extends State<KTvVideoControls>
       oldWidget.chromeController?.removeListener(_onChromeChanged);
       widget.chromeController?.addListener(_onChromeChanged);
     }
+    if (oldWidget.hasFirstFrame != widget.hasFirstFrame) {
+      oldWidget.hasFirstFrame?.removeListener(_onFirstFrame);
+      widget.hasFirstFrame?.addListener(_onFirstFrame);
+    }
     if (_isLive &&
         (oldWidget.live?.channelName != widget.live?.channelName || oldWidget.metadata.id != widget.metadata.id)) {
       // A channel zap: forget the old programme until the new one is known.
@@ -230,6 +246,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
     _programTimer?.cancel();
     widget.chromeController?.removeListener(_onChromeChanged);
     _bar.removeListener(_onBarFocus);
+    widget.hasFirstFrame?.removeListener(_onFirstFrame);
     _timelineSeek.dispose();
     _panelCurve.dispose();
     _panelCtl.dispose();
@@ -247,6 +264,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
       _chDown,
       _chUp,
       _goLive,
+      ..._quickNodes,
     ]) {
       node.dispose();
     }
@@ -275,7 +293,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   @override
   void dismissContentStrip() {
     if (!_panelOpen && !_stripVisible) return;
-    final target = _panelOpen ? _tracks : (_lastRowNode ?? _playPause);
+    final target = _panelOpen ? (_panelReturn ?? _tracks) : (_quickEntry ?? _lastRowNode ?? _playPause);
     hideContentStrip();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -304,8 +322,9 @@ class KTvVideoControlsState extends State<KTvVideoControls>
 
   // Panels -------------------------------------------------------------------
 
-  void _openPanel() {
+  void _openPanel([FocusNode? from]) {
     if (_panelOpen) return;
+    _panelReturn = from;
     setState(() {
       _panelOpen = true;
       _stripVisible = false;
@@ -334,6 +353,136 @@ class KTvVideoControlsState extends State<KTvVideoControls>
           builder: (_) => VideoSettingsSheet(player: widget.player, trackControlsState: widget.trackControlsState),
         )
         .whenComplete(() => widget.onStartAutoHide?.call());
+  }
+
+  // Quick choices ------------------------------------------------------------
+
+  /// The pill Down (or Up from the strip) lands on: the one in use, else the first.
+  FocusNode? get _quickEntry {
+    if (_quick.isEmpty) return null;
+    final i = _quick.indexWhere((c) => c.selected);
+    return _quickNodes[i < 0 ? 0 : i];
+  }
+
+  Future<void> _applyQuick(KTvQuickChoice choice) async {
+    widget.onFocusActivity?.call();
+    if (_applyingQuick || choice.selected) return;
+    _applyingQuick = true;
+    _refocusAfterOpen = _quickNodes.where((n) => n.hasFocus).firstOrNull;
+    try {
+      await choice.apply();
+    } finally {
+      _applyingQuick = false;
+      if (mounted) {
+        // Nothing reopened (or it already has): the pill never lost focus.
+        if (widget.hasFirstFrame?.value ?? true) _refocusAfterOpen = null;
+        widget.onFocusActivity?.call();
+      }
+    }
+  }
+
+  void _onFirstFrame() {
+    final node = _refocusAfterOpen;
+    if (widget.hasFirstFrame?.value != true || node == null) return;
+    _refocusAfterOpen = null;
+    // After the player has put focus back on Play/Pause, take it to the pill.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && node.context != null) node.requestFocus();
+    });
+  }
+
+  KeyEventResult _onQuickKey(FocusNode self, KeyEvent event) {
+    if (!event.isActionable) return KeyEventResult.ignored;
+    widget.onFocusActivity?.call();
+    final key = event.logicalKey;
+    final i = _quickNodes.indexOf(self);
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      _refocusAfterOpen = null;
+      if (i > 0) _quickNodes[i - 1].requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      _refocusAfterOpen = null;
+      // The last one is "More…", at index _quick.length.
+      if (i < _quick.length) _quickNodes[i + 1].requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      _refocusAfterOpen = null;
+      (_lastRowNode?.context != null ? _lastRowNode! : _playPause).requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      _refocusAfterOpen = null;
+      _showStrip();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// Scrubber, buttons and, when there is something to switch to, the quick
+  /// row. Rebuilds on track changes only, never on position ticks.
+  Widget _bottomColumn(Widget progress) {
+    final state = widget.trackControlsState;
+    return StreamBuilder<Tracks>(
+      stream: widget.player.streams.tracks,
+      initialData: widget.player.state.tracks,
+      builder: (context, tracks) => StreamBuilder<TrackSelection>(
+        stream: widget.player.streams.track,
+        initialData: widget.player.state.track,
+        builder: (context, selection) {
+          final choices = _isLive || state.isLive
+              ? const <KTvQuickChoice>[]
+              : ktvQuickChoices(
+                  context,
+                  player: widget.player,
+                  state: state,
+                  tracks: tracks.data ?? widget.player.state.tracks,
+                  selection: selection.data ?? widget.player.state.track,
+                  fileKey: '${widget.metadata.serverId}/${widget.metadata.id}/${state.selectedMediaIndex}',
+                  remember: widget.hasFirstFrame?.value ?? true,
+                );
+          _setQuick(choices.isEmpty ? choices : KTvQuickRow.fit(context, choices));
+          return Stack(
+            children: [
+              Positioned(
+                left: KTv.padH,
+                right: KTv.padH,
+                bottom: _quick.isEmpty ? 68 : 52,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    progress,
+                    const SizedBox(height: 40),
+                    _controlsRow(),
+                    if (_quick.isNotEmpty) ...[
+                      const SizedBox(height: 34),
+                      KTvQuickRow(
+                        choices: _quick,
+                        nodes: _quickNodes,
+                        onSelect: (choice) => unawaited(_applyQuick(choice)),
+                        onMore: () => _openPanel(_quickNodes[_quick.length]),
+                        onKey: _onQuickKey,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// A pill that goes away must not take the focus with it.
+  void _setQuick(List<KTvQuickChoice> choices) {
+    _quick = choices;
+    final focused = _quickNodes.indexWhere((n) => n.hasFocus);
+    if (focused < 0 || (choices.isNotEmpty && focused <= choices.length)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _playPause.requestFocus();
+    });
   }
 
   // Keys ---------------------------------------------------------------------
@@ -374,7 +523,12 @@ class KTvVideoControlsState extends State<KTvVideoControls>
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowDown) {
-      _showStrip();
+      final quick = _quickEntry;
+      if (quick != null) {
+        quick.requestFocus();
+      } else {
+        _showStrip();
+      }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -472,22 +626,15 @@ class KTvVideoControlsState extends State<KTvVideoControls>
                     children: [
                       if (!_stripVisible) ...[
                         _centerPause(),
-                        Positioned(
-                          left: KTv.padH,
-                          right: KTv.padH,
-                          bottom: 68,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_isLive)
-                                KTvLiveProgress(
+                        _bottomColumn(
+                          _isLive
+                              ? KTvLiveProgress(
                                   program: _program,
                                   player: widget.live!.canTimeShift ? widget.player : null,
                                   epochForPosition: widget.live!.epochForPosition,
                                   isAtLiveEdge: widget.live!.isAtLiveEdge,
                                 )
-                              else
-                                Focus(
+                              : Focus(
                                   focusNode: _bar,
                                   onKeyEvent: (_, event) {
                                     final result = _onBarKey(event);
@@ -505,10 +652,6 @@ class KTvVideoControlsState extends State<KTvVideoControls>
                                     thumbnailDataBuilder: widget.thumbnailDataBuilder,
                                   ),
                                 ),
-                              const SizedBox(height: 40),
-                              _controlsRow(),
-                            ],
-                          ),
                         ),
                       ],
                       if (_panelCtl.value > 0 || _panelOpen) _panel(),
