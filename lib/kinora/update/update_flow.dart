@@ -49,6 +49,9 @@ class KUpdateFlow extends ChangeNotifier {
 
   KCancelToken? _download;
   bool _busy = false;
+
+  /// The viewer left: the box is only fading out.
+  bool _cancelled = false;
   bool _disposed = false;
 
   @override
@@ -56,7 +59,7 @@ class KUpdateFlow extends ChangeNotifier {
     _disposed = true;
     _download?.cancel();
     // However the box went away, Android must not ask to confirm later, over something else.
-    if (phase == KUpdatePhase.installing) unawaited(KAppUpdate.platform.cancelInstall());
+    if (phase == KUpdatePhase.installing && !_cancelled) unawaited(KAppUpdate.platform.cancelInstall());
     super.dispose();
   }
 
@@ -143,12 +146,12 @@ class KUpdateFlow extends ChangeNotifier {
 
   Future<void> _install(String path) async {
     _go(KUpdatePhase.installing);
-    while (!_disposed && !canInstallNow()) {
+    while (!_disposed && !_cancelled && !canInstallNow()) {
       await Future<void>.delayed(const Duration(seconds: 1));
     }
-    if (_disposed) return;
+    if (_disposed || _cancelled) return;
     final status = await KAppUpdate.platform.install(path);
-    if (_disposed) return;
+    if (_disposed || _cancelled) return;
     switch (status) {
       // Android closes the app.
       case KInstallStatus.success:
@@ -179,7 +182,10 @@ class KUpdateFlow extends ChangeNotifier {
   }
 
   void cancel() {
+    _cancelled = true;
     _download?.cancel();
+    // Now, not when the box is gone: Android could ask to confirm in between.
+    if (phase == KUpdatePhase.installing) unawaited(KAppUpdate.platform.cancelInstall());
     close();
   }
 

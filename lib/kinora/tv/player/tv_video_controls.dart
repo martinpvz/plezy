@@ -159,6 +159,10 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   LogicalKeyboardKey? _seekDirection;
   int _seekRepeatCount = 0;
   bool _panelOpen = false;
+
+  /// One per opening: the panel is still there while it leaves, and one that is already built does not take the focus
+  /// again.
+  Key _panelKey = UniqueKey();
   bool _panelOnSubtitles = false;
   LiveTvProgram? _program;
   Timer? _programTimer;
@@ -348,6 +352,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
   void _openPanel(FocusNode from, {bool subtitles = false}) {
     if (_panelOpen) return;
     _panelReturn = from;
+    _panelKey = UniqueKey();
     setState(() {
       _panelOpen = true;
       _panelOnSubtitles = subtitles;
@@ -1058,6 +1063,7 @@ class KTvVideoControlsState extends State<KTvVideoControls>
               position: Tween(begin: const Offset(1.03, 0), end: Offset.zero).animate(curved),
               child: RepaintBoundary(
                 child: FocusScope(
+                  key: _panelKey,
                   child: KTvTrackPanel(
                     player: widget.player,
                     state: widget.trackControlsState,

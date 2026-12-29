@@ -111,6 +111,14 @@ void main() {
     expectReadable(tester);
   });
 
+  testWidgets('comes for a film that was already paused when the controls were built', (tester) async {
+    await player.pause();
+    await pumpCard(tester);
+    chrome.show();
+    await wait(tester);
+    expect(find.text(t.kinoraPlayer.watching), findsOneWidget);
+  });
+
   testWidgets('a key starts the wait again and takes it away', (tester) async {
     await pumpCard(tester);
     await pause(tester);

@@ -179,9 +179,10 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
             final audio = ktvAudioOptions(player, state, tracks, selection);
             final subs = ktvSubtitleOptions(player, state, tracks, selection);
             final all = [...audio, ...subs];
-            final onSubtitles = widget.startOnSubtitles && subs.isNotEmpty;
-            final selected = all.indexWhere((o) => o.selected, onSubtitles ? audio.length : 0);
-            final auto = selected < 0 ? (onSubtitles ? audio.length : 0) : selected;
+            // Within the list that was asked for: "Off" is always marked when there are no subtitles, an audio may not be.
+            final onSubtitles = subs.isNotEmpty && (widget.startOnSubtitles || audio.isEmpty);
+            final selected = (onSubtitles ? subs : audio).indexWhere((o) => o.selected);
+            final auto = (onSubtitles ? audio.length : 0) + (selected < 0 ? 0 : selected);
             final search = state.canSearchSubtitles
                 ? KTvTrackOption(TrackLabel(t.videoControls.searchSubtitles), false, _openSearch)
                 : null;

@@ -178,6 +178,22 @@ void main() {
       await harness.unmount(tester);
     });
 
+    testWidgets('leaving gives up on the install at once, not when the box has faded', (tester) async {
+      await useTv(tester);
+      final fakes = installFakes();
+      await start(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      fakes.downloader.finish();
+      await settle(tester);
+      expect(find.text(t.appUpdate.installingBody), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      expect(fakes.platform.cancelled, 1);
+      await settle(tester);
+      expect(find.text(t.appUpdate.installing), findsNothing);
+      expect(fakes.platform.cancelled, 1, reason: 'once is enough');
+      await harness.unmount(tester);
+    });
+
     testWidgets("Android's own installer leaves the offer behind it", (tester) async {
       await useTv(tester);
       final fakes = installFakes();

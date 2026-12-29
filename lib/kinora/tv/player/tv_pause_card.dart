@@ -85,6 +85,8 @@ class KTvPauseCardState extends State<KTvPauseCard> {
         _wait();
       }
     });
+    // The stream only tells what changes from here on.
+    widget.player.state.playing ? _hide() : _wait();
   }
 
   @override

@@ -117,7 +117,7 @@ const _subEn = SubtitleTrack(id: '2', language: 'eng');
 _Player _film({
   List<AudioTrack> audio = const [_es, _en],
   List<SubtitleTrack> subtitle = const [_subEs, _subEn],
-  AudioTrack selected = _es,
+  AudioTrack? selected = _es,
   SubtitleTrack subtitleSelected = SubtitleTrack.off,
 }) => _Player(Tracks(audio: audio, subtitle: subtitle), TrackSelection(audio: selected, subtitle: subtitleSelected));
 
@@ -287,6 +287,16 @@ void main() {
     const ok = LogicalKeyboardKey.select;
 
     String? focus() => FocusManager.instance.primaryFocus?.debugLabel;
+
+    /// The row of the panel under the D-pad.
+    String? row() {
+      String? found;
+      FocusManager.instance.primaryFocus?.context?.visitAncestorElements((e) {
+        if (e.widget.key case ValueKey<String>(:final value)) found = value;
+        return found == null;
+      });
+      return found;
+    }
 
     List<String> pills(WidgetTester tester) => [
       for (final e in find.descendant(of: find.byType(KTvQuickRow), matching: find.byType(Text)).evaluate())
@@ -473,6 +483,45 @@ void main() {
       await key(tester, left);
       await tester.pump();
       expect(focus(), 'KTvOsd.quick3');
+    });
+
+    testWidgets('opened again while it is still leaving, the panel has the focus', (tester) async {
+      await pumpOsd(tester, _film());
+      for (var i = 0; i < 3; i++) {
+        await key(tester, right);
+      }
+      expect(focus(), 'KTvOsd.audio');
+      await key(tester, ok);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(row(), 'ktv-track-0');
+
+      // Left closes it; before it is gone, the other icon.
+      await tester.sendKeyEvent(left);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(focus(), 'KTvOsd.audio');
+      expect(find.byType(KTvTrackPanel), findsOneWidget);
+      await tester.sendKeyEvent(left);
+      await tester.pump();
+      await tester.sendKeyEvent(ok);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(row(), 'ktv-track-2', reason: 'on the subtitles, which are off');
+
+      await key(tester, left);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(focus(), 'KTvOsd.subtitles');
+      expect(find.byType(KTvTrackPanel), findsNothing);
+    });
+
+    testWidgets('the audio icon lands on an audio even when none is marked', (tester) async {
+      await pumpOsd(tester, _film(selected: null));
+      for (var i = 0; i < 3; i++) {
+        await key(tester, right);
+      }
+      expect(focus(), 'KTvOsd.audio');
+      await key(tester, ok);
+      expect(row(), 'ktv-track-0');
     });
 
     testWidgets('with chapters: Down opens the strip and Up comes back to the row', (tester) async {
