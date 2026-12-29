@@ -2908,5 +2908,33 @@
     "jellyfinInstructions": "Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect.",
     "serverAddress": "Dirección del servidor",
     "keyboardHint": "Pulsa OK en un campo para abrir el teclado en pantalla."
+  },
+  "appUpdate": {
+    "title": "Hay una versión nueva",
+    "version": "Versión ${version}",
+    "now": "Actualizar ahora",
+    "later": "Más tarde",
+    "downloading": "Descargando actualización",
+    "progress": "${done} de ${total} MB",
+    "installing": "Instalando actualización",
+    "installingBody": "Kinora se va a cerrar para actualizarse. Vuelve a abrirla en unos segundos.",
+    "permissionTitle": "Permite que Kinora instale actualizaciones",
+    "permissionBody": "En la siguiente pantalla, activa el permiso para Kinora y regresa.",
+    "permissionBodyLegacy": "En la siguiente pantalla, activa \"Orígenes desconocidos\" y regresa.",
+    "permissionPath": "Si no aparece, busca en Ajustes \"Instalar apps desconocidas\" y elige Kinora.",
+    "permissionPathFireTv": "En Fire TV: Ajustes > Mi Fire TV > Opciones para desarrolladores > Instalar apps desconocidas > Kinora",
+    "openSettings": "Abrir ajustes",
+    "failedTitle": "No se pudo actualizar",
+    "downloadFailed": "No se pudo descargar.",
+    "noSpace": "No hay suficiente espacio. Libera unos ${mb} MB e inténtalo otra vez.",
+    "installFailed": "No se pudo instalar la actualización.",
+    "blocked": "Tu dispositivo bloqueó la instalación.",
+    "conflict": "Esta versión tiene una firma distinta a la que tienes. Desinstala Kinora e instala la nueva a mano.",
+    "incompatible": "Esta versión no funciona en tu dispositivo.",
+    "invalid": "El archivo descargado no es válido.",
+    "storage": "No hay espacio para instalar. Libera un poco e inténtalo otra vez.",
+    "currentVersion": "Versión actual: ${version}",
+    "upToDate": "Ya estás en la última versión",
+    "checkFailed": "No se pudo comprobar"
   }
 }

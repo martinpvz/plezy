@@ -141,6 +141,7 @@ class PlezyActivity : FlutterActivity() {
   private val externalPlayerChannel = ExternalPlayerChannel(this)
   private val userCertificateChannel = UserCertificateChannel()
   private val appIconChannel = AppIconChannel(this)
+  private val appUpdateChannel = AppUpdateChannel(this)
   private val systemCaptionStyleChannel = SystemCaptionStyleChannel(this)
   private val exitDiagnosticsRequested = AtomicBoolean(false)
 
@@ -635,6 +636,7 @@ class PlezyActivity : FlutterActivity() {
     decodeCapabilitiesExecutor?.shutdown()
     decodeCapabilitiesExecutor = null
     externalPlayerChannel.dispose()
+    appUpdateChannel.dispose()
     systemBarsInsetsHost?.setOnApplyWindowInsetsListener(null)
     systemBarsInsetsHost = null
     cancelPendingSystemBarsHide()
@@ -1015,6 +1017,7 @@ class PlezyActivity : FlutterActivity() {
     externalPlayerChannel.attach(flutterEngine.dartExecutor.binaryMessenger)
     userCertificateChannel.attach(flutterEngine.dartExecutor.binaryMessenger)
     appIconChannel.attach(flutterEngine.dartExecutor.binaryMessenger)
+    appUpdateChannel.attach(flutterEngine.dartExecutor.binaryMessenger)
     systemCaptionStyleChannel.attach(flutterEngine.dartExecutor.binaryMessenger)
 
     // Splash screen theme: persist user's chosen theme for next launch (API 31+)

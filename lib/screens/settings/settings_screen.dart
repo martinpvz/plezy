@@ -52,6 +52,9 @@ import '../../widgets/setting_tile.dart';
 import '../../widgets/settings_builder.dart';
 import '../../widgets/settings_section.dart';
 import '../../kinora/settings/choice_sheets.dart';
+import '../../kinora/update/app_update.dart';
+import '../../kinora/update/update_settings.dart';
+import '../video_player_screen.dart';
 import '../../kinora/tokens.dart';
 import '../../kinora/settings/settings_style.dart';
 import '../../kinora/settings/settings_profile_card.dart';
@@ -409,7 +412,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
 
       stage(5, _buildAdvancedSection),
 
-      if (UpdateService.isUpdateCheckAvailable) stage(6, (_) => _buildUpdateSection()),
+      if (UpdateService.isUpdateCheckAvailable || KAppUpdate.isSupported) stage(6, (_) => _buildUpdateSection()),
 
       // Hidden on Android TV / tvOS (no document picker); desktop in
       // force-TV mode keeps it — FilePickerService works there.
@@ -511,7 +514,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
           group: 2,
         ),
       section('advanced', t.settings.advanced, Symbols.tune_rounded, (c) => group(c, _buildAdvancedSection), group: 2),
-      if (UpdateService.isUpdateCheckAvailable)
+      if (UpdateService.isUpdateCheckAvailable || KAppUpdate.isSupported)
         section(
           'updates',
           t.settings.updates,
@@ -952,6 +955,15 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   );
 
   Widget _buildUpdateSection() {
+    // Kinora updates itself on Android; Plezy's check below stays off.
+    if (KAppUpdate.isSupported) {
+      return KUpdateSettingsGroup(
+        focusNode: _focusTracker.get(_kCheckForUpdates),
+        playing: () => VideoPlayerScreenState.activeGlobalKey != null,
+        autoCheckTile: _buildAutoCheckUpdatesOnStartupTile(),
+      );
+    }
+
     if (UpdateService.useNativeUpdater) {
       return SettingsGroup(
         title: t.settings.updates,

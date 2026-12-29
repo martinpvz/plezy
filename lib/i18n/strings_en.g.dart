@@ -106,6 +106,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$addServer$en addServer = Translations$addServer$en.internal(_root);
 	late final Translations$deepLinks$en deepLinks = Translations$deepLinks$en.internal(_root);
 	late final Translations$welcome$en welcome = Translations$welcome$en.internal(_root);
+	late final Translations$appUpdate$en appUpdate = Translations$appUpdate$en.internal(_root);
 }
 
 // Path: app
@@ -6932,6 +6933,93 @@ class Translations$welcome$en {
 	String get keyboardHint => 'Press OK on a field to open the on-screen keyboard.';
 }
 
+// Path: appUpdate
+class Translations$appUpdate$en {
+	Translations$appUpdate$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'A new version is available'
+	String get title => 'A new version is available';
+
+	/// en: 'Version ${version}'
+	String version({required Object version}) => 'Version ${version}';
+
+	/// en: 'Update now'
+	String get now => 'Update now';
+
+	/// en: 'Later'
+	String get later => 'Later';
+
+	/// en: 'Downloading update'
+	String get downloading => 'Downloading update';
+
+	/// en: '${done} of ${total} MB'
+	String progress({required Object done, required Object total}) => '${done} of ${total} MB';
+
+	/// en: 'Installing update'
+	String get installing => 'Installing update';
+
+	/// en: 'Kinora will close to update. Open it again in a few seconds.'
+	String get installingBody => 'Kinora will close to update. Open it again in a few seconds.';
+
+	/// en: 'Let Kinora install updates'
+	String get permissionTitle => 'Let Kinora install updates';
+
+	/// en: 'On the next screen, turn on the permission for Kinora and come back.'
+	String get permissionBody => 'On the next screen, turn on the permission for Kinora and come back.';
+
+	/// en: 'On the next screen, turn on "Unknown sources" and come back.'
+	String get permissionBodyLegacy => 'On the next screen, turn on "Unknown sources" and come back.';
+
+	/// en: 'If it doesn't show up, look in Settings for "Install unknown apps" and choose Kinora.'
+	String get permissionPath => 'If it doesn\'t show up, look in Settings for "Install unknown apps" and choose Kinora.';
+
+	/// en: 'On Fire TV: Settings > My Fire TV > Developer options > Install unknown apps > Kinora'
+	String get permissionPathFireTv => 'On Fire TV: Settings > My Fire TV > Developer options > Install unknown apps > Kinora';
+
+	/// en: 'Open settings'
+	String get openSettings => 'Open settings';
+
+	/// en: 'Couldn't update'
+	String get failedTitle => 'Couldn\'t update';
+
+	/// en: 'The download failed.'
+	String get downloadFailed => 'The download failed.';
+
+	/// en: 'Not enough space. Free up about ${mb} MB and try again.'
+	String noSpace({required Object mb}) => 'Not enough space. Free up about ${mb} MB and try again.';
+
+	/// en: 'The update couldn't be installed.'
+	String get installFailed => 'The update couldn\'t be installed.';
+
+	/// en: 'Your device blocked the installation.'
+	String get blocked => 'Your device blocked the installation.';
+
+	/// en: 'This version is signed differently from the one you have. Uninstall Kinora and install the new one by hand.'
+	String get conflict => 'This version is signed differently from the one you have. Uninstall Kinora and install the new one by hand.';
+
+	/// en: 'This version doesn't work on your device.'
+	String get incompatible => 'This version doesn\'t work on your device.';
+
+	/// en: 'The downloaded file isn't valid.'
+	String get invalid => 'The downloaded file isn\'t valid.';
+
+	/// en: 'Not enough space to install. Free some up and try again.'
+	String get storage => 'Not enough space to install. Free some up and try again.';
+
+	/// en: 'Current version: ${version}'
+	String currentVersion({required Object version}) => 'Current version: ${version}';
+
+	/// en: 'You're on the latest version'
+	String get upToDate => 'You\'re on the latest version';
+
+	/// en: 'Couldn't check for updates'
+	String get checkFailed => 'Couldn\'t check for updates';
+}
+
 // Path: appIcon.names
 class Translations$appIcon$names$en {
 	Translations$appIcon$names$en.internal(this._root);
@@ -11788,6 +11876,32 @@ extension on Translations {
 			'welcome.jellyfinInstructions' => 'Sign in with your server address, username and password, or approve with Quick Connect.',
 			'welcome.serverAddress' => 'Server address',
 			'welcome.keyboardHint' => 'Press OK on a field to open the on-screen keyboard.',
+			'appUpdate.title' => 'A new version is available',
+			'appUpdate.version' => ({required Object version}) => 'Version ${version}',
+			'appUpdate.now' => 'Update now',
+			'appUpdate.later' => 'Later',
+			'appUpdate.downloading' => 'Downloading update',
+			'appUpdate.progress' => ({required Object done, required Object total}) => '${done} of ${total} MB',
+			'appUpdate.installing' => 'Installing update',
+			'appUpdate.installingBody' => 'Kinora will close to update. Open it again in a few seconds.',
+			'appUpdate.permissionTitle' => 'Let Kinora install updates',
+			'appUpdate.permissionBody' => 'On the next screen, turn on the permission for Kinora and come back.',
+			'appUpdate.permissionBodyLegacy' => 'On the next screen, turn on "Unknown sources" and come back.',
+			'appUpdate.permissionPath' => 'If it doesn\'t show up, look in Settings for "Install unknown apps" and choose Kinora.',
+			'appUpdate.permissionPathFireTv' => 'On Fire TV: Settings > My Fire TV > Developer options > Install unknown apps > Kinora',
+			'appUpdate.openSettings' => 'Open settings',
+			'appUpdate.failedTitle' => 'Couldn\'t update',
+			'appUpdate.downloadFailed' => 'The download failed.',
+			'appUpdate.noSpace' => ({required Object mb}) => 'Not enough space. Free up about ${mb} MB and try again.',
+			'appUpdate.installFailed' => 'The update couldn\'t be installed.',
+			'appUpdate.blocked' => 'Your device blocked the installation.',
+			'appUpdate.conflict' => 'This version is signed differently from the one you have. Uninstall Kinora and install the new one by hand.',
+			'appUpdate.incompatible' => 'This version doesn\'t work on your device.',
+			'appUpdate.invalid' => 'The downloaded file isn\'t valid.',
+			'appUpdate.storage' => 'Not enough space to install. Free some up and try again.',
+			'appUpdate.currentVersion' => ({required Object version}) => 'Current version: ${version}',
+			'appUpdate.upToDate' => 'You\'re on the latest version',
+			'appUpdate.checkFailed' => 'Couldn\'t check for updates',
 			_ => null,
 		};
 	}

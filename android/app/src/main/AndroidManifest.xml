@@ -17,6 +17,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
 
+    <!-- Kinora updates itself from GitHub releases (AppUpdateChannel). The second one lets
+         Android 12+ install an app's update of itself without asking again. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+
     <!-- Explicitly remove media permissions that media_kit may add -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
@@ -541,6 +546,10 @@
             </intent-filter>
         </activity-alias>
         <!-- END generated app icon aliases -->
+        <!-- PackageInstaller's answer to Kinora's own update. -->
+        <receiver
+            android:name=".AppUpdateReceiver"
+            android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="com.kinora.app.fileprovider"

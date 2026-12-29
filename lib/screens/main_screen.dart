@@ -1,5 +1,8 @@
 import 'dart:async';
 import '../kinora/route_status_probe.dart';
+import '../kinora/update/app_update.dart';
+import '../kinora/update/update_box.dart';
+import '../kinora/update/update_prompter.dart';
 import '../media/ids.dart';
 import '../media/media_kind.dart';
 import '../media/media_library.dart';
@@ -939,8 +942,16 @@ class _MainScreenState extends State<MainScreen>
     if (_deepLinkSession case final session?) DeepLinkService.instance.detach(session);
   }
 
+  /// Kinora's own updater (Android): see `lib/kinora/update/`.
+  late final KUpdatePrompter _kinoraUpdate = KUpdatePrompter(
+    context: () => mounted ? context : null,
+    playing: () => VideoPlayerScreenState.activeGlobalKey != null,
+    onTop: () => !_isShowingProfileSelection && kRouteOnTop(_route),
+  );
+
   Future<void> _checkForUpdatesOnStartup() async {
     if (!mounted) return;
+    if (KAppUpdate.isSupported) return _kinoraUpdate.check();
 
     final settingsService = await SettingsService.getInstance();
     if (!settingsService.read(SettingsService.autoCheckUpdatesOnStartup)) return;
@@ -1150,6 +1161,7 @@ class _MainScreenState extends State<MainScreen>
 
   @override
   void dispose() {
+    _kinoraUpdate.dispose();
     _keyboardWarmUp?.cancel();
     if (_watchTogether?.navigatorOpener == _navigateToWatchTogetherMedia) _watchTogether?.navigatorOpener = null;
     WidgetsBinding.instance.removeObserver(this);
@@ -1248,6 +1260,7 @@ class _MainScreenState extends State<MainScreen>
     // ("ask for profile on app open") comes with a cold start only: the app
     // was closed by the user or by the OS.
     if (refreshStaleContent) _refreshContentAfterStaleResume();
+    if (state == AppLifecycleState.resumed) unawaited(_kinoraUpdate.check());
   }
 
   /// Refetch the content tabs after the app resumes from a long backgrounding.

@@ -105,6 +105,7 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$addServer$es addServer = _Translations$addServer$es._(_root);
 	@override late final _Translations$deepLinks$es deepLinks = _Translations$deepLinks$es._(_root);
 	@override late final _Translations$welcome$es welcome = _Translations$welcome$es._(_root);
+	@override late final _Translations$appUpdate$es appUpdate = _Translations$appUpdate$es._(_root);
 }
 
 // Path: app
@@ -2834,6 +2835,41 @@ class _Translations$welcome$es extends Translations$welcome$en {
 	@override String get jellyfinInstructions => 'Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect.';
 	@override String get serverAddress => 'Dirección del servidor';
 	@override String get keyboardHint => 'Pulsa OK en un campo para abrir el teclado en pantalla.';
+}
+
+// Path: appUpdate
+class _Translations$appUpdate$es extends Translations$appUpdate$en {
+	_Translations$appUpdate$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+	final TranslationsEs _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Hay una versión nueva';
+	@override String version({required Object version}) => 'Versión ${version}';
+	@override String get now => 'Actualizar ahora';
+	@override String get later => 'Más tarde';
+	@override String get downloading => 'Descargando actualización';
+	@override String progress({required Object done, required Object total}) => '${done} de ${total} MB';
+	@override String get installing => 'Instalando actualización';
+	@override String get installingBody => 'Kinora se va a cerrar para actualizarse. Vuelve a abrirla en unos segundos.';
+	@override String get permissionTitle => 'Permite que Kinora instale actualizaciones';
+	@override String get permissionBody => 'En la siguiente pantalla, activa el permiso para Kinora y regresa.';
+	@override String get permissionBodyLegacy => 'En la siguiente pantalla, activa "Orígenes desconocidos" y regresa.';
+	@override String get permissionPath => 'Si no aparece, busca en Ajustes "Instalar apps desconocidas" y elige Kinora.';
+	@override String get permissionPathFireTv => 'En Fire TV: Ajustes > Mi Fire TV > Opciones para desarrolladores > Instalar apps desconocidas > Kinora';
+	@override String get openSettings => 'Abrir ajustes';
+	@override String get failedTitle => 'No se pudo actualizar';
+	@override String get downloadFailed => 'No se pudo descargar.';
+	@override String noSpace({required Object mb}) => 'No hay suficiente espacio. Libera unos ${mb} MB e inténtalo otra vez.';
+	@override String get installFailed => 'No se pudo instalar la actualización.';
+	@override String get blocked => 'Tu dispositivo bloqueó la instalación.';
+	@override String get conflict => 'Esta versión tiene una firma distinta a la que tienes. Desinstala Kinora e instala la nueva a mano.';
+	@override String get incompatible => 'Esta versión no funciona en tu dispositivo.';
+	@override String get invalid => 'El archivo descargado no es válido.';
+	@override String get storage => 'No hay espacio para instalar. Libera un poco e inténtalo otra vez.';
+	@override String currentVersion({required Object version}) => 'Versión actual: ${version}';
+	@override String get upToDate => 'Ya estás en la última versión';
+	@override String get checkFailed => 'No se pudo comprobar';
 }
 
 // Path: appIcon.names
@@ -6528,6 +6564,32 @@ extension on TranslationsEs {
 			'welcome.jellyfinInstructions' => 'Entra con la dirección de tu servidor, tu usuario y tu contraseña, o apruébalo con Quick Connect.',
 			'welcome.serverAddress' => 'Dirección del servidor',
 			'welcome.keyboardHint' => 'Pulsa OK en un campo para abrir el teclado en pantalla.',
+			'appUpdate.title' => 'Hay una versión nueva',
+			'appUpdate.version' => ({required Object version}) => 'Versión ${version}',
+			'appUpdate.now' => 'Actualizar ahora',
+			'appUpdate.later' => 'Más tarde',
+			'appUpdate.downloading' => 'Descargando actualización',
+			'appUpdate.progress' => ({required Object done, required Object total}) => '${done} de ${total} MB',
+			'appUpdate.installing' => 'Instalando actualización',
+			'appUpdate.installingBody' => 'Kinora se va a cerrar para actualizarse. Vuelve a abrirla en unos segundos.',
+			'appUpdate.permissionTitle' => 'Permite que Kinora instale actualizaciones',
+			'appUpdate.permissionBody' => 'En la siguiente pantalla, activa el permiso para Kinora y regresa.',
+			'appUpdate.permissionBodyLegacy' => 'En la siguiente pantalla, activa "Orígenes desconocidos" y regresa.',
+			'appUpdate.permissionPath' => 'Si no aparece, busca en Ajustes "Instalar apps desconocidas" y elige Kinora.',
+			'appUpdate.permissionPathFireTv' => 'En Fire TV: Ajustes > Mi Fire TV > Opciones para desarrolladores > Instalar apps desconocidas > Kinora',
+			'appUpdate.openSettings' => 'Abrir ajustes',
+			'appUpdate.failedTitle' => 'No se pudo actualizar',
+			'appUpdate.downloadFailed' => 'No se pudo descargar.',
+			'appUpdate.noSpace' => ({required Object mb}) => 'No hay suficiente espacio. Libera unos ${mb} MB e inténtalo otra vez.',
+			'appUpdate.installFailed' => 'No se pudo instalar la actualización.',
+			'appUpdate.blocked' => 'Tu dispositivo bloqueó la instalación.',
+			'appUpdate.conflict' => 'Esta versión tiene una firma distinta a la que tienes. Desinstala Kinora e instala la nueva a mano.',
+			'appUpdate.incompatible' => 'Esta versión no funciona en tu dispositivo.',
+			'appUpdate.invalid' => 'El archivo descargado no es válido.',
+			'appUpdate.storage' => 'No hay espacio para instalar. Libera un poco e inténtalo otra vez.',
+			'appUpdate.currentVersion' => ({required Object version}) => 'Versión actual: ${version}',
+			'appUpdate.upToDate' => 'Ya estás en la última versión',
+			'appUpdate.checkFailed' => 'No se pudo comprobar',
 			_ => null,
 		};
 	}
