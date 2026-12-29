@@ -9,7 +9,6 @@ import 'package:uuid/uuid.dart';
 import '../../../connection/connection.dart' show JellyfinConnection;
 import '../../../exceptions/media_server_exceptions.dart';
 import '../../../focus/dpad_navigator.dart';
-import '../../../focus/focusable_text_field.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_browser_dialect.dart';
 import '../../../profiles/active_profile_binder.dart';
@@ -27,8 +26,8 @@ import '../../../utils/app_version.dart';
 import '../../../utils/device_identity.dart';
 import '../../tokens.dart';
 import '../tv_button.dart';
-import '../tv_focus.dart';
 import '../tv_page_route.dart';
+import '../tv_text_field.dart';
 import '../tv_tokens.dart';
 import '../../loader.dart';
 
@@ -336,7 +335,7 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
       children: [
         _header(),
         const SizedBox(height: 28),
-        _Field(
+        KTvTextField(
           key: const ValueKey('ktv-jelly-server'),
           controller: _server,
           node: widget.firstField,
@@ -349,7 +348,7 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
           onSubmitted: _userNode.requestFocus,
         ),
         const SizedBox(height: 16),
-        _Field(
+        KTvTextField(
           key: const ValueKey('ktv-jelly-user'),
           controller: _user,
           node: _userNode,
@@ -361,7 +360,7 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
           onSubmitted: _passwordNode.requestFocus,
         ),
         const SizedBox(height: 16),
-        _Field(
+        KTvTextField(
           key: const ValueKey('ktv-jelly-password'),
           controller: _password,
           node: _passwordNode,
@@ -515,97 +514,6 @@ class _KTvJellyfinPanelState extends State<KTvJellyfinPanel> {
           onKeyEvent: (_, event) => _cancelKey(event),
         ),
       ],
-    );
-  }
-}
-
-/// The card's text field: a filled 84 px row. Select opens the system
-/// keyboard (the shared `FocusableTextField` host does that on TV); Up / Down
-/// move to the neighbouring control.
-class _Field extends StatelessWidget {
-  const _Field({
-    super.key,
-    required this.controller,
-    required this.node,
-    required this.label,
-    required this.onUp,
-    required this.onDown,
-    required this.onSubmitted,
-    required this.action,
-    this.keyboardType,
-    this.obscure = false,
-    this.enabled = true,
-  });
-
-  final TextEditingController controller;
-  final FocusNode node;
-  final String label;
-  final VoidCallback onUp;
-  final VoidCallback onDown;
-  final VoidCallback onSubmitted;
-  final TextInputAction action;
-  final TextInputType? keyboardType;
-  final bool obscure;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: node,
-      builder: (context, _) {
-        final focused = node.hasFocus;
-        return AnimatedScale(
-          scale: focused ? 1.03 : 1,
-          duration: KTvKeyRepeat.pick(KTv.focusDuration, KTvKeyRepeat.fastFocus),
-          curve: KTvKeyRepeat.curve,
-          child: Container(
-            height: 84,
-            decoration: BoxDecoration(
-              color: const Color(0x1AFFFFFF),
-              borderRadius: const BorderRadius.all(Radius.circular(20)),
-              border: Border.all(color: focused ? Colors.white : Colors.transparent, width: 4),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 22),
-            alignment: Alignment.center,
-            child: FocusableTextField(
-              controller: controller,
-              focusNode: node,
-              enabled: enabled,
-              obscureText: obscure,
-              keyboardType: keyboardType,
-              textInputAction: action,
-              autocorrect: false,
-              enableSuggestions: false,
-              maxLines: 1,
-              tvTextInputPresentation: TvTextInputPresentation.platform,
-              onNavigateUp: onUp,
-              onNavigateDown: onDown,
-              onSubmitted: (_) => onSubmitted(),
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 28,
-                fontWeight: FontWeight.w600,
-                color: KColors.text,
-              ),
-              decoration: InputDecoration(
-                labelText: label,
-                floatingLabelBehavior: FloatingLabelBehavior.never,
-                labelStyle: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 24,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0x8CFFFFFF),
-                ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                filled: false,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

@@ -214,11 +214,7 @@ class _ProfileSwitchScreenState extends State<ProfileSwitchScreen> with MountedS
                     ),
                 ];
               },
-              emptyState: EmptyStateWidget(
-                message: t.messages.noProfilesAvailable,
-                subtitle: t.messages.contactAdminForProfiles,
-                icon: Symbols.person_off_rounded,
-              ),
+              emptyState: KTvProfilesEmpty(onAdd: _addLocalProfile),
             )
           : PhoneProfilePicker(
               provider: activeProvider,

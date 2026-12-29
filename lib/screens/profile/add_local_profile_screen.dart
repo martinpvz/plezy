@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../kinora/tv/tv_page_route.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/connect/tv_add_profile.dart';
 import '../../focus/focusable_button.dart';
 import '../../i18n/strings.g.dart';
 import '../../mixins/controller_disposer_mixin.dart';
@@ -80,7 +85,7 @@ class _AddLocalProfileScreenState extends State<AddLocalProfileScreen> with Cont
       // one connection. The picker offers both new sign-ins and borrowing from
       // existing profiles — empty borrow lists no longer trap the user.
       final navigator = Navigator.of(context);
-      await navigator.push(MaterialPageRoute(builder: (_) => AddConnectionScreen(targetProfile: profile)));
+      await navigator.push(kinoraTvAwareRoute(builder: (_) => AddConnectionScreen(targetProfile: profile)));
       if (!mounted) return;
       navigator.pop(true);
     } finally {
@@ -92,6 +97,27 @@ class _AddLocalProfileScreenState extends State<AddLocalProfileScreen> with Cont
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      final canContinue = !_saving && _nameController.text.trim().isNotEmpty;
+      return KTvAddProfile(
+        controller: _nameController,
+        nameFocus: _nameFocus,
+        pinFocus: _setPinFocus,
+        continueFocus: _continueFocus,
+        cancelFocus: _cancelFocus,
+        hasPin: _pinHash != null,
+        canContinue: canContinue,
+        onNameChanged: () => setState(() {}),
+        onSetPin: _setPin,
+        onClearPin: _clearPin,
+        onContinue: () {
+          if (canContinue) unawaited(_saveAndContinue());
+        },
+        onCancel: () {
+          if (!_saving) Navigator.of(context).pop();
+        },
+      );
+    }
     final theme = Theme.of(context);
     return FocusedScrollScaffold(
       title: Text(t.profiles.newProfile),

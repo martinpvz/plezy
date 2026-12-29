@@ -11,6 +11,7 @@ import 'package:plezy/focus/focusable_wrapper.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/tv/onboarding/tv_profile_picker.dart';
+import 'package:plezy/kinora/tv/tv_button.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
 import 'package:plezy/models/plex/plex_home_user.dart';
 import 'package:plezy/profiles/active_profile_provider.dart';
@@ -121,6 +122,30 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvProfiles.local-kids');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('a TV without profiles says so at TV size, with a way to add one', (tester) async {
+    debugKinoraTvLookOverride = true;
+    TvDetectionService.debugSetAppleTVOverride(true);
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(() {
+      debugKinoraTvLookOverride = null;
+      TvDetectionService.debugReset();
+      tester.view.reset();
+    });
+    await _pumpPicker(tester, phone: true, settle: false, profiles: const [], connections: const []);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(KTvProfilesEmpty), findsOneWidget);
+    expect(find.text(t.messages.noProfilesAvailable), findsOneWidget);
+    // 40 px on the 1920 canvas, half that on a 960 dp TV.
+    expect(tester.getRect(find.text(t.messages.noProfilesAvailable)).height, lessThan(40));
+    expect(find.widgetWithText(KTvButton, t.profiles.addProfile), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

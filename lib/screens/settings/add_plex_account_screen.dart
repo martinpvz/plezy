@@ -3,6 +3,9 @@ import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
+import '../../kinora/tv/tv_page_route.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/connect/tv_add_plex.dart';
 import '../../connection/connection.dart';
 import '../../connection/connection_registry.dart';
 import '../../connection/plex_account_setup.dart';
@@ -81,7 +84,7 @@ class _AddPlexAccountScreenState extends State<AddPlexAccountScreen> with AsyncF
         if (!mounted) return false;
         if (target != null) {
           final borrowed = await Navigator.of(context).push<bool>(
-            MaterialPageRoute(builder: (_) => BorrowConnectionScreen(targetProfile: target, popOnSuccess: true)),
+            kinoraTvAwareRoute(builder: (_) => BorrowConnectionScreen(targetProfile: target, popOnSuccess: true)),
           );
           if (borrowed != true) {
             // The user backed out of picking a home user — a cancel, not an
@@ -135,6 +138,7 @@ class _AddPlexAccountScreenState extends State<AddPlexAccountScreen> with AsyncF
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return KTvAddPlex(onTokenReceived: _onTokenReceived, error: errorText);
     final theme = Theme.of(context);
     if (useKinoraSettings(context)) {
       // Phone: the same plex.tv/link code card as first-run onboarding.

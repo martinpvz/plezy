@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../kinora/tv/tv_page_route.dart';
 import '../media/ids.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
@@ -76,7 +77,7 @@ class AuthErrorBanner extends StatelessWidget {
   }
 
   Future<void> _openReauth(BuildContext context) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddConnectionScreen()));
+    await Navigator.of(context).push(kinoraTvAwareRoute(builder: (_) => const AddConnectionScreen()));
   }
 }
 

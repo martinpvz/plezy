@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/connect/tv_borrow.dart';
 import '../../connection/connection.dart';
 import '../../connection/connection_registry.dart';
 import '../../focus/focusable_wrapper.dart';
@@ -177,6 +179,7 @@ class _BorrowConnectionScreenState extends State<BorrowConnectionScreen> {
     return FutureBuilder<List<_BorrowCandidate>>(
       future: _candidatesFuture,
       builder: (context, snapshot) {
+        if (kinoraTvLayout(context)) return _buildTv(snapshot);
         late final Widget candidateSliver;
         if (snapshot.connectionState != ConnectionState.done) {
           candidateSliver = LoadingIndicatorBox.sliver;
@@ -241,6 +244,31 @@ class _BorrowConnectionScreenState extends State<BorrowConnectionScreen> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildTv(AsyncSnapshot<List<_BorrowCandidate>> snapshot) {
+    final loading = snapshot.connectionState != ConnectionState.done;
+    final candidates = loading || snapshot.hasError ? const <_BorrowCandidate>[] : snapshot.requireData;
+    return KTvBorrow(
+      title: t.profiles.borrowAddTo(displayName: widget.targetProfile.displayName),
+      loading: loading,
+      failed: !loading && snapshot.hasError,
+      onRetry: _retryCandidates,
+      options: [
+        for (final cand in candidates)
+          KTvBorrowOption(
+            leading: BackendBadge(backend: cand.connection.backend, size: 40),
+            title: cand.connectionLabel,
+            subtitle: [
+              t.profiles.borrowFromProfile(displayName: cand.source.displayName),
+              if (cand.connection is PlexAccountConnection)
+                t.profiles.connectionAs(displayName: cand.source.displayName),
+            ].join('\n'),
+            locked: cand.source.isPinProtected,
+            onSelect: () => unawaited(_borrow(cand)),
+          ),
+      ],
     );
   }
 

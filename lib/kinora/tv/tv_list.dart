@@ -99,6 +99,7 @@ class KTvListRow extends StatefulWidget {
     this.subtitle,
     this.value,
     this.icon,
+    this.leading,
     this.trailing,
     this.child,
     this.selected = false,
@@ -126,6 +127,9 @@ class KTvListRow extends StatefulWidget {
   /// Right-aligned secondary text.
   final String? value;
   final IconData? icon;
+
+  /// Something other than an [icon] before the label (a brand mark).
+  final Widget? leading;
 
   /// Replaces the check / chevron accessory.
   final Widget? trailing;
@@ -188,6 +192,9 @@ class _KTvListRowState extends State<KTvListRow> {
             children: [
               if (widget.icon != null) ...[
                 AppIcon(widget.icon!, size: 30, weight: 500, fill: 0, color: fg.withValues(alpha: 0.85)),
+                const SizedBox(width: 22),
+              ] else if (widget.leading != null) ...[
+                widget.leading!,
                 const SizedBox(width: 22),
               ],
               Expanded(

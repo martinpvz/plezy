@@ -402,3 +402,45 @@ class _TileState extends State<_Tile> {
     );
   }
 }
+
+/// No profiles to choose from: the message at the canvas's sizes, and a way to
+/// make one.
+class KTvProfilesEmpty extends StatelessWidget {
+  const KTvProfilesEmpty({super.key, required this.onAdd});
+
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SizedBox(
+        width: 1000,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AppIcon(Symbols.person_off_rounded, size: 96, color: Color(0x99FFFFFF)),
+            const SizedBox(height: 28),
+            Text(
+              t.messages.noProfilesAvailable,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 40,
+                fontWeight: FontWeight.w800,
+                color: KColors.text,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              t.messages.contactAdminForProfiles,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontFamily: 'Inter', fontSize: 28, color: Color(0xB3FFFFFF)),
+            ),
+            const SizedBox(height: 48),
+            KTvButton(autofocus: true, icon: Symbols.add_rounded, label: t.profiles.addProfile, onSelect: onAdd),
+          ],
+        ),
+      ),
+    );
+  }
+}

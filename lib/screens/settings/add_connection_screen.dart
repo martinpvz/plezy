@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../kinora/tv/tv_page_route.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/connect/tv_add_connection.dart';
 import '../../focus/focusable_wrapper.dart';
 import '../../i18n/strings.g.dart';
 import '../../kinora/settings/settings_style.dart';
@@ -79,10 +82,27 @@ class AddConnectionScreen extends StatelessWidget {
         ? t.addServer.addConnectionTitleScoped(name: targetProfile!.displayName)
         : t.addServer.addConnectionTitle;
     Future<void> open(_BackendOption option) async {
-      final added = await Navigator.push<bool>(context, MaterialPageRoute(builder: option.builder));
+      final added = await Navigator.push<bool>(context, kinoraTvAwareRoute(builder: option.builder));
       if (added == true && context.mounted) {
         Navigator.of(context).pop(true);
       }
+    }
+
+    if (kinoraTvLayout(context)) {
+      return KTvAddConnection(
+        title: title,
+        options: [
+          for (final option in options)
+            KTvConnectionOption(
+              leading: option.backend != null
+                  ? BackendBadge(backend: option.backend!, size: 40)
+                  : const AppIcon(Symbols.share_rounded, fill: 1, size: 40),
+              title: option.title,
+              subtitle: option.subtitle,
+              onSelect: () => unawaited(open(option)),
+            ),
+        ],
+      );
     }
 
     if (useKinoraSettings(context)) {
@@ -137,7 +157,7 @@ class AddConnectionScreen extends StatelessWidget {
                   title: options[i].title,
                   subtitle: options[i].subtitle,
                   onTap: () async {
-                    final added = await Navigator.push<bool>(context, MaterialPageRoute(builder: options[i].builder));
+                    final added = await Navigator.push<bool>(context, kinoraTvAwareRoute(builder: options[i].builder));
                     if (added == true && context.mounted) {
                       Navigator.of(context).pop(true);
                     }

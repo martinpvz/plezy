@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/connect/tv_edit_jellyfin.dart';
 import '../../connection/connection.dart';
 import '../../connection/connection_registry.dart';
 import '../../exceptions/media_server_exceptions.dart';
@@ -62,6 +64,20 @@ class _EditJellyfinConnectionScreenState extends State<EditJellyfinConnectionScr
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      return KTvEditJellyfin(
+        title: t.connections.editMediaBrowserTitle(product: widget.connection.dialect.productName),
+        intro: t.connections.editMediaBrowserIntro(serverName: widget.connection.serverName),
+        formKey: _formKey,
+        controller: _urlsController,
+        urlsFocus: _urlsFocus,
+        saveFocus: _saveFocus,
+        validator: (_) => _enteredUrls().isEmpty ? t.addServer.required : null,
+        busy: busy,
+        onSave: _save,
+        error: errorText,
+      );
+    }
     final theme = Theme.of(context);
     return FocusedScrollScaffold(
       title: Text(t.connections.editMediaBrowserTitle(product: widget.connection.dialect.productName)),

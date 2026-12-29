@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
+import '../../kinora/tv/tv_page_route.dart';
 import '../../connection/connection.dart';
 import '../../connection/connection_registry.dart';
 import '../../i18n/strings.g.dart';
@@ -152,7 +153,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> with Controll
   }
 
   Future<void> _addConnection() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddConnectionScreen(targetProfile: _profile)));
+    await Navigator.of(context).push(kinoraTvAwareRoute(builder: (_) => AddConnectionScreen(targetProfile: _profile)));
   }
 
   Future<void> _removeConnection(ProfileConnection pc, Connection conn) async {
@@ -227,7 +228,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> with Controll
     if (conn is! JellyfinConnection) return;
     final changed = await Navigator.of(
       context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => EditJellyfinConnectionScreen(connection: conn)));
+    ).push<bool>(kinoraTvAwareRoute(builder: (_) => EditJellyfinConnectionScreen(connection: conn)));
     if (changed != true || !mounted) return;
     setState(() {});
     unawaited(context.read<ActiveProfileBinder>().rebindIfActive(_profile.id));

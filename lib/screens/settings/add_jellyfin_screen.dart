@@ -6,6 +6,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../kinora/tv/tv_page_route.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/connect/tv_add_jellyfin.dart';
 import '../../connection/connection.dart';
 import '../../connection/connection_registry.dart';
 import '../../exceptions/media_server_exceptions.dart';
@@ -374,7 +377,7 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
       await Navigator.of(
         context,
         rootNavigator: true,
-      ).push<bool>(MaterialPageRoute(builder: (_) => const ProfileSwitchScreen(requireSelection: true)));
+      ).push<bool>(kinoraTvAwareRoute(builder: (_) => const ProfileSwitchScreen(requireSelection: true)));
       if (!mounted) return;
       boundProfile = activeProvider.active;
       if (boundProfile == null) {
@@ -443,6 +446,7 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) return _buildTv();
     if (useKinoraSettings(context)) {
       // Phone: Kinora large-title page with the dark filled form look.
       return KinoraFormTheme(
@@ -457,6 +461,47 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
     return FocusedScrollScaffold(
       title: Text(t.addServer.addMediaBrowserTitle(product: widget.dialect.productName)),
       slivers: _buildSlivers(context, Theme.of(context)),
+    );
+  }
+
+  Widget _buildTv() {
+    final dialect = widget.dialect;
+    return KTvAddJellyfin(
+      product: dialect.productName,
+      exampleUrl: dialect.exampleBaseUrl,
+      formKey: _formKey,
+      url: _urlController,
+      username: _usernameController,
+      password: _passwordController,
+      urlFocus: _urlFocus,
+      findFocus: _findServerFocus,
+      changeFocus: _changeServerFocus,
+      usernameFocus: _usernameFocus,
+      passwordFocus: _passwordFocus,
+      signInFocus: _signInFocus,
+      quickConnectFocus: _quickConnectFocus,
+      cancelFocus: _cancelQuickConnectFocus,
+      serverFocus: (server) => _discoveredServerFocusNodes[server.id]!,
+      busy: busy,
+      discovering: _isDiscoveringLocalServers,
+      servers: _localServers,
+      serverName: _serverInfo?.serverName,
+      serverVersion: _serverInfo?.version,
+      quickConnectEnabled: dialect.supportsQuickConnect && _quickConnectEnabled,
+      quickConnectCode: dialect.supportsQuickConnect ? quickConnectCode : null,
+      error: errorText,
+      urlValidator: (_) => _enteredUrls().isEmpty ? t.addServer.required : null,
+      usernameValidator: (v) => v == null || v.trim().isEmpty ? t.addServer.required : null,
+      onUrlChanged: (_) {
+        if (_serverInfo == null && _serverEndpoint == null && !_quickConnectEnabled) return;
+        setState(_clearResolvedServer);
+      },
+      onFind: _probe,
+      onUseServer: (server) => unawaited(_useDiscoveredServer(server)),
+      onChangeServer: () => setState(_clearResolvedServer),
+      onSignIn: _signIn,
+      onQuickConnect: _startQuickConnect,
+      onCancelQuickConnect: cancelQuickConnect,
     );
   }
 
