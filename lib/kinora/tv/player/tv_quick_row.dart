@@ -108,16 +108,20 @@ String _languages(Iterable<KTvQuickTrack> tracks) => ({for (final t in tracks) t
 String _name(String language) => LanguageCodes.getLanguageName(language) ?? language.toUpperCase();
 
 String _label(KTvQuickCombo combo, List<KTvTrackOption> options, List<KTvQuickTrack> audio) {
-  // Only what is playing can be untagged; name it as the panel does.
-  final audioName = combo.audio == kTvUnknownLanguage
-      ? options[audio.indexWhere((a) => a.selected)].label.primary
-      : _name(combo.audio);
+  final audioName = combo.audio == kTvUnknownLanguage ? _untaggedName(options, audio) : _name(combo.audio);
   final subtitle = combo.subtitle;
   if (subtitle == null) return audioName;
   if (subtitle == kTvUnknownLanguage) return t.kinoraPlayer.withSubtitles(audio: audioName);
   // Spanish writes language names in lowercase inside a sentence.
   final name = LocaleSettings.currentLocale == AppLocale.es ? _name(subtitle).toLowerCase() : _name(subtitle);
   return t.kinoraPlayer.withSubtitlesIn(audio: audioName, subtitles: name);
+}
+
+/// An untagged track goes by the panel's name for it. The pill stays after switching away, so it is the track the pill
+/// would play, not the one playing.
+String _untaggedName(List<KTvTrackOption> options, List<KTvQuickTrack> audio) {
+  final track = ktvPickAudio(audio, kTvUnknownLanguage);
+  return track == null ? t.videoControls.audioLabel : options[audio.indexOf(track)].label.primary;
 }
 
 /// Applies [combo] through the panel's own callbacks, one after the other: a

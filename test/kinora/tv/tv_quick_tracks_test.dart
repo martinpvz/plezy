@@ -96,6 +96,11 @@ class _Player extends FakeSyncPlayer {
     _track.add(selection);
   }
 
+  void setSelection(TrackSelection next) {
+    selection = next;
+    _track.add(next);
+  }
+
   void setTracks(Tracks next) {
     tracks = next;
     _tracks.add(next);
@@ -385,6 +390,29 @@ void main() {
       await tester.pump();
       expect(find.byType(KTvQuickRow), findsNothing);
       expect(focus(), 'KTvOsd.playPause');
+    });
+
+    testWidgets('an untagged track keeps its own name after switching away, or with nothing selected', (tester) async {
+      const plain = AudioTrack(id: '9', codec: 'aac', channels: 2);
+      final player = _film(audio: const [plain, _es, _en], subtitle: const [], selected: plain);
+      await pumpOsd(tester, player);
+      final names = pills(tester);
+      expect(names.toSet(), hasLength(names.length));
+      expect(checked(tester), names.first);
+
+      await key(tester, down);
+      await key(tester, right);
+      await key(tester, ok);
+      expect(player.picked, hasLength(1));
+      expect(pills(tester), names);
+      expect(checked(tester), names[1]);
+
+      // A reopen can leave no audio track marked for a moment.
+      player.setSelection(const TrackSelection());
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(pills(tester), names);
+      expect(checked(tester), isNull);
     });
 
     testWidgets('hidden with one combination and on live TV; the buttons keep their place', (tester) async {
