@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
+import '../kinora/settings/settings_style.dart';
 import '../media/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -298,13 +299,18 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return FocusedScrollScaffold(title: Text(t.metadataEdit.screenTitle), slivers: [LoadingIndicatorBox.sliver]);
+      return FocusedScrollScaffold(
+        tvPage: true,
+        title: Text(t.metadataEdit.screenTitle),
+        slivers: [LoadingIndicatorBox.sliver],
+      );
     }
 
     final adapter = _adapter;
     final draft = _draft;
     if (adapter == null || draft == null) {
       return FocusedScrollScaffold(
+        tvPage: true,
         title: Text(t.metadataEdit.screenTitle),
         slivers: [SliverFillRemaining(child: Center(child: Text(t.metadataEdit.metadataUpdateFailed)))],
       );
@@ -314,6 +320,7 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
     return PopScope(
       canPop: !_isCommitting,
       child: FocusedScrollScaffold(
+        tvPage: true,
         title: Text(t.metadataEdit.screenTitle),
         focusableAppBarActions: true,
         actions: [
@@ -350,7 +357,10 @@ class _MetadataEditScreenState extends State<MetadataEditScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(section.title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: .bold)),
+            child: Text(
+              section.title,
+              style: kTvReadable(context, Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: .bold)),
+            ),
           ),
           for (final field in section.fields) _buildField(adapter, draft, field),
         ],

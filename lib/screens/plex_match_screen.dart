@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../kinora/settings/settings_style.dart';
+import '../kinora/tv/tv_layout.dart';
 import '../media/ids.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -134,6 +136,7 @@ class _PlexMatchScreenState extends State<PlexMatchScreen> with ControllerDispos
   @override
   Widget build(BuildContext context) {
     return FocusedScrollScaffold(
+      tvPage: true,
       title: Text(_isUnmatched ? t.matchScreen.match : t.matchScreen.fixMatch),
       slivers: [
         SliverPadding(
@@ -148,7 +151,7 @@ class _PlexMatchScreenState extends State<PlexMatchScreen> with ControllerDispos
             child: Center(
               child: Text(
                 t.matchScreen.noMatchesFound,
-                style: Theme.of(context).textTheme.bodyLarge,
+                style: kTvReadable(context, Theme.of(context).textTheme.bodyLarge),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -230,9 +233,10 @@ class _PlexMatchScreenState extends State<PlexMatchScreen> with ControllerDispos
       child: FocusableListTile(
         enabled: !_isApplying,
         onTap: () => _applyMatch(result),
+        // TV: the poster is on the 1920 canvas.
         leading: SizedBox(
-          width: 48,
-          height: 72,
+          width: kinoraTvLayout(context) ? 80 : 48,
+          height: kinoraTvLayout(context) ? 120 : 72,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: OptimizedMediaImage(

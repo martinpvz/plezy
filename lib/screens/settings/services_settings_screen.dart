@@ -27,6 +27,7 @@ class ServicesSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FocusedScrollScaffold(
+      tvPage: true,
       title: Text(t.services.title),
       slivers: [
         SliverList(

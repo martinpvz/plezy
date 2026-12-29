@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_license_panel.dart';
+import '../../widgets/focusable_list_tile.dart';
 import '../../widgets/focused_scroll_scaffold.dart';
 import '../../widgets/loading_indicator_box.dart';
 import '../../i18n/strings.g.dart';
@@ -53,10 +56,15 @@ class LicensesScreen extends StatelessWidget {
       builder: (context, snapshot) {
         final mergedLicenses = snapshot.data;
         if (mergedLicenses == null) {
-          return FocusedScrollScaffold(title: Text(t.screens.licenses), slivers: [LoadingIndicatorBox.sliver]);
+          return FocusedScrollScaffold(
+            tvPage: true,
+            title: Text(t.screens.licenses),
+            slivers: [LoadingIndicatorBox.sliver],
+          );
         }
 
         return FocusedScrollScaffold(
+          tvPage: true,
           title: Text(t.screens.licenses),
           slivers: [
             SliverPadding(
@@ -65,6 +73,22 @@ class LicensesScreen extends StatelessWidget {
                 delegate: SliverChildBuilderDelegate((context, index) {
                   final mergedLicense = mergedLicenses[index];
                   final packageName = mergedLicense.packageName;
+
+                  // TV: the settings row, white under the D-pad.
+                  if (kinoraTvLayout(context)) {
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      clipBehavior: Clip.antiAlias,
+                      child: FocusableListTile(
+                        title: Text(packageName),
+                        subtitle: mergedLicense.licenseEntries.length > 1
+                            ? Text(t.licenses.licensesCount(count: mergedLicense.licenseEntries.length))
+                            : null,
+                        trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
+                        onTap: () => showKTvLicense(context, mergedLicense),
+                      ),
+                    );
+                  }
 
                   return Card(
                     margin: const EdgeInsets.only(bottom: 8),
@@ -108,6 +132,7 @@ class _LicenseDetailScreen extends StatelessWidget {
     final licenseEntries = mergedLicense.licenseEntries;
 
     return FocusedScrollScaffold(
+      tvPage: true,
       title: Text(packageName),
       slivers: [
         SliverPadding(

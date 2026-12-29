@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../kinora/settings/settings_style.dart';
+import '../../kinora/tv/tv_layout.dart';
 import '../../kinora/splash/kinora_logo.dart';
 import '../../widgets/focused_scroll_scaffold.dart';
 import '../../widgets/focusable_list_tile.dart';
@@ -60,7 +61,14 @@ class AboutScreen extends StatelessWidget {
                       const SizedBox(height: 24),
                       KinoraLogo(height: 88, color: Theme.of(context).colorScheme.onSurface),
                       const SizedBox(height: 16),
-                      Text(appName, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: .bold)),
+                      Text(
+                        appName,
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: .bold,
+                          // TV: the page is on the 1920 canvas.
+                          fontSize: kinoraTvLayout(context) ? 48 : null,
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -140,7 +148,7 @@ class AboutScreen extends StatelessWidget {
         if (useKinoraSettings(context)) {
           return KinoraSettingsScaffold(title: Text(t.about.title), slivers: slivers);
         }
-        return FocusedScrollScaffold(title: Text(t.about.title), slivers: slivers);
+        return FocusedScrollScaffold(tvPage: true, title: Text(t.about.title), slivers: slivers);
       },
     );
   }

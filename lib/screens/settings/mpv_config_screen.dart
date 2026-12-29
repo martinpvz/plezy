@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_tokens.dart';
 import '../../focus/dpad_navigator.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../focus/input_mode_tracker.dart';
@@ -249,6 +251,7 @@ class _MpvConfigScreenState extends State<MpvConfigScreen> with ListenableBindin
             }
           },
           child: FocusedScrollScaffold(
+            tvPage: true,
             title: Text(t.screens.mpvConfig),
             slivers: [
               SliverPadding(
@@ -294,7 +297,11 @@ class _MpvConfigScreenState extends State<MpvConfigScreen> with ListenableBindin
   Widget _buildConfigEditor() {
     // TV keyboards cannot host a multiline field (#2232): one row per line.
     if (PlatformDetector.isTV()) {
-      return MpvConfigLineEditor(text: _textController.text, onChanged: _handleLineEditorChanged, style: _editorStyle);
+      return MpvConfigLineEditor(
+        text: _textController.text,
+        onChanged: _handleLineEditorChanged,
+        style: kinoraTvLayout(context) ? _editorStyle.copyWith(fontSize: KTv.textSmall) : _editorStyle,
+      );
     }
     return Focus(
       canRequestFocus: false,

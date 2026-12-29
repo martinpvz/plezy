@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../focus/input_mode_tracker.dart';
 import '../focus/key_event_utils.dart';
+import '../kinora/settings/settings_style.dart';
 import '../kinora/settings/tv_settings.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_material_theme.dart';
 import 'desktop_app_bar.dart';
 import 'system_bottom_inset.dart';
 
@@ -50,6 +53,11 @@ class FocusedScrollScaffold extends StatefulWidget {
   /// stays in this scaffold's focus scope, after the content in traversal.
   final Widget? bottomBar;
 
+  /// Kinora TV: draw the page on the 1920 canvas like the other settings
+  /// pages (their rows are sized for it). False for a page of media cards,
+  /// which are sized for the real screen.
+  final bool tvPage;
+
   const FocusedScrollScaffold({
     super.key,
     required this.title,
@@ -60,6 +68,7 @@ class FocusedScrollScaffold extends StatefulWidget {
     this.automaticallyImplyLeading = true,
     this.onBackPressed,
     this.bottomBar,
+    this.tvPage = false,
   });
 
   @override
@@ -91,6 +100,33 @@ class _FocusedScrollScaffoldState extends State<FocusedScrollScaffold> {
     });
   }
 
+  /// The TV settings page: canvas, title at the top left (the actions at its
+  /// right), rows in the centred column.
+  Widget _buildKinoraTv(BuildContext context) {
+    final actions = widget.actions;
+    final bottomBar = widget.bottomBar;
+    return FocusScope(
+      node: _scopeNode,
+      child: Theme(
+        data: kTvMaterialTheme(context),
+        child: KinoraSettingsScaffold(
+          title: widget.title,
+          onBackPressed: widget.onBackPressed,
+          actions: actions == null
+              ? null
+              : [
+                  ExcludeFocus(
+                    excluding: !widget.focusableAppBarActions || !_appBarFocusEnabled,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+                  ),
+                ],
+          bottomBar: bottomBar,
+          slivers: widget.slivers,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Hosted in the TV settings' right pane: the rows only.
@@ -98,6 +134,8 @@ class _FocusedScrollScaffoldState extends State<FocusedScrollScaffold> {
     if (!_focusRequested && InputModeTracker.isKeyboardMode(context)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _requestInitialFocus());
     }
+
+    if (widget.tvPage && kinoraTvLayout(context)) return _buildKinoraTv(context);
 
     return Focus(
       canRequestFocus: false,

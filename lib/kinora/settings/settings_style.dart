@@ -1067,16 +1067,29 @@ class _KinoraSettingsScaffoldState extends State<KinoraSettingsScaffold> {
                 top: 52,
                 right: KTv.padH,
                 height: 72,
-                child: DefaultTextStyle.merge(
-                  style: KText.largeTitle.copyWith(
-                    fontSize: KTv.pageTitle,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1.6,
-                    height: 1.1,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  child: Semantics(header: true, child: widget.title),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: DefaultTextStyle.merge(
+                        style: KText.largeTitle.copyWith(
+                          fontSize: KTv.pageTitle,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.6,
+                          height: 1.1,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        child: Semantics(header: true, child: widget.title),
+                      ),
+                    ),
+                    if (widget.actions != null) ...[
+                      const SizedBox(width: 24),
+                      IconTheme.merge(
+                        data: const IconThemeData(size: 36, color: KColors.text),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: widget.actions!),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               Positioned(

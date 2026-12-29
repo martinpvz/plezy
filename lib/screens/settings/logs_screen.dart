@@ -8,6 +8,8 @@ import 'package:plezy/utils/media_server_http_client.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
 import 'package:logger/logger.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_tokens.dart';
 import '../../focus/focusable_action_bar.dart';
 import '../../kinora/plezy_services.dart';
 import '../../widgets/dialog_action_button.dart';
@@ -510,6 +512,8 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
       child: PrimaryScrollController(
         controller: _scrollController,
         child: Scaffold(
+          // TV: black like every Kinora page, inside the screen's safe margins.
+          backgroundColor: kinoraTvLayout(context) ? Colors.black : null,
           body: Actions(
             actions: <Type, Action<Intent>>{
               ExtendSelectionByCharacterIntent: _CollapsingSelectionMoveAction<ExtendSelectionByCharacterIntent>(),
@@ -525,6 +529,9 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
                 child: SafeArea(
                   top: false,
                   bottom: false,
+                  minimum: kinoraTvLayout(context)
+                      ? const EdgeInsets.symmetric(horizontal: KTv.padH / 2 - 12)
+                      : EdgeInsets.zero,
                   child: CustomScrollView(
                     primary: true,
                     slivers: [

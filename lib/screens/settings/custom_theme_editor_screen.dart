@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import '../../kinora/settings/settings_style.dart' show KSettingsChoiceMark;
+import '../../kinora/settings/settings_style.dart' show KSettingsChoiceMark, kTvReadable;
 import '../../focus/dpad_navigator.dart';
 import '../../focus/focus_theme.dart';
 import '../../focus/focusable_button.dart';
@@ -266,6 +266,7 @@ class _CustomThemeEditorScreenState extends State<CustomThemeEditorScreen>
         unawaited(_confirmDiscard());
       },
       child: FocusedScrollScaffold(
+        tvPage: true,
         title: Text(t.themeEditor.title),
         bottomBar: narrow
             ? Column(
@@ -710,7 +711,7 @@ class _ContrastWarning extends StatelessWidget {
                 ratio: _formatRatio(ratio),
                 minimum: _formatMinimum(check.minimum),
               ),
-              style: theme.textTheme.bodySmall,
+              style: kTvReadable(context, theme.textTheme.bodySmall),
             ),
           ),
         ],

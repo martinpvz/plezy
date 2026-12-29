@@ -27,6 +27,7 @@ class KeyboardShortcutsScreen extends StatelessWidget {
         final hotkeys = keyboardService.hotkeys;
         final actions = hotkeys.keys.toList();
         return FocusedScrollScaffold(
+          tvPage: true,
           title: Text(t.settings.keyboardShortcuts),
           slivers: [
             SliverToBoxAdapter(
