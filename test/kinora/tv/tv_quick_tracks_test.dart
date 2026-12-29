@@ -187,6 +187,28 @@ void main() {
         'ja',
       ]);
     });
+
+    test('a profile that listens in English and reads in Spanish', () {
+      final audio = [_track('spa', isDefault: true), _track('eng', selected: true)];
+      final subs = [_track('spa', selected: true), _track('eng')];
+      expect(_combos(audio, subs, user: 'en', sub: 'es'), ['en', 'en+es', 'es']);
+      expect(_combos([audio.last], subs, user: 'en', sub: 'es'), ['en', 'en+es']);
+    });
+
+    test("two Spanish dubs under one tag: the device's region, unless the other is in use", () {
+      final audio = [
+        _track('spa', title: 'Español (España)', isDefault: true, channels: 8),
+        _track('spa', title: 'Español (Latinoamérica)', channels: 6),
+      ];
+      expect(ktvPickAudio(audio, 'es', region: 'MX'), same(audio[1]));
+      expect(ktvPickAudio(audio, 'es', region: 'ES'), same(audio[0]));
+      expect(ktvPickAudio(audio, 'es'), same(audio[0]));
+      final used = [_track('spa', title: 'Castellano', selected: true), audio[1]];
+      expect(ktvPickAudio(used, 'es', region: 'MX'), same(used[0]));
+      // Only the other dub says what it is.
+      final plain = [_track('spa', title: 'Castellano', isDefault: true), _track('spa', title: 'Español')];
+      expect(ktvPickSubtitle(plain, 'es', region: 'MX'), same(plain[1]));
+    });
   });
 
   group('quick row in the TV OSD', () {

@@ -56,8 +56,9 @@ List<KTvQuickChoice> ktvQuickChoices(
   if (audio.isEmpty) return const [];
 
   final profile = context.read<AccountPreferencesController?>()?.activePreferences;
-  final audioLanguage = _nonEmpty(profile?.defaultAudioLanguage) ?? LocaleSettings.currentLocale.languageCode;
-  final subtitleLanguage = _nonEmpty(profile?.defaultSubtitleLanguage);
+  final appLanguage = LocaleSettings.currentLocale.languageCode;
+  final audioLanguage = _nonEmpty(profile?.defaultAudioLanguage) ?? appLanguage;
+  final subtitleLanguage = _nonEmpty(profile?.defaultSubtitleLanguage) ?? appLanguage;
 
   final signature = [
     fileKey,
@@ -133,13 +134,14 @@ Future<void> _apply(
   TrackSelection selection,
 ) async {
   KTvTrackOption? audioPick;
-  final audioTrack = ktvPickAudio(audio, combo.audio);
+  final region = WidgetsBinding.instance.platformDispatcher.locale.countryCode;
+  final audioTrack = ktvPickAudio(audio, combo.audio, region: region);
   if (audioTrack != null && !audioTrack.selected) audioPick = audioOptions[audio.indexOf(audioTrack)];
 
   KTvTrackOption? subtitlePick;
   final language = combo.subtitle;
   if (language != null) {
-    final track = ktvPickSubtitle(subtitles, language);
+    final track = ktvPickSubtitle(subtitles, language, region: region);
     if (track != null && !track.selected) subtitlePick = subtitleOptions[subtitles.indexOf(track)];
   } else if (subtitles.any((s) => s.selected && !s.forced)) {
     // A forced track stays: it is what the app keeps across an audio change.

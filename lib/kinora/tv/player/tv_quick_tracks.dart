@@ -71,14 +71,32 @@ String ktvLanguageKey(Iterable<String?> codes) {
   return unmapped ?? kTvUnknownLanguage;
 }
 
-/// The track that stands for [language]: the one in use, else the default, else
-/// the one with most channels. Never commentary.
-KTvQuickTrack? ktvPickAudio(List<KTvQuickTrack> audio, String language) {
-  final options = audio.where((a) => a.language == language && !a.isCommentary).toList();
+final _latinSpanish = RegExp(r'latin|m[eé]xic|\bLAT(AM)?\b|\bMX\b|\b419\b', caseSensitive: false);
+final _europeanSpanish = RegExp(r'castell|castil|espa[ñn]a|spain|europ|\bES-ES\b', caseSensitive: false);
+
+/// Files often carry both dubs under one language tag and tell them apart only
+/// in the title: keep the ones of the device's [region], when there are any.
+List<KTvQuickTrack> _ofRegion(List<KTvQuickTrack> options, String language, String? region) {
+  if (language != 'es' || region == null || options.length < 2) return options;
+  final (own, other) = region.toUpperCase() == 'ES'
+      ? (_europeanSpanish, _latinSpanish)
+      : (_latinSpanish, _europeanSpanish);
+  bool named(KTvQuickTrack track, RegExp dub) => track.titles.any((title) => title != null && dub.hasMatch(title));
+  final mine = options.where((o) => named(o, own)).toList();
+  if (mine.isNotEmpty) return mine;
+  final neutral = options.where((o) => !named(o, other)).toList();
+  return neutral.isEmpty ? options : neutral;
+}
+
+/// The track that stands for [language]: the one in use, else the dub of the
+/// device's [region], the default, the one with most channels. Never commentary.
+KTvQuickTrack? ktvPickAudio(List<KTvQuickTrack> audio, String language, {String? region}) {
+  var options = audio.where((a) => a.language == language && !a.isCommentary).toList();
   if (options.isEmpty) return null;
   for (final a in options) {
     if (a.selected) return a;
   }
+  options = _ofRegion(options, language, region);
   for (final a in options) {
     if (a.isDefault) return a;
   }
@@ -86,14 +104,14 @@ KTvQuickTrack? ktvPickAudio(List<KTvQuickTrack> audio, String language) {
 }
 
 /// Never a forced track; SDH only when there is no regular one.
-KTvQuickTrack? ktvPickSubtitle(List<KTvQuickTrack> subtitles, String language) {
+KTvQuickTrack? ktvPickSubtitle(List<KTvQuickTrack> subtitles, String language, {String? region}) {
   final options = subtitles.where((s) => s.language == language && !s.forced && !s.isCommentary).toList();
   if (options.isEmpty) return null;
   for (final s in options) {
     if (s.selected) return s;
   }
   final regular = options.where((s) => !s.isSdh).toList();
-  final pool = regular.isEmpty ? options : regular;
+  final pool = _ofRegion(regular.isEmpty ? options : regular, language, region);
   return pool.firstWhere((s) => s.isDefault, orElse: () => pool.first);
 }
 
@@ -108,8 +126,9 @@ KTvQuickCombo? ktvCurrentCombo(List<KTvQuickTrack> audio, List<KTvQuickTrack> su
 }
 
 /// Up to [limit] combinations of this file, in the order they are offered:
-/// the user's language; the original audio with the user's subtitles; the
-/// original audio alone. What is playing goes first when it is none of those.
+/// the user's language; it, or the original audio, with the user's subtitles;
+/// the original audio alone. Subtitles in the language being spoken are never
+/// offered. What is playing goes first when it is none of those.
 List<KTvQuickCombo> ktvQuickCombos({
   required List<KTvQuickTrack> audio,
   required List<KTvQuickTrack> subtitles,
@@ -124,11 +143,13 @@ List<KTvQuickCombo> ktvQuickCombos({
   final foreign = audio.where((a) => !a.isUnknown && a.language != user && !a.isCommentary).toList();
   final original = foreign.where((a) => a.isDefault).firstOrNull ?? foreign.firstOrNull;
 
+  final hasUser = user != kTvUnknownLanguage && ktvPickAudio(audio, user) != null;
+  final hasSubtitle = userSubtitle != kTvUnknownLanguage && ktvPickSubtitle(subtitles, userSubtitle) != null;
   final combos = <KTvQuickCombo>[
-    if (user != kTvUnknownLanguage && ktvPickAudio(audio, user) != null) KTvQuickCombo(user),
+    if (hasUser) KTvQuickCombo(user),
+    if (hasUser && hasSubtitle && userSubtitle != user) KTvQuickCombo(user, userSubtitle),
     if (original != null) ...[
-      if (userSubtitle != kTvUnknownLanguage && ktvPickSubtitle(subtitles, userSubtitle) != null)
-        KTvQuickCombo(original.language, userSubtitle),
+      if (hasSubtitle && userSubtitle != original.language) KTvQuickCombo(original.language, userSubtitle),
       KTvQuickCombo(original.language),
     ],
   ];
