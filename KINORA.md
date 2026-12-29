@@ -70,3 +70,30 @@ Nada compila solo: los flujos de Kinora se lanzan a mano, una vez por tanda de c
 - **Firma**: con los secretos `KINORA_KEYSTORE_BASE64`, `KINORA_STORE_PASSWORD`, `KINORA_KEY_PASSWORD` y
   `KINORA_KEY_ALIAS` los APK se firman con la llave de Kinora y se actualizan uno sobre otro. Sin ellos se firman con
   una llave de prueba distinta en cada build, y hay que desinstalar antes de instalar el siguiente.
+
+## Publicar una versión (la app se actualiza sola)
+
+Kinora no está en ninguna tienda: en Android la app busca, descarga e instala las versiones nuevas desde los
+[releases](https://github.com/martinpvz/plezy/releases) de este repo (`lib/kinora/update/`). El actualizador de Plezy
+sigue apagado.
+
+1. **Subir `x` en `version: M.m.p+x`** de `pubspec.yaml` en cada release (es el `versionCode`: si no sube, nadie se
+   entera).
+2. Compilar los dos APK, `arm64-v8a` (celular) y `armeabi-v7a` (TV), **firmados con la llave de Kinora**. Todos los
+   APK deben llevar la misma llave (SHA-256 `2369c8cc…c2bf25`) o Android no deja actualizar. Hay que tenerla
+   respaldada: sin ella habría que desinstalar y volver a instalar en cada aparato.
+3. Publicar (con `gh` autenticado y el SDK de Android):
+
+   ```bash
+   scripts/kinora/publish_release.py --phone kinora-arm64-v8a.apk --tv kinora-armeabi-v7a.apk \
+     --notes-es "Qué cambió" --notes-en "What changed" --tag kinora-v2.26.0-161 --dry-run
+   ```
+
+   `--dry-run` revisa los APK y muestra el `version.json`. Sin él crea el release como borrador, sube
+   `kinora-phone.apk`, `kinora-tv.apk` y `version.json`, y lo publica como *latest*.
+
+Los releases que no son de la app (como `native-deps`) deben ser *pre-release*, para no quitarle el lugar de *latest*.
+
+`flutter build apk --split-per-abi` (lo que hace el flujo *Kinora Android*) numera cada APK aparte (2161 y 1161 para
+`+161`). La app y el script lo entienden, pero conviene **compilar siempre igual**: un aparato con un APK `--split-per-abi`
+(2161) rechaza como más viejo uno compilado sin él (162).
