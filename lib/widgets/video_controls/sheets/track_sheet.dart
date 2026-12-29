@@ -21,12 +21,19 @@ import '../models/track_controls_state.dart';
 import '../helpers/track_filter_helper.dart';
 import '../helpers/track_selection_helper.dart';
 
+/// One of the two lists of a [TrackSheet].
+enum TrackSheetList { audio, subtitles }
+
 /// Combined bottom sheet for selecting audio and subtitle tracks side-by-side.
 class TrackSheet extends StatelessWidget {
   final Player player;
   final TrackControlsState trackControlsState;
 
-  const TrackSheet({super.key, required this.player, required this.trackControlsState});
+  /// Kinora: the controls have one button for each list, so each opens its own, even with a single audio in it.
+  /// Null keeps both together, as Plezy's single button opens them.
+  final TrackSheetList? only;
+
+  const TrackSheet({super.key, required this.player, required this.trackControlsState, this.only});
 
   @override
   Widget build(BuildContext context) {
@@ -45,11 +52,15 @@ class TrackSheet extends StatelessWidget {
         final hasExternalSourceAudio = state.sourceAudioTracks.any((track) => track.isExternal);
         final useSourceAudio =
             (state.isTranscoding || hasExternalSourceAudio) &&
-            state.sourceAudioTracks.length > 1 &&
+            state.sourceAudioTracks.length > (only == TrackSheetList.audio ? 0 : 1) &&
             state.onSwitchAudioStreamId != null;
         final useSourceSubtitles = state.canUseSourceSubtitles;
-        final showAudio = useSourceAudio || playerAudioTracks.length > 1;
-        final showSubtitles = state.hasSubtitleControls(tracks);
+        final showAudio = switch (only) {
+          TrackSheetList.audio => true,
+          TrackSheetList.subtitles => false,
+          null => useSourceAudio || playerAudioTracks.length > 1,
+        };
+        final showSubtitles = only == null ? state.hasSubtitleControls(tracks) : only == TrackSheetList.subtitles;
 
         final String title;
         final IconData icon;
@@ -78,6 +89,7 @@ class TrackSheet extends StatelessWidget {
               final supportsSecondary = player.supportsSecondarySubtitles;
 
               Widget audioColumnFor(TrackSelection sel, bool showHeader) {
+                if (!useSourceAudio && playerAudioTracks.isEmpty) return const _NoAudio();
                 if (useSourceAudio) {
                   return _SourceAudioColumn(
                     tracks: state.sourceAudioTracks,
@@ -140,6 +152,21 @@ class TrackSheet extends StatelessWidget {
   }
 }
 
+/// The audio list before the player has found any track.
+class _NoAudio extends StatelessWidget {
+  const _NoAudio();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 24),
+    child: Text(
+      t.common.notAvailable,
+      textAlign: TextAlign.center,
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+  );
+}
+
 class _SourceAudioColumn extends StatelessWidget {
   final List<MediaAudioTrack> tracks;
   final int? selectedStreamId;
@@ -181,13 +208,17 @@ class _SourceAudioColumn extends StatelessWidget {
           key: scope.keyFor(index),
           label: track.label,
           isSelected: track.id == selectedId,
-          onTap: () => scope.runExclusive(() => onSelected(track.id)),
+          // Tapping the only audio there is just closes: asking for it again would restart the conversion.
+          onTap: () => scope.runExclusive(() async {
+            if (tracks.length > 1) await onSelected(track.id);
+          }),
         );
       },
     );
   }
 
   int? _effectiveSelectedStreamId() {
+    if (tracks.length == 1) return tracks.first.id;
     final explicit = selectedStreamId;
     if (explicit != null && tracks.any((track) => track.id == explicit)) return explicit;
     // On a transcode the chosen row is baked into the rendition — mpv carries a

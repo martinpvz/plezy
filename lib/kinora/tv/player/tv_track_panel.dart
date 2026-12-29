@@ -174,11 +174,9 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
           initialData: player.state.track,
           builder: (context, selSnapshot) {
             final selection = selSnapshot.data ?? player.state.track;
-            final everyAudio = ktvAudioOptions(player, state, tracks, selection);
-            // A lone audio track is only listed when there is nothing else to show.
-            final audio = everyAudio.length > 1 || !state.hasSubtitleControls(tracks)
-                ? everyAudio
-                : const <KTvTrackOption>[];
+            // A lone audio is listed too: the audio icon opens here, and with only subtitles in it, it looks like the
+            // subtitles one.
+            final audio = ktvAudioOptions(player, state, tracks, selection);
             final subs = ktvSubtitleOptions(player, state, tracks, selection);
             final all = [...audio, ...subs];
             final onSubtitles = widget.startOnSubtitles && subs.isNotEmpty;

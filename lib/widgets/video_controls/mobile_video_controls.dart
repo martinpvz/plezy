@@ -865,10 +865,10 @@ class MobileVideoControlsState extends State<MobileVideoControls>
     final s = _state;
     final m = _m;
     final player = widget.player;
-    void openTracks(String id) => _openSheet(
-      (_) => TrackSheet(player: player, trackControlsState: s),
+    void openTracks(TrackSheetList list) => _openSheet(
+      (_) => TrackSheet(player: player, trackControlsState: s, only: list),
       anchor: _capsuleKey,
-      id: id,
+      id: list.name,
     );
 
     final buttons = <Widget>[
@@ -877,15 +877,16 @@ class MobileVideoControlsState extends State<MobileVideoControls>
         initialData: player.state.track,
         builder: (context, snapshot) {
           final selected = (snapshot.data ?? player.state.track).subtitle;
-          final hasActive = selected != null && selected.id != SubtitleTrack.off.id;
-          final hidden = hasActive && !s.subtitlesVisible;
+          final onTrack = selected != null && selected.id != SubtitleTrack.off.id;
+          // Drawn into the picture by the server: on screen without a track of its own to tell.
+          final hasActive = onTrack || s.burnsSelectedSubtitle;
+          final hidden = onTrack && !s.subtitlesVisible;
           return PlayerIconButton(
             size: m.iconButton,
             icon: hidden || !hasActive ? Symbols.subtitles_off_rounded : Symbols.subtitles_rounded,
             tooltip: t.videoControls.subtitlesLabel,
-            semanticLabel: t.videoControls.tracksButton,
-            open: _openPanelId == 'subtitles',
-            onPressed: () => openTracks('subtitles'),
+            open: _openPanelId == TrackSheetList.subtitles.name,
+            onPressed: () => openTracks(TrackSheetList.subtitles),
           );
         },
       ),
@@ -893,9 +894,8 @@ class MobileVideoControlsState extends State<MobileVideoControls>
         size: m.iconButton,
         icon: Symbols.graphic_eq_rounded,
         tooltip: t.videoControls.audioLabel,
-        semanticLabel: t.videoControls.tracksButton,
-        open: _openPanelId == 'audio',
-        onPressed: () => openTracks('audio'),
+        open: _openPanelId == TrackSheetList.audio.name,
+        onPressed: () => openTracks(TrackSheetList.audio),
       ),
       if (s.canControl && !s.isLive)
         StreamBuilder<double>(

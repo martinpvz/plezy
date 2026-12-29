@@ -430,6 +430,38 @@ void main() {
       expect(find.byType(KTvQuickRow), findsNothing);
     });
 
+    testWidgets('a lone audio is listed, by the name the server gives it while it converts', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      const lone = AudioTrack(id: '1', codec: 'aac');
+      final player = _Player(
+        const Tracks(audio: [lone], subtitle: [_subEs]),
+        const TrackSelection(audio: lone, subtitle: SubtitleTrack.off),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.centerRight,
+              child: KTvTrackPanel(
+                player: player,
+                state: TrackControlsState(
+                  isTranscoding: true,
+                  sourceAudioTracks: [MediaAudioTrack(id: 9, displayTitle: 'English (DTS-HD MA 3.0)', selected: true)],
+                ),
+                onClose: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(t.videoControls.audioLabel), findsOneWidget);
+      expect(find.textContaining('DTS-HD MA 3.0'), findsOneWidget);
+      expect(find.text(t.videoControls.subtitlesLabel), findsOneWidget);
+    });
+
     testWidgets('Más… opens the panel and closing it comes back', (tester) async {
       await pumpOsd(tester, _film());
       await key(tester, down);

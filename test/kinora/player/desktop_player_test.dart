@@ -19,6 +19,11 @@ import 'package:plezy/kinora/player/volume_capsule.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/play_queue.dart';
 import 'package:plezy/mpv/mpv.dart';
+import 'package:plezy/widgets/video_controls/sheets/track_sheet.dart';
+import 'package:plezy/widgets/video_controls/models/track_controls_state.dart';
+import 'package:plezy/widgets/overlay_sheet.dart';
+import 'package:plezy/services/playback_subtitle_resolver.dart';
+import 'package:plezy/media/media_source_info.dart';
 import 'package:plezy/providers/playback_state_provider.dart';
 import 'package:plezy/services/fullscreen_state_manager.dart';
 import 'package:plezy/services/settings_service.dart';
@@ -489,6 +494,63 @@ void main() {
     expect(tester.widget<PlayerVolumeCapsule>(find.byType(PlayerVolumeCapsule)).volumeController, isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('the subtitle and audio buttons open different lists, and burned-in subtitles count as on', (
+    tester,
+  ) async {
+    debugKinoraDesktopOverride = false;
+    PlatformDetector.debugSetIsDesktopOSOverride(false);
+    tester.view.physicalSize = const Size(900, 412);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    Future<void> pump(PlaybackSourceSubtitleChoice choice) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [ChangeNotifierProvider<WatchTogetherProvider>.value(value: watchTogether)],
+          child: MaterialApp(
+            theme: ThemeData(platform: TargetPlatform.android, extensions: const [testMonoTokens]),
+            home: OverlaySheetHost(
+              child: Scaffold(
+                body: MobileVideoControls(
+                  player: player,
+                  metadata: testMediaItem(id: 'phone', title: 'Phone'),
+                  chapters: const [],
+                  chaptersLoaded: true,
+                  seekTimeSmall: 10,
+                  onSeek: (_) {},
+                  onSeekEnd: (_) {},
+                  onPlayPause: () {},
+                  trackControlsState: TrackControlsState(
+                    isTranscoding: true,
+                    sourceSubtitleTracks: [MediaSubtitleTrack(id: 4, codec: 'pgs', selected: true, forced: false)],
+                    selectedSubtitleChoice: choice,
+                    onSwitchSubtitle: (_) async {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await pump(const PlaybackSourceSubtitleChoice.off());
+    expect(find.byIcon(Symbols.subtitles_off_rounded), findsOneWidget);
+    await pump(const PlaybackSourceSubtitleChoice.source(4));
+    expect(find.byIcon(Symbols.subtitles_off_rounded), findsNothing);
+
+    TrackSheetList? opened() => tester.widget<TrackSheet>(find.byType(TrackSheet)).only;
+    await tester.tap(find.byIcon(Symbols.graphic_eq_rounded));
+    await tester.pumpAndSettle();
+    expect(opened(), TrackSheetList.audio);
+    OverlaySheetController.of(tester.element(find.byType(TrackSheet))).close();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Symbols.subtitles_rounded));
+    await tester.pumpAndSettle();
+    expect(opened(), TrackSheetList.subtitles);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
 /// Minimal playing [Player] that records its volume.
@@ -497,6 +559,9 @@ class _FakePlayer implements Player {
 
   @override
   String get playerType => 'mpv';
+
+  @override
+  bool get supportsSecondarySubtitles => false;
 
   @override
   PlayerState get state => PlayerState(

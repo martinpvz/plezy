@@ -97,14 +97,16 @@ List<KTvTrackOption> ktvAudioOptions(
   return [
     for (var i = 0; i < playerAudio.length; i++)
       KTvTrackOption(
-        TrackLabelBuilder.audioLabel(
-          title: playerAudio[i].title,
-          language: playerAudio[i].language,
-          codec: playerAudio[i].codec,
-          codecProfile: playerAudio[i].codecProfile,
-          channels: playerAudio[i].channelsCount,
-          index: i,
-        ),
+        state.isTranscoding && sole != null
+            ? sole.label
+            : TrackLabelBuilder.audioLabel(
+                title: playerAudio[i].title,
+                language: playerAudio[i].language,
+                codec: playerAudio[i].codec,
+                codecProfile: playerAudio[i].codecProfile,
+                channels: playerAudio[i].channelsCount,
+                index: i,
+              ),
         playerAudio[i].id == selectedId,
         () {
           player.selectAudioTrack(playerAudio[i]);

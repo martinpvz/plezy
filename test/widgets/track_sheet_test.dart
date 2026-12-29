@@ -79,6 +79,44 @@ void main() {
       expect(find.text('Search Subtitles'), findsNothing);
     });
 
+    testWidgets('Kinora: each button opens its own list, with a single audio too', (tester) async {
+      final player = _FakeTrackSheetPlayer(
+        tracks: const Tracks(audio: [AudioTrack(id: 'a1')]),
+        track: const TrackSelection(
+          audio: AudioTrack(id: 'a1'),
+          subtitle: SubtitleTrack.off,
+        ),
+      );
+      var restarts = 0;
+      final state = TrackControlsState(
+        isTranscoding: true,
+        sourceAudioTracks: [MediaAudioTrack(id: 9, displayTitle: 'English (DTS-HD MA 3.0)', selected: false)],
+        onSwitchAudioStreamId: (_) async => restarts++,
+        sourceSubtitleTracks: [MediaSubtitleTrack(id: 4, title: 'Spanish text', selected: false, forced: false)],
+        onSwitchSubtitle: (_) async {},
+        subtitleSearchSupported: false,
+      );
+
+      await _pumpTrackSheet(tester, player: player, trackControlsState: state, only: TrackSheetList.audio);
+      final audio = find.textContaining('DTS-HD MA 3.0');
+      expect(audio, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.ancestor(of: audio, matching: _rowType),
+          matching: find.byIcon(Symbols.check_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Spanish text'), findsNothing);
+      await tester.tap(audio);
+      await tester.pumpAndSettle();
+      expect(restarts, 0, reason: 'the only audio is already playing');
+
+      await _pumpTrackSheet(tester, player: player, trackControlsState: state, only: TrackSheetList.subtitles);
+      expect(find.text('Spanish text'), findsOneWidget);
+      expect(find.textContaining('DTS-HD MA 3.0'), findsNothing);
+    });
+
     testWidgets('keeps source stream zero distinct from turning subtitles off', (tester) async {
       final player = _FakeTrackSheetPlayer(
         tracks: const Tracks(),
@@ -724,6 +762,7 @@ Future<void> _pumpTrackSheet(
   WidgetTester tester, {
   required Player player,
   required TrackControlsState trackControlsState,
+  TrackSheetList? only,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -733,7 +772,7 @@ Future<void> _pumpTrackSheet(
           body: SizedBox(
             width: 700,
             height: 400,
-            child: TrackSheet(player: player, trackControlsState: trackControlsState),
+            child: TrackSheet(player: player, trackControlsState: trackControlsState, only: only),
           ),
         ),
       ),
