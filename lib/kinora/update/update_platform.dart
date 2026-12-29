@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../utils/app_logger.dart';
+
 /// What the updater needs to know about the running install.
 class KUpdateDevice {
   const KUpdateDevice({
@@ -68,5 +70,12 @@ class KUpdatePlatform {
     }
   }
 
-  Future<void> keepAwake(bool on) => WakelockPlus.toggle(enable: on);
+  /// Never throws: an update does not depend on it.
+  Future<void> keepAwake(bool on) async {
+    try {
+      await WakelockPlus.toggle(enable: on);
+    } catch (e) {
+      appLogger.d('Could not change the wakelock', error: e);
+    }
+  }
 }

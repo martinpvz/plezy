@@ -56,8 +56,12 @@ class KUpdatePrompter {
       if (!await KUpdateStore.checkDue(now)) return;
       await KUpdateStore.markChecked(now);
       final result = await KAppUpdate.check();
-      // A failed look keeps what an earlier one found.
-      if (result.failed) return;
+      if (result.failed) {
+        // Often a TV that woke up before its Wi-Fi: look again on the next
+        // resume. What an earlier look found stays.
+        await KUpdateStore.forgetLastCheck();
+        return;
+      }
       final info = result.info;
       _pending = info == null || await KUpdateStore.isSnoozed(info.versionCode, _now())
           ? null

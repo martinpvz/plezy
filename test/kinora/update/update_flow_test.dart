@@ -317,6 +317,15 @@ void main() {
       expect(fakes.requests, hasLength(1));
       await harness.unmount(tester);
     });
+
+    testWidgets('a look that failed is repeated on the next resume', (tester) async {
+      await useTv(tester);
+      final fakes = installFakes(status: 500);
+      await start(tester);
+      await resume(tester);
+      expect(fakes.requests, hasLength(2));
+      await harness.unmount(tester);
+    });
   });
 
   group('phone', () {

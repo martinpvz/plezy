@@ -141,6 +141,15 @@ void main() {
     expect(server.requested, isEmpty);
   });
 
+  test('a disk that fills up ends the download at once and says so', () async {
+    await Link('${dir.path}/kinora-161.apk.part').create('/dev/full');
+    final server = _Server()..hold = true;
+    await expectLater(
+      run(server),
+      throwsA(isA<KDownloadFailure>().having((e) => e.error, 'error', KDownloadError.noSpace)),
+    );
+  }, skip: !File('/dev/full').existsSync());
+
   test('cancel stops at once and keeps the .part', () async {
     final server = _Server()
       ..hold = true

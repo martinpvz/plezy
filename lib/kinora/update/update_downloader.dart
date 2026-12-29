@@ -184,8 +184,14 @@ class KUpdateDownloader {
                 reported = now;
                 onProgress(received);
               }
-              // Hold the socket while the disk catches up.
-              flushing = sink.flush();
+              // Hold the socket while the disk catches up. A disk that fills up
+              // ends the download here.
+              flushing = sink.flush().then<void>(
+                (_) {},
+                onError: (Object e) {
+                  if (!done.isCompleted) done.completeError(e);
+                },
+              );
               chunks.pause(flushing);
             },
             onError: (Object e) {
@@ -202,8 +208,14 @@ class KUpdateDownloader {
       } finally {
         unawaited(chunks.cancel());
         // The sink refuses to close in the middle of a flush.
-        await flushing.catchError((Object _) {});
-        await sink.close();
+        await flushing;
+        try {
+          await sink.close();
+        } on FileSystemException catch (e) {
+          // The first error is the one to report; the size and the hash are
+          // checked either way.
+          appLogger.d('Could not close the update file', error: e);
+        }
       }
     } on KDownloadFailure catch (e) {
       if (e.error == KDownloadError.corrupt && await part.exists()) await part.delete();
