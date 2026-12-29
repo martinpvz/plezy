@@ -255,7 +255,10 @@ class AppearanceSettingsScreen extends StatelessWidget {
         // Phone and tablet: the sheet's pill slider and the sibling rows' 20 px badge and gap. Desktop and other TVs
         // keep the focusable slider (D-pad and keyboard).
         final touch = kinoraPhoneLayout(context) && !kinoraDesktop(context);
-        final endStyle = useKinoraSettingsLook(context) ? KSettings.subtitle : theme.textTheme.bodySmall;
+        final endStyle = kTvReadable(
+          context,
+          useKinoraSettingsLook(context) ? KSettings.subtitle : theme.textTheme.bodySmall,
+        );
         return Padding(
           padding: useKinoraSettingsLook(context)
               ? const EdgeInsets.fromLTRB(KSettings.rowPaddingH, 12, KSettings.rowPaddingH, 14)

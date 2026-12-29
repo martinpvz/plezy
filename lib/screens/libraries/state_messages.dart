@@ -7,6 +7,8 @@ import '../../i18n/strings.g.dart';
 import '../../kinora/phone_layout.dart';
 import '../../kinora/pressable.dart';
 import '../../kinora/tokens.dart';
+import '../../kinora/tv/tv_layout.dart';
+import '../../kinora/tv/tv_state_message.dart';
 
 /// Base widget for displaying state messages (empty, error, etc.)
 /// Provides a consistent UI pattern for showing icons, messages, and actions
@@ -125,6 +127,21 @@ class StateMessageWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      return KTvStateMessage(
+        message: message,
+        subtitle: subtitle,
+        icon: icon,
+        actionLabel: actionLabel,
+        actionIcon: actionIcon,
+        onAction: onAction,
+        actionFocusNode: actionFocusNode,
+        actionAutofocus: actionAutofocus,
+        onActionNavigateUp: onActionNavigateUp,
+        onActionNavigateLeft: onActionNavigateLeft,
+        onActionBack: onActionBack,
+      );
+    }
     if (kinoraPhoneLayout(context)) return _buildKinora();
     final theme = Theme.of(context);
     return Center(

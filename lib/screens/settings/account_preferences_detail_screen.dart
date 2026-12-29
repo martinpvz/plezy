@@ -1,3 +1,4 @@
+import '../../kinora/settings/settings_style.dart' show kTvReadable;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -208,7 +209,10 @@ class _AccountPreferencesBodyState extends State<AccountPreferencesBody> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Text(
             t.accountPreferences.storedOnAccount,
-            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: kTvReadable(
+              context,
+              theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
           ),
         ),
         if (audio.isNotEmpty) SettingsGroup(title: t.accountPreferences.groups.audioAndSubtitles, children: audio),

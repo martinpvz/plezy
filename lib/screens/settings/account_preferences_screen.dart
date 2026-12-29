@@ -1,3 +1,4 @@
+import '../../kinora/settings/settings_style.dart' show kTvReadable;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -59,7 +60,10 @@ class AccountPreferencesScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           child: Text(
             t.accountPreferences.pickAccount,
-            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: kTvReadable(
+              context,
+              theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
           ),
         ),
         SettingsGroup(
