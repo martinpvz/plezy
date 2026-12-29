@@ -195,8 +195,7 @@ class _KUpdateBoxState extends State<KUpdateBox> with WidgetsBindingObserver {
       (label: t.appUpdate.openSettings, onTap: () => unawaited(_flow.openSettings())),
       (label: t.common.cancel, onTap: _flow.cancel),
     ],
-    KUpdatePhase.downloading => [(label: t.common.cancel, onTap: _flow.cancel)],
-    KUpdatePhase.installing => [(label: t.common.close, onTap: _close)],
+    KUpdatePhase.downloading || KUpdatePhase.installing => [(label: t.common.cancel, onTap: _flow.cancel)],
     KUpdatePhase.failed => [
       if (_flow.retryable) (label: t.common.retry, onTap: () => unawaited(_flow.start())),
       (label: t.common.close, onTap: _close),

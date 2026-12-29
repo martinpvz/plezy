@@ -70,6 +70,16 @@ class KUpdatePlatform {
     }
   }
 
+  /// Gives up on the install in progress, if there is one: [install] ends as
+  /// aborted. Too late once Android is replacing the app.
+  Future<void> cancelInstall() async {
+    try {
+      await _channel.invokeMethod<void>('cancelInstall');
+    } catch (e) {
+      appLogger.d('Could not cancel the install', error: e);
+    }
+  }
+
   /// Never throws: an update does not depend on it.
   Future<void> keepAwake(bool on) async {
     try {

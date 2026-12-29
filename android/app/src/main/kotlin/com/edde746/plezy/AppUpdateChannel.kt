@@ -80,10 +80,20 @@ internal class AppUpdateChannel(private val activity: Activity) {
     }
   }
 
-  private val main = Handler(Looper.getMainLooper())
-  private var pending: MethodChannel.Result? = null
+  /** One `install` call. It is answered once, by [finish] or [cancelInstall], while it is [current]. */
+  private class Attempt(val result: MethodChannel.Result) {
+    @Volatile var sessionId = -1
 
-  @Volatile private var sessionId = -1
+    @Volatile var cancelled = false
+  }
+
+  private val main = Handler(Looper.getMainLooper())
+
+  /** One thread: an attempt that is still copying ends before the next one starts. */
+  private val worker = Executors.newSingleThreadExecutor()
+
+  /** The attempt in progress; main thread only. */
+  private var current: Attempt? = null
 
   fun attach(messenger: BinaryMessenger) {
     active = this
@@ -92,7 +102,8 @@ internal class AppUpdateChannel(private val activity: Activity) {
 
   fun dispose() {
     if (active === this) active = null
-    pending = null
+    current = null
+    worker.shutdown()
   }
 
   private fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -103,6 +114,10 @@ internal class AppUpdateChannel(private val activity: Activity) {
         "canInstall" -> result.success(canInstall())
         "openInstallSettings" -> result.success(openInstallSettings())
         "install" -> install(File(requireNotNull(call.argument<String>("path"))), result)
+        "cancelInstall" -> {
+          cancelInstall()
+          result.success(null)
+        }
         else -> result.notImplemented()
       }
     } catch (error: Exception) {
@@ -202,26 +217,40 @@ internal class AppUpdateChannel(private val activity: Activity) {
   }
 
   private fun install(apk: File, result: MethodChannel.Result) {
-    pending?.success("aborted")
-    pending = result
-    val executor = Executors.newSingleThreadExecutor()
-    executor.execute {
+    cancelInstall()
+    val attempt = Attempt(result)
+    current = attempt
+    worker.execute {
       try {
         val refused = verify(apk)
         if (refused != null) {
-          finish(refused)
+          finish(attempt, refused)
         } else {
-          commit(apk)
+          commit(apk, attempt)
         }
       } catch (error: Exception) {
+        if (attempt.cancelled) return@execute
         Log.w(TAG, "Install session failed, trying Android's installer", error)
-        main.post { openInstaller(apk) }
+        main.post { if (current === attempt) openInstaller(apk, attempt) }
       }
     }
-    executor.shutdown()
   }
 
-  private fun commit(apk: File) {
+  private fun cancelInstall() {
+    val attempt = current ?: return
+    current = null
+    attempt.cancelled = true
+    abandon(attempt)
+    attempt.result.success("aborted")
+  }
+
+  /** Ignored by Android once it is replacing the app. */
+  private fun abandon(attempt: Attempt) {
+    val id = attempt.sessionId
+    if (id != -1) runCatching { activity.packageManager.packageInstaller.abandonSession(id) }
+  }
+
+  private fun commit(apk: File, attempt: Attempt) {
     val installer = activity.packageManager.packageInstaller
     // Sessions a killed process left behind still hold their copy of an APK.
     installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
@@ -233,13 +262,18 @@ internal class AppUpdateChannel(private val activity: Activity) {
       params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
     }
 
-    sessionId = installer.createSession(params)
+    if (attempt.cancelled) return
+    val sessionId = installer.createSession(params)
+    attempt.sessionId = sessionId
     try {
+      // A cancel that came before the id was known could not abandon the session.
+      if (attempt.cancelled) return abandon(attempt)
       installer.openSession(sessionId).use { session ->
         session.openWrite("kinora.apk", 0, apk.length()).use { out ->
           apk.inputStream().use { it.copyTo(out, 1 shl 16) }
           session.fsync(out)
         }
+        if (attempt.cancelled) return abandon(attempt)
         val status = Intent(activity, AppUpdateReceiver::class.java)
         // The installer adds its answer to the intent: it has to stay mutable.
         val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
@@ -252,12 +286,12 @@ internal class AppUpdateChannel(private val activity: Activity) {
         session.commit(receiver.intentSender)
       }
     } catch (error: Exception) {
-      runCatching { installer.abandonSession(sessionId) }
+      abandon(attempt)
       throw error
     }
   }
 
-  private fun openInstaller(apk: File) {
+  private fun openInstaller(apk: File, attempt: Attempt) {
     try {
       val uri = FileProvider.getUriForFile(activity, "com.kinora.app.fileprovider", apk)
       activity.startActivity(
@@ -265,16 +299,17 @@ internal class AppUpdateChannel(private val activity: Activity) {
           .setDataAndType(uri, APK_MIME)
           .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
       )
-      finish("external")
+      finish(attempt, "external")
     } catch (error: Exception) {
       Log.w(TAG, "No installer could be opened", error)
-      finish("failed")
+      finish(attempt, "failed")
     }
   }
 
   @Suppress("DEPRECATION")
   private fun handleStatus(intent: Intent) {
-    if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != sessionId) return
+    val attempt = current ?: return
+    if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != attempt.sessionId) return
     val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
     if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
       val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
@@ -282,20 +317,22 @@ internal class AppUpdateChannel(private val activity: Activity) {
         activity.startActivity(requireNotNull(confirm))
       } catch (error: Exception) {
         Log.w(TAG, "Cannot ask to confirm the install", error)
-        finish("failed")
+        abandon(attempt)
+        finish(attempt, "failed")
       }
       return
     }
     if (status != PackageInstaller.STATUS_SUCCESS) {
       Log.w(TAG, "Install failed: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
     }
-    finish(statusName(status))
+    finish(attempt, statusName(status))
   }
 
-  private fun finish(name: String) {
+  private fun finish(attempt: Attempt, name: String) {
     main.post {
-      pending?.success(name)
-      pending = null
+      if (current !== attempt) return@post
+      current = null
+      attempt.result.success(name)
     }
   }
 }

@@ -55,6 +55,8 @@ class KUpdateFlow extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _download?.cancel();
+    // However the box went away, Android must not ask to confirm later, over something else.
+    if (phase == KUpdatePhase.installing) unawaited(KAppUpdate.platform.cancelInstall());
     super.dispose();
   }
 
@@ -128,7 +130,7 @@ class KUpdateFlow extends ChangeNotifier {
       return;
     } on KDownloadFailure catch (e) {
       if (e.error == KDownloadError.noSpace) {
-        _fail(t.appUpdate.noSpace(mb: '${(e.neededBytes / 1e6).ceil()}'));
+        _fail(t.appUpdate.noSpace(mb: '${(e.missingBytes / 1e6).ceil()}'));
       } else {
         _fail(t.appUpdate.downloadFailed);
       }
@@ -148,10 +150,11 @@ class KUpdateFlow extends ChangeNotifier {
     final status = await KAppUpdate.platform.install(path);
     if (_disposed) return;
     switch (status) {
-      // Success closes the app; with Android's installer the rest happens there.
+      // Android closes the app.
       case KInstallStatus.success:
-      case KInstallStatus.external:
         break;
+      // Android's installer is on top now and tells nothing: whoever leaves it finds the offer again.
+      case KInstallStatus.external:
       case KInstallStatus.aborted:
         _go(KUpdatePhase.offer);
       case KInstallStatus.blocked:
@@ -186,9 +189,9 @@ class KUpdateFlow extends ChangeNotifier {
       case KUpdatePhase.offer:
         unawaited(later());
       case KUpdatePhase.downloading:
+      case KUpdatePhase.installing:
         cancel();
       case KUpdatePhase.permission:
-      case KUpdatePhase.installing:
       case KUpdatePhase.failed:
         close();
     }

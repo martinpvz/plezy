@@ -34,6 +34,7 @@ class FakePlatform extends KUpdatePlatform {
   final installed = <String>[];
   final awake = <bool>[];
   int settingsOpened = 0;
+  int cancelled = 0;
 
   @override
   bool get isSupported => supported;
@@ -65,6 +66,9 @@ class FakePlatform extends KUpdatePlatform {
     installed.add(path);
     return status == null ? Completer<KInstallStatus>().future : Future.value(status);
   }
+
+  @override
+  Future<void> cancelInstall() async => cancelled++;
 
   @override
   Future<void> keepAwake(bool on) async => awake.add(on);
@@ -101,7 +105,7 @@ class FakeDownloader extends KUpdateDownloader {
   }
 
   void finish() => work!.complete(File('/nowhere/updates/kinora-161.apk'));
-  void fail() => work!.completeError(const KDownloadFailure(KDownloadError.network));
+  void fail([KDownloadFailure error = const KDownloadFailure(KDownloadError.network)]) => work!.completeError(error);
 }
 
 /// Installs the fakes; the manifest request answers with [body].

@@ -135,7 +135,7 @@ void main() {
       throwsA(
         isA<KDownloadFailure>()
             .having((e) => e.error, 'error', KDownloadError.noSpace)
-            .having((e) => e.neededBytes, 'needed', 2200),
+            .having((e) => e.missingBytes, 'missing', 1),
       ),
     );
     expect(server.requested, isEmpty);
@@ -145,8 +145,12 @@ void main() {
     await Link('${dir.path}/kinora-161.apk.part').create('/dev/full');
     final server = _Server()..hold = true;
     await expectLater(
-      run(server),
-      throwsA(isA<KDownloadFailure>().having((e) => e.error, 'error', KDownloadError.noSpace)),
+      run(server, free: 2300),
+      throwsA(
+        isA<KDownloadFailure>()
+            .having((e) => e.error, 'error', KDownloadError.noSpace)
+            .having((e) => e.missingBytes, 'missing', greaterThan(0)),
+      ),
     );
   }, skip: !File('/dev/full').existsSync());
 

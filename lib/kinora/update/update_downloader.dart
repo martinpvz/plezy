@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -11,10 +12,12 @@ import 'update_manifest.dart';
 enum KDownloadError { network, noSpace, corrupt }
 
 class KDownloadFailure implements Exception {
-  const KDownloadFailure(this.error, {this.neededBytes = 0});
+  const KDownloadFailure(this.error, {this.missingBytes = 0});
 
   final KDownloadError error;
-  final int neededBytes;
+
+  /// With [KDownloadError.noSpace]: how much has to be freed.
+  final int missingBytes;
 
   @override
   String toString() => 'KDownloadFailure(${error.name})';
@@ -112,8 +115,8 @@ class KUpdateDownloader {
         await part.delete();
         have = 0;
       }
-      final needed = (info.size * _spaceFactor).ceil() - have;
-      if (await freeSpace() < needed) throw KDownloadFailure(KDownloadError.noSpace, neededBytes: needed);
+      final missing = _spaceNeeded(info, have) - await freeSpace();
+      if (missing > 0) throw KDownloadFailure(KDownloadError.noSpace, missingBytes: missing);
 
       if (have < info.size) await _fetch(info, part, have, onProgress, cancel);
       if (cancel.isCancelled) throw KDownloadCancelled();
@@ -134,7 +137,24 @@ class KUpdateDownloader {
       appLogger.d('Update download failed', error: e);
       if (cancel.isCancelled) throw KDownloadCancelled();
       final full = e is FileSystemException && e.osError?.errorCode == 28; // ENOSPC
-      throw KDownloadFailure(full ? KDownloadError.noSpace : KDownloadError.network);
+      if (!full) throw const KDownloadFailure(KDownloadError.network);
+      throw KDownloadFailure(
+        KDownloadError.noSpace,
+        missingBytes: await _missingNow(info, File('$directory/${_name(info.versionCode)}.part'), freeSpace),
+      );
+    }
+  }
+
+  int _spaceNeeded(KUpdateInfo info, int have) => (info.size * _spaceFactor).ceil() - have;
+
+  /// What a disk that filled up halfway is short of. Never 0: it did not fit.
+  Future<int> _missingNow(KUpdateInfo info, File part, Future<int> Function() freeSpace) async {
+    try {
+      final needed = _spaceNeeded(info, await part.exists() ? await part.length() : 0);
+      return math.max(needed - await freeSpace(), 1);
+    } catch (e) {
+      appLogger.d('Could not measure the free space', error: e);
+      return _spaceNeeded(info, 0);
     }
   }
 

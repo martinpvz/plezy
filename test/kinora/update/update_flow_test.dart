@@ -9,6 +9,7 @@ import 'package:plezy/kinora/settings/choice_sheets.dart';
 import 'package:plezy/kinora/tv/tv_button.dart';
 import 'package:plezy/kinora/update/app_update.dart';
 import 'package:plezy/kinora/update/update_box.dart';
+import 'package:plezy/kinora/update/update_downloader.dart';
 import 'package:plezy/kinora/update/update_platform.dart';
 import 'package:plezy/kinora/update/update_store.dart';
 import 'package:plezy/navigation/settings_shortcut.dart';
@@ -169,8 +170,39 @@ void main() {
       expect(fakes.platform.installed, ['/nowhere/updates/kinora-161.apk']);
       expect(fakes.platform.awake, [true, false]);
       expectReadable(tester);
+      // Leaving gives up on the install: nothing of it shows up later.
+      expect(fakes.platform.cancelled, 0);
       await back(tester);
       expect(find.text(t.appUpdate.installing), findsNothing);
+      expect(fakes.platform.cancelled, 1);
+      await harness.unmount(tester);
+    });
+
+    testWidgets("Android's own installer leaves the offer behind it", (tester) async {
+      await useTv(tester);
+      final fakes = installFakes();
+      fakes.platform.status = KInstallStatus.external;
+      await start(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      fakes.downloader.finish();
+      await settle(tester);
+      expect(fakes.platform.installed, hasLength(1));
+      expect(find.text(t.appUpdate.title), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(fakes.downloader.started, 2);
+      await back(tester);
+      expect(fakes.platform.cancelled, 0);
+      await harness.unmount(tester);
+    });
+
+    testWidgets('no room says how much to free', (tester) async {
+      await useTv(tester);
+      final fakes = installFakes();
+      await start(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      fakes.downloader.fail(const KDownloadFailure(KDownloadError.noSpace, missingBytes: 41200000));
+      await settle(tester);
+      expect(find.text(t.appUpdate.noSpace(mb: '42')), findsOneWidget);
       await harness.unmount(tester);
     });
 
