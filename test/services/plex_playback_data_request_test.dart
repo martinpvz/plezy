@@ -44,6 +44,7 @@ void main() {
   Future<({PlaybackInitializationResult result, Uri decisionUri})> initializeTranscodeAudio({
     int? selectedAudioStreamId,
     AudioTrack? preferredAudioTrack,
+    int? mainChannels,
   }) async {
     late Uri decisionUri;
     final client = makeClient((request) async {
@@ -82,6 +83,7 @@ void main() {
                               'codec': 'flac',
                               'languageCode': 'jpn',
                               'title': 'Main',
+                              'channels': ?mainChannels,
                             },
                           ],
                         },
@@ -176,6 +178,56 @@ void main() {
 
     expect(initialized.decisionUri.queryParameters['audioStreamID'], '305');
     expect(initialized.result.activeAudioStreamId, 305);
+  });
+
+  group('Kinora: three-channel audio is converted to stereo', () {
+    const limit = 'add-limitation(scope=videoAudioCodec&scopeName=*&type=upperBound&name=audio.channels&value=2)';
+
+    String profileFor({
+      required int? channels,
+      String codec = 'dca',
+      TranscodeQualityPreset preset = TranscodeQualityPreset.p720_3mbps,
+      bool withholdDirectPlay = false,
+    }) {
+      final client = makeClient((_) async => http.Response('not used', 500));
+      addTearDown(client.close);
+      return client.buildTranscodeParamsForTesting(
+        ratingKey: '42',
+        mediaIndex: 0,
+        preset: preset,
+        sessionIdentifier: 'session-id',
+        transcodeSessionId: 'transcode-id',
+        audioStreamId: 301,
+        sourceAudioTrack: MediaAudioTrack(id: 301, codec: codec, channels: channels, selected: true),
+        withholdDirectPlay: withholdDirectPlay,
+      )['X-Plex-Client-Profile-Extra']!;
+    }
+
+    test('only when the source has three channels and has to be encoded', () {
+      expect(profileFor(channels: 3), contains(limit));
+      expect(profileFor(channels: 3, codec: 'truehd'), contains(limit));
+      for (final channels in [null, 1, 2, 4, 5, 6, 7, 8]) {
+        expect(profileFor(channels: channels), isNot(contains('audio.channels')), reason: '$channels channels');
+      }
+      for (final codec in ['aac', 'AC3', 'eac3', 'mp3']) {
+        expect(profileFor(channels: 3, codec: codec), isNot(contains('audio.channels')), reason: '$codec is copied');
+      }
+    });
+
+    test('and never against a direct play', () {
+      const original = TranscodeQualityPreset.original;
+      expect(profileFor(channels: 3, preset: original), isNot(contains('audio.channels')));
+      expect(profileFor(channels: 3, preset: original, withholdDirectPlay: true), contains(limit));
+    });
+
+    test('for the audio that was chosen, not the one the server had', () async {
+      final main = await initializeTranscodeAudio(selectedAudioStreamId: 305, mainChannels: 3);
+      expect(main.decisionUri.queryParameters['X-Plex-Client-Profile-Extra'], contains(limit));
+      expect(main.result.videoUrl, contains(Uri.encodeQueryComponent('name=audio.channels&value=2')));
+
+      final other = await initializeTranscodeAudio(selectedAudioStreamId: 301, mainChannels: 3);
+      expect(other.decisionUri.queryParameters['X-Plex-Client-Profile-Extra'], isNot(contains('audio.channels')));
+    });
   });
 
   test('explicit Plex audio stream wins over a conflicting semantic carry', () async {

@@ -162,13 +162,30 @@ const _plexHlsSubtitleTranscodeTarget =
 const _plexHlsVodContainer = 'mp4';
 const _plexHlsVodTsContainer = 'mpegts';
 
-String _buildPlexHlsClientProfileExtra({required String videoTranscodeTarget, int? maxVideoBitrateKbps}) {
+/// Kinora: whether converting [track] has to ask for stereo.
+///
+/// A source with three channels (3.0: left, right, centre) must not become three-channel AAC. FFmpeg, which is the
+/// server's converter, calls any three channels "2.1" unless told otherwise, and its AAC encoder drops pieces of the
+/// right channel in that layout: measured with FFmpeg 6.1 at 384 kbps, a quarter of the right channel was gone and
+/// nothing of the left, in what the server sends, so no player can repair it. Two, four and more channels came out
+/// whole. A codec the target copies is never encoded, so it keeps its channels.
+bool _plexAudioNeedsStereo(MediaAudioTrack? track) =>
+    track?.channels == 3 && !const {'aac', 'ac3', 'eac3', 'mp3'}.contains(track?.codec?.toLowerCase());
+
+String _buildPlexHlsClientProfileExtra({
+  required String videoTranscodeTarget,
+  int? maxVideoBitrateKbps,
+  bool stereoAudio = false,
+}) {
   final clauses = <String>['add-settings(DirectPlayStreamSelection=true)'];
   if (maxVideoBitrateKbps != null) {
     clauses.add(
       'add-limitation(scope=videoCodec&scopeName=*&type=upperBound'
       '&name=video.bitrate&value=$maxVideoBitrateKbps&replace=true)',
     );
+  }
+  if (stereoAudio) {
+    clauses.add('add-limitation(scope=videoAudioCodec&scopeName=*&type=upperBound&name=audio.channels&value=2)');
   }
   clauses
     ..add(videoTranscodeTarget)
@@ -3139,6 +3156,7 @@ class PlexClient
     required String sessionIdentifier,
     required String transcodeSessionId,
     int? audioStreamId,
+    MediaAudioTrack? sourceAudioTrack,
     MediaSubtitleTrack? selectedSubtitleTrack,
     int? partId,
     bool withholdDirectPlay = false,
@@ -3153,6 +3171,7 @@ class PlexClient
         sessionIdentifier: sessionIdentifier,
         transcodeSessionId: transcodeSessionId,
         audioStreamId: audioStreamId,
+        sourceAudioTrack: sourceAudioTrack,
         selectedSubtitleTrack: selectedSubtitleTrack,
         useTsFallbackTarget: useTsFallbackTarget,
         withholdDirectPlay: withholdDirectPlay,
@@ -3351,15 +3370,19 @@ class PlexClient
     required String sessionIdentifier,
     required String transcodeSessionId,
     int? audioStreamId,
+    MediaAudioTrack? sourceAudioTrack,
     MediaSubtitleTrack? selectedSubtitleTrack,
     bool useTsFallbackTarget = false,
     bool withholdDirectPlay = false,
   }) {
     final isOriginal = preset.isOriginal;
     final selectedInternalSubtitle = _selectedInternalSubtitleForHls(selectedSubtitleTrack);
+    final directPlay = selectedInternalSubtitle == null && isOriginal && !withholdDirectPlay;
     final clientProfileExtra = _buildPlexHlsClientProfileExtra(
       videoTranscodeTarget: useTsFallbackTarget ? _plexHlsVodTsVideoTranscodeTarget : _plexHlsVodVideoTranscodeTarget(),
       maxVideoBitrateKbps: !isOriginal ? preset.videoBitrateKbps : null,
+      // A channel limit also counts against direct play, so it only goes out with a real conversion.
+      stereoAudio: !directPlay && _plexAudioNeedsStereo(sourceAudioTrack),
     );
 
     return <String, String>{
@@ -3387,7 +3410,7 @@ class PlexClient
       // bandwidth limit). Plex Web answers that by re-asking the decision
       // with direct play off and the viewer's quality unchanged ("[PDE]
       // Forcing transcode"), leaving the output to the server's own limits.
-      'directPlay': selectedInternalSubtitle == null && isOriginal && !withholdDirectPlay ? '1' : '0',
+      'directPlay': directPlay ? '1' : '0',
       'directStream': isOriginal ? '1' : '0',
       'subtitleSize': '100',
       'audioBoost': '100',
@@ -3434,8 +3457,10 @@ class PlexClient
     required String sessionIdentifier,
     required String transcodeSessionId,
     int? audioStreamId,
+    MediaAudioTrack? sourceAudioTrack,
     MediaSubtitleTrack? selectedSubtitleTrack,
     bool useTsFallbackTarget = false,
+    bool withholdDirectPlay = false,
   }) {
     return _buildTranscodeParams(
       ratingKey: ratingKey,
@@ -3445,8 +3470,10 @@ class PlexClient
       sessionIdentifier: sessionIdentifier,
       transcodeSessionId: transcodeSessionId,
       audioStreamId: audioStreamId,
+      sourceAudioTrack: sourceAudioTrack,
       selectedSubtitleTrack: selectedSubtitleTrack,
       useTsFallbackTarget: useTsFallbackTarget,
+      withholdDirectPlay: withholdDirectPlay,
     );
   }
 
@@ -4069,6 +4096,7 @@ class PlexClient
           sessionIdentifier: options.sessionIdentifier!,
           transcodeSessionId: options.transcodeSessionId!,
           audioStreamId: resolvedAudioId,
+          sourceAudioTrack: _audioTrackToConvert(resolvedAudioId, data.mediaInfo),
           selectedSubtitleTrack: requestedSubtitleTrack,
           partId: data.mediaInfo?.partId,
           withholdDirectPlay: sourceCodecRefused || options.forceTranscode,
@@ -4226,6 +4254,14 @@ class PlexClient
       if (track.selected) return track.id;
     }
     return tracks.first.id;
+  }
+
+  /// The source row the server will convert: the requested one, or its own selection when none was sent.
+  MediaAudioTrack? _audioTrackToConvert(int? audioStreamId, MediaSourceInfo? info) {
+    for (final track in info?.audioTracks ?? const <MediaAudioTrack>[]) {
+      if (audioStreamId == null ? track.selected : track.id == audioStreamId) return track;
+    }
+    return null;
   }
 
   MediaSubtitleTrack? _selectedSubtitleTrack(MediaSourceInfo? info) {
