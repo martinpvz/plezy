@@ -1692,6 +1692,8 @@ class _Translations$libraries$es extends Translations$libraries$en {
 	@override String get showLibrary => 'Mostrar biblioteca';
 	@override String get hideLibrary => 'Ocultar biblioteca';
 	@override String get libraryOptions => 'Opciones de biblioteca';
+	@override String get moveUp => 'Subir';
+	@override String get moveDown => 'Bajar';
 	@override String get shuffleLibrary => 'Reproducir al azar';
 	@override String get content => 'contenido de la biblioteca';
 	@override String get selectLibrary => 'Seleccionar biblioteca';
@@ -5308,6 +5310,8 @@ extension on TranslationsEs {
 			'libraries.showLibrary' => 'Mostrar biblioteca',
 			'libraries.hideLibrary' => 'Ocultar biblioteca',
 			'libraries.libraryOptions' => 'Opciones de biblioteca',
+			'libraries.moveUp' => 'Subir',
+			'libraries.moveDown' => 'Bajar',
 			'libraries.shuffleLibrary' => 'Reproducir al azar',
 			'libraries.content' => 'contenido de la biblioteca',
 			'libraries.selectLibrary' => 'Seleccionar biblioteca',
@@ -5435,10 +5439,10 @@ extension on TranslationsEs {
 			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
 			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
 			'startup.deleteBackup' => 'Eliminar copia',
-			'startup.backupDeleted' => 'Copia eliminada.',
-			'startup.previousFailureTitle' => 'Kinora no se inició la última vez',
 			_ => null,
 		} ?? switch (path) {
+			'startup.backupDeleted' => 'Copia eliminada.',
+			'startup.previousFailureTitle' => 'Kinora no se inició la última vez',
 			'licenses.relatedPackages' => 'Paquetes relacionados',
 			'licenses.license' => 'Licencia',
 			'licenses.licenseNumber' => ({required Object number}) => 'Licencia ${number}',
@@ -5949,10 +5953,10 @@ extension on TranslationsEs {
 			'downloads.storageFull' => 'Las descargas se detuvieron para proteger el espacio disponible. Libera espacio o elige otra ubicación de descarga e inténtalo de nuevo.',
 			'downloads.storageUnavailable' => 'Las descargas se detuvieron porque no se pudo comprobar el almacenamiento disponible. Comprueba la ubicación de descarga y vuelve a intentarlo.',
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodios en cola para descargar',
-			'downloads.downloadDeleted' => 'Descarga eliminada',
-			'downloads.deleteConfirm' => ({required Object title}) => '¿Eliminar "${title}" de este dispositivo?',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.downloadDeleted' => 'Descarga eliminada',
+			'downloads.deleteConfirm' => ({required Object title}) => '¿Eliminar "${title}" de este dispositivo?',
 			'downloads.deleteCollectionDownloads' => 'Eliminar descargas',
 			'downloads.deleteCollectionDownloadsConfirm' => ({required Object title}) => '¿Eliminar todas las descargas de "${title}" de este dispositivo?',
 			'downloads.collectionDownloadsDeleted' => 'Descargas eliminadas',
@@ -6463,10 +6467,10 @@ extension on TranslationsEs {
 			'addServer.quickConnectPollRejected' => 'El servidor rechazó el sondeo de Quick Connect',
 			'addServer.serverTimedOut' => 'El servidor no respondió a tiempo',
 			'addServer.responseNotJson' => 'La respuesta del servidor no era un JSON válido',
-			'addServer.responseMissingIdentity' => ({required Object product}) => 'A la respuesta le falta un ID o el nombre del servidor. ¿Es este un servidor ${product}?',
-			'addServer.probeFailed' => ({required Object error}) => 'No se pudo conectar con el servidor: ${error}',
 			_ => null,
 		} ?? switch (path) {
+			'addServer.responseMissingIdentity' => ({required Object product}) => 'A la respuesta le falta un ID o el nombre del servidor. ¿Es este un servidor ${product}?',
+			'addServer.probeFailed' => ({required Object error}) => 'No se pudo conectar con el servidor: ${error}',
 			'addServer.enterAtLeastOneUrl' => ({required Object product}) => 'Introduce al menos una URL de servidor ${product}',
 			'addServer.noReachableServer' => ({required Object product}) => 'No se encontró ningún servidor ${product} accesible',
 			'addServer.urlsPointToDifferentServers' => ({required Object product}) => 'Estas URL apuntan a servidores ${product} distintos',

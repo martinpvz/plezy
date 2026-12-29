@@ -1555,6 +1555,8 @@
     "showLibrary": "Mostrar biblioteca",
     "hideLibrary": "Ocultar biblioteca",
     "libraryOptions": "Opciones de biblioteca",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
     "shuffleLibrary": "Reproducir al azar",
     "content": "contenido de la biblioteca",
     "selectLibrary": "Seleccionar biblioteca",

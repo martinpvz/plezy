@@ -1555,6 +1555,8 @@
     "showLibrary": "Show library",
     "hideLibrary": "Hide library",
     "libraryOptions": "Library options",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
     "shuffleLibrary": "Shuffle library",
     "content": "library content",
     "selectLibrary": "Select library",

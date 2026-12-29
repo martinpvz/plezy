@@ -8,6 +8,9 @@ import '../focus/dpad_reorder_mixin.dart';
 import '../focus/focus_theme.dart';
 import '../focus/input_mode_tracker.dart';
 import '../i18n/strings.g.dart';
+import '../kinora/tv/tv_layout.dart';
+import '../kinora/tv/tv_library_manage.dart';
+import '../kinora/tv/tv_side_panel.dart';
 import '../media/ids.dart';
 import '../media/media_backend.dart';
 import '../media/media_library.dart';
@@ -107,6 +110,21 @@ Future<void> showLibraryManagementSheet(
     onLibraryMenuAction: (action, library) => _handleLibraryMenuAction(context, action, library),
   );
 
+  if (kinoraTvLayout(context)) {
+    return showKTvSidePanel<void>(
+      context,
+      builder: (_) => KTvLibraryManagePanel(
+        librariesProvider: librariesProvider,
+        onReorder: (order) {
+          librariesProvider.updateLibraryOrder(reconcileLibraryOrder(order, librariesProvider.libraries));
+          onOrderChanged?.call();
+        },
+        onToggleVisibility: onToggleVisibility ?? defaultToggleVisibility,
+        menuItems: (library) => canAdminister(library) ? _getLibraryMenuItems(library) : const [],
+        onMenuAction: (action, library) => _handleLibraryMenuAction(context, action, library),
+      ),
+    );
+  }
   if (PlatformDetector.isTV()) {
     return showScopedDialog<void>(context: context, builder: (context) => buildSheet(isDialog: true));
   }
