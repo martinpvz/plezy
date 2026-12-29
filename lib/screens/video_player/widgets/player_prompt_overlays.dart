@@ -12,6 +12,7 @@ import '../../../focus/focusable_button.dart';
 import '../../../utils/formatters.dart';
 import '../../../kinora/player/play_next_card.dart';
 import '../../../kinora/tv/player/tv_play_next.dart';
+import '../../../kinora/tv/player/tv_still_watching.dart';
 import '../../../kinora/tv/tv_layout.dart';
 import '../../../kinora/tv/tv_tokens.dart';
 import '../../../focus/input_mode_tracker.dart';
@@ -579,6 +580,21 @@ class VideoPlayerStillWatchingOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kinoraTvLayout(context)) {
+      if (!visible) return const SizedBox.shrink();
+      return _KTvPlayNextPrompt(
+        chromeController: chromeController,
+        playFocusNode: continueFocusNode,
+        cancelFocusNode: pauseFocusNode,
+        child: KTvStillWatchingCard(
+          countdown: countdown,
+          continueFocusNode: continueFocusNode,
+          pauseFocusNode: pauseFocusNode,
+          onContinue: onContinue,
+          onPause: onPause,
+        ),
+      );
+    }
     if (kinoraPromptLook(context)) {
       return _KinoraPromptHost(
         visible: visible,
