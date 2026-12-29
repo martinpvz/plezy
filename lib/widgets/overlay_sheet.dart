@@ -618,7 +618,8 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with TickerProvider
         final initialNode = topEntry?.initialFocusNode;
         if (initialNode != null && initialNode.context != null) {
           initialNode.requestFocus();
-        } else {
+        } else if (!_tvPanel || _sheetFocusScopeNode.focusedChild == null) {
+          // A TV page that marked its chosen row with `autofocus` keeps it.
           _focusFirstDescendant();
         }
 

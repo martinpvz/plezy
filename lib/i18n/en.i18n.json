@@ -940,7 +940,13 @@
     "channelHint": "Zap channels",
     "moreTracks": "More…",
     "withSubtitles": "${audio} with subtitles",
-    "withSubtitlesIn": "${audio} with ${subtitles} subtitles"
+    "withSubtitlesIn": "${audio} with ${subtitles} subtitles",
+    "next": "Next",
+    "scenes": "Scenes",
+    "watchingNow": "Watching now",
+    "endsAt": "Ends at ${time}",
+    "endsAtOne": "Ends at ${time}",
+    "watching": "You're watching"
   },
   "userStatus": {},
   "messages": {

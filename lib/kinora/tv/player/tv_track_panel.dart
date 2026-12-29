@@ -26,7 +26,14 @@ const double kTvTrackPanelWidth = KTvPanel.width;
 /// phone and desktop track sheet uses ([TrackSheet]); only the surface is new.
 /// A flat panel (no blur) so it stays cheap over the video.
 class KTvTrackPanel extends StatefulWidget {
-  const KTvTrackPanel({super.key, required this.player, required this.state, required this.onClose, this.onActivity});
+  const KTvTrackPanel({
+    super.key,
+    required this.player,
+    required this.state,
+    required this.onClose,
+    this.onActivity,
+    this.startOnSubtitles = false,
+  });
 
   final Player player;
   final TrackControlsState state;
@@ -36,6 +43,9 @@ class KTvTrackPanel extends StatefulWidget {
 
   /// Any key while the panel is open, to keep the OSD up.
   final VoidCallback? onActivity;
+
+  /// Opened from the subtitles button: the D-pad starts on the subtitle in use, not on the audio.
+  final bool startOnSubtitles;
 
   @override
   State<KTvTrackPanel> createState() => _KTvTrackPanelState();
@@ -171,8 +181,9 @@ class _KTvTrackPanelState extends State<KTvTrackPanel> {
                 : const <KTvTrackOption>[];
             final subs = ktvSubtitleOptions(player, state, tracks, selection);
             final all = [...audio, ...subs];
-            final selected = all.indexWhere((o) => o.selected);
-            final auto = selected < 0 ? 0 : selected;
+            final onSubtitles = widget.startOnSubtitles && subs.isNotEmpty;
+            final selected = all.indexWhere((o) => o.selected, onSubtitles ? audio.length : 0);
+            final auto = selected < 0 ? (onSubtitles ? audio.length : 0) : selected;
             final search = state.canSearchSubtitles
                 ? KTvTrackOption(TrackLabel(t.videoControls.searchSubtitles), false, _openSearch)
                 : null;

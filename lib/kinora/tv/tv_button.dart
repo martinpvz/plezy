@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../widgets/app_icon.dart';
 import 'tv_focus.dart';
+import 'tv_glass.dart';
 import 'tv_tokens.dart';
 
 /// The one text button of the TV app: "Reproducir", "Cerrar", "Reintentar", "Código nuevo", "Aleatorio"…
@@ -22,6 +23,7 @@ class KTvButton extends StatefulWidget {
     this.size = KTvButtonSize.regular,
     this.primary = false,
     this.destructive = false,
+    this.glass = false,
     this.expand = false,
     this.progress,
     this.index,
@@ -46,6 +48,10 @@ class KTvButton extends StatefulWidget {
 
   /// Red text at rest ("Eliminar"); focused it is white with red text.
   final bool destructive;
+
+  /// The player's glass at rest ([KTvGlassDecoration]) instead of the flat grey of the pages. With [primary] it is the
+  /// brighter one.
+  final bool glass;
 
   /// Fills the width it is given, with the label centred.
   final bool expand;
@@ -121,12 +127,14 @@ class _KTvButtonState extends State<KTvButton> {
       onKeyEvent: widget.onKeyEvent,
       child: KTvButtonFace(
         label: widget.label,
+        readsLabel: false,
         icon: widget.icon,
         iconFill: widget.iconFill,
         leading: widget.leading,
         size: widget.size,
         primary: widget.primary,
         destructive: widget.destructive,
+        glass: widget.glass,
         expand: widget.expand,
         progress: widget.progress,
         focused: _focused,
@@ -142,24 +150,30 @@ class KTvButtonFace extends StatelessWidget {
     super.key,
     required this.label,
     required this.focused,
+    this.readsLabel = true,
     this.icon,
     this.iconFill = 1,
     this.leading,
     this.size = KTvButtonSize.regular,
     this.primary = false,
     this.destructive = false,
+    this.glass = false,
     this.expand = false,
     this.progress,
   });
 
   final String label;
   final bool focused;
+
+  /// False inside a [KTvButton], which already says it: a screen reader would read it twice.
+  final bool readsLabel;
   final IconData? icon;
   final double iconFill;
   final Widget? leading;
   final KTvButtonSize size;
   final bool primary;
   final bool destructive;
+  final bool glass;
   final bool expand;
   final double? progress;
 
@@ -180,7 +194,13 @@ class KTvButtonFace extends StatelessWidget {
           const SizedBox(width: 14),
         ],
         Flexible(
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: size.labelStyle(color)),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            semanticsLabel: readsLabel ? null : '',
+            style: size.labelStyle(color),
+          ),
         ),
       ],
     );
@@ -220,10 +240,12 @@ class KTvButtonFace extends StatelessWidget {
       // Without an alignment a button that is not stretched hugs its label.
       alignment: expand ? Alignment.center : null,
       padding: EdgeInsets.symmetric(horizontal: size.padding),
-      decoration: BoxDecoration(
-        color: focused ? KTv.focusFill : (primary ? KTv.glassPrimary : KTv.glass),
-        borderRadius: BorderRadius.all(Radius.circular(size.height / 2)),
-      ),
+      decoration: glass && !focused
+          ? KTvGlassDecoration(bright: primary)
+          : BoxDecoration(
+              color: focused ? KTv.focusFill : (primary ? KTv.glassPrimary : KTv.glass),
+              borderRadius: BorderRadius.all(Radius.circular(size.height / 2)),
+            ),
       child: content,
     );
   }

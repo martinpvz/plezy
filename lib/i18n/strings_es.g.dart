@@ -1074,6 +1074,12 @@ class _Translations$kinoraPlayer$es extends Translations$kinoraPlayer$en {
 	@override String get moreTracks => 'Más…';
 	@override String withSubtitles({required Object audio}) => '${audio} con subtítulos';
 	@override String withSubtitlesIn({required Object audio, required Object subtitles}) => '${audio} con subtítulos en ${subtitles}';
+	@override String get next => 'Siguiente';
+	@override String get scenes => 'Escenas';
+	@override String get watchingNow => 'Viendo ahora';
+	@override String endsAt({required Object time}) => 'Termina a las ${time}';
+	@override String endsAtOne({required Object time}) => 'Termina a la ${time}';
+	@override String get watching => 'Estás viendo';
 }
 
 // Path: messages
@@ -4820,6 +4826,12 @@ extension on TranslationsEs {
 			'kinoraPlayer.moreTracks' => 'Más…',
 			'kinoraPlayer.withSubtitles' => ({required Object audio}) => '${audio} con subtítulos',
 			'kinoraPlayer.withSubtitlesIn' => ({required Object audio, required Object subtitles}) => '${audio} con subtítulos en ${subtitles}',
+			'kinoraPlayer.next' => 'Siguiente',
+			'kinoraPlayer.scenes' => 'Escenas',
+			'kinoraPlayer.watchingNow' => 'Viendo ahora',
+			'kinoraPlayer.endsAt' => ({required Object time}) => 'Termina a las ${time}',
+			'kinoraPlayer.endsAtOne' => ({required Object time}) => 'Termina a la ${time}',
+			'kinoraPlayer.watching' => 'Estás viendo',
 			'messages.markedAsWatched' => 'Marcado como visto',
 			'messages.markedAsUnwatched' => 'Marcado como no visto',
 			'messages.markedAsWatchedOffline' => 'Marcado como visto (se sincronizará al estar en línea)',
@@ -4958,14 +4970,14 @@ extension on TranslationsEs {
 			'profiles.deleteProfileMessage' => ({required Object displayName}) => 'Eliminar ${displayName} y sus conexiones. Los servidores seguirán disponibles.',
 			'profiles.profileNameLabel' => 'Nombre del perfil',
 			'profiles.pinProtectionLabel' => 'Protección con PIN',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.pinManagedByPlex' => 'PIN gestionado por Plex. Edita en plex.tv.',
 			'profiles.noPinSetEditOnPlex' => 'Sin PIN establecido. Para requerir uno, edita el usuario Home en plex.tv.',
 			'profiles.setPin' => 'Establecer PIN',
 			'profiles.setPinTitle' => 'Establecer PIN',
 			'profiles.confirmPinTitle' => 'Confirmar PIN',
 			'profiles.pinSet' => 'PIN establecido',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.changePin' => 'Cambiar',
 			'profiles.removePin' => 'Eliminar',
 			'profiles.connectionsLabel' => 'Conexiones',
@@ -5472,14 +5484,14 @@ extension on TranslationsEs {
 			'startup.repairConfirm' => 'Reparar',
 			'startup.repairSucceeded' => 'Almacenamiento reparado',
 			'startup.repairNeedsRestart' => 'Almacenamiento reparado: es necesario reiniciar',
+			_ => null,
+		} ?? switch (path) {
 			'startup.restartRequiredBody' => 'Tus datos se repararon, pero Kinora debe iniciarse de nuevo antes de poder usarlos. Cierra Kinora y ábrelo otra vez.',
 			'startup.quitPlezy' => 'Salir de Kinora',
 			'startup.repairFailed' => 'Error en la reparación',
 			'startup.repairKeptSignIns' => 'Tus servidores y perfiles siguen con la sesión iniciada.',
 			'startup.repairLostSignIns' => 'La clave que protege tus inicios de sesión guardados no se pudo recuperar. Tendrás que iniciar sesión de nuevo en cada servidor y perfil.',
 			'startup.repairLostSessions' => 'Se perdió al menos una conexión de rastreador o de Seerr y hay que volver a conectarla.',
-			_ => null,
-		} ?? switch (path) {
 			'startup.backupTitle' => 'Se ha guardado una copia del archivo dañado',
 			'startup.backupWarning' => 'Contiene tus credenciales de inicio de sesión. No la subas ni la compartas.',
 			'startup.deleteBackup' => 'Eliminar copia',
@@ -5986,14 +5998,14 @@ extension on TranslationsEs {
 			'downloads.tracksQueued' => ({required Object count}) => '${count} canciones en cola para descargar',
 			'downloads.noDownloads' => 'No hay descargas aún',
 			'downloads.noDownloadsDescription' => 'El contenido descargado aparecerá aquí para verlo sin conexión',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.downloadNow' => 'Descargar',
 			'downloads.deleteDownload' => 'Eliminar descarga',
 			'downloads.retryDownload' => 'Reintentar descarga',
 			'downloads.downloadQueued' => 'Descarga en cola',
 			'downloads.downloadResumed' => 'Descarga reanudada',
 			'downloads.serverErrorBitrate' => 'Error del servidor: el archivo puede superar el límite remoto de tasa de bits',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.storageFull' => 'Las descargas se detuvieron para proteger el espacio disponible. Libera espacio o elige otra ubicación de descarga e inténtalo de nuevo.',
 			'downloads.storageUnavailable' => 'Las descargas se detuvieron porque no se pudo comprobar el almacenamiento disponible. Comprueba la ubicación de descarga y vuelve a intentarlo.',
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodios en cola para descargar',
@@ -6500,14 +6512,14 @@ extension on TranslationsEs {
 			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Inicia sesión en tu servidor ${product}. Se vincula a ${name}.',
 			'addServer.borrowFromAnotherProfile' => 'Tomar prestado de otro perfil',
 			'addServer.borrowFromAnotherProfileSubtitle' => 'Reutiliza la conexión de otro perfil. Los perfiles protegidos con PIN requieren un PIN.',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.invalidCredentials' => 'Usuario o contraseña no válidos',
 			'addServer.authResponseNotJson' => 'La respuesta de autenticación no era un JSON válido',
 			'addServer.authResponseIncomplete' => 'La respuesta de inicio de sesión del servidor estaba incompleta',
 			'addServer.quickConnectRejected' => 'Quick Connect fue rechazado por el servidor',
 			'addServer.quickConnectNotJson' => 'La respuesta de Quick Connect no era un JSON válido',
 			'addServer.quickConnectMissingFields' => 'La respuesta de Quick Connect no incluye el código o el secreto',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.quickConnectPollRejected' => 'El servidor rechazó el sondeo de Quick Connect',
 			'addServer.serverTimedOut' => 'El servidor no respondió a tiempo',
 			'addServer.responseNotJson' => 'La respuesta del servidor no era un JSON válido',

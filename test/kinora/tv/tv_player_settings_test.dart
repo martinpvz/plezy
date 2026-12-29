@@ -103,9 +103,11 @@ void main() {
   Future<void> openSettings(WidgetTester tester) async {
     tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls)).requestPlayPauseFocus();
     await tester.pump();
-    await key(tester, LogicalKeyboardKey.arrowLeft);
-    await key(tester, LogicalKeyboardKey.arrowLeft);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvOsd.quality');
+    // The last button of the row.
+    for (var i = 0; i < 6; i++) {
+      await key(tester, LogicalKeyboardKey.arrowRight);
+    }
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvOsd.settings');
     await key(tester, LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 400));
   }
@@ -174,8 +176,41 @@ void main() {
 
     expect(rates, [1.25]);
     expect(find.byType(KTvSettingsPage), findsNothing);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvOsd.quality');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvOsd.settings');
     expect(starts, 1);
+  });
+
+  testWidgets('the speed button opens the speeds, and has the focus again after one is picked', (tester) async {
+    await pumpOsd(tester);
+    await openSettings(tester);
+    await key(tester, LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 600));
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvOsd.speed');
+    expect(find.text('1×'), findsOneWidget, reason: 'the button shows the speed');
+
+    await key(tester, LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(focusedRow(), 'Normal');
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    await key(tester, LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(rates, [1.25]);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvOsd.speed');
+  });
+
+  testWidgets('Back from the speeds opened on their own closes the panel', (tester) async {
+    await pumpOsd(tester);
+    await openSettings(tester);
+    await key(tester, LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 600));
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    await key(tester, LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 400));
+    await key(tester, LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(KTvSettingsPage), findsNothing);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvOsd.speed');
   });
 
   testWidgets('Back leaves a sub-page for the list, on the row it came from; Back on the list closes', (tester) async {
@@ -194,7 +229,7 @@ void main() {
     await key(tester, LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(KTvSettingsPage), findsNothing);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvOsd.quality');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvOsd.settings');
     expect(starts, 1);
   });
 
@@ -209,7 +244,7 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowLeft);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(KTvSettingsPage), findsNothing);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvOsd.quality');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'KTvOsd.settings');
   });
 
   testWidgets('zoom picks stay in the panel and check the chosen one', (tester) async {

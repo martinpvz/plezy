@@ -104,8 +104,8 @@ abstract final class KTvHomeInfo {
   /// The quality flags of the file behind [item] that the hero shows: 4K, HDR
   /// or Dolby Vision and Atmos / surround. Subtitles and accessibility flags
   /// stay on the detail page.
-  static KMediaTraits heroTraits(MediaItem item) {
-    final all = KMediaTraits.of(item);
+  static KMediaTraits heroTraits(MediaItem item, {int versionIndex = 0}) {
+    final all = KMediaTraits.of(item, versionIndex: versionIndex);
     return KMediaTraits(
       is4k: all.is4k,
       hdr: all.hdr,

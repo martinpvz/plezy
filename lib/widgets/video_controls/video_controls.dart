@@ -93,6 +93,7 @@ import 'desktop_video_controls.dart';
 import 'player_chrome_host.dart';
 import '../../kinora/tv/player/tv_video_controls.dart';
 import '../../kinora/tv/player/tv_live_osd.dart';
+import '../../kinora/tv/player/tv_pause_card.dart';
 import '../optimized_media_image.dart';
 import '../../kinora/tv/tv_layout.dart';
 import '../../kinora/tv/tv_tokens.dart';
@@ -833,6 +834,9 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
   // The Kinora TV OSD, when it replaces the desktop controls on a TV.
   final GlobalKey<KTvVideoControlsState> _tvControlsKey = GlobalKey<KTvVideoControlsState>();
 
+  /// Kinora TV: what stays on a paused picture once the controls leave.
+  final GlobalKey<KTvPauseCardState> _tvPauseCardKey = GlobalKey<KTvPauseCardState>();
+
   /// Whichever chrome is mounted (desktop controls or the Kinora TV OSD).
   PlayerChromeHost? get _chromeHost =>
       _desktopControlsKey.currentState ?? _tvControlsKey.currentState ?? _kinoraDesktopKey.currentState;
@@ -1243,13 +1247,13 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
     stops: [0.0, 0.28, 0.55, 1.0],
   );
 
-  /// Kinora TV scrim (Reproductor TV mockup): a top shade for the title row
-  /// and a deep bottom shade behind the scrubber.
+  /// Kinora TV scrim: a light top shade for the clock and a deep one behind
+  /// everything at the bottom, from the title down.
   static const LinearGradient _kinoraTvScrim = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xBF000000), Color(0x00000000), Color(0x00000000), Color(0xE6000000)],
-    stops: [0.0, 0.26, 0.52, 1.0],
+    colors: [Color(0x99000000), Color(0x00000000), Color(0x00000000), Color(0xA6000000), Color(0xEB000000)],
+    stops: [0.0, 0.22, 0.36, 0.68, 1.0],
   );
 
   /// Touch skip-intro/credits pill: on the pill row's right end in landscape
@@ -1538,6 +1542,19 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                         ),
                       ),
                     ),
+                  if (tvOsd && !widget.isLive)
+                    Positioned.fill(
+                      child: KTvPauseCard(
+                        key: _tvPauseCardKey,
+                        player: widget.player,
+                        item: widget.metadata,
+                        versionIndex: widget.selectedMediaIndex,
+                        convertedTo: widget.isTranscoding ? widget.selectedQualityPreset : null,
+                        chrome: widget.chromeController,
+                        hasFirstFrame: widget.hasFirstFrame,
+                        canShow: () => widget.playNextFocusNode == null && !widget.playbackPromptOpen,
+                      ),
+                    ),
                   // Skip intro/credits button (auto-dismisses after 7s, then only shows with controls)
                   if (_isSkipMarkerButtonVisible && tvOsd)
                     Positioned.fill(
@@ -1548,8 +1565,13 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                               duration: KMotion.normal,
                               curve: KMotion.easeOut,
                               right: KTv.padH,
-                              bottom: _showControls ? 318 : 80,
-                              child: _buildSkipMarkerButton(tvStyle: true),
+                              // Over the bar's right end while the controls are up.
+                              bottom: _showControls ? 350 : 80,
+                              // The episodes and the tracks panel go there.
+                              child: Offstage(
+                                offstage: widget.chromeController.contentStripVisible,
+                                child: _buildSkipMarkerButton(tvStyle: true),
+                              ),
                             ),
                           ],
                         ),

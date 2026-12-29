@@ -13,7 +13,8 @@ enum ControlsFamily { touch, desktop, tv }
 /// measured from the layouts, not reported by them: a layout change there
 /// needs a change here.
 double controlsCoverPercent({required ControlsFamily family, required double surfaceHeight}) {
-  if (family == ControlsFamily.tv) return 20;
+  // Up to the title over the bar, with the quick audio row under the buttons.
+  if (family == ControlsFamily.tv) return 46;
   if (surfaceHeight <= 0) return 0;
   final coverPx = family == ControlsFamily.desktop ? 124.0 : 104.0;
   return (coverPx / surfaceHeight * 100).clamp(0.0, 60.0);

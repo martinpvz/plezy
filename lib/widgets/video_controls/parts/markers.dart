@@ -282,7 +282,8 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
               autoSkipProgress: autoSkipProgress,
               focusNode: _skipMarkerFocusNode,
               onActivate: _activateSkipMarker,
-              onFocusDown: () => _chromeHost?.requestPlayPauseFocus(),
+              onFocusDown: () =>
+                  tvStyle ? _tvControlsKey.currentState?.focusUnderSkip() : _chromeHost?.requestPlayPauseFocus(),
               touchStyle: touchStyle,
               tvStyle: tvStyle,
             );

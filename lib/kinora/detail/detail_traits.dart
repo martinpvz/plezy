@@ -51,10 +51,11 @@ class KMediaTraits {
 
   bool get hasAccessibility => cc || sdh || ad;
 
-  factory KMediaTraits.of(MediaItem? item) {
+  /// [versionIndex] is the version being played; the first one when it is not there.
+  factory KMediaTraits.of(MediaItem? item, {int versionIndex = 0}) {
     final versions = item?.mediaVersions;
     if (item == null || versions == null || versions.isEmpty) return empty;
-    final version = versions.first;
+    final version = versions.elementAtOrNull(versionIndex) ?? versions.first;
 
     final streams = [for (final part in version.parts) ...part.streams];
     MediaStream? video;

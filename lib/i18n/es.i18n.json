@@ -940,7 +940,13 @@
     "channelHint": "Cambiar de canal",
     "moreTracks": "Más…",
     "withSubtitles": "${audio} con subtítulos",
-    "withSubtitlesIn": "${audio} con subtítulos en ${subtitles}"
+    "withSubtitlesIn": "${audio} con subtítulos en ${subtitles}",
+    "next": "Siguiente",
+    "scenes": "Escenas",
+    "watchingNow": "Viendo ahora",
+    "endsAt": "Termina a las ${time}",
+    "endsAtOne": "Termina a la ${time}",
+    "watching": "Estás viendo"
   },
   "userStatus": {},
   "messages": {

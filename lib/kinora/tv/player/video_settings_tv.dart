@@ -53,6 +53,11 @@ extension _VideoSettingsTv on _VideoSettingsSheetState {
   }
 
   void _tvBack() {
+    // Opened on the speeds: there is no list to go back to.
+    if (widget.startOnSpeed && _tvReturnTo == null) {
+      OverlaySheetController.of(context).close();
+      return;
+    }
     // ignore: invalid_use_of_protected_member
     setState(() => _currentView = _SettingsView.menu);
     // The HDR rows live on the menu only, so this is the moment a stale answer

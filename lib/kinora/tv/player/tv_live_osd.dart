@@ -155,6 +155,7 @@ class KTvGoLiveCapsule extends StatelessWidget {
         child: SizedBox.square(dimension: 14),
       ),
       focusNode: node,
+      glass: true,
       semanticLabel: t.liveTv.goToLive,
       onSelect: () => onSelect?.call(),
       onKeyEvent: onKey,
@@ -171,8 +172,8 @@ double liveProgramFraction(LiveTvProgram? program, DateTime now) {
   return ((epoch - begins) / (ends - begins)).clamp(0.0, 1.0);
 }
 
-/// The live OSD's bottom strip: the EN VIVO badge, the programme's progress
-/// bar and its start / end times. Ticks every 15 s on its own; nothing else
+/// The live OSD's bar, on one line: the EN VIVO badge, when the programme
+/// started, its progress and when it ends. Ticks every 15 s on its own; nothing else
 /// of the OSD rebuilds with it.
 class KTvLiveProgress extends StatefulWidget {
   const KTvLiveProgress({
@@ -265,68 +266,53 @@ class _KTvLiveProgressState extends State<KTvLiveProgress> {
       fontFamily: 'Inter',
       fontSize: 26,
       fontWeight: FontWeight.w600,
-      color: Color(0xCCFFFFFF),
+      color: Color(0xE6FFFFFF),
       fontFeatures: [FontFeature.tabularFigures()],
     );
     return RepaintBoundary(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
         children: [
-          Row(
-            children: [
-              if (behind)
-                Container(
-                  key: const ValueKey('ktv-live-behind'),
-                  height: 44,
-                  constraints: const BoxConstraints(minWidth: 96),
-                  alignment: Alignment.center,
-                  child: Text('-${formatDurationTimestamp(Duration(seconds: behindSeconds))}', style: timeStyle),
-                )
-              else
-                const KTvLiveBadge(),
-              const SizedBox(width: 24),
-              Expanded(
-                child: Semantics(
-                  label: program == null ? null : liveProgramTimeRange(context, program),
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.all(Radius.circular(6)),
-                    child: SizedBox(
-                      key: const ValueKey('ktv-live-progress'),
-                      height: 12,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          const ColoredBox(color: Color(0x40FFFFFF)),
-                          FractionallySizedBox(
-                            alignment: Alignment.centerLeft,
-                            widthFactor: fraction,
-                            child: const ColoredBox(color: Colors.white),
-                          ),
-                          if (behind)
-                            Align(
-                              alignment: Alignment(edgeFraction * 2 - 1, 0),
-                              child: const SizedBox(width: 6, child: ColoredBox(color: Color(0xFFFF3B30))),
-                            ),
-                        ],
+          if (behind)
+            Container(
+              key: const ValueKey('ktv-live-behind'),
+              height: 44,
+              constraints: const BoxConstraints(minWidth: 96),
+              alignment: Alignment.center,
+              child: Text('-${formatDurationTimestamp(Duration(seconds: behindSeconds))}', style: timeStyle),
+            )
+          else
+            const KTvLiveBadge(),
+          const SizedBox(width: 24),
+          if (fmt(begins) case final time?) ...[Text(time, style: timeStyle), const SizedBox(width: 24)],
+          Expanded(
+            child: Semantics(
+              label: program == null ? null : liveProgramTimeRange(context, program),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(5)),
+                child: SizedBox(
+                  key: const ValueKey('ktv-live-progress'),
+                  height: 10,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      const ColoredBox(color: Color(0x47FFFFFF)),
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: fraction,
+                        child: const ColoredBox(color: Colors.white),
                       ),
-                    ),
+                      if (behind)
+                        Align(
+                          alignment: Alignment(edgeFraction * 2 - 1, 0),
+                          child: const SizedBox(width: 6, child: ColoredBox(color: Color(0xFFFF3B30))),
+                        ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
-          if (begins != null && ends != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12, left: 0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(fmt(begins)!, style: timeStyle),
-                  Text(fmt(ends)!, style: timeStyle),
-                ],
-              ),
             ),
+          ),
+          if (fmt(ends) case final time?) ...[const SizedBox(width: 24), Text(time, style: timeStyle)],
         ],
       ),
     );

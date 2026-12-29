@@ -30,8 +30,8 @@ void main() {
       expect(controlsCoverPercent(family: ControlsFamily.touch, surfaceHeight: 400), 26);
       expect(controlsCoverPercent(family: ControlsFamily.touch, surfaceHeight: 800), 13);
       expect(controlsCoverPercent(family: ControlsFamily.desktop, surfaceHeight: 1000), 12.4);
-      expect(controlsCoverPercent(family: ControlsFamily.tv, surfaceHeight: 540), 20);
-      expect(controlsCoverPercent(family: ControlsFamily.tv, surfaceHeight: 1080), 20);
+      expect(controlsCoverPercent(family: ControlsFamily.tv, surfaceHeight: 540), 46);
+      expect(controlsCoverPercent(family: ControlsFamily.tv, surfaceHeight: 1080), 46);
       expect(controlsCoverPercent(family: ControlsFamily.touch, surfaceHeight: 0), 0);
     });
   });

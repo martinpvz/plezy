@@ -9,6 +9,8 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
     );
     final useDpad = playerDirectionalNavigationEnabled();
     final canShowQueue = playbackState.isQueueActive && widget.canNavigateMediaItems;
+    // A film on its own is a queue of one: nothing to choose from.
+    final canPickFromQueue = canShowQueue && playbackState.loadedItems.length > 1;
 
     if (_useKinoraTvOsd(context)) {
       return _holdChromeWhilePressed(
@@ -19,6 +21,7 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
           onNext: _abandoningBurst(widget.onNext),
           onPlayPause: () => unawaited(_playOrPause()),
           chapters: _chapters,
+          cutBarAtChapters: _showChapterMarkersOnTimeline,
           seekTimeSmall: _seekTimeSmall,
           onSeekBackward: () => unawaited(_seekByTime(forward: false)),
           onSeekForward: () => unawaited(_seekByTime(forward: true)),
@@ -32,8 +35,8 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
           hasFirstFrame: widget.hasFirstFrame,
           thumbnailDataBuilder: widget.thumbnailDataBuilder,
           serverId: widget.metadata.serverId,
-          showQueueTab: canShowQueue,
-          onQueueItemSelected: canShowQueue ? _onQueueItemSelected : null,
+          showQueueTab: canPickFromQueue,
+          onQueueItemSelected: canPickFromQueue ? _onQueueItemSelected : null,
           onCancelAutoHide: widget.chromeController.cancelAutoHide,
           onStartAutoHide: _startHideTimer,
           onSeekRequested: widget.onSeekRequested,

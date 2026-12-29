@@ -2643,6 +2643,24 @@ class Translations$kinoraPlayer$en {
 
 	/// en: '${audio} with ${subtitles} subtitles'
 	String withSubtitlesIn({required Object audio, required Object subtitles}) => '${audio} with ${subtitles} subtitles';
+
+	/// en: 'Next'
+	String get next => 'Next';
+
+	/// en: 'Scenes'
+	String get scenes => 'Scenes';
+
+	/// en: 'Watching now'
+	String get watchingNow => 'Watching now';
+
+	/// en: 'Ends at ${time}'
+	String endsAt({required Object time}) => 'Ends at ${time}';
+
+	/// en: 'Ends at ${time}'
+	String endsAtOne({required Object time}) => 'Ends at ${time}';
+
+	/// en: 'You're watching'
+	String get watching => 'You\'re watching';
 }
 
 // Path: messages
@@ -10132,6 +10150,12 @@ extension on Translations {
 			'kinoraPlayer.moreTracks' => 'More…',
 			'kinoraPlayer.withSubtitles' => ({required Object audio}) => '${audio} with subtitles',
 			'kinoraPlayer.withSubtitlesIn' => ({required Object audio, required Object subtitles}) => '${audio} with ${subtitles} subtitles',
+			'kinoraPlayer.next' => 'Next',
+			'kinoraPlayer.scenes' => 'Scenes',
+			'kinoraPlayer.watchingNow' => 'Watching now',
+			'kinoraPlayer.endsAt' => ({required Object time}) => 'Ends at ${time}',
+			'kinoraPlayer.endsAtOne' => ({required Object time}) => 'Ends at ${time}',
+			'kinoraPlayer.watching' => 'You\'re watching',
 			'messages.markedAsWatched' => 'Marked as watched',
 			'messages.markedAsUnwatched' => 'Marked as unwatched',
 			'messages.markedAsWatchedOffline' => 'Marked as watched (will sync when online)',
@@ -10270,14 +10294,14 @@ extension on Translations {
 			'profiles.deleteProfileMessage' => ({required Object displayName}) => 'Remove ${displayName} and its connections. Servers stay available.',
 			'profiles.profileNameLabel' => 'Profile name',
 			'profiles.pinProtectionLabel' => 'PIN protection',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.pinManagedByPlex' => 'PIN managed by Plex. Edit on plex.tv.',
 			'profiles.noPinSetEditOnPlex' => 'No PIN set. To require one, edit the home user on plex.tv.',
 			'profiles.setPin' => 'Set PIN',
 			'profiles.setPinTitle' => 'Set PIN',
 			'profiles.confirmPinTitle' => 'Confirm PIN',
 			'profiles.pinSet' => 'PIN set',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.changePin' => 'Change',
 			'profiles.removePin' => 'Remove',
 			'profiles.connectionsLabel' => 'Connections',
@@ -10784,14 +10808,14 @@ extension on Translations {
 			'startup.repairConfirm' => 'Repair',
 			'startup.repairSucceeded' => 'Storage repaired',
 			'startup.repairNeedsRestart' => 'Storage repaired — restart required',
+			_ => null,
+		} ?? switch (path) {
 			'startup.restartRequiredBody' => 'Your data was repaired, but Kinora has to start fresh before it can use it. Close Kinora and open it again.',
 			'startup.quitPlezy' => 'Quit Kinora',
 			'startup.repairFailed' => 'Repair failed',
 			'startup.repairKeptSignIns' => 'Your servers and profiles are still signed in.',
 			'startup.repairLostSignIns' => 'The key protecting your saved sign-ins could not be recovered. You will have to sign in to every server and profile again.',
 			'startup.repairLostSessions' => 'At least one tracker or Seerr connection was lost and has to be reconnected.',
-			_ => null,
-		} ?? switch (path) {
 			'startup.backupTitle' => 'A copy of the damaged file was kept',
 			'startup.backupWarning' => 'It contains your sign-in credentials. Do not upload or share it.',
 			'startup.deleteBackup' => 'Delete copy',
@@ -11298,14 +11322,14 @@ extension on Translations {
 			'downloads.tracksQueued' => ({required Object count}) => '${count} tracks queued for download',
 			'downloads.noDownloads' => 'No downloads yet',
 			'downloads.noDownloadsDescription' => 'Downloaded content will appear here for offline viewing',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.downloadNow' => 'Download',
 			'downloads.deleteDownload' => 'Delete download',
 			'downloads.retryDownload' => 'Retry download',
 			'downloads.downloadQueued' => 'Download queued',
 			'downloads.downloadResumed' => 'Download resumed',
 			'downloads.serverErrorBitrate' => 'Server error: file may exceed the remote bitrate limit',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.storageFull' => 'Downloads stopped to protect available storage. Free some space or choose another download location, then retry.',
 			'downloads.storageUnavailable' => 'Downloads stopped because available storage could not be checked. Check the download location, then retry.',
 			'downloads.episodesQueued' => ({required Object count}) => '${count} episodes queued for download',
@@ -11812,14 +11836,14 @@ extension on Translations {
 			'addServer.connectToMediaBrowserCardSubtitleScoped' => ({required Object product, required Object name}) => 'Sign in to your ${product} server. Binds to ${name}.',
 			'addServer.borrowFromAnotherProfile' => 'Borrow from another profile',
 			'addServer.borrowFromAnotherProfileSubtitle' => 'Reuse another profile\'s connection. PIN-protected profiles require a PIN.',
+			_ => null,
+		} ?? switch (path) {
 			'addServer.invalidCredentials' => 'Invalid username or password',
 			'addServer.authResponseNotJson' => 'The authentication response was not valid JSON',
 			'addServer.authResponseIncomplete' => 'The sign-in response from the server was incomplete',
 			'addServer.quickConnectRejected' => 'Quick Connect was rejected by the server',
 			'addServer.quickConnectNotJson' => 'The Quick Connect response was not valid JSON',
 			'addServer.quickConnectMissingFields' => 'The Quick Connect response is missing a code or secret',
-			_ => null,
-		} ?? switch (path) {
 			'addServer.quickConnectPollRejected' => 'Quick Connect polling was rejected by the server',
 			'addServer.serverTimedOut' => 'The server did not respond in time',
 			'addServer.responseNotJson' => 'The server response was not valid JSON',

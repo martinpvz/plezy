@@ -132,6 +132,12 @@ medidas y tiempos de `lib/kinora/tv/tv_tokens.dart`; no pongas números sueltos.
   cambia sale primero y luego entra el nuevo (`KTvTextSwap`), nunca los dos encima.
 - **Tarjetas:** las anchas llevan el logo del título (o su nombre si no hay), el avance debajo y una sola línea abajo.
   Como mucho una etiqueta, y nunca junto a avance, palomita o contador.
+- **Reproductor:** todo lo que se puede elegir está debajo de la barra y se recorre con izquierda y derecha; arriba solo
+  queda leer (logo del título, episodio y sellos, hora y a qué hora termina). Orden de la fila: Episodios o Escenas,
+  Siguiente, −10, pausa, +10 y la cápsula de iconos; debajo, los audios rápidos. No pongas nada seleccionable entre la
+  barra y el título. Al adelantar, la burbuja de la barra lleva la foto de ese momento y tapa al título, no lo empuja.
+  En pausa, a los 6 s sin tocar el control, sale `KTvPauseCard`; cualquier tecla la quita y Atrás solo la quita a ella.
+  Aquí el vidrio es `KTvGlassDecoration` (tinte y canto, sin leer el video) y la barra avanza una vez por segundo.
 - **Coste:** en Fire TV pinta Skia y cualquier cambio redibuja la ventana entera. Anima solo escala y opacidad de
   piezas chicas; degradados a pantalla completa, horneados (`RasterizedGradient`); nada de desenfoque en vivo.
 

@@ -211,6 +211,7 @@ class KTvQuickRow extends StatelessWidget {
         key: ValueKey('ktv-quick-$i'),
         label: choice.label,
         icon: choice.selected ? Symbols.check_rounded : null,
+        glass: true,
         focusNode: nodes[i],
         onSelect: () => onSelect(choice),
         onKeyEvent: onKey,
@@ -227,6 +228,7 @@ class KTvQuickRow extends StatelessWidget {
           KTvButton(
             key: const ValueKey('ktv-quick-more'),
             label: t.kinoraPlayer.moreTracks,
+            glass: true,
             focusNode: nodes[choices.length],
             onSelect: onMore,
             onKeyEvent: onKey,

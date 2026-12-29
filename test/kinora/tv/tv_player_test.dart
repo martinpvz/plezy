@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/kinora/tv/player/tv_live_osd.dart';
 import 'package:plezy/kinora/tv/player/tv_play_next.dart';
+import 'package:plezy/kinora/tv/player/tv_player_title.dart';
+import 'package:plezy/kinora/tv/player/tv_scrubber.dart';
 import 'package:plezy/kinora/tv/player/tv_track_panel.dart';
 import 'package:plezy/kinora/tv/tv_list.dart';
 import 'package:plezy/kinora/tv/tv_side_panel.dart';
@@ -15,16 +18,24 @@ import 'package:plezy/models/livetv_channel.dart';
 import 'package:plezy/models/livetv_program.dart';
 import 'package:plezy/kinora/tv/player/tv_video_controls.dart';
 import 'package:plezy/kinora/tv/tv_layout.dart';
+import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
+import 'package:plezy/media/media_source_info.dart';
 import 'package:plezy/mpv/mpv.dart';
+import 'package:plezy/services/scrub_preview_source.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/widgets/video_controls/models/track_controls_state.dart';
 import 'package:plezy/widgets/video_controls/player_chrome_controller.dart';
+import 'package:plezy/widgets/video_controls/widgets/timeline_slider.dart' show ScrubFrameView;
 
 import '../../test_helpers/media_items.dart';
 import '../../test_helpers/prefs.dart';
 import '../../test_helpers/watch_together_fakes.dart';
+
+final _pixel = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);
 
 class _TrackPlayer extends FakeSyncPlayer {
   _TrackPlayer() : super(duration: const Duration(minutes: 49), position: const Duration(minutes: 20));
@@ -96,6 +107,7 @@ class _PositionPlayer extends FakeSyncPlayer {
 
 void main() {
   late _TrackPlayer player;
+  late Player defaultPlayer;
   late PlayerChromeController chrome;
   final seeks = <Duration>[];
   var playPauses = 0;
@@ -111,6 +123,7 @@ void main() {
     debugKinoraTvLookOverride = true;
     TvDetectionService.debugSetAppleTVOverride(true);
     player = _TrackPlayer();
+    defaultPlayer = player;
     chrome = PlayerChromeController();
     seeks.clear();
     contentStrip = [];
@@ -131,25 +144,40 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  Future<void> pumpOsd(WidgetTester tester) async {
+  final chapters = [
+    MediaChapter(id: 1, index: 0, startTimeOffset: 0, endTimeOffset: 600000, title: 'Prólogo'),
+    MediaChapter(id: 2, index: 1, startTimeOffset: 600000, endTimeOffset: 2940000, title: 'El faro'),
+  ];
+
+  Future<void> pumpOsd(
+    WidgetTester tester, {
+    MediaItem? item,
+    Player? player,
+    List<MediaChapter> chapters = const [],
+    bool episodes = false,
+    bool next = true,
+    bool picture = false,
+  }) async {
     tvScreen(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           backgroundColor: Colors.black,
           body: KTvVideoControls(
-            player: player,
-            metadata: testMediaItem(
-              id: 'e5',
-              kind: MediaKind.episode,
-              title: 'Aguas quietas',
-              grandparentTitle: 'Marea Alta',
-              parentIndex: 1,
-              index: 5,
-            ),
+            player: player ?? defaultPlayer,
+            metadata:
+                item ??
+                testMediaItem(
+                  id: 'e5',
+                  kind: MediaKind.episode,
+                  title: 'Aguas quietas',
+                  grandparentTitle: 'Marea Alta',
+                  parentIndex: 1,
+                  index: 5,
+                ),
             onPlayPause: () => playPauses++,
-            onNext: () => nexts++,
-            chapters: const [],
+            onNext: next ? () => nexts++ : null,
+            chapters: chapters,
             seekTimeSmall: 10,
             onSeekEnd: seeks.add,
             getReplayIcon: (_) => Icons.replay_10,
@@ -160,6 +188,9 @@ void main() {
               chrome.setContentStripVisible(visible);
             },
             chromeController: chrome,
+            showQueueTab: episodes,
+            onQueueItemSelected: episodes ? (_) {} : null,
+            thumbnailDataBuilder: picture ? (_) => BytesScrubFrame(_pixel) : null,
             trackControlsState: const TrackControlsState(canControl: true),
           ),
         ),
@@ -186,7 +217,9 @@ void main() {
         t.common.back,
         t.videoControls.seekBackwardButton(seconds: 10),
         t.videoControls.seekForwardButton(seconds: 10),
-        t.videoControls.tracksButton,
+        t.videoControls.subtitlesLabel,
+        t.videoControls.audioLabel,
+        t.videoControls.settingsButton,
         t.videoControls.nextButton,
         t.videoControls.playButton,
       ]) {
@@ -234,9 +267,8 @@ void main() {
       await tester.pump();
       await key(tester, LogicalKeyboardKey.select);
       expect(playPauses, 1);
-      await key(tester, LogicalKeyboardKey.arrowRight); // +10
-      await key(tester, LogicalKeyboardKey.arrowRight); // tracks
-      await key(tester, LogicalKeyboardKey.arrowRight); // next
+      await key(tester, LogicalKeyboardKey.arrowLeft); // -10
+      await key(tester, LogicalKeyboardKey.arrowLeft); // next
       expect(focusLabel(), 'KTvOsd.next');
       await key(tester, LogicalKeyboardKey.select);
       expect(nexts, 1);
@@ -248,7 +280,8 @@ void main() {
       state.requestPlayPauseFocus();
       await tester.pump();
       await key(tester, LogicalKeyboardKey.arrowRight); // +10
-      await key(tester, LogicalKeyboardKey.arrowRight); // tracks
+      await key(tester, LogicalKeyboardKey.arrowRight); // subtitles
+      await key(tester, LogicalKeyboardKey.arrowRight); // audio
       await key(tester, LogicalKeyboardKey.select);
       await tester.pump(const Duration(milliseconds: 400));
 
@@ -272,8 +305,136 @@ void main() {
       await tester.pump();
       expect(contentStrip.last, isFalse);
       expect(find.text(t.videoControls.subtitlesLabel), findsNothing);
-      expect(focusLabel(), 'KTvOsd.tracks');
+      expect(focusLabel(), 'KTvOsd.audio');
       await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('the subtitles button opens the panel on the subtitle in use', (tester) async {
+      await pumpOsd(tester);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.arrowRight); // +10
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusLabel(), 'KTvOsd.subtitles');
+      await key(tester, LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 400));
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      await key(tester, LogicalKeyboardKey.select);
+      expect(player.picked, ['sub:2']);
+
+      state.dismissContentStrip();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(focusLabel(), 'KTvOsd.subtitles');
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('only the back button is over the bar: everything else is one row, left to right', (tester) async {
+      await pumpOsd(tester, episodes: true);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      for (var i = 0; i < 8; i++) {
+        await key(tester, LogicalKeyboardKey.arrowLeft);
+      }
+      Rect focused() => FocusManager.instance.primaryFocus!.rect;
+      final walked = <String?>[];
+      var x = -1.0;
+      final bar = tester.getRect(find.byType(KTvScrubber));
+      while (walked.isEmpty || walked.last != focusLabel()) {
+        walked.add(focusLabel());
+        expect(focused().center.dx, greaterThan(x), reason: focusLabel());
+        expect(focused().top, greaterThan(bar.bottom), reason: focusLabel());
+        x = focused().center.dx;
+        await key(tester, LogicalKeyboardKey.arrowRight);
+      }
+      expect(walked, [
+        for (final name in [
+          'episodes', 'next', 'rewind', 'playPause', 'forward', 'subtitles', 'audio', 'speed', 'settings', //
+        ])
+          'KTvOsd.$name',
+      ]);
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusLabel(), 'KTvOsd.bar');
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusLabel(), 'KTvOsd.back');
+      expect(focused().bottom, lessThan(bar.top));
+    });
+
+    testWidgets('while seeking: the picture of the target with its time and scene, in the place of the title', (
+      tester,
+    ) async {
+      await pumpOsd(tester, chapters: chapters, picture: true);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      double titleOpacity() => tester
+          .widget<AnimatedOpacity>(
+            find.ancestor(of: find.byType(KTvPlayerTitle), matching: find.byType(AnimatedOpacity)).first,
+          )
+          .opacity;
+      expect(titleOpacity(), 1);
+      expect(find.text('El faro'), findsNothing);
+
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(find.byType(ScrubFrameView), findsOneWidget);
+      expect(find.text('El faro'), findsOneWidget);
+      expect(find.text('20:10'), findsNWidgets(2), reason: 'beside the bar and in the picture');
+      expect(titleOpacity(), 0);
+
+      // Off the bar the title is back, whatever the seek takes.
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(find.byType(ScrubFrameView), findsNothing);
+      expect(titleOpacity(), 1);
+      await tester.pump(const Duration(seconds: 12));
+    });
+
+    testWidgets('while seeking without pictures on the server: the time alone', (tester) async {
+      await pumpOsd(tester);
+      final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
+      state.requestPlayPauseFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(find.byType(ScrubFrameView), findsNothing);
+      expect(find.text('20:10'), findsNWidgets(2));
+      await tester.pump(const Duration(seconds: 12));
+    });
+
+    testWidgets('a position that changes nothing on screen does not draw a frame', (tester) async {
+      final p = _PositionPlayer();
+      addTearDown(p.controller.close);
+      await pumpOsd(tester, player: p);
+      await tester.pump(const Duration(seconds: 1));
+      p.controller.add(const Duration(minutes: 5));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('5:00'), findsOneWidget);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      for (var ms = 100; ms < 1000; ms += 100) {
+        p.controller.add(Duration(minutes: 5, milliseconds: ms));
+      }
+      await tester.idle();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      p.controller.add(const Duration(minutes: 5, seconds: 1));
+      await tester.idle();
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pump();
+      expect(find.text('5:01'), findsOneWidget);
+    });
+
+    testWidgets('the film shows its year, and no episode buttons', (tester) async {
+      await pumpOsd(
+        tester,
+        item: testMediaItem(id: 'm1', title: 'Oasis', year: 2024),
+        next: false,
+      );
+      expect(find.text('Oasis'), findsOneWidget);
+      expect(find.text('2024'), findsOneWidget);
+      expect(find.text(t.kinoraPlayer.episodes), findsNothing);
+      expect(find.text(t.kinoraPlayer.next), findsNothing);
     });
 
     testWidgets('Left closes the panel', (tester) async {
@@ -386,15 +547,14 @@ void main() {
       final state = tester.state<KTvVideoControlsState>(find.byType(KTvVideoControls));
       state.requestPlayPauseFocus();
       await tester.pump();
-      await key(tester, LogicalKeyboardKey.arrowRight); // tracks
-      await key(tester, LogicalKeyboardKey.arrowRight); // channel down
-      expect(focusLabel(), 'KTvOsd.channelDown');
-      await key(tester, LogicalKeyboardKey.select);
-      expect(downs, 1);
-      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
       expect(focusLabel(), 'KTvOsd.channelUp');
       await key(tester, LogicalKeyboardKey.select);
       expect(ups, 1);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusLabel(), 'KTvOsd.channelDown');
+      await key(tester, LogicalKeyboardKey.select);
+      expect(downs, 1);
       await key(tester, LogicalKeyboardKey.arrowUp);
       expect(focusLabel(), 'KTvOsd.back', reason: 'live has no scrubber to land on');
     });

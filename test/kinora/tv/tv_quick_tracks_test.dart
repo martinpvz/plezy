@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:plezy/i18n/strings.g.dart';
+import 'package:plezy/kinora/tv/player/tv_player_strip.dart';
 import 'package:plezy/kinora/tv/player/tv_quick_row.dart';
 import 'package:plezy/kinora/tv/player/tv_quick_tracks.dart';
 import 'package:plezy/kinora/tv/player/tv_track_panel.dart';
@@ -14,10 +15,11 @@ import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_source_info.dart';
 import 'package:plezy/mpv/mpv.dart';
 import 'package:plezy/services/playback_subtitle_resolver.dart';
+import 'package:plezy/providers/playback_state_provider.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/widgets/video_controls/models/track_controls_state.dart';
-import 'package:plezy/widgets/video_controls/widgets/content_strip.dart';
+import 'package:provider/provider.dart';
 
 import '../../test_helpers/media_items.dart';
 import '../../test_helpers/prefs.dart';
@@ -244,24 +246,27 @@ void main() {
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: StatefulBuilder(
-              builder: (context, setState) {
-                onSetter?.call(setState);
-                return KTvVideoControls(
-                  player: player,
-                  metadata: testMediaItem(id: 'e5', kind: MediaKind.episode, title: 'Aguas quietas'),
-                  onPlayPause: () {},
-                  chapters: chapters,
-                  seekTimeSmall: 10,
-                  onSeekEnd: (_) {},
-                  getReplayIcon: (_) => Icons.replay_10,
-                  getForwardIcon: (_) => Icons.forward_10,
-                  hasFirstFrame: hasFirstFrame,
-                  trackControlsState: state?.call() ?? const TrackControlsState(),
-                );
-              },
+        ChangeNotifierProvider<PlaybackStateProvider>(
+          create: (_) => PlaybackStateProvider(),
+          child: MaterialApp(
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) {
+                  onSetter?.call(setState);
+                  return KTvVideoControls(
+                    player: player,
+                    metadata: testMediaItem(id: 'e5', kind: MediaKind.episode, title: 'Aguas quietas'),
+                    onPlayPause: () {},
+                    chapters: chapters,
+                    seekTimeSmall: 10,
+                    onSeekEnd: (_) {},
+                    getReplayIcon: (_) => Icons.replay_10,
+                    getForwardIcon: (_) => Icons.forward_10,
+                    hasFirstFrame: hasFirstFrame,
+                    trackControlsState: state?.call() ?? const TrackControlsState(),
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -418,7 +423,7 @@ void main() {
     testWidgets('hidden with one combination and on live TV; the buttons keep their place', (tester) async {
       await pumpOsd(tester, _film(audio: const [_es], subtitle: const []));
       expect(find.byType(KTvQuickRow), findsNothing);
-      final without = tester.getRect(find.bySemanticsLabel(t.videoControls.tracksButton).first);
+      final without = tester.getRect(find.bySemanticsLabel(t.videoControls.audioLabel).first);
       expect(without.bottom, lessThanOrEqualTo((1080 - 68) / 2));
       await tester.pumpWidget(const SizedBox());
       await pumpOsd(tester, _film(), state: () => const TrackControlsState(isLive: true));
@@ -447,10 +452,11 @@ void main() {
       await key(tester, down);
       expect(focus(), 'KTvOsd.quick0');
       await key(tester, down);
-      expect(find.byType(ContentStrip), findsOneWidget);
+      expect(find.byType(KTvPlayerStrip), findsOneWidget);
+      await tester.pump();
       await key(tester, up);
       await tester.pump();
-      expect(find.byType(ContentStrip), findsNothing);
+      expect(find.byType(KTvPlayerStrip), findsNothing);
       expect(focus(), 'KTvOsd.quick0');
     });
 

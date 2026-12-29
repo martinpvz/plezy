@@ -100,6 +100,11 @@ extension _PlexVideoControlsKeyEventMethods on _PlexVideoControlsState {
       });
     }
 
+    // Back takes the pause card away and leaves the paused picture.
+    if (_tvPauseCardKey.currentState case final card? when card.isShown) {
+      return handlePlayerNavigationKeyAction(event, navigationKey, card.dismiss);
+    }
+
     // A skip prompt is a local layer like the sheet and the content strip
     // above it: Select takes the skip, Back declines it. Without this stage the
     // only key that reads as "no thanks" on a remote is also the one that walks
