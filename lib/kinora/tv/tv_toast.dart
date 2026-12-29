@@ -61,38 +61,43 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final content = MediaQuery.withNoTextScaling(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            AppIcon(icon!, fill: 1, size: 32 * scale, color: KColors.text),
+            SizedBox(width: 16 * scale),
+          ],
+          Flexible(
+            child: DefaultTextStyle.merge(
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 26 * scale,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+                color: KColors.text,
+              ),
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+    return ConstrainedBox(
       key: const ValueKey('ktv-toast'),
       constraints: BoxConstraints(maxWidth: 960 * scale),
-      padding: EdgeInsets.symmetric(horizontal: 34 * scale, vertical: 22 * scale),
-      decoration: BoxDecoration(
-        color: const Color(0xFF2C2C2E),
-        borderRadius: BorderRadius.all(Radius.circular(36 * scale)),
-        border: const Border.fromBorderSide(BorderSide(color: KColors.glassBorder)),
-      ),
-      child: MediaQuery.withNoTextScaling(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              AppIcon(icon!, fill: 1, size: 32 * scale, color: KColors.text),
-              SizedBox(width: 16 * scale),
-            ],
-            Flexible(
-              child: DefaultTextStyle.merge(
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 26 * scale,
-                  fontWeight: FontWeight.w600,
-                  height: 1.3,
-                  color: KColors.text,
-                ),
-                child: child,
-              ),
-            ),
-          ],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xFF2C2C2E),
+          borderRadius: BorderRadius.all(Radius.circular(36 * scale)),
+          border: const Border.fromBorderSide(BorderSide(color: KColors.glassBorder)),
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 34 * scale, vertical: 22 * scale),
+          child: content,
         ),
       ),
     );
